@@ -512,7 +512,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): demo seed script writing is_seed players and fake submissions`
   - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
 
-- [ ] 18. Final gates
+- [x] 18. Final gates
   - Files: none (fix only what a gate reports, inside `src/features/daily-dig/` and `scripts/seed-daily-demo*.ts`)
   - Step 1: run `make test-unit`; expected all daily-dig unit tests PASS
   - Step 2: run the three db files (`service.db.test.ts`, `router.db.test.ts`, `scripts/seed-daily-demo.db.test.ts`) with `bun run test --project=db <file>`; expected PASS

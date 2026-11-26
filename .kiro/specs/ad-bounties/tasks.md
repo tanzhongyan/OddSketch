@@ -259,7 +259,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 6: commit `feat(ad-bounties): add the demo campaign seed script`
   - _Requirements: 1.12, 1.13, 1.14, 1.15_
 
-- [ ] 16. Final gates
+- [x] 16. Final gates
   - Files: none (fix only what a gate reports, inside this plan's files)
   - Consumes: everything above
   - Step 1: run `make test-unit`; expected all ad-bounties unit tests PASS
