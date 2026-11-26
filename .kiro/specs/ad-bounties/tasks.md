@@ -114,7 +114,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any ads with vote counts 0 to 3 and any `slots` 1 to 12: when `ads.length < slots`, `pickPinned` returns every ad; otherwise it returns `min(slots, voted)` distinct ads, none with zero votes, each ranking at or above every voted ad not returned, as a property-based test in `ABD/lib/ranking.test.ts`.
   - _Validates: 7.1, 7.2_
 
-- [ ] 5. Pair selection
+- [x] 5. Pair selection
   - Files: create `ABD/lib/pairing.ts` (planned); test `ABD/lib/pairing.test.ts` (planned)
   - Consumes: nothing
   - Produces: `canonicalPair(a: string, b: string): { low: string; high: string }`, `pairKey(a: string, b: string): string` (`${low}:${high}`), `pickDuel(input: { ads: readonly { id: string; playerId: string; votes: number; elo: number }[]; voterId: string; voted: ReadonlySet<string>; skip: ReadonlySet<string>; random: () => number }): { left: string; right: string } | null`. `canonicalPair` and `pairKey` also go to the barrel (task 8) because the client builds `skip` keys with them.
@@ -125,11 +125,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add duel pair selection`
   - _Requirements: 4.4, 4.5, 4.8, 4.9, 5.2_
 
-- [ ] 5.1 Property test: duels respect eligibility (P5)
+- [x] 5.1 Property test: duels respect eligibility (P5)
   - For any pool, voter, voted set and skip set, `pickDuel` returns null or two different ads, neither authored by the voter, whose pair key is not in `voted`; it returns a skipped pair only when every eligible pair is skipped. As a property-based test in `ABD/lib/pairing.test.ts` with an injected `random`.
   - _Validates: 4.4, 4.5, 4.8_
 
-- [ ] 5.2 Property test: pair keys are order-free (P6)
+- [x] 5.2 Property test: pair keys are order-free (P6)
   - For any two different ids, `canonicalPair(a, b)` equals `canonicalPair(b, a)`, `low < high`, and `pairKey` is identical for both orders, as a property-based test in `ABD/lib/pairing.test.ts`.
   - _Validates: 5.2, 5.3_
 
