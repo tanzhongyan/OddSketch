@@ -84,7 +84,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any string as the `authorization` header (`fc.string()` and `fc.fullUnicodeString()`) and a mocked verifier that returns `{ sub: "u1" }` only for the exact token `good`, `getServerSession` resolves null or a session with `id === "u1"` and never throws; in `src/server/auth/index.test.ts`; run `make test-unit`
   - _Validates: 1.2, 1.3_
 
-- [ ] 3. Environment: boot guard for Supabase variables, remove `TRUST_IDENTITY_HEADER`
+- [x] 3. Environment: boot guard for Supabase variables, remove `TRUST_IDENTITY_HEADER`
   - Files: modify `src/shared/config/env.js`, `vitest.config.ts`, `src/server/api/rate-limit.test.ts` (drop its `TRUST_IDENTITY_HEADER` stub, line 103), `.env.example`, `README.md` (env table row and the note on line 32), `RUNBOOK.md`, `ARCHITECTURE.md`, `docs/decisions/0002-fullstack-t3-stack.md`, `docs/recipes/auth-providers.md`, `docker-compose.prod.yml`, `.github/workflows/dast.yml`; create `src/shared/config/env.test.ts` (planned)
   - Consumes: the `SessionUser` change from task 2
   - Produces: no `TRUST_IDENTITY_HEADER` anywhere (`git grep -n TRUST_IDENTITY_HEADER` returns nothing outside `.kiro/specs/`); a boot guard in the server-only block at the bottom of `env.js`: when (`NODE_ENV === "production"` and `process.env.NEXT_BUILDING !== "1"`) or `VERCEL_ENV` is `production` or `preview`, a missing `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` throws an `Error` whose message names the variable

@@ -73,7 +73,7 @@ Reuse these modules before writing new helpers.
 - Route bodies go through `parseJsonBody` or `readRawBody`. [enforced by ast-grep]
 - Money columns use `d.integer()` minor units; analytics uses taxonomy helpers; console logging lives only in `src/server/log.ts` and `src/server/email.ts`. [enforced by ast-grep]
 - User-owned queries filter by `ctx.ownerId`; admin views require `adminProcedure`. [enforced by DB tests & review]
-- Unauthenticated requests fail closed with `UNAUTHORIZED`; `TRUST_IDENTITY_HEADER` throws at boot in production/preview. [enforced by vitest]
+- Unauthenticated requests fail closed with `UNAUTHORIZED`; the Supabase variables are required at boot in production/preview. [enforced by vitest]
 - `drizzle/` migrations match `src/server/db/schema.ts` with zero drift. [enforced by `make db-check`]
 - Every directory and dependency is declared in `scripts/repo-policy.json` and `docs/dependencies.md`. [enforced by `make policy`]
 
@@ -81,7 +81,7 @@ Reuse these modules before writing new helpers.
 
 - **Config.** `src/shared/config/env.js` validates env vars with Zod at boot and skips validation only when `SKIP_ENV_VALIDATION=1`.
 - **Errors.** tRPC `errorFormatter` attaches `requestId` (`x-request-id`) and redacts `INTERNAL_SERVER_ERROR` messages in production. Unhandled server/route errors pass through `src/instrumentation.ts` (`onRequestError`) and optional `reportServerError`.
-- **Auth.** `src/server/auth/index.ts` provides `getServerSession`. Replace the `TRUST_IDENTITY_HEADER` stub before shipping (see `docs/recipes/auth-providers.md`).
+- **Auth.** `src/server/auth/index.ts` provides `getServerSession`, which verifies an `Authorization: Bearer` Supabase token through `src/server/auth/verify.ts`.
 - **Database.** `src/server/db/index.ts` auto-disables prepared statements on transaction poolers (`:6543`, `?pgbouncer=true`, `.pooler.supabase.com`) and bounds connection counts; `drizzle.config.ts` prefers `DATABASE_DIRECT_URL` for migrations.
 - **Payments.** `src/server/payments/webhook.ts` verifies signatures via the active `PaymentProvider` adapter, deduplicates `(provider, eventId)` in Postgres `webhook_events`, and runs post-commit analytics outside the transaction.
 - **Analytics.** `packages/shared/analytics.ts` separates client-safe events from server-only events (`subscription_started`, `signup_completed`) so browsers cannot forge billing or auth telemetry.

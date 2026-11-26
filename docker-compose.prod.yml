@@ -10,7 +10,6 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/OddSketch
-      TRUST_IDENTITY_HEADER: "false"
       # Docker sets HOSTNAME to the container id, which Next.js cannot bind to.
       HOSTNAME: "0.0.0.0"
       PORT: "3000"

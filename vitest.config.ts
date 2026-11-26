@@ -13,8 +13,9 @@ export default defineConfig({
       thresholds: { lines: 47, branches: 41, functions: 31, statements: 48 },
     },
     env: {
-      TRUST_IDENTITY_HEADER: "true",
       CRON_SECRET: "test-cron-secret",
+      NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
       STRIPE_WEBHOOK_SECRET: "whsec_test_secret",
     },
     projects: [

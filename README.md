@@ -29,7 +29,7 @@ make dev
 `make setup` installs dependencies and git hooks. `bun run dev:setup` copies `.env.example` to `.env`, starts PostgreSQL, and runs migrations. `make doctor` checks your environment, database reachability, and migration state. `make dev` serves <http://localhost:3000>.
 
 > [!NOTE]
-> `TRUST_IDENTITY_HEADER` defaults to `"false"` (fail-closed) in `.env.example`. To try `/examples` and the in-app feedback dialog during `make dev`, add `TRUST_IDENTITY_HEADER="true"` to .env.development.local (Next.js reads it in dev only, never during `next build`). Replace `src/server/auth/index.ts` before launch (see [auth recipes](docs/recipes/auth-providers.md)).
+> Identity comes from Supabase access tokens sent as `Authorization: Bearer <token>`. Request headers never set identity. Production and preview boot fail unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (see [auth recipes](docs/recipes/auth-providers.md)).
 
 ## What you get
 
@@ -62,7 +62,8 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `DATABASE_DIRECT_URL`           | No       | none     | Direct (non-pooled) URL for Drizzle migrations; falls back to `DATABASE_URL`              |
 | `DB_PREPARE_STATEMENTS`         | No       | auto     | Override prepared statements (defaults to `false` for transaction poolers)                |
 | `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                |
-| `TRUST_IDENTITY_HEADER`         | No       | `false`  | Honour `x-user-id` in local dev/tests. Boot fails if enabled in `production` or `preview` |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL. Boot fails in `production` or `preview` when unset                      |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key. Boot fails in `production` or `preview` when unset                     |
 | `ADMIN_USER_IDS`                | No       | none     | Comma-separated user IDs granted `admin` role in `src/server/auth/index.ts`               |
 | `POSTGRES_PORT`                 | No       | `5432`   | Host port for the local PostgreSQL Docker container                                       |
 | `RESEND_API_KEY`                | No       | none     | Resend API key for email. Unset prints to console in local dev only                       |

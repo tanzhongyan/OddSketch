@@ -60,4 +60,4 @@ If your database is on Supabase and you want hosted email/password, magic links,
    }
    ```
 
-4. Once real auth is active, delete `TRUST_IDENTITY_HEADER` from `src/shared/config/env.js` and `.env.example`.
+4. The `x-user-id` header is no longer read. Keep `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` set in production and preview.

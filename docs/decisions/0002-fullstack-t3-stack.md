@@ -12,7 +12,7 @@ Use Next.js (App Router), tRPC, Drizzle ORM over PostgreSQL, Tailwind CSS and sh
 
 Organise code by feature. A feature owns its components, tRPC router and Zod schemas under `src/features/<name>/`. Shared infrastructure lives in `src/server/` (tRPC context, database) and `src/shared/` (UI primitives, validated environment). `src/app/` holds routes only. Import boundaries between these areas are enforced by ast-grep rules.
 
-Identity is a stub: the `x-user-id` header is honoured only when `TRUST_IDENTITY_HEADER=true`. Replace it with real authentication before shipping.
+Identity is verified: `getServerSession` reads an `Authorization: Bearer` token and checks it with Supabase `auth.getClaims()`. No request header sets identity.
 
 ## Consequences
 

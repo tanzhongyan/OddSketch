@@ -12,11 +12,6 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     /** Set by Vercel; the dev guard reads it. Unset anywhere else. */
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
-    /**
-     * Honour the `x-user-id` request header as the caller identity. Defaults to false, which
-     * rejects every request with UNAUTHORIZED. Must remain false in production and preview.
-     */
-    TRUST_IDENTITY_HEADER: z.stringbool().default(false),
     /** Comma-separated user IDs granted the `admin` role in getServerSession. */
     ADMIN_USER_IDS: z.string().optional(),
     /** Override PostgreSQL prepared statement behaviour. Defaults to false for pooler URLs. */
@@ -68,7 +63,6 @@ export const env = createEnv({
     DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL,
     NODE_ENV: process.env.NODE_ENV,
     VERCEL_ENV: process.env.VERCEL_ENV,
-    TRUST_IDENTITY_HEADER: process.env.TRUST_IDENTITY_HEADER,
     ADMIN_USER_IDS: process.env.ADMIN_USER_IDS,
     DB_PREPARE_STATEMENTS: process.env.DB_PREPARE_STATEMENTS,
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,
@@ -106,16 +100,23 @@ export const env = createEnv({
 export const isEnvTrue = (value) => value === true || value === "true";
 
 /**
- * Fail closed at boot on the server: the header-identity stub must never run in
- * production or preview environments (Docker/self-host or Vercel), and mail
- * needs a sender when it is on.
+ * Fail closed at boot on the server: identity needs Supabase in production and preview
+ * environments (Docker/self-host or Vercel), and mail needs a sender when it is on.
  */
 if (typeof window === "undefined") {
-  const trustHeader = isEnvTrue(env.TRUST_IDENTITY_HEADER);
   const isVercelProdOrPreview = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview";
   const isRuntimeProd = env.NODE_ENV === "production" && process.env.NEXT_BUILDING !== "1";
-  if (trustHeader && (isVercelProdOrPreview || isRuntimeProd)) {
-    throw new Error("TRUST_IDENTITY_HEADER must be false in production and preview environments.");
+  if (isVercelProdOrPreview || isRuntimeProd) {
+    if (!env.NEXT_PUBLIC_SUPABASE_URL) {
+      throw new Error(
+        "NEXT_PUBLIC_SUPABASE_URL must be set in production and preview environments.",
+      );
+    }
+    if (!env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      throw new Error(
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY must be set in production and preview environments.",
+      );
+    }
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
     throw new Error("EMAIL_FROM is required when RESEND_API_KEY is set.");
