@@ -211,7 +211,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): rarity to stratum and depth`
   - _Requirements: 6.2, 6.3, 6.4, 6.6_
 
-- [ ] 5.1 Property test: Property 1, rarity-to-depth is monotonic and stays inside its band
+- [x] 5.1 Property test: Property 1, rarity-to-depth is monotonic and stays inside its band
   - For any integers `1 <= c1 <= t1` and `1 <= c2 <= t2` (`t` up to 100000) with `c1 * t2 <= c2 * t1`, `rarityToDepth(c1, t1).depth >= rarityToDepth(c2, t2).depth`; for any `1 <= c <= t`, the depth lies between `depthTop` and `depthBottom` (both inclusive) of the returned stratum, and that stratum's interval contains `100 * c / t` (compared with integers). Property test in `src/features/daily-dig/rarity.property.test.ts`; run `bun run test:unit src/features/daily-dig/rarity.property.test.ts`; commit `test(daily-dig): rarity properties`
   - _Validates: 6.2, 6.3, 6.4, 6.5, 6.6_
 
