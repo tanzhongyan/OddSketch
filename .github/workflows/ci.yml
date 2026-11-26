@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  ci:
+    uses: tanzhongyan-org/.github/.github/workflows/ci.yml@770874f61526508deac7a5713e408079ba016d62 # v1
+    with:
+      runtime: t3
+      postgres-db: template_fullstack_t3
+      database-url: postgresql://postgres:password@localhost:5432/template_fullstack_t3
+      install-command: bun install --frozen-lockfile
+      db-setup-command: make db-migrate
+      brand-check: true
+      playwright: true
+
+  # Local aggregator: reusable jobs report as "ci / <job>", but the org
+  # ruleset requires a check literally named "ci-passed". This job mirrors
+  # the shared workflow's result under that stable name.
+  ci-passed:
+    name: ci-passed
+    if: always()
+    needs: [ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the shared CI to succeed or be skipped
+        env:
+          RESULT: ${{ needs.ci.result }}
+        run: |
+          if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
+            echo "Shared CI finished with: $RESULT"
+            exit 1
+          fi

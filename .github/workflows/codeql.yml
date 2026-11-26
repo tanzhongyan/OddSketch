@@ -1,0 +1,22 @@
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 2"
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  codeql:
+    uses: tanzhongyan-org/.github/.github/workflows/codeql.yml@770874f61526508deac7a5713e408079ba016d62 # v1
+    with:
+      runtime: t3
+      language: javascript-typescript
+      build-mode: none
