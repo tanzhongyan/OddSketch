@@ -61,7 +61,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 4: commit `test(ad-bounties): pin the platform schema this spec relies on`
   - _Requirements: 3.6, 7.7, 8.6, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
 
-- [ ] 2. Elo
+- [x] 2. Elo
   - Files: create `ABD/lib/elo.ts` (planned); test `ABD/lib/elo.test.ts` (planned)
   - Consumes: nothing
   - Produces: `K = 32`, `START_ELO = 1000`, `expectedScore(own: number, other: number): number` (`1 / (1 + 10 ** ((other - own) / 400))`), `applyVote(winner: number, loser: number): { winner: number; loser: number }`
