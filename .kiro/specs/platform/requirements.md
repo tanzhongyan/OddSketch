@@ -126,7 +126,7 @@ _As a pillar builder, I want every route named and guarded before I write its bo
 | `rooms.recordMatch`     | mutation | protected | write       | ghost-rooms       |
 | `ads.list`              | query    | public    | read        | ad-bounties       |
 | `ads.submit`            | mutation | linked    | adSubmit    | ad-bounties       |
-| `ads.report`            | mutation | protected | write       | ad-bounties       |
+| `ads.report`            | mutation | linked    | write       | ad-bounties       |
 | `votes.duel`            | query    | linked    | read        | ad-bounties       |
 | `votes.cast`            | mutation | linked    | vote        | ad-bounties       |
 | `points.balance`        | query    | protected | read        | platform (req. 9) |
@@ -140,6 +140,8 @@ _As a pillar builder, I want every route named and guarded before I write its bo
 
 4.6 `daily.labelRarity` SHALL return `null`, not 0, for a label with no stored submissions (contract E). Its body belongs to daily-dig; the platform stub keeps that return type.
 4.7 `points.balance` is protected, so guests can read their balance; this overrides the T3c wording "linked" (owner decision 2026-11-26). `points.spend` stays linked.
+
+4.8 `ads.report` is linked-only (a linked, non-guest account). Why: three reports auto-hide an ad, so three free guest accounts could hide any ad.
 
 `points.balance` and `points.spend` are the only routes whose bodies the platform writes, because they sit on the ledger.
 
@@ -218,6 +220,8 @@ _As a player, I want my points to be correct, so that I can trust what I can buy
 9.8 WHEN `points.spend` succeeds THE SYSTEM SHALL record the ledger row and the `inventory` row in the same transaction. IF the player already owns the item THEN THE SYSTEM SHALL reject with `CONFLICT` and spend nothing.
 9.9 `points.spend` SHALL accept only an `item` that exists in the catalog constant at `src/features/points/server/catalog.ts` (planned) and SHALL charge that item's price, never a client-supplied price. (Open question Q4 on catalog contents.)
 9.10 Points SHALL NOT be convertible into real-world prizes anywhere in the platform (A6).
+9.11 THE SYSTEM SHALL export a `LEDGER_REASONS` constant from `src/features/points/server/ledger.ts` that includes at least `room_answer` and `room_win` (ghost-rooms), next to the reasons other pillars use. `earnPoints` and `spendPoints` SHALL reject a `reason` not in it.
+9.12 THE SYSTEM SHALL export `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`. It SHALL return the sum of the player's ledger `delta` values whose `reason` is in `reasons` and whose `created_at` falls on that UTC calendar day (0 when there are none). It is read-only. Ghost-rooms calls it with `room_answer` and `room_win` to cap room points at 3000 per player per UTC day (ghost-rooms R15.8-15.9).
 
 ### 10. Environment and documentation
 
@@ -233,7 +237,7 @@ _As a new teammate, I want every variable listed once, so that setup is copy and
 
 _As a developer, I want one documented way to run and test the backend, so that nobody guesses._
 
-11.1 THE SYSTEM SHALL document in `README.md`, in order: `supabase start` (CLI 3.4.0 or newer), copy the URL and anon key from `supabase status`, `docker compose up -d postgres` for the test database, `make db-migrate`, then the test commands.
+11.1 THE SYSTEM SHALL document in `README.md`, in order: `supabase start` (CLI 3.4.0 or newer), copy the URL and anon key from `supabase status`, `docker-compose up -d postgres` for the test database, `make db-migrate`, then the test commands.
 11.2 THE SYSTEM SHALL keep `make test-unit` free of any database or Supabase need.
 11.3 `*.db.test.ts` files SHALL run against compose Postgres only and SHALL NOT need `supabase start`.
 11.4 THE SYSTEM SHALL add `make smoke-realtime` (runs `supabase/smoke/realtime-smoke.mjs`) and `make smoke-rls` (runs `supabase/smoke/rls-smoke.mjs`), each reading `.env`, each exiting non-zero on failure, and each printing the one-line fix when Supabase is not running.
@@ -256,16 +260,28 @@ _As a developer, I want one documented path from `schema.ts` to a migrated datab
 12.10 THE SYSTEM SHALL NOT use `make db-push` for any shared or CI database (the `no-drizzle-push-in-ci` anti-slop rule already forbids it in CI).
 12.11 AFTER `supabase db reset` the developer SHALL re-run `make db-migrate`, because the reset drops Drizzle's tables; `README.md` says so.
 
+### 13. Seed-player marker (removable)
+
+_As the owner, I want fake demo players to be identifiable and deletable, and I want the marker itself to be easy to throw away._
+
+13.1 THE SYSTEM SHALL add `players.is_seed boolean not null default false`. It marks fake demo players created by seed scripts (the daily-dig seed and ad-bounties `scripts/seed-campaign.ts`).
+13.2 THE SYSTEM SHALL deliver the column in its own Drizzle migration, separate from the core schema migration, so removing it is dropping one migration and one column.
+13.3 THE SYSTEM SHALL NOT read `is_seed` from any request path, router, leaderboard or query. Only seed scripts write it (`true`), and only the cleanup script reads it.
+13.4 THE SYSTEM SHALL provide `scripts/unseed.ts` (planned), which deletes players with `is_seed = true` together with their dependent rows (`daily_submissions`, `ad_entries` and their `votes` and `ad_reports`, `ad_reports` and `votes` they made, `points_ledger`, `inventory`). `points_ledger` is append-only (9.1), so the script SHALL do the ledger delete in a way the trigger allows and SHALL say how in its header comment.
+13.5 WHEN `scripts/unseed.ts` runs twice THE SYSTEM SHALL delete nothing the second time and exit 0.
+
+**Removing `is_seed`:** (1) delete the `isSeed` column from `schema.ts` and drop the column with a new migration (or delete the `players_is_seed` migration file if it has not been applied to any shared database); (2) delete `scripts/unseed.ts`; (3) remove the `is_seed: true` write from the seed scripts. Nothing else references it (13.3).
+
 ## Assumptions
 
 - **A1.** Linked means `is_anonymous === false` in the verified JWT claims. Why: Supabase sets the claim to true for anonymous users and false once any identity is linked; T3 defines Linked as "Google/Discord linked to the same id". Check it in spike S3 (`tech-stack.md`).
 - **A2.** The browser keeps the session in Supabase's default browser storage and sends the access token as a bearer header. Server components calling tRPC have no token and therefore act as no login. Why: avoids `@supabase/ssr` (a new dependency) and every interactive call is made from the browser anyway.
 - **A3.** `players.id` has no database foreign key to `auth.users`, because the compose test database has no `auth` schema. The `players` row is created lazily (1.6), not by a trigger on `auth.users`.
 - **A4.** Unlisted mutations (`rooms.recordMatch`, `ads.report`, `points.spend`, `admin.*` writes) get 30 per minute. T4 does not give a number.
-- **A5.** `ads.report` exists as a `protectedProcedure` route (confirmed in the owner-approved route table, 2026-11-26). Why: `tech-stack.md` says "Any player can report" and T3c's `admin` has "review reports", but T3c lists no report route.
+- **A5.** `ads.report` exists as a `linkedProcedure` route (route table 4.2; linked-only per 4.8). Why: `tech-stack.md` says "Any player can report" and T3c's `admin` has "review reports", but T3c lists no report route.
 - **A6.** `admin.seedCampaign` exists, with `advanceCampaign`, `approveAd` and `rejectAd` (confirmed in the owner-approved route table, 2026-11-26). Why: `experience.md` lists "campaign seeding" as an admin job and T6 says campaigns are seeded; T3c lists no route for it.
 - **A7.** `players.character` defaults to the string `ghost` until the UI work defines the set.
-- **A8.** `daily_submissions.depth` is an integer number of metres; `confidence` is a real in 0 to 1. Rarity maths belongs to daily-dig, which may change the column type through its own migration.
+- **A8.** `daily_submissions.depth` is an integer number of metres; `confidence` is a real in 0 to 1. Rarity maths belongs to daily-dig, which may ask the platform to change the column type. Only the platform writes migrations (7.1); pillar specs do not add their own.
 - **A9.** A date column such as `daily_prompts.date` and `daily_submissions.date` is the UTC calendar day (A1 in `decisions.md`: reset at 00:00 UTC).
 - **A10.** The in-memory rate limiter is enough while there is one server instance (its own doc comment says so). Deployment is parked, so no shared store is added.
 
@@ -279,7 +295,7 @@ Each has a recommended default that the tasks already follow. The owner can over
 - **Q4. Shop catalog contents and prices.** Default: a constant with two placeholder cosmetics (one character, one pen) so Ship item 4 is testable. Real items belong to the UI and economy work; T6 has `inventory` but no catalog.
 - **Q5. Who awards points and how many?** Default: pillars call `earnPoints` from their own routes; amounts are theirs. Not in TRACKER.
 - **Q6. Supabase Realtime limits for chat and strokes (T4).** Default: not built here. Verify the local and hosted per-channel and per-second limits, and record the result in `README.md`. Client throttles belong to ghost-rooms.
-- **Q8. Who creates tomorrow's `daily_prompts` row, and when?** Default: daily-dig, as its own cron route using the same guard. T13 (prompt themes) is Open.
+- **Q8. Who creates tomorrow's `daily_prompts` row, and when?** Default: daily-dig creates the day's row on first read (no cron job). T13 (prompt themes) is Agreed.
 - **Q10. Is any page other than `ads.list` public?** T3 says "public pages only" without naming them. Default: `ads.list` is the only public route; the home hub reads `daily.today` as a guest.
 
 ## Decided by owner 2026-11-26

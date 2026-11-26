@@ -207,7 +207,21 @@ export async function spendPoints(
 - `earnPoints` throws on a non-positive or non-integer `amount`. With a `refKey` it uses `on conflict do nothing` on the unique index, so a retry is a no-op (9.4).
 - `spendPoints` runs `select id from players where id = $1 for update`, then `balanceOf`, then inserts `delta = -cost` only if `balance >= cost`. Callers pass the same `tx` so inventory and ledger commit together (9.8). Throws on a non-positive or non-integer `cost`.
 - `points.balance` (protected, so guests can read it) returns `{ balance }`. `points.spend` takes `{ item: z.string() }`, looks up `catalog[item]` (unknown: `BAD_REQUEST`), runs one transaction calling `spendPoints` then inserting `inventory`; unique violation maps to `CONFLICT` (9.8, 9.9); insufficient balance maps to `BAD_REQUEST` with message `Not enough points`.
+- `LEDGER_REASONS` is a `const` tuple exported from `ledger.ts` and includes `room_answer` and `room_win` (9.11). `earnPoints` and `spendPoints` throw on a reason outside it.
+- `pointsEarnedOn(tx: Tx | Db, playerId, reasons: readonly LedgerReason[], utcDate: string): Promise<number>` is exported beside `earnPoints`: `select coalesce(sum(delta), 0)` from `points_ledger` where `player_id` matches, `reason` is in `reasons` and `created_at >= utcDate 00:00Z and < next day 00:00Z`. Read-only, no lock (9.12). Ghost-rooms caps room points at 3000 per player per UTC day with it.
 - `catalog.ts` is `Record<string, { price: number }>` with two placeholder entries (Q4).
+
+## Seed-player marker (13)
+
+| Item        | Detail                                                                                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Column      | `players.is_seed boolean not null default false`                                                                                                                 |
+| Migration   | own file `drizzle/<n>_players_is_seed.sql`, generated with `drizzle-kit generate --name players_is_seed`, after the core schema migration and the ledger trigger |
+| Writers     | seed scripts only (daily-dig seed, `scripts/seed-campaign.ts`), setting `true`                                                                                   |
+| Reader      | `scripts/unseed.ts` only: deletes `is_seed = true` players and their dependent rows                                                                              |
+| Not read by | any router, procedure, leaderboard or query (13.3)                                                                                                               |
+
+**Removing `is_seed`:** (1) drop the `isSeed` column from `schema.ts` and add a drop-column migration (or delete the unapplied `players_is_seed` file); (2) delete `scripts/unseed.ts`; (3) remove the flag from the seed scripts.
 
 ## Environment and local development
 
