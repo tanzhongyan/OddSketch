@@ -55,6 +55,7 @@ export const players = pgTable("players", (d) => ({
   character: d.varchar("character", { length: 32 }).notNull().default("ghost"),
   linkedProvider: d.varchar("linked_provider", { length: 64 }),
   createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  isSeed: d.boolean("is_seed").notNull().default(false),
 })).enableRLS();
 
 /** One prompt per UTC day for daily-dig. */
@@ -139,6 +140,7 @@ export const campaigns = pgTable(
     votingEndsAt: d.timestamp("voting_ends_at", { withTimezone: true }).notNull(),
     status: d.varchar("status", { length: 16 }).notNull().default("draft"),
     slots: d.integer("slots").notNull(),
+    isSeed: d.boolean("is_seed").notNull().default(false),
   }),
   (t) => [
     check("campaigns_ends_after_start", sql`${t.endsAt} > ${t.startsAt}`),
