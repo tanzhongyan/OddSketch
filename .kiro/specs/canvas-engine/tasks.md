@@ -292,7 +292,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both, `git commit -m "feat(canvas-engine): replay timeline" -- <paths>`
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
 
-- [ ] 8.1 Property test: P1 save/load and replay round-trip
+- [x] 8.1 Property test: P1 save/load and replay round-trip
   - For any `drawingArb` drawing d: (a) `drawingSchema.parse(JSON.parse(JSON.stringify(d)))` deep-equals d; (b) `rasterizeStrokes` of the parsed drawing equals `rasterizeStrokes(d)`; (c) `rasterizeStrokes(strokesAtReplayTime(d, replayDurationMs(d)))` equals `rasterizeStrokes(d)`; (d) painting each stroke with `rasterizeStroke(buf, s, k)` in chunks of any size (chunk boundaries from `fc.array(fc.integer({min:1,max:50}))`) equals `rasterizeStrokes(d)`. Property-based test in `CE/round-trip.test.ts`. Run `bun run test:unit src/features/canvas-engine/round-trip.test.ts`. Commit `test(canvas-engine): P1 round-trip property` with the file as the explicit path.
   - _Validates: 4.4, 7.2, 7.6, 8.4_
 
