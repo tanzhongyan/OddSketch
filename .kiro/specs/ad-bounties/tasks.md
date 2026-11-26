@@ -155,7 +155,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add the moderation seam`
   - _Requirements: 8.1, 8.2, 8.8, 8.9_
 
-- [ ] 8. Public barrel (pure exports) and client rules
+- [x] 8. Public barrel (pure exports) and client rules
   - Files: create `ABD/index.ts` (planned), `ABD/index.test.ts` (planned), `ABD/lib/client-rules.ts` (planned), `ABD/lib/client-rules.test.ts` (planned)
   - Consumes: tasks 3, 5, 6, 7
   - Produces: in `lib/client-rules.ts`, the plain functions the frontend hooks call so their logic has a unit test (the repo has no DOM test project): `appendSkipKey(keys: readonly string[], key: string): string[]` (appends, drops an existing copy of `key`, keeps the `MAX_SKIP_KEYS` newest, never mutates its input; 4.8, 5.9), `castOutcome(errorCode: string | undefined): "next" | "error"` (`undefined` and `"CONFLICT"` give `"next"`: a repeat vote on a pair is already counted; anything else gives `"error"`), `slotSizeForRank(rank: number): "1x1" | "2x1" | "2x2"` (default mapping: rank 1 is `2x2`, ranks 2 and 3 are `2x1`, the rest `1x1`; 2.10, A5; Zhong Yan may change the mapping, and then changes this test with it). `index.ts` re-exporting, with `export type` for types: `CampaignStatus`, `BillboardCampaign`, `BillboardAd`, `BillboardResult`, `Duel`, `DuelAd`, `ReportedAd`, `SubmitAdInput`, `SubmitAdResult`, `SeedCampaignInput`, `ModerationVerdict`; and values `AD_ROUND_MS`, `MAX_AD_DURATION_MS`, `MAX_SLOTS`, `MAX_SKIP_KEYS`, `pairKey`, `appendSkipKey`, `castOutcome`, `slotSizeForRank`. It has the line `// UI exports` after the pure exports: the frontend plan adds only UI export lines below it. No server file, no zod input schema and no React is exported (client code imports this barrel).
@@ -166,7 +166,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add the public barrel and client rules`
   - _Requirements: 2.9, 2.10, 4.8, 5.9_
 
-- [ ] 9. Campaign service
+- [x] 9. Campaign service
   - Files: create `ABD/server/campaigns.ts` (planned); test `ABD/server/campaigns.db.test.ts` (planned)
   - Consumes: `nextCampaignStatus`, `canAdvance` (task 3), `pickPinned` (task 4), `SeedCampaignInput` (task 6), `earnPoints`, `Tx`, `campaigns`, `adEntries` tables, `Db = typeof db` from `~/server/db`
   - Produces: `seedCampaign(db: Db, input: SeedCampaignInput): Promise<{ id: string }>` (status `draft`); `advanceCampaign(db: Db, campaignId: string, now: Date, expectedStatus?: CampaignStatus): Promise<CampaignStatus>` (one step per call, returns the new status; when `expectedStatus` is given and differs from the status read under the row lock, it changes nothing and returns the stored status, so a double click is harmless, 1.9, 1.10; `draft` to `live` is allowed here only; `pinned` is `CONFLICT`; the `voting` step runs `pinCampaign` and returns `"pinned"`; unknown id `NOT_FOUND`); `runCampaignTransitions(db: Db, now: Date): Promise<{ advanced: number; failures: { id: string; message: string }[] }>` (every non-draft, non-pinned campaign, one transaction per step, a campaign whose `now` is past both ends moves through every step the clock allows, one failing campaign does not stop the others); `pinCampaign(tx: Tx, campaignId: string): Promise<{ pinned: number }>`. Each transition locks the campaign row `for update` and re-reads its status inside the transaction, so a concurrent caller that finds it already moved changes nothing (the cron path) or gets `CONFLICT` (the admin path when the status is `pinned`).
@@ -177,11 +177,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add the campaign service with pinning`
   - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6, 1.7, 1.9, 1.10, 1.11, 7.1, 7.2, 7.3, 7.4, 7.5, 9.1_
 
-- [ ] 9.1 Property test: pinning pays once (P9)
+- [x] 9.1 Property test: pinning pays once (P9)
   - For any campaign with random approved ads and slots 1 to 12, running `pinCampaign` or `runCampaignTransitions` n times (1 to 4) leaves exactly `min(slots, ads)` pinned ads, one `ad_pinned` ledger row per pinned artist, and later runs change nothing, as a property-based test (db, `numRuns` 25) in `ABD/server/campaigns.db.test.ts`.
   - _Validates: 1.10, 7.3, 7.4_
 
-- [ ] 10. Campaign cron route
+- [x] 10. Campaign cron route
   - Files: create `src/app/api/cron/campaigns/route.ts` (planned), `src/app/api/cron/campaigns/route.test.ts` (planned); modify `README.md` (one line next to the platform's retention-route paragraph: call `GET /api/cron/campaigns` by hand with `curl -H "Authorization: Bearer $CRON_SECRET"`; no scheduler is registered, T12)
   - Consumes: `runCampaignTransitions` (task 9), `cronAuthorized`, `unauthorized` from `~/server/cron`, `db` from `~/server/db`
   - Produces: `GET /api/cron/campaigns`: `unauthorized()` (401) when `cronAuthorized(request)` is false, otherwise `Response.json(report)` with 200, or 500 with the same body when `failures` is non-empty (mirrors platform retention route). No scheduler and no `vercel.json` cron entry (T12).
@@ -192,7 +192,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add the campaign cron route`
   - _Requirements: 1.5, 1.8, 1.10_
 
-- [ ] 11. Ads service: billboard, submit, report
+- [x] 11. Ads service: billboard, submit, report
   - Files: create `ABD/server/ads.ts` (planned); test `ABD/server/ads.db.test.ts` (planned)
   - Consumes: `submitAdInput` types (task 6), `BillboardResult`, `SubmitAdResult` (task 6), `moderateAd`, `REPORT_AUTO_HIDE_THRESHOLD` (task 7), `earnPoints`, tables. Functions take `db: Db | Tx` so a test can pass a transaction.
   - Produces: `listBillboard(db, campaignId?: string): Promise<BillboardResult>`; `submitAd(db, playerId: string, input: SubmitAdInput, now: Date): Promise<SubmitAdResult>`; `reportAd(db, reporterId: string, adId: string): Promise<void>`
@@ -205,7 +205,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 7: commit `feat(ad-bounties): add billboard, submit and report services`
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 3.10, 8.1, 8.4, 8.6, 8.8, 9.4_
 
-- [ ] 11.1 Property test: public billboard never leaks (P10)
+- [x] 11.1 Property test: public billboard never leaks (P10)
   - For any mix of campaigns, ads, moderation states, pinned flags and votes, `listBillboard(db)` called with no player context returns objects whose keys are a subset of the 2.4 set and never an ad that is hidden, not pinned or in a `draft` campaign, as a property-based test (db, `numRuns` 25) in `ABD/server/ads.db.test.ts`.
   - _Validates: 2.4, 2.5_
 

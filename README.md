@@ -134,6 +134,8 @@ To invoke the retention route manually:
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/retention
 ```
 
+To advance campaign lifecycles manually, call `GET /api/cron/campaigns` with `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/campaigns` (no scheduler is registered).
+
 ## Configuration
 
 Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/config/env.js`](src/shared/config/env.js)** right alongside `site.ts` and `security-headers.js`.
