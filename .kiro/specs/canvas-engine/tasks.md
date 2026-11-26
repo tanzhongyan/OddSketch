@@ -113,7 +113,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - For any drawing grown past each limit separately (one stroke of 1990 to 2010 points; 190 to 210 one-point strokes; a drawing whose byte size is within 200 bytes either side of 131072), `validateDrawing(d).success` is true if and only if points <= 2000, strokes <= 200 and `drawingByteSize(d) <= 131072`. Property-based test in `CE/schemas/drawing.property.test.ts`, `numRuns: 30`. Run `bun run test:unit src/features/canvas-engine/schemas/drawing.property.test.ts`. Commit `test(canvas-engine): P2 limits property, schema half` with the file as the explicit path.
   - _Validates: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 3. Bresenham and the stroke rasteriser
+- [x] 3. Bresenham and the stroke rasteriser
   - Files: create `CE/raster.ts`; test `CE/raster.test.ts`
   - Consumes: `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `Stroke` (task 1)
   - Produces: `type IndexBuffer = Uint8Array`; `bresenham(x0, y0, x1, y1, plot: (x: number, y: number) => void): void`; `rasterizeStroke(buf: IndexBuffer, stroke: Stroke, fromPoint?: number): void`; `rasterizeStrokes(strokes: readonly Stroke[], into?: IndexBuffer): IndexBuffer`
