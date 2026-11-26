@@ -2,18 +2,10 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure, protectedProcedure } from "~/server/api/trpc";
+import { isUniqueViolation } from "~/server/db/errors";
 import { inventory } from "~/server/db/schema";
 import { catalog } from "./catalog";
 import { balanceOf, spendPoints } from "./ledger";
-
-const UNIQUE_VIOLATION = "23505";
-
-function isUniqueViolation(error: unknown): boolean {
-  for (let e: unknown = error; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
-    if ((e as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
-  }
-  return false;
-}
 
 export const pointsRouter = createTRPCRouter({
   balance: protectedProcedure.use(limits.read).query(async ({ ctx }) => {

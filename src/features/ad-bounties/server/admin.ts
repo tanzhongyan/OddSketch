@@ -2,11 +2,9 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPoints, type Tx } from "~/features/points";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
 import { adEntries, adReports } from "~/server/db/schema";
 import type { ReportedAd } from "../types";
-
-export type Db = typeof database;
 
 async function transitionPendingAd(
   db: Db | Tx,

@@ -53,6 +53,8 @@ export interface PlayerControllerDeps {
 export interface PlayerController {
   state(): MatchState | null;
   hostId(): UserId | null;
+  turnStartedAt(turnId: string): number | null;
+  noteDropped(): void;
   sendChat(text: string, handle: string): boolean;
   requestSync(): void;
   setPresenceMeta(meta: RoomPresence): void;
@@ -67,6 +69,7 @@ export function createPlayerController(deps: PlayerControllerDeps): PlayerContro
   let pendingRequestId: string | null = null;
   let droppedCount = 0;
   let initialSyncAttempted = false;
+  let turnStart: { turnId: string; at: number } | null = null;
 
   const graceTracker = createGraceTracker(deps.clock.now);
   const chatSendRateGate = createRateGate(GATES.chat, deps.clock.now);
@@ -246,6 +249,7 @@ export function createPlayerController(deps: PlayerControllerDeps): PlayerContro
     currentHostId = msg.snapshot.hostId;
     currentState = applyEvent(currentState, { type: "turn_start", msg });
     deps.receiver.reset([], 0);
+    turnStart = { turnId: msg.turnId, at: deps.clock.now() };
     deps.fuse.start(msg.fuseMs);
     deps.emit({ type: "state", state: currentState });
   }
@@ -375,6 +379,10 @@ export function createPlayerController(deps: PlayerControllerDeps): PlayerContro
     hostId(): UserId | null {
       return currentHostId;
     },
+    turnStartedAt(turnId: string): number | null {
+      return turnStart?.turnId === turnId ? turnStart.at : null;
+    },
+    noteDropped: drop,
     sendChat,
     requestSync,
     setPresenceMeta,

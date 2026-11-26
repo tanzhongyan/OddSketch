@@ -296,4 +296,36 @@ describe("room-channel", () => {
     room.leave();
     expect(mock.unsubscribed).toBe(true);
   });
+
+  it("calls onDrop with the event name on malformed broadcast and does not call listener; malformed presence does not call onDrop", () => {
+    const mock = createMockChannel();
+    const dropped: string[] = [];
+    const room = createRoomChannel(mock, {
+      selfId: "user-123",
+      onDrop: (event) => dropped.push(event),
+    });
+
+    const received: unknown[] = [];
+    room.on("chat", (msg) => received.push(msg));
+    room.onPresence(() => {});
+
+    const broadcast = mock.broadcastCbs.get("chat");
+    broadcast?.({
+      v: 1,
+      from: "user-456",
+      matchId: "m1",
+      id: "c2",
+      handle: "Ghost",
+      text: "",
+    });
+
+    expect(received).toHaveLength(0);
+    expect(dropped).toEqual(["chat"]);
+
+    mock.presenceCb?.({
+      "user-bad": [{ handle: 12345, character: "ghost-x" }],
+    });
+
+    expect(dropped).toEqual(["chat"]);
+  });
 });

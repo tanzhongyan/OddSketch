@@ -704,4 +704,121 @@ describe("room-session", () => {
     expect(view.code).toBe("WXYZ");
     expect(match.turnNo).toBe(2);
   });
+
+  it("counts a malformed broadcast in droppedCount", () => {
+    const { room, s1, s2 } = setupThreeSessions();
+    s2.actions.setReady(true);
+    expect(s2.getSnapshot().droppedCount).toBe(0);
+
+    // Broadcast an invalid chat payload from u1 directly on the underlying channel
+    room[0]?.send("chat", {
+      v: 1,
+      from: "u1",
+      matchId: null,
+      id: "c-bad",
+      handle: "Player1",
+      text: "",
+    });
+
+    expect(s1.getSnapshot().droppedCount).toBe(0);
+    expect(s2.getSnapshot().droppedCount).toBe(1);
+  });
+
+  it("after a drawer queue overflow, the receiver reports gap, requests sync, and converges to the drawer's drawing", () => {
+    const room = createFakeRoom(2, ["u1", "u2"]);
+    const clock = createFakeClock(1000);
+    let idCounter = 1;
+    const newId = () => `id-${idCounter++}`;
+
+    const drawerDrawing: Drawing = [
+      {
+        color: 1,
+        size: 2,
+        points: [
+          [10, 10, 0],
+          [20, 20, 50],
+        ],
+      },
+    ];
+
+    const applyResults: ("applied" | "gap" | "stale" | "rejected")[] = [];
+    let receiverDrawing: Drawing = [];
+    let expectedSeq = 0;
+
+    const r1 = createFakeReceiver();
+    const r2: StrokeReceiver = {
+      apply(rawOp: unknown) {
+        const op = rawOp as CanvasOp;
+        if (op.seq !== expectedSeq) {
+          applyResults.push("gap");
+          return "gap";
+        }
+        expectedSeq = op.seq + 1;
+        applyResults.push("applied");
+        return "applied";
+      },
+      reset(strokes: unknown, nextSeq: number) {
+        receiverDrawing = strokes as Drawing;
+        expectedSeq = nextSeq;
+      },
+    };
+
+    const syncRequests: unknown[] = [];
+    room[0]?.onBroadcast("sync_request", (raw) => syncRequests.push(raw));
+
+    const ch0 = room[0];
+    const ch1 = room[1];
+    if (!ch0 || !ch1) throw new Error("Missing channels");
+
+    const s1 = createRoomSession({
+      code: "ABCD",
+      selfId: "u1",
+      handle: "P1",
+      character: "g1",
+      roomChannel: ch0,
+      lobbyChannel: null,
+      clock,
+      random: () => 0.1,
+      newId,
+      themes: TEST_THEMES,
+      receiver: r1,
+      recognize: async () => [],
+      getDrawing: () => drawerDrawing,
+      getRarity: async () => 0,
+      recordMatch: async () => ({ recorded: true, credited: {} }),
+    });
+
+    const s2 = createRoomSession({
+      code: "ABCD",
+      selfId: "u2",
+      handle: "P2",
+      character: "g2",
+      roomChannel: ch1,
+      lobbyChannel: null,
+      clock,
+      random: () => 0.1,
+      newId,
+      themes: TEST_THEMES,
+      receiver: r2,
+      recognize: async () => [],
+      getDrawing: () => [],
+      getRarity: async () => 0,
+      recordMatch: async () => ({ recorded: true, credited: {} }),
+    });
+
+    s2.actions.setReady(true);
+    s1.actions.start();
+
+    // Op 0 passes immediately; ops 1..101 overflow the queue while the stroke gate is closed
+    s1.actions.onDrawOp(makeOp(0));
+    for (let i = 1; i <= 101; i++) {
+      s1.actions.onDrawOp(makeOp(i));
+    }
+
+    clock.advance(50);
+
+    expect(applyResults).toEqual(["applied", "gap"]);
+    expect(syncRequests).toHaveLength(1);
+    expect(receiverDrawing).toEqual(drawerDrawing);
+  });
 });

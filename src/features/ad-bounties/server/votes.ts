@@ -3,19 +3,12 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
 import type { Tx } from "~/features/points";
 import { trackServer } from "~/server/analytics";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
+import { isUniqueViolation } from "~/server/db/errors";
 import { adEntries, campaigns, votes } from "~/server/db/schema";
 import { applyVote } from "../lib/elo";
 import { canonicalPair, pairKey, pickDuel } from "../lib/pairing";
 import type { Duel } from "../types";
-
-export type Db = typeof database;
-
-function hasPgCode(err: unknown, target: string): boolean {
-  if (typeof err !== "object" || err === null) return false;
-  const record = err as { code?: unknown; cause?: { code?: unknown } };
-  return record.code === target || record.cause?.code === target;
-}
 
 function requireVotingCampaign<T extends { status: string }>(campaign: T | undefined): T {
   if (!campaign) {
@@ -153,7 +146,7 @@ export async function castVote(
         winnerId: input.winnerId,
       });
     } catch (err: unknown) {
-      if (hasPgCode(err, "23505")) {
+      if (isUniqueViolation(err)) {
         throw new TRPCError({
           code: "CONFLICT",
           message: "Already voted on this pair",

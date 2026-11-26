@@ -10,12 +10,10 @@
 import { and, eq } from "drizzle-orm";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { addDays, isValidAnswer, rarityToDepth, themeById } from "~/features/daily-dig";
-import { ensurePrompt, insertSubmission } from "~/features/daily-dig/server/service";
-import type { db as defaultDb } from "~/server/db";
+import { ensurePrompt, insertSubmission } from "~/features/daily-dig/server";
+import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players } from "~/server/db/schema";
 import { assertNotProductionEnv } from "./unseed";
-
-export type Db = typeof defaultDb;
 
 export interface SeedDailyDemoOptions {
   recordingDay: string;

@@ -1,13 +1,11 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { earnPoints, type Tx } from "~/features/points";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
 import { adEntries, campaigns } from "~/server/db/schema";
 import { type CampaignStatus, nextCampaignStatus } from "../lib/lifecycle";
 import { pickPinned, rankAds } from "../lib/ranking";
 import type { SeedCampaignInput } from "../schemas/ad-bounties";
-
-export type Db = typeof database;
 
 /**
  * Creates a new campaign in draft status.
@@ -113,7 +111,6 @@ export async function pinCampaign(tx: Tx, campaignId: string): Promise<{ pinned:
 export async function advanceCampaign(
   db: Db,
   campaignId: string,
-  _now: Date,
   expectedStatus?: CampaignStatus,
 ): Promise<CampaignStatus> {
   return await db.transaction(async (tx) => {

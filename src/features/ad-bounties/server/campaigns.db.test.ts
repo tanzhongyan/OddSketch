@@ -160,18 +160,17 @@ describe("campaign service", () => {
 
   it("advanceCampaign publishes a draft, then moves live to voting to pinned, and a fourth call is CONFLICT", async () => {
     const campaign = await createCampaign({ status: "draft" });
-    const now = new Date("2026-01-02T00:00:00Z");
 
-    const s1 = await advanceCampaign(db, campaign.id, now);
+    const s1 = await advanceCampaign(db, campaign.id);
     expect(s1).toBe("live");
 
-    const s2 = await advanceCampaign(db, campaign.id, now);
+    const s2 = await advanceCampaign(db, campaign.id);
     expect(s2).toBe("voting");
 
-    const s3 = await advanceCampaign(db, campaign.id, now);
+    const s3 = await advanceCampaign(db, campaign.id);
     expect(s3).toBe("pinned");
 
-    await expect(advanceCampaign(db, campaign.id, now)).rejects.toMatchObject({
+    await expect(advanceCampaign(db, campaign.id)).rejects.toMatchObject({
       code: "CONFLICT",
     });
   });
@@ -184,8 +183,7 @@ describe("campaign service", () => {
       votingEndsAt: new Date("2026-01-12T00:00:00Z"),
     });
 
-    const early = new Date("2026-01-03T00:00:00Z");
-    const status = await advanceCampaign(db, campaign.id, early);
+    const status = await advanceCampaign(db, campaign.id);
     expect(status).toBe("voting");
 
     const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
@@ -194,9 +192,8 @@ describe("campaign service", () => {
 
   it("advanceCampaign with expectedStatus live on a campaign already in voting changes nothing and returns voting", async () => {
     const campaign = await createCampaign({ status: "voting" });
-    const now = new Date("2026-01-05T00:00:00Z");
 
-    const status = await advanceCampaign(db, campaign.id, now, "live");
+    const status = await advanceCampaign(db, campaign.id, "live");
     expect(status).toBe("voting");
 
     const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
@@ -205,11 +202,10 @@ describe("campaign service", () => {
 
   it("two advanceCampaign calls with the same expectedStatus move one step", async () => {
     const campaign = await createCampaign({ status: "draft" });
-    const now = new Date("2026-01-02T00:00:00Z");
 
     const [r1, r2] = await Promise.all([
-      advanceCampaign(db, campaign.id, now, "draft"),
-      advanceCampaign(db, campaign.id, now, "draft"),
+      advanceCampaign(db, campaign.id, "draft"),
+      advanceCampaign(db, campaign.id, "draft"),
     ]);
 
     expect(r1).toBe("live");

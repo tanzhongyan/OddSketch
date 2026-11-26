@@ -134,7 +134,7 @@ export const REPORT_AUTO_HIDE_THRESHOLD = 3;
 
 ## Decided in planning (2026-11-26)
 
-- `advanceCampaign(db, campaignId, now, expectedStatus?)`: one step per call; with `expectedStatus` given and different from the stored status it changes nothing and returns the stored status (1.9, 1.10); `pinned` is `CONFLICT`. `runCampaignTransitions` moves a campaign through every step the clock allows, one transaction per step.
+- `advanceCampaign(db, campaignId, expectedStatus?)`: one step per call; with `expectedStatus` given and different from the stored status it changes nothing and returns the stored status (1.9, 1.10); `pinned` is `CONFLICT`. `runCampaignTransitions` moves a campaign through every step the clock allows, one transaction per step.
 - `reviewReports` returns reported ads and `pending` ads with 0 reports (8.7), so the demo path "submit, approve, vote" needs no report first.
 - A `moderateAd` verdict of `approved` pays the 50 points inside the submit transaction; `rejected` is stored and pays nothing (8.1, 8.4).
 - "Visible" in 8.6 means an `approved` ad in a `voting` or `pinned` campaign; anything else is `NOT_FOUND`. A player may report their own ad.

@@ -1,9 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import type { db as defaultDb } from "~/server/db";
+import type { Db } from "~/server/db";
 import { adEntries, campaigns, players } from "~/server/db/schema";
-
-export type Db = typeof defaultDb;
+import { assertNotProductionEnv } from "./unseed";
 
 export const SEED_BRAND = "Gloomy Gum";
 
@@ -24,12 +23,10 @@ export function assertSeedAllowed(environment: {
   nodeEnv: string | undefined;
   vercelEnv: string | undefined;
 }): void {
-  if (environment.nodeEnv === "production") {
-    throw new Error("Refusing to seed: NODE_ENV is production");
-  }
-  if (environment.vercelEnv === "production" || environment.vercelEnv === "preview") {
-    throw new Error(`Refusing to seed: VERCEL_ENV is ${environment.vercelEnv}`);
-  }
+  assertNotProductionEnv(
+    { NODE_ENV: environment.nodeEnv, VERCEL_ENV: environment.vercelEnv },
+    "seed",
+  );
 }
 
 /**

@@ -12,7 +12,10 @@ export interface RoomChannel {
   leave(): void;
 }
 
-export function createRoomChannel(channel: ChannelLike, opts: { selfId: UserId }): RoomChannel {
+export function createRoomChannel(
+  channel: ChannelLike,
+  opts: { selfId: UserId; onDrop?: (event: string) => void },
+): RoomChannel {
   return {
     send<E extends EventName>(event: E, payload: Omit<Payload<E>, "v" | "from">): void {
       const full = {
@@ -25,12 +28,14 @@ export function createRoomChannel(channel: ChannelLike, opts: { selfId: UserId }
     on<E extends EventName>(event: E, cb: (p: Payload<E>) => void): void {
       channel.onBroadcast(event, (raw: unknown) => {
         const parsed = parseMessage(event, raw);
-        if (parsed !== null) {
-          try {
-            cb(parsed);
-          } catch {
-            // no callback throws into the channel
-          }
+        if (parsed === null) {
+          opts.onDrop?.(event);
+          return;
+        }
+        try {
+          cb(parsed);
+        } catch {
+          // no callback throws into the channel
         }
       });
     },

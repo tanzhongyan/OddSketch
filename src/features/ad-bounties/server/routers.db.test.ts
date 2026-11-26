@@ -466,4 +466,31 @@ describe("ad-bounties routers db tests", () => {
 
     await expect(caller.admin.hideAd({ adId: pendingAd.id })).resolves.toEqual({ ok: true });
   });
+
+  it("admin.seedCampaign preserves Date timestamps through superjson", async () => {
+    const adminId = await createPlayer();
+    const caller = callerAs(adminUser(adminId));
+
+    const startsAt = new Date("2026-12-01T10:00:00.000Z");
+    const endsAt = new Date("2026-12-05T18:30:00.000Z");
+    const votingEndsAt = new Date("2026-12-07T23:59:59.000Z");
+
+    const seeded = await caller.admin.seedCampaign({
+      brand: "Date Check Soda",
+      brief: "Draw a clockwork can",
+      link: "https://datecheck.example.test",
+      prize: "$150",
+      startsAt,
+      endsAt,
+      votingEndsAt,
+      slots: 2,
+    });
+    tracked.campaigns.push(seeded.id);
+
+    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, seeded.id));
+    expect(row).toBeDefined();
+    expect(row?.startsAt.getTime()).toBe(startsAt.getTime());
+    expect(row?.endsAt.getTime()).toBe(endsAt.getTime());
+    expect(row?.votingEndsAt.getTime()).toBe(votingEndsAt.getTime());
+  });
 });

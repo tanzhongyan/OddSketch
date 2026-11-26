@@ -4,12 +4,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf } from "~/features/points";
-import { db } from "~/server/db";
+import { type Db, db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players } from "~/server/db/schema";
 import { addDays, nextPromptAt } from "../schedule";
 import type { SubmitInput } from "../schemas/daily";
 import {
-  type Db,
   ensurePrompt,
   getDistribution,
   getHistory,

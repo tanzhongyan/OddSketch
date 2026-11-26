@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPoints, type Tx } from "~/features/points";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, pointsLedger } from "~/server/db/schema";
 import { FOG, rarityToDepth } from "../rarity";
 import { dayNumber, isSubmittableDate, nextPromptAt, promptForDate, utcDate } from "../schedule";
@@ -16,8 +16,6 @@ import type {
 } from "../schemas/daily";
 import { currentStreak, STREAK_BONUS, streakBonusFor } from "../streak";
 import { isValidAnswer } from "../validity";
-
-export type Db = typeof database;
 
 export type PromptRow = {
   date: string;

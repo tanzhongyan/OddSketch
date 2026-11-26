@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "~/server/db";
 import {
@@ -383,6 +383,39 @@ describe("unseed script", () => {
     ).rejects.toMatchObject({
       cause: { message: expect.stringMatching(/append-only/) },
     });
+  });
+
+  it("propagates the original error and leaves the append-only trigger enabled when the body throws", async () => {
+    await createPlayer({ isSeed: true });
+
+    const failingDb = {
+      transaction: (fn: Parameters<typeof db.transaction>[0]) =>
+        db.transaction(async (tx) => {
+          const proxyTx = new Proxy(tx, {
+            get(target, prop, receiver) {
+              if (prop === "delete") {
+                return () => ({
+                  where: async () => {
+                    await target.execute(sql`select 1 / 0`).catch(() => {
+                      throw new Error("boom");
+                    });
+                  },
+                });
+              }
+              return Reflect.get(target, prop, receiver);
+            },
+          });
+          return await fn(proxyTx);
+        }),
+    } as unknown as typeof db;
+
+    await expect(unseed(failingDb)).rejects.toThrow("boom");
+
+    const triggerRows = await db.execute<{ tgenabled: string }>(
+      sql`select tgenabled from pg_trigger where tgname = 'points_ledger_append_only'`,
+    );
+    expect(triggerRows[0]?.tgenabled).toBeDefined();
+    expect(triggerRows[0]?.tgenabled).not.toBe("D");
   });
 
   it("no app code reads isSeed", () => {

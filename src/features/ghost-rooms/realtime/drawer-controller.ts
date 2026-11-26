@@ -5,6 +5,8 @@ import type { UserId } from "../schemas/settings";
 import type { Clock } from "./clock";
 import type { RoomChannel } from "./room-channel";
 
+export const MAX_PENDING_OPS = 100;
+
 export interface DrawerDeps {
   channel: RoomChannel;
   clock: Clock;
@@ -12,6 +14,7 @@ export interface DrawerDeps {
   recognize: () => Promise<Guess[]>;
   getState: () => MatchState | null;
   getDrawing: () => Drawing;
+  getTurnStartedAt?: (turnId: string) => number | null;
 }
 
 export interface DrawerController {
@@ -94,7 +97,11 @@ export function createDrawerController(deps: DrawerDeps): DrawerController {
         });
         nextSeq = op.seq + 1;
       } else {
-        pendingOps.push(op);
+        if (pendingOps.length >= MAX_PENDING_OPS) {
+          pendingOps = [op];
+        } else {
+          pendingOps.push(op);
+        }
         scheduleFlush();
       }
     },
@@ -154,7 +161,8 @@ export function createDrawerController(deps: DrawerDeps): DrawerController {
       if (!state) return;
       syncTurn(state);
 
-      const fuseElapsedMs = Math.max(0, deps.clock.now() - turnStartTime);
+      const startedAt = deps.getTurnStartedAt?.(state.turnId) ?? turnStartTime;
+      const fuseElapsedMs = Math.max(0, deps.clock.now() - startedAt);
       deps.channel.send("sync_reply", {
         matchId: state.matchId,
         requestId,

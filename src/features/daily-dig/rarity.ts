@@ -61,20 +61,16 @@ export const STRATA: readonly Stratum[] = [
 ] as const;
 
 export const FOG = { stratum: "fog", depth: 0 } as const;
-
-const STRATUM_NAMES: Record<StratumId, string> = {
-  lawn: "Lawn",
-  topsoil: "Topsoil",
-  "grave-row": "Grave row",
-  catacombs: "Catacombs",
-  fossil: "Fossil layer",
-  core: "Molten core",
-  fog: "Lost in the fog",
-};
+const FOG_NAME = "Lost in the fog";
 
 /** Returns the display name for a stratum. */
 export function stratumName(id: StratumId): string {
-  return STRATUM_NAMES[id];
+  if (id === "fog") return FOG_NAME;
+  const entry = STRATA.find((s) => s.id === id);
+  if (!entry) {
+    throw new RangeError(`Unknown stratum id: ${id}`);
+  }
+  return entry.name;
 }
 
 /**

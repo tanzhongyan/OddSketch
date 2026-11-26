@@ -24,12 +24,7 @@ export const adminRouter = createTRPCRouter({
     .use(limits.write)
     .input(advanceCampaignInput)
     .mutation(async ({ ctx, input }) => {
-      const status = await advanceCampaign(
-        ctx.db,
-        input.campaignId,
-        new Date(),
-        input.expectedStatus,
-      );
+      const status = await advanceCampaign(ctx.db, input.campaignId, input.expectedStatus);
       return { status };
     }),
 

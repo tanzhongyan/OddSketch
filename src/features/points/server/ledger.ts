@@ -1,8 +1,7 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
 import { players, pointsLedger } from "~/server/db/schema";
 
-export type Db = typeof database;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Every reason a ledger row may carry. Pillars pass one of these; nothing else is accepted. */

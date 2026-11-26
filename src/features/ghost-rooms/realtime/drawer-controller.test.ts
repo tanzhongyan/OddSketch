@@ -10,6 +10,7 @@ import {
   createDrawerController,
   type DrawerController,
   type DrawerDeps,
+  MAX_PENDING_OPS,
 } from "./drawer-controller";
 import { createRoomChannel } from "./room-channel";
 
@@ -606,5 +607,121 @@ describe("Drawer controller", () => {
 
     // No further ops should be sent
     expect(received).toHaveLength(1);
+  });
+
+  it("measures fuseElapsedMs from getTurnStartedAt when the turn start was recorded", () => {
+    const fakeRoom = createFakeRoom(2);
+    const selfChannel = createRoomChannel(getChannel(fakeRoom, 0), {
+      selfId: "u-self",
+    });
+    const otherChannel = createRoomChannel(getChannel(fakeRoom, 1), {
+      selfId: "u-other",
+    });
+    const clock = createFakeClock(0);
+    let currentState: MatchState | null = null;
+
+    const replies: SyncReplyMsg[] = [];
+    otherChannel.on("sync_reply", (p) => replies.push(p));
+
+    const drawer = createDrawerController({
+      channel: selfChannel,
+      clock,
+      selfId: "u-self",
+      recognize: async () => [],
+      getState: () => currentState,
+      getDrawing: () => [],
+      getTurnStartedAt: (turnId) => (turnId === "turn-1" ? 0 : null),
+    });
+
+    // Turn starts at t=0, drawer first acts at t=4000
+    clock.advance(4000);
+    currentState = makeMatchState({ turnId: "turn-1" });
+    drawer.onOp(makeCanvasOp(0));
+
+    // Sync request at t=5000 -> fuseElapsedMs: 5000
+    clock.advance(1000);
+    drawer.onSyncRequest("req-recorded");
+
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.fuseElapsedMs).toBe(5000);
+  });
+
+  it("measures fuseElapsedMs from the first observed act on takeover when no start was recorded", () => {
+    const fakeRoom = createFakeRoom(2);
+    const selfChannel = createRoomChannel(getChannel(fakeRoom, 0), {
+      selfId: "u-self",
+    });
+    const otherChannel = createRoomChannel(getChannel(fakeRoom, 1), {
+      selfId: "u-other",
+    });
+    const clock = createFakeClock(0);
+    let currentState: MatchState | null = null;
+
+    const replies: SyncReplyMsg[] = [];
+    otherChannel.on("sync_reply", (p) => replies.push(p));
+
+    const drawer = createDrawerController({
+      channel: selfChannel,
+      clock,
+      selfId: "u-self",
+      recognize: async () => [],
+      getState: () => currentState,
+      getDrawing: () => [],
+      getTurnStartedAt: () => null,
+    });
+
+    // Takeover with no recorded start: first act at t=4000
+    clock.advance(4000);
+    currentState = makeMatchState({ turnId: "turn-takeover" });
+    drawer.onOp(makeCanvasOp(0));
+
+    // Sync request at t=5000 -> fuseElapsedMs: 1000
+    clock.advance(1000);
+    drawer.onSyncRequest("req-takeover");
+
+    expect(replies).toHaveLength(1);
+    expect(replies[0]?.fuseElapsedMs).toBe(1000);
+  });
+
+  it("caps pendingOps at MAX_PENDING_OPS and keeps only the newest op on overflow", () => {
+    const fakeRoom = createFakeRoom(2);
+    const selfChannel = createRoomChannel(getChannel(fakeRoom, 0), {
+      selfId: "u-self",
+    });
+    const otherChannel = createRoomChannel(getChannel(fakeRoom, 1), {
+      selfId: "u-other",
+    });
+    const clock = createFakeClock(0);
+    const state = makeMatchState();
+
+    const received: { op: CanvasOp }[] = [];
+    otherChannel.on("stroke", (p) => received.push(p));
+
+    const drawer = createDrawerController({
+      channel: selfChannel,
+      clock,
+      selfId: "u-self",
+      recognize: async () => [],
+      getState: () => state,
+      getDrawing: () => [],
+    });
+
+    // First op passes the stroke gate immediately at t=0
+    drawer.onOp(makeCanvasOp(0));
+    expect(received).toHaveLength(1);
+
+    // Push MAX_PENDING_OPS + 1 ops while the stroke gate is closed
+    for (let i = 1; i <= MAX_PENDING_OPS + 1; i++) {
+      drawer.onOp(makeCanvasOp(i));
+    }
+
+    // Flushing sends only the newest op (seq = MAX_PENDING_OPS + 1)
+    clock.advance(50);
+    expect(received).toHaveLength(2);
+    expect(received[1]?.op.seq).toBe(MAX_PENDING_OPS + 1);
+
+    // No further ops remain in the queue
+    clock.advance(500);
+    expect(received).toHaveLength(2);
   });
 });

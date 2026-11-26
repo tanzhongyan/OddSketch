@@ -1,9 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
 import { players } from "~/server/db/schema";
 import type { SessionUser } from "./index";
-
-export type Db = typeof database;
 
 const ADJECTIVES = [
   "Moody",

@@ -24,7 +24,11 @@ import type { Clock } from "./clock";
 import { createDrawerController, type DrawerDeps } from "./drawer-controller";
 import { createHostController, type HostDeps } from "./host-controller";
 import { createLobbyPublisher } from "./lobby-channel";
-import { createPlayerController, type StrokeReceiver } from "./player-controller";
+import {
+  createPlayerController,
+  type PlayerController,
+  type StrokeReceiver,
+} from "./player-controller";
 import { createRoomChannel, type RoomChannel } from "./room-channel";
 
 export type RoomStatus = "connecting" | "lobby" | "playing" | "results" | "error" | "full";
@@ -122,7 +126,11 @@ export function acquireSession(
 }
 
 export function createRoomSession(deps: RoomSessionDeps): RoomSession {
-  const roomChannel = createRoomChannel(deps.roomChannel, { selfId: deps.selfId });
+  let player: PlayerController | null = null;
+  const roomChannel = createRoomChannel(deps.roomChannel, {
+    selfId: deps.selfId,
+    onDrop: () => player?.noteDropped(),
+  });
   const fuse = createFuseTimer(deps.clock.now);
   const selfJoinedAt = deps.clock.now();
   const listeners = new Set<() => void>();
@@ -151,6 +159,7 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
   let hostMatchId: string | null = null;
   let hostCredited: Record<UserId, number> | undefined;
   let activeHostTurnId: string | null = null;
+  let hostTurnStart: { turnId: string; at: number } | null = null;
 
   const knownJoinedAt: Record<UserId, number> = { [deps.selfId]: selfJoinedAt };
 
@@ -289,7 +298,7 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
 
   function trackPresence(): void {
     if (disposed || !subscribed) return;
-    player.setPresenceMeta(buildSelfMeta());
+    player?.setPresenceMeta(buildSelfMeta());
     syncLobbyCard();
   }
 
@@ -316,6 +325,7 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
             deps.receiver.reset([], 0);
             rawGuesses = [];
             guesses = [];
+            hostTurnStart = { turnId: e.state.turnId, at: deps.clock.now() };
             fuse.start(fuseMs(e.state.settings, e.state.lap));
           }
 
@@ -383,9 +393,11 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
     recognize: deps.recognize,
     getState: () => match,
     getDrawing: deps.getDrawing,
+    getTurnStartedAt: (turnId) =>
+      player?.turnStartedAt(turnId) ?? (hostTurnStart?.turnId === turnId ? hostTurnStart.at : null),
   });
 
-  const player = createPlayerController({
+  player = createPlayerController({
     channel: roomChannel,
     selfId: deps.selfId,
     clock: deps.clock,
@@ -477,7 +489,7 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
           break;
         }
         case "became_host": {
-          const currentMatch = player.state() ?? match;
+          const currentMatch = player?.state() ?? match;
           if (currentMatch !== null) {
             const joinedAtMap: Record<UserId, number> = { ...knownJoinedAt };
             for (const id of currentMatch.order) {
@@ -624,7 +636,7 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
       sendChat(text: string): boolean {
         if (disposed) return false;
         const prepared = prepareChat(text);
-        const sent = player.sendChat(text, deps.handle);
+        const sent = player?.sendChat(text, deps.handle) ?? false;
         if (sent && prepared !== null) {
           lastChatSentAt = deps.clock.now();
           chat = [
@@ -679,7 +691,7 @@ export function createRoomSession(deps: RoomSessionDeps): RoomSession {
     }
     drawer.stop();
     host.dispose();
-    player.dispose();
+    player?.dispose();
     roomChannel.leave();
     listeners.clear();
   }

@@ -740,6 +740,26 @@ describe("reportAd", () => {
       .where(eq(adEntries.id, ad.id));
     expect(adRow?.moderationState).toBe("hidden");
   });
+
+  it("does not open a nested savepoint when called inside an existing transaction", async () => {
+    const campaign = await createCampaign({ status: "live" });
+    const playerId = await createPlayer();
+    const now = new Date("2026-01-02T00:00:00Z");
+
+    const result = await db.transaction(async (tx) => {
+      const txSpy = vi.spyOn(tx, "transaction");
+      const submitted = await submitAd(
+        tx,
+        playerId,
+        { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
+        now,
+      );
+      expect(txSpy).not.toHaveBeenCalled();
+      return submitted;
+    });
+
+    tracked.ads.push(result.adId);
+  });
 });
 
 describe("property tests", () => {

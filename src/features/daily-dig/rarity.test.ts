@@ -24,9 +24,16 @@ describe("rarity", () => {
     expect(rarityToDepth(151, 1000)).toEqual({ stratum: "topsoil", depth: 50 });
   });
 
-  it("stratumName", () => {
-    expect(stratumName("fog")).toBe("Lost in the fog");
-    expect(stratumName("fossil")).toBe("Fossil layer");
+  it.each([
+    ["lawn", "Lawn"],
+    ["topsoil", "Topsoil"],
+    ["grave-row", "Grave row"],
+    ["catacombs", "Catacombs"],
+    ["fossil", "Fossil layer"],
+    ["core", "Molten core"],
+    ["fog", "Lost in the fog"],
+  ] as const)("stratumName(%s) is %s", (id, expected) => {
+    expect(stratumName(id)).toBe(expected);
   });
 
   it.each([

@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
 import {
   adEntries,
   campaigns,
@@ -9,7 +9,6 @@ import {
   votes,
 } from "~/server/db/schema";
 
-export type Db = typeof database;
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export const ROOM_EXPIRY_MS = 24 * 60 * 60 * 1000;

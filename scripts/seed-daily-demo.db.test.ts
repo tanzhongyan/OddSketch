@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { addDays } from "~/features/daily-dig";
-import { ensurePrompt } from "~/features/daily-dig/server/service";
+import { ensurePrompt } from "~/features/daily-dig/server";
 import { db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
 import { seedDailyDemo } from "./seed-daily-demo";
@@ -54,17 +54,30 @@ describe("seedDailyDemo", () => {
     expect(result1.players).toBe(60);
     expect(result1.submissions).toBeGreaterThan(0);
 
-    const [playersBefore] = await db.select({ count: sql<number>`count(*)::int` }).from(players);
+    const seededPlayerIds = Array.from(
+      { length: 60 },
+      (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    );
+
+    const [playersBefore] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(players)
+      .where(inArray(players.id, seededPlayerIds));
     const [submissionsBefore] = await db
       .select({ count: sql<number>`count(*)::int` })
-      .from(dailySubmissions);
+      .from(dailySubmissions)
+      .where(inArray(dailySubmissions.playerId, seededPlayerIds));
 
     const result2 = await seedDailyDemo(db, { recordingDay });
 
-    const [playersAfter] = await db.select({ count: sql<number>`count(*)::int` }).from(players);
+    const [playersAfter] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(players)
+      .where(inArray(players.id, seededPlayerIds));
     const [submissionsAfter] = await db
       .select({ count: sql<number>`count(*)::int` })
-      .from(dailySubmissions);
+      .from(dailySubmissions)
+      .where(inArray(dailySubmissions.playerId, seededPlayerIds));
 
     expect(playersAfter?.count).toBe(playersBefore?.count);
     expect(submissionsAfter?.count).toBe(submissionsBefore?.count);

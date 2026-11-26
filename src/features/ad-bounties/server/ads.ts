@@ -1,29 +1,20 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
+import { PgTransaction } from "drizzle-orm/pg-core";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPoints, type Tx } from "~/features/points";
-import type { db as database } from "~/server/db";
+import type { Db } from "~/server/db";
+import { isUniqueViolation } from "~/server/db/errors";
 import { adEntries, adReports, campaigns, players } from "~/server/db/schema";
 import type { SubmitAdInput } from "../schemas/ad-bounties";
 import type { BillboardAd, BillboardCampaign, BillboardResult, SubmitAdResult } from "../types";
 import { moderateAd, REPORT_AUTO_HIDE_THRESHOLD } from "./moderation";
 
-export type Db = typeof database;
-
-function isUniqueViolation(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false;
-  const cause = (err as { cause?: { code?: string } }).cause;
-  if (cause?.code === "23505") return true;
-  const code = (err as { code?: string }).code;
-  if (code === "23505") return true;
-  return false;
-}
-
 async function withTx<T>(dbOrTx: Db | Tx, fn: (tx: Tx) => Promise<T>): Promise<T> {
-  if ("transaction" in dbOrTx && typeof dbOrTx.transaction === "function") {
-    return await dbOrTx.transaction(fn);
+  if (dbOrTx instanceof PgTransaction) {
+    return await fn(dbOrTx as unknown as Tx);
   }
-  return await fn(dbOrTx as unknown as Tx);
+  return await dbOrTx.transaction(fn);
 }
 
 export async function submitAd(
