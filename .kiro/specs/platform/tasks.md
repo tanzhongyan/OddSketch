@@ -36,7 +36,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 
 ## Tasks
 
-- [ ] 1. Test tooling: `fast-check` and the `callerAs` helper
+- [x] 1. Test tooling: `fast-check` and the `callerAs` helper
   - Files: modify `package.json`, `bun.lock`, `docs/dependencies.md`; create `src/server/api/test-session.ts` (planned), `src/server/api/test-session.test.ts` (planned)
   - Consumes: nothing
   - Produces: `fast-check` installed (platform task 1 is the only task that installs it; the other specs only depend on it); `callerAs(session: SessionUser | null, router = appRouter)` returning `createCallerFactory(router)(ctx)` where `ctx = { db, session, ownerId: session?.id ?? null, requestId: "test", headers: new Headers() }`. The optional `router` lets a pillar test build a caller for a router it created itself (ghost-rooms `createRoomsRouter({ random })`) without rebuilding the context. `SessionUser` still has only `{ id, role }` here; task 2 adds `linked` and `provider`, and tests then pass full sessions.

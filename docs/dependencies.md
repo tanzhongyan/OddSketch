@@ -32,31 +32,32 @@ Every direct dependency in `package.json` has one row. Add the row in the same p
 
 ## Development dependencies
 
-| Dependency             | Purpose                                                     | Why the default was not enough                                      | Replaced               |
-| ---------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------- |
-| `typescript`           | Typecheck (Gate 1)                                          | Needed for strict types                                             | Nothing                |
-| `@types/node`          | Node.js types                                               | Config files and tests use Node APIs                                | Nothing                |
-| `@types/react`         | React types                                                 | React ships no types                                                | Nothing                |
-| `@types/react-dom`     | React DOM types                                             | React DOM ships no types                                            | Nothing                |
-| `@biomejs/biome`       | Format and lint (Gate 2)                                    | One tool replaces a formatter plus a linter                         | ESLint and Prettier    |
-| `vitest`               | Test runner (Gate 3)                                        | `bun test` lacks the Vite transform and alias handling the app uses | Nothing                |
-| `@vitest/coverage-v8`  | Coverage floor for `make test`                              | Vitest has no built-in coverage provider                            | Nothing                |
-| `knip`                 | Dead code detection (Gate 4)                                | `tsc` does not report unused files or exports                       | Nothing                |
-| `fallow`               | Duplicate code detection (Gate 5)                           | No built-in clone detector                                          | Nothing                |
-| `@ast-grep/cli`        | Anti-slop and import boundary rules (Gate 6)                | Biome cannot express path-scoped import rules                       | Nothing                |
-| `lefthook`             | Git hooks that call `make` targets                          | Plain `.git/hooks` files are not versioned                          | Nothing                |
-| `markdownlint-cli2`    | Markdown lint, run by `make lint`                           | Broken headings and lists reach readers unnoticed                   | Nothing                |
-| `drizzle-kit`          | Generates and applies migrations                            | Drizzle ORM has no migration runner                                 | Hand-written SQL files |
-| `shadcn`               | CLI that adds UI primitives into `src/shared/components/ui` | Copying component source by hand drifts from upstream               | Nothing                |
-| `tailwindcss`          | Utility CSS                                                 | Part of the styling stack                                           | Nothing                |
-| `@tailwindcss/postcss` | Tailwind plugin for PostCSS                                 | Next.js builds CSS through PostCSS                                  | Nothing                |
-| `postcss`              | CSS pipeline used by Next.js                                | Required by the Tailwind plugin                                     | Nothing                |
-| `storybook`            | Component workshop and the UI review surface                | Owner review needs rendered states, not code reading                | Nothing                |
-| `@storybook/nextjs`    | Storybook framework preset for Next.js                      | The core has no Next.js bundler integration                         | Nothing                |
-| `@storybook/react`     | Story types and decorators                                  | Stories import `Meta` and `StoryObj` from here                      | Nothing                |
-| `@playwright/test`     | E2E smoke, nav crawler and browser automation               | Unit tests never load a page; console errors need a real browser    | Nothing                |
-| `@axe-core/playwright` | axe accessibility checks inside Playwright                  | Manual a11y review misses rule violations                           | Nothing                |
-| `lighthouse`           | Performance and accessibility budgets on previews           | Playwright cannot score Core Web Vitals                             | Nothing                |
+| Dependency             | Purpose                                                     | Why the default was not enough                                               | Replaced               |
+| ---------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------- |
+| `typescript`           | Typecheck (Gate 1)                                          | Needed for strict types                                                      | Nothing                |
+| `@types/node`          | Node.js types                                               | Config files and tests use Node APIs                                         | Nothing                |
+| `@types/react`         | React types                                                 | React ships no types                                                         | Nothing                |
+| `@types/react-dom`     | React DOM types                                             | React DOM ships no types                                                     | Nothing                |
+| `@biomejs/biome`       | Format and lint (Gate 2)                                    | One tool replaces a formatter plus a linter                                  | ESLint and Prettier    |
+| `vitest`               | Test runner (Gate 3)                                        | `bun test` lacks the Vite transform and alias handling the app uses          | Nothing                |
+| `@vitest/coverage-v8`  | Coverage floor for `make test`                              | Vitest has no built-in coverage provider                                     | Nothing                |
+| `knip`                 | Dead code detection (Gate 4)                                | `tsc` does not report unused files or exports                                | Nothing                |
+| `fallow`               | Duplicate code detection (Gate 5)                           | No built-in clone detector                                                   | Nothing                |
+| `@ast-grep/cli`        | Anti-slop and import boundary rules (Gate 6)                | Biome cannot express path-scoped import rules                                | Nothing                |
+| `lefthook`             | Git hooks that call `make` targets                          | Plain `.git/hooks` files are not versioned                                   | Nothing                |
+| `markdownlint-cli2`    | Markdown lint, run by `make lint`                           | Broken headings and lists reach readers unnoticed                            | Nothing                |
+| `drizzle-kit`          | Generates and applies migrations                            | Drizzle ORM has no migration runner                                          | Hand-written SQL files |
+| `shadcn`               | CLI that adds UI primitives into `src/shared/components/ui` | Copying component source by hand drifts from upstream                        | Nothing                |
+| `tailwindcss`          | Utility CSS                                                 | Part of the styling stack                                                    | Nothing                |
+| `@tailwindcss/postcss` | Tailwind plugin for PostCSS                                 | Next.js builds CSS through PostCSS                                           | Nothing                |
+| `postcss`              | CSS pipeline used by Next.js                                | Required by the Tailwind plugin                                              | Nothing                |
+| `storybook`            | Component workshop and the UI review surface                | Owner review needs rendered states, not code reading                         | Nothing                |
+| `@storybook/nextjs`    | Storybook framework preset for Next.js                      | The core has no Next.js bundler integration                                  | Nothing                |
+| `@storybook/react`     | Story types and decorators                                  | Stories import `Meta` and `StoryObj` from here                               | Nothing                |
+| `@playwright/test`     | E2E smoke, nav crawler and browser automation               | Unit tests never load a page; console errors need a real browser             | Nothing                |
+| `@axe-core/playwright` | axe accessibility checks inside Playwright                  | Manual a11y review misses rule violations                                    | Nothing                |
+| `lighthouse`           | Performance and accessibility budgets on previews           | Playwright cannot score Core Web Vitals                                      | Nothing                |
+| `fast-check`           | Property-based tests for the T10 points ledger              | Vitest has no generators or shrinking, so edge cases need hand-picked inputs | Nothing                |
 
 ## Overrides
 
