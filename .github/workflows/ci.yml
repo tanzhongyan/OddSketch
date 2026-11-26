@@ -22,13 +22,35 @@ jobs:
       brand-check: true
       playwright: true
 
+  db-check:
+    name: db-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: tanzhongyan-org/.github/.github/actions/setup@770874f61526508deac7a5713e408079ba016d62 # v1
+        with:
+          runtime: t3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check database migrations
+        run: make db-check
+
   # Local aggregator: reusable jobs report as "ci / <job>", but the org
   # ruleset requires a check literally named "ci-passed". This job mirrors
   # the shared workflow's result under that stable name.
   ci-passed:
     name: ci-passed
     if: always()
-    needs: [ci]
+    needs: [ci, db-check]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -36,8 +58,13 @@ jobs:
       - name: Require the shared CI to succeed or be skipped
         env:
           RESULT: ${{ needs.ci.result }}
+          DB_CHECK_RESULT: ${{ needs.db-check.result }}
         run: |
           if [ "$RESULT" != "success" ] && [ "$RESULT" != "skipped" ]; then
             echo "Shared CI finished with: $RESULT"
+            exit 1
+          fi
+          if [ "$DB_CHECK_RESULT" != "success" ]; then
+            echo "db-check finished with: $DB_CHECK_RESULT"
             exit 1
           fi

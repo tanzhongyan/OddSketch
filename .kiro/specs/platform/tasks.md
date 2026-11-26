@@ -296,7 +296,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(smoke): add RLS smoke test and make targets`
   - _Requirements: 6.3, 6.4, 7.3, 11.4, 11.6_
 
-- [ ] 20. CI `db-check` job
+- [x] 20. CI `db-check` job
   - Files: modify `.github/workflows/ci.yml`
   - Consumes: nothing
   - Produces: a job `db-check` (`runs-on: ubuntu-latest`, steps: checkout, set up Bun, `bun install --frozen-lockfile`, `make db-check`, with the same pinned action SHAs as other workflows in `.github/workflows/`), listed in `ci-passed`'s `needs`, and `ci-passed` also fails when its result is not success
