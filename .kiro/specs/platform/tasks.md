@@ -117,7 +117,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `test(db): assert RLS on every public table` with the two test files
   - _Requirements: 6.2, 7.2, 7.4, 7.5, 12.8_
 
-- [ ] 6. Append-only points ledger trigger, migration `0002`
+- [x] 6. Append-only points ledger trigger, migration `0002`
   - Files: create `drizzle/0002_points_ledger_append_only.sql` (custom, `drizzle-kit generate --custom --name points_ledger_append_only`), `src/features/points/server/ledger-trigger.db.test.ts` (planned); modify `drizzle/meta/_journal.json` (generated)
   - Consumes: `pointsLedger` from task 4
   - Produces: trigger `points_ledger_append_only` (`before update or delete` on `public.points_ledger`, raises an exception); the trigger name is fixed because task 18 disables it by name

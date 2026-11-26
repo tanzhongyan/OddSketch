@@ -12,8 +12,15 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1795697268086,
+      "when": 1795697178113,
       "tag": "0001_core_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795697325499,
+      "tag": "0002_points_ledger_append_only",
       "breakpoints": true
     }
   ]
