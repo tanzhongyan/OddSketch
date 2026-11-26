@@ -74,12 +74,12 @@ _As an admin, I want a campaign to move through a fixed lifecycle, so that drawi
 1.6 WHEN the draw end passes on a `live` campaign THE SYSTEM SHALL move it to `voting`.
 1.7 WHEN the voting end passes on a `voting` campaign THE SYSTEM SHALL move it to `closed` and then run the pin step of requirement 7 in the same transaction, ending in `pinned`.
 1.8 THE SYSTEM SHALL expose the time-driven transitions as one pure function `nextCampaignStatus(campaign, now)` and one cron route `GET /api/cron/campaigns` (planned) guarded by `cronAuthorized`, answering 401 with `unauthorized()` otherwise. It SHALL NOT register a scheduler (T12).
-1.9 THE SYSTEM SHALL provide `admin.advanceCampaign` so an admin can publish a draft or move any campaign to its next status by hand before its time, for the demo and while no scheduler exists. (Assumption A2.)
-1.10 WHEN the cron route or an admin call runs twice in a row THE SYSTEM SHALL change nothing the second time.
+1.9 THE SYSTEM SHALL provide `admin.advanceCampaign` so an admin can publish a draft or move any campaign to its next status by hand before its time, for the demo and while no scheduler exists. Each call moves one step. It takes an optional `expectedStatus`; WHEN `expectedStatus` is given and differs from the stored status THE SYSTEM SHALL change nothing and return the stored status. (Assumption A2.)
+1.10 WHEN the cron route runs twice in a row, or an admin call that names `expectedStatus` is repeated (a double click), THE SYSTEM SHALL change nothing the second time. An admin call without `expectedStatus` is a request for the next step and moves again.
 1.11 IF a transition fails in the middle THEN THE SYSTEM SHALL leave the campaign in its previous status with no ads pinned and no points awarded.
 1.12 THE SYSTEM SHALL provide a seed script `scripts/seed-campaign.ts` (planned) that inserts one `voting` campaign with 6 approved ads drawn by fictional demo players, so the demo has a populated billboard and duel pool.
-1.13 THE seed script SHALL mark every fake demo player it creates with `players.is_seed = true` (a column the platform adds in its own migration).
-1.14 THE ad-bounties application code (routers and `src/features/ad-bounties/**`) SHALL NOT read `players.is_seed`; only the seed script writes it. Removing seed data is done by the platform script `scripts/unseed.ts`, not by this feature.
+1.13 THE seed script SHALL mark every fake demo player it creates with `players.is_seed = true` and the campaign it creates with `campaigns.is_seed = true` (columns the platform adds in its own migration), so the platform `scripts/unseed.ts` removes the demo campaign as well.
+1.14 THE ad-bounties application code (routers and `src/features/ad-bounties/**`) SHALL NOT read `players.is_seed` or `campaigns.is_seed`; only the seed script writes them. Removing seed data is done by the platform script `scripts/unseed.ts`, not by this feature.
 1.15 WHEN the seed script runs twice THE SYSTEM SHALL leave exactly one seeded campaign and 6 seeded ads, and the script SHALL refuse to run against a production database.
 
 ### 2. Reading campaigns and the billboard (public)
@@ -137,7 +137,7 @@ _As a linked player, I want my pick counted once, so that nobody can stuff the b
 5.5 IF the campaign is not in `voting` THEN THE SYSTEM SHALL reject with `FORBIDDEN` and the message `Voting is not open`.
 5.6 THE SYSTEM SHALL update the two ads' ratings under row locks taken in ad-id order so two concurrent votes on overlapping ads neither deadlock nor lose an update.
 5.7 THE SYSTEM SHALL return `{ ok: true }` and no ratings (blind duels).
-5.8 WHEN a vote is stored THE SYSTEM SHALL record one analytics event `vote` through `src/server/analytics.ts` with the campaign id and no ad ids (`experience.md`: "minimal: play, share, room start, vote"). A failed capture SHALL NOT fail the vote.
+5.8 WHEN a vote is stored THE SYSTEM SHALL record one analytics event `vote` through `src/server/analytics.ts` with the campaign id and no ad ids (`experience.md`: "minimal: play, share, room start, vote"). A failed capture SHALL NOT fail the vote. The analytics taxonomy in `packages/shared/analytics.ts` is closed, so this spec adds `vote` to its server events; it is the only spec that edits that file (owner decision 2026-11-26).
 5.9 Skipping a duel SHALL NOT call any route; it is client state (game-design: "left or right, or skip").
 
 ### 6. Elo
@@ -156,7 +156,7 @@ _As a player, I want ratings that stay sensible after any number of votes, so th
 _As an artist, I want the winning drawings pinned and paid once, so that the billboard and my points are correct._
 
 7.1 WHEN a campaign closes THE SYSTEM SHALL pin the top `slots` ads in the ranking of 6.6, among ads that are `approved` and not hidden, and set each pinned ad's rank 1 to n. IF fewer ads exist than slots THEN THE SYSTEM SHALL pin all of them.
-7.2 THE SYSTEM SHALL pin an ad that never received a vote only when there are fewer eligible ads than slots; otherwise ads with zero votes SHALL rank by 6.6 like any other. (Q4.)
+7.2 THE SYSTEM SHALL pin an ad that never received a vote only when there are fewer eligible ads than slots; otherwise an ad with zero votes SHALL NOT be pinned, and the slots go to the voted ads in the ranking of 6.6, which can leave a slot empty. (Q4; owner decision 2026-11-26.)
 7.3 WHEN an ad is pinned THE SYSTEM SHALL award its artist 500 points through the platform's `earnPoints` with reason `ad_pinned` and ref key `<ad id>` (`game-design.md`: "Ad pinned to billboard +500"). Awarding twice SHALL add one ledger row (platform 9.4).
 7.4 THE SYSTEM SHALL end in status `pinned` after the pin step, also when no ad is pinned.
 7.5 WHEN a campaign has a prize line THE SYSTEM SHALL keep the prize line on the campaign and SHALL NOT create any prize claim, payout or winner notification. See requirement 9.
@@ -173,7 +173,7 @@ _As the team, I want a clear seam where moderation plugs in, so that deciding th
 8.4 WHEN an ad becomes `approved` for the first time THE SYSTEM SHALL award its artist 50 points with `earnPoints` reason `ad_approved` and ref key `<ad id>` (`game-design.md`: "Ad entry approved +50"). A `rejected` ad earns nothing (`experience.md` F3).
 8.5 `admin.hideAd` SHALL set the ad's state to `hidden` from any state and SHALL be repeatable without error.
 8.6 `ads.report` (platform stub, `linked` level, `write` class) SHALL accept only a linked, non-guest account, so that guest accounts, which are free to create, cannot cause an automatic hide (a guest call is rejected as in 3.8), SHALL store one report per reporter and ad, so a second report by the same player changes nothing, and SHALL reject a report on an ad that is not visible to the public or to a voter. (Platform Q7; Assumption A12.)
-8.7 `admin.reviewReports` SHALL list ads with at least one report, with the report count, the ad's state and its strokes, most reported first.
+8.7 `admin.reviewReports` SHALL list every ad with at least one report and every `pending` ad (a pending ad with no report has count 0), with the report count, the ad's state and its strokes, most reported first, then oldest first. This is how an admin finds a new ad to approve (8.2); no other route lists pending ads.
 8.8 THE SYSTEM SHALL read the automatic-hide report count from one constant `REPORT_AUTO_HIDE_THRESHOLD` and hide an ad when its report count reaches it. The value is not decided: T14 is on hold and `decisions.md` A5 ("auto-hides after 3 reports") is an unconfirmed assumption. Default 3. (Q1.)
 8.9 THE SYSTEM SHALL NOT call any external moderation service, render a PNG for moderation, or add the OpenAI environment variable in this spec. That work is deferred until T14 is decided.
 8.10 Admin routes SHALL require the admin level (platform 3.6). A linked non-admin SHALL get `FORBIDDEN`.
@@ -245,7 +245,7 @@ Each has a recommended default that the design and tasks follow. The owner can o
 - **Q1. Moderation policy and report threshold (T14 / `decisions.md` Q2, A5).** On hold. Default: `moderateAd` returns `pending` (8.2); report threshold constant 3 (8.8); no external moderation call (8.9).
 - **Q2. Prize claim flow and copy (T14 / `decisions.md` Q2).** On hold. Default: only the seeded prize line is stored and shown (requirement 9); no claim route.
 - **Q3. One ad per player per campaign (A6)?** Default: yes. Alternative: up to N per campaign, which needs a different unique key and a cap per player.
-- **Q4. Minimum votes before an ad can be pinned?** Default: none (7.2). Alternative: require at least 3 duels, which avoids pinning an unseen ad but can leave slots empty.
+- **Q4. Minimum votes before an ad can be pinned?** Decided 2026-11-26: one vote, unless there are fewer eligible ads than slots (7.2). This avoids pinning an unseen ad and can leave slots empty. Alternative: require at least 3 duels.
 - **Q5. Length of the voting phase.** Not in any doc. Default: the admin sets the voting end per campaign (1.3); seed data uses 48 hours; the demo uses `admin.advanceCampaign`.
 - **Q6. Admin hides a pinned ad: re-pin the next ad?** Default: no, the slot stays empty and points stay (7.6).
 - **Q7. Seeded demo ads.** The demo needs approved ads in the pool. Default: a seed script `scripts/seed-campaign.ts` (required, 1.12) inserts one `voting` campaign with 6 approved seeded ads by fictional players. Required, see 1.12.

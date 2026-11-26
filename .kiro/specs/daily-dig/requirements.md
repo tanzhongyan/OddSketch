@@ -117,7 +117,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 4. THE SYSTEM SHALL compare shares with integer arithmetic on counts (`count * 100` against `bound * total`), never floating point, so a boundary share lands in the same stratum every time.
 5. THE SYSTEM SHALL guarantee that depth never decreases as the share falls: for any two valid answers, the one with the lower or equal share has depth greater than or equal to the other's.
 6. THE SYSTEM SHALL guarantee that depth always lies inside the band of the stratum it is reported with, and that an invalid answer has depth 0 and stratum Lost in the fog.
-7. THE SYSTEM SHALL fix the depth at submission time and store it, so a result never changes after the fact, while the "what others drew" chart stays live.
+7. THE SYSTEM SHALL fix the depth and the stratum at submission time and store both (the platform's `daily_submissions.stratum` column), so a result never changes after the fact and is never rebuilt from the depth, while the "what others drew" chart stays live. Bands share their edge metre (10, 50, 150, 400, 900), so a depth alone does not name its stratum.
 8. THE SYSTEM SHALL count only valid submissions, so invalid answers neither change anyone's share nor appear in the chart.
 
 ### Requirement 7: Result and reads
@@ -215,6 +215,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 4. THE SYSTEM SHALL write fake submissions only through the same insert path as real ones except for the player id, and SHALL never write points for them.
 5. WHEN the script is run twice THE SYSTEM SHALL not duplicate rows.
 6. THE SYSTEM SHALL let the same script insert the spooky `daily_prompts` row for the recording day (O2).
+7. THE script SHALL refuse to run (exit 1, nothing written) when `NODE_ENV` is `production` or `VERCEL_ENV` is `production` or `preview`, using the platform's guard in `scripts/unseed.ts` (platform 13.4).
 
 ## Not doing
 
@@ -236,9 +237,10 @@ This spec does not define tables. It needs the following from the platform spec 
 
 - `players`: a row for every signed-in user, anonymous or linked, created before the first daily call (the caller's `ctx` gives the player id and whether the user is anonymous).
 - `daily_prompts`: one row per UTC date (primary key), with theme id, prompt text, a challenge flag, and the class list, kept forever.
-- `daily_submissions`: unique on (player, date); label (nullable), confidence, valid flag, depth in whole metres, strokes (nullable JSON, cleared after 30 days), created time. Row-level security on with no public policies (TRACKER T6).
+- `daily_submissions`: unique on (player, date); label (nullable), confidence, valid flag, depth in whole metres, stratum (text, R6.7), strokes (nullable JSON, cleared after 30 days), created time. Row-level security on with no public policies (TRACKER T6).
 - Indexes: one that serves "count valid submissions of a date grouped by label" (date, label, valid rows only); one that serves "all valid submissions of a label" (label, valid rows only); the unique (player, date) index also serves the streak and history reads.
-- Points ledger: an append function that takes a database transaction, a player, a positive amount, a reason and a reference string, is unique on (player, reason, reference), and does nothing on a repeat.
+- Points ledger: an append function (`earnPoints`, imported from the barrel `~/features/points`) that takes a database transaction, a player, a positive amount, a reason and a `refKey`, is unique on (player, reason, `ref_key`), and does nothing on a repeat.
+- A `TOO_MANY_REQUESTS` error that carries `data.retryAfterSeconds` (platform 5.4), which R11.4 and R12.3 rely on.
 - The `daily` router stub at `src/features/daily-dig/server/router.ts`, a guest-level procedure that accepts anonymous users, and the `limits.<class>` middleware (`limits.read` 120 per minute, `limits.dailySubmit` 10 per minute) from `src/server/api/rate-limit.ts`. This spec replaces the stub's body and adds no second router.
 - Every schema item above is added by the platform in `src/server/db/schema.ts` and `drizzle/`; this spec plans no migration.
 
@@ -248,7 +250,7 @@ This spec does not define tables. It needs the following from the platform spec 
 
 Each has a recommended default that this spec already follows. None blocks drafting.
 
-- **O1. Launch date.** Decided. The Kiroween submission deadline is Fri 2026-12-04 14:00 PT. `LAUNCH_DATE` stays a constant in the schedule module, set to the deploy date; tests pass the date in.
+- **O1. Launch date.** Decided. The Kiroween submission deadline is Fri 2026-12-04 14:00 PT. `LAUNCH_DATE` stays a constant in the schedule module, set to `"2026-12-04"` (the deadline) until a deploy date exists; tests pass the date in. A date before it still gets a prompt (the rotation index is a positive modulo).
 - **O2. Haunted week in the demo.** Decided. The Haunted week (25 to 31 Oct) falls before judging, so the demo relies on a pre-inserted spooky `daily_prompts` row for the recording day, written by the demo seed script (task 15). A row, once present, wins by requirement 1.4. No runtime flag.
 - **O3. Rotation after 30 days.** Default: the table repeats from day 1, so the weekday difficulty rhythm shifts after the first cycle. Revisit only if the game runs beyond one cycle.
 - **O4. Pixel adapter.** Decided. canvas-engine exports `strokesToImageData(strokes): ImageData`; daily-dig calls `recognizeDoodle(strokesToImageData(strokes))` and has no adapter of its own.

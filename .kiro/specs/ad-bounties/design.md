@@ -39,6 +39,7 @@ Routers per platform requirement 4.1 stay thin; rules sit in pure files that the
 | `src/features/ad-bounties/lib/lifecycle.ts` (planned)                                                             | `CampaignStatus`, `nextCampaignStatus`, `canAdvance`                                                                    | no  |
 | `src/features/ad-bounties/lib/ranking.ts` (planned)                                                               | `rankAds`, `pickPinned`                                                                                                 | no  |
 | `src/features/ad-bounties/lib/pairing.ts` (planned)                                                               | `pairKey`, `canonicalPair`, `pickDuel`                                                                                  | no  |
+| `src/features/ad-bounties/lib/client-rules.ts` (planned)                                                          | `appendSkipKey`, `castOutcome`, `slotSizeForRank` (pure rules the frontend hooks call)                                  | no  |
 | `src/features/ad-bounties/schemas/ad-bounties.ts` (planned)                                                       | zod inputs for every route, `MAX_AD_DURATION_MS`, `MAX_SLOTS`                                                           | no  |
 | `src/features/ad-bounties/server/moderation.ts` (planned)                                                         | `moderateAd` seam, `REPORT_AUTO_HIDE_THRESHOLD`                                                                         | no  |
 | `src/features/ad-bounties/server/campaigns.ts` (planned)                                                          | `seedCampaign`, `advanceCampaign`, `runCampaignTransitions`, `pinCampaign`                                              | yes |
@@ -105,7 +106,12 @@ export function nextCampaignStatus(c: { status: CampaignStatus; endsAt: Date; vo
 // lib/ranking.ts
 export type RankableAd = { id: string; elo: number; createdAt: Date };
 export function rankAds<T extends RankableAd>(ads: readonly T[]): T[];     // elo desc, createdAt asc, id asc; does not mutate
-export function pickPinned<T extends RankableAd>(ads: readonly T[], slots: number): T[];
+export function pickPinned<T extends RankableAd & { votes: number }>(ads: readonly T[], slots: number): T[]; // all ads when ads.length < slots, else the first `slots` of rankAds among ads with votes >= 1 (7.2)
+
+// lib/client-rules.ts (pure, called by the frontend hooks)
+export function appendSkipKey(keys: readonly string[], key: string): string[]; // keeps the MAX_SKIP_KEYS newest, no duplicate
+export function castOutcome(errorCode: string | undefined): "next" | "error"; // CONFLICT counts as already voted
+export function slotSizeForRank(rank: number): "1x1" | "2x1" | "2x2";        // default 1 -> 2x2, 2-3 -> 2x1, else 1x1 (2.10, UI may change)
 
 // lib/pairing.ts
 export function canonicalPair(a: string, b: string): { low: string; high: string };
@@ -124,7 +130,18 @@ export function moderateAd(entry: { strokes: unknown; playerId: string; campaign
 export const REPORT_AUTO_HIDE_THRESHOLD = 3;
 ```
 
-`pickPinned` takes only ads the caller already filtered to `approved` and not hidden; filtering belongs in the SQL that loads them (7.1), so the pure function stays free of moderation states.
+`pickPinned` takes only ads the caller already filtered to `approved` and not hidden; filtering belongs in the SQL that loads them (7.1), so the pure function stays free of moderation states. The caller passes each ad's vote count, so the zero-vote rule of 7.2 lives in the pure function.
+
+## Decided in planning (2026-11-26)
+
+- `advanceCampaign(db, campaignId, now, expectedStatus?)`: one step per call; with `expectedStatus` given and different from the stored status it changes nothing and returns the stored status (1.9, 1.10); `pinned` is `CONFLICT`. `runCampaignTransitions` moves a campaign through every step the clock allows, one transaction per step.
+- `reviewReports` returns reported ads and `pending` ads with 0 reports (8.7), so the demo path "submit, approve, vote" needs no report first.
+- A `moderateAd` verdict of `approved` pays the 50 points inside the submit transaction; `rejected` is stored and pays nothing (8.1, 8.4).
+- "Visible" in 8.6 means an `approved` ad in a `voting` or `pinned` campaign; anything else is `NOT_FOUND`. A player may report their own ad.
+- A deleted artist shows handle `Unknown ghost` and the platform default character `ghost` (2.8).
+- The draw timer starts when the artist presses Start, so a recorded `t` never exceeds the 30-second round (3.7 grace stays as the server bound).
+- `castVote` locks the campaign row `for share` so a close (`for update`) serialises with votes.
+- The demo seed converges after `unseed`: a re-run creates the campaign again (it was removed as `is_seed`) and re-inserts the players and ads.
 
 ## Rules left to the builder
 
@@ -140,7 +157,7 @@ export const REPORT_AUTO_HIDE_THRESHOLD = 3;
 - Every write takes the voter or artist from the session, never from input (3.9).
 - `ads.list` is the only public route. Its select list is explicit (2.4, 2.5); a test asserts the exact key set, so a later column cannot leak by accident.
 - `ads.report` is linked-only (8.6, 10.1): guest accounts are free, so three of them could otherwise auto-hide any ad (8.8).
-- `scripts/seed-campaign.ts` (required, 1.12) is the only writer of `players.is_seed` (1.13). No ad-bounties app code reads it (1.14); `scripts/unseed.ts` (platform) removes seed data.
+- `scripts/seed-campaign.ts` (required, 1.12) is the only writer of `players.is_seed` and `campaigns.is_seed` (1.13). No ad-bounties app code reads it (1.14); `scripts/unseed.ts` (platform) removes seed data.
 - Seeded links must be `https` (1.4) so a campaign cannot hold a `javascript:` URL.
 - The in-memory rate limiter is per process (platform A10). This is acceptable while there is one instance.
 
@@ -151,7 +168,7 @@ Each becomes a property-based test with `fast-check` (T10; `.kiro/steering/testi
 - **P1. Elo conserves the total and stays sane (T10).** For any starting ratings 1 to 4000 and any winner/loser order, `applyVote` returns integers whose sum equals the input sum, and the winner's gain is between 0 and K. Over any sequence of up to 500 votes among 2 to 12 ads starting at 1000, every rating is a finite integer, the sum is `1000 * n`, and each rating is within `K * votesInvolved` of 1000. _Validates: 6.2, 6.3, 6.4._
 - **P2. Elo is monotonic in the upset.** For any ratings `a <= b`, a win by the lower-rated ad gains at least as much as a win by the higher-rated ad against the same opponent pair (`gain(a over b) >= gain(b over a)`). _Validates: 6.3._
 - **P3. Ranking is a total, repeatable order.** For any list of ads (random Elo with many ties, random times and ids, any input order), `rankAds` returns the same sequence for every permutation of the input, never mutates its input, and is sorted by Elo descending then time ascending then id ascending. _Validates: 6.6._
-- **P4. Pinning takes exactly the top slots.** For any ads and any `slots` from 1 to 12, `pickPinned` returns `min(slots, ads.length)` distinct ads, each of which ranks at or above every ad not returned. _Validates: 7.1._
+- **P4. Pinning takes exactly the top slots.** For any ads (with vote counts) and any `slots` from 1 to 12: when `ads.length < slots`, `pickPinned` returns every ad; otherwise it returns `min(slots, voted)` distinct ads with at least one vote, each ranking at or above every voted ad not returned, and no zero-vote ad. _Validates: 7.1, 7.2._
 - **P5. Duels respect eligibility.** For any pool, voter, voted set and skip set, `pickDuel` returns null or two different ads, neither authored by the voter, whose pair key is not in `voted`; and returns a skipped pair only when every eligible pair is skipped. _Validates: 4.4, 4.5, 4.8._
 - **P6. Pair keys are order-free.** For any two different ids, `canonicalPair(a, b)` equals `canonicalPair(b, a)`, `low < high`, and `pairKey` is identical for both orders. _Validates: 5.2, 5.3._
 - **P7. Lifecycle only moves forward by one step.** For any two statuses, `canAdvance(from, to)` is true exactly when `to` is the next in `STATUS_ORDER`; for any campaign dates and any `now`, `nextCampaignStatus` returns null for `draft` and `pinned`, never skips a status, and is null before the relevant end time. _Validates: 1.2, 1.5, 1.6, 1.7._

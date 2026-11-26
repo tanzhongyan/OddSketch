@@ -82,7 +82,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Files: create `CE/components/drawing-canvas.tsx`, `CE/components/tool-dock.tsx`, `CE/components/drawing-canvas.stories.tsx`, `CE/components/tool-dock.stories.tsx`
   - Consumes: `useDrawingCanvas` and `DrawingController` (task 1), `PALETTE`, `PEN_SIZES`, `fitScale`; tokens and `src/shared/components/ui/` primitives for the dock chrome
   - Produces: `DrawingCanvas(props: { controller: DrawingController; className?: string }): JSX.Element`; `ToolDock(props: { controller: DrawingController; orientation?: "row" | "column" }): JSX.Element` (swatches, pen, eraser, thin, thick, undo, clear)
-  - Verification: no unit test (no DOM project). The stories are the check; run `make stories` and walk each story by hand.
+  - Verification: no unit test (no DOM project). The gate is `make stories-build` (exit 0); then walk each story by hand in `make stories`.
   - Step 1: write the stories first. `DrawingCanvas`: a default story with `useDrawingCanvas()`; walk through draw with a mouse; draw with touch emulation; release the pointer outside the canvas and see the stroke end; put a second finger down and see it ignored; draw 200 dots to reach the stroke limit and see `limit` shown, then undo. `ToolDock`: all controls reachable by Tab with a visible ring; undo and clear disabled on an empty drawing; selected tool, size and swatch show `aria-pressed`; both orientations; a `disabled` controller story.
   - Step 2: implement `DrawingCanvas` as a `<canvas {...controller.canvasProps}>` with the Global Constraints attributes and a container that measures its width and height (`ResizeObserver`) to pass to `fitScale` (R1.1).
   - Step 3: implement `ToolDock`: swatch group of 15 pens, pen and eraser toggles, thin and thick toggles (labels from `PEN_SIZES`), undo and clear buttons disabled via `controller.canUndo` (R3.6). Every control meets the Global Constraints (R11.3 to R11.5, R11.7). Show the `controller.limit` message in text, for example "Drawing is full: undo or clear" (R5.7).
@@ -124,7 +124,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Files: none (fix only what a gate reports, inside this plan's files)
   - Step 1: run `make test-unit`; expected all tests PASS, including the backend's
   - Step 2: run `make typecheck`, `make lint`, `make anti-slop`, `make policy`; expected exit 0 each
-  - Step 3: run `make stories`; expected every story renders with no console error, and the Review Focus walk-throughs in tasks 3 and 4 hold
+  - Step 3: run `make stories-build`; expected exit 0 with the stories of tasks 3 and 4 listed (this is the gate). Then, by hand and not as a pass/fail step, open `make stories` (a dev server that does not exit) and check that every story renders with no console error and the Review Focus walk-throughs in tasks 3 and 4 hold
   - Step 4: run `make knip`; expected no unused files in `CE/hooks/` and `CE/components/`
   - Step 5: confirm `grep -rn "console\." src/features/canvas-engine` prints nothing and `git status --short` shows only canvas-engine paths from this plan.
   - Step 6: if a gate forced a change, `git commit -m "fix(canvas-engine): satisfy frontend gates" -- <exact changed paths>`; otherwise no commit.

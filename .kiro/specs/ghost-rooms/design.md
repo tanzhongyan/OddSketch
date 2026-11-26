@@ -40,7 +40,11 @@ All under `src/features/ghost-rooms/` (planned). Files in `lib/` and `schemas/` 
 | `hooks/use-ghost-room.ts` (planned)       | Client hook the screens use.                                                                                              |
 | `index.ts` (planned)                      | Public exports.                                                                                                           |
 
-Imported, not defined here: `~/features/canvas-engine` (planned, `.kiro/specs/canvas-engine/`) for the stroke payload and receiver; `~/features/doodle-recognition` (planned) for `recognizeDoodle`, fed by canvas-engine's `strokesToImageData(strokes)`; `~/features/daily-dig` for `THEMES`, `roomEligible` and the `daily.labelRarity` read.
+Imported, not defined here: `~/features/canvas-engine` (planned, `.kiro/specs/canvas-engine/`) for the stroke payload and receiver; `recognizeDoodle` and `preloadRecognizer`, fed by canvas-engine's `strokesToImageData(strokes)`; `~/features/daily-dig` for `THEMES`, `roomEligible` and the `daily.labelRarity` read; `~/features/points` for `earnPoints` and `pointsEarnedOn`.
+
+Recogniser: `~/features/doodle-recognition` does not exist until spike S1. Ghost-rooms ships its own fake, `recogniser.ts` (frontend task F3), behind the same `recognizeDoodle(pixels)` and `preloadRecognizer()` signatures (the daily-dig F1 pattern), and the fake is the shipped default until S1; swapping in the real module changes only that file.
+
+The plans add files this table does not list (`realtime/channel.ts`, `realtime/clock.ts`, `realtime/room-session.ts`, `lib/standings.ts`, `lib/start-rules.ts`, `lib/card.ts`, `lib/handle.ts`, `lib/sync-strokes.ts`, `testing/*`, `server/code.ts`, `server/credit.ts`, `recogniser.ts`); each has one job named in its task, and none changes behaviour described here.
 
 ## Channel protocol
 
@@ -193,7 +197,7 @@ export interface SyncReplyMsg extends Envelope {
   state: MatchState;
   turnId: string;
   fuseElapsedMs: number; // on the replier's performance.now
-  strokes: unknown; // canvas-engine's reset payload (full stroke list + seq); absent when the host replies
+  strokes?: { strokes: unknown; nextSeq: number }; // the holder's full stroke list and the next op seq it will send; absent when the host (not the holder) replies
 }
 
 /** Presence meta per user (A2). */
@@ -203,7 +207,12 @@ export interface RoomPresence {
   lives: number;
   ready: boolean;
   joinedAt: number; // epoch ms, ordering hint only, kept on rejoin
-  host?: { settings: RoomSettings; phase: "lobby" | "playing" | "results"; matchId: string | null };
+  host?: {
+    settings: RoomSettings;
+    phase: "lobby" | "playing" | "results";
+    matchId: string | null;
+    credited?: Record<UserId, number>; // set by the host once rooms.recordMatch returns, so every browser's match-end screen shows real credits (R15.10)
+  };
 }
 
 /** `lobby` presence meta, key = room code. */
@@ -221,27 +230,29 @@ export interface RoomCard {
 
 - Host-only events (`turn_start`, `turn_result`, `match_end`) are applied only when `from === state.hostId`. Holder events apply only when `from === state.holderId` and `turnId === state.turnId`.
 - `turn_start` always carries the snapshot, so `turn_result` only needs the changes. A browser that missed a message is made current by the next `turn_start`.
-- Rotating theme: `pickTheme(seed, turnNo, eligible, previousId)` is a pure function (seeded integer hash, no `Math.random`) so any browser can check the host's choice (A1).
+- Rotating theme: `pickTheme(seed, turnNo, eligible, previousId, tombstones)` (tombstones so a fully tombstoned theme is skipped and `pool_exhausted` is detected, R7.10, A17) is a pure function (seeded integer hash, no `Math.random`) so any browser can check the host's choice (A1).
 - Fuse: `fuseMs = max(6, startFuseS - fuseShrinkS * lap) * 1000`.
 - Lap: `lap` rises by 1 when `nextHolder` wraps past the first living player in `order`.
 - Turn end on the host: on `answer` the host checks turn id, holder, label in `theme.classes`, confidence at least 0.5, label not in `tombstones`, and elapsed (host `performance.now`) at most `fuseMs + 500`. First valid answer wins; a timer at `fuseMs + 500` otherwise burns the turn. The 500 ms is A8.
 - Grace: `GraceTracker` stores `performance.now()` at presence leave per player; a tick asks for players past 20 000 ms. Every browser tracks this locally for display. Only the host broadcasts the result, in the next `turn_result.out` or at once through `match_end` if it ends the match.
 - Takeover: on presence leave of `hostId`, every browser runs `electHost(presence)`. The browser that elects itself becomes host, reads its state copy, and sends `turn_start` with `reason: "takeover"`, same holder and theme, new `turnId`, fresh `fuseMs`. Others reset their canvas receivers at seq 0.
 - End check: `evaluateEnd(state)` runs after each `turn_result` and each out. Remaining = players with `!out`. Result: remaining at most 1 gives `last_standing` (winner when 1, `nobody_left` when 0); any `points >= maxPoints` when set gives `max_points`. If both apply in the same step, `max_points` wins, since reaching points caused it. When the pool is exhausted (A17) the result is `pool_exhausted` and the winner is the first in the standings order: points desc, answers desc, earliest `joinedAt`, user id (A18). `standings` and `placement` use this same order, and `pool_exhausted` is recorded like any match with a winner.
-- Recording: when the host broadcasts `match_end` with a winner it calls `rooms.recordMatch` with retry (3, backoff 1 s, 2 s, 4 s). A host that takes over after `match_end` and before success retries from its state copy if `phase` is ended and the match was not marked recorded in the snapshot. `recorded` is local; the server's idempotency makes double calls safe.
+- Recording: when the host broadcasts `match_end` with a winner it calls `rooms.recordMatch` with retry (3, backoff 1 s, 2 s, 4 s). A browser that takes over as host while its state copy has `phase` ended with a winner calls `rooms.recordMatch` once more (`retryRecord`): it cannot know whether the old host succeeded, and the server's idempotency on `matchId` makes the second call safe. `MatchState` has no `recorded` field.
+- Late-joiner sync: the drawer controller sees every op in `onOp`, so it tracks `nextSeq` itself (the last forwarded op's `seq + 1`, 0 after `turn_start`) and the stroke list from the drawing controller's `snapshot()`; it answers `sync_request` with `strokes: { strokes, nextSeq }`. No canvas-engine change is needed. The receiver runs `parseSyncStrokes` (canvas-engine `validateDrawing`, `nextSeq` an integer at least 0) before `resetTo(strokes, nextSeq)` and drops a reply that fails (canvas-engine R9.8, R9.9).
+- Out by grace: a non-holder whose grace expires is out on the host at once; other browsers learn it from the next `turn_result.out` or `turn_start` snapshot, so for up to one turn the `out` flags may differ between host and clients. Only the host's copy decides the next holder (R16.2), so the difference is display-only.
 
 ### Throttling
 
-| What         | Where                                                 | Limit                                                                                                    |
-| ------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Strokes      | sender: `createRateGate` over canvas-engine's batcher | at least 50 ms between sends (20 a second)                                                               |
-| Guesses      | sender                                                | at least 250 ms between sends                                                                            |
-| Chat         | sender and receiver                                   | 1 a second, 140 characters; receiver tolerance 800 ms (A12)                                              |
-| Room card    | host                                                  | at least 2 s between updates                                                                             |
-| Sync request | any                                                   | one per 2 s                                                                                              |
-| Message size | receiver                                              | drop above 8 KB, except `sync_reply` above 140 KB (128 KB drawing plus state); both until Q5 is verified |
+| What         | Where                                                 | Limit                                                                                                                                              |
+| ------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Strokes      | sender: `createRateGate` over canvas-engine's batcher | at least 50 ms between sends (20 a second); the batcher already sends every 50 ms, so the gate is a safety net that queues ops and never drops one |
+| Guesses      | sender                                                | at least 250 ms between sends                                                                                                                      |
+| Chat         | sender and receiver                                   | 1 a second, 140 characters; receiver tolerance 800 ms (A12)                                                                                        |
+| Room card    | host                                                  | at least 2 s between updates                                                                                                                       |
+| Sync request | any                                                   | one per 2 s                                                                                                                                        |
+| Message size | receiver                                              | drop above 8 KB, except `sync_reply` above 140 KB (128 KB drawing plus state); both until Q5 is verified                                           |
 
-Supabase Realtime limits: messages per second per client, payload size, channel joins per second, concurrent connections (200 on the free plan per `tech-stack.md`) and monthly messages (2M per `tech-stack.md`) are all **to verify**. Task 18 checks them against the Supabase docs and a hosted run, then replaces this paragraph with the numbers and sources. If the verified Realtime payload limit is below 140 KB, `sync_reply` must be split (follow-up in Q5, not designed now). The local smoke test (`supabase/smoke/realtime-smoke.mjs`, 8 guests, 2744 of 2744 delivered, median 2 ms) proves the code path only.
+Supabase Realtime limits: messages per second per client, payload size, channel joins per second, concurrent connections (200 on the free plan per `tech-stack.md`) and monthly messages (2M per `tech-stack.md`) are all **to verify**. Backend task 20 checks them against the Supabase docs and a hosted run (after platform task 19 wraps the smoke script) and records them in `docs/product/realtime-limits.md`; the spec edit that replaces this paragraph with those numbers follows task 20 (R13.4). If the verified Realtime payload limit is below 140 KB, `sync_reply` must be split (follow-up in Q5, not designed now). The local smoke test (`supabase/smoke/realtime-smoke.mjs`, 8 guests, 2744 of 2744 delivered, median 2 ms) proves the code path only.
 
 ## Server: `rooms` router
 
@@ -254,13 +265,16 @@ rooms.recordMatch: input {
                      matchId: string; code: RoomCode;
                      standings: { id: UserId; points: number; answers: number; placement: number }[];
                      winnerId: UserId;
-                   } -> { recorded: boolean }   // false when matchId already stored
+                   } -> { recorded: boolean; credited: Record<UserId, number> }
+                   // recorded false and credited {} when matchId already stored; credited is what the ledger took per player after the cap
 ```
+
+Handles in `standings` are filled on the server from `players.handle` (fallback `Player`); the input carries none.
 
 - Limits come from the platform's `limits.<class>` middleware in `src/server/api/rate-limit.ts`: `create` uses `.use(limits.roomCreate)` (10 per 10 minutes, T4), `lookup` uses `limits.read`, `recordMatch` uses `limits.write`. This router never calls `createMemoryRateLimiter`. The router lives in `src/features/ghost-rooms/server/router.ts`, a stub platform creates; replace its body.
 - Code generation: four random upper-case letters, up to 5 tries against unexpired rows, then an error.
 - `recordMatch` caller must appear in `standings`; points are bounded by A11; one transaction writes `match_results` and the ledger credits (platform requirement 4).
-- Daily cap (R15.8, R15.9): in that transaction, for each player the router calls platform's `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` (never below 0) with `earnPoints` under reason `room_answer` (answer points) and `room_win` (+250), and stores `match_results` regardless. It returns `{ recorded: true }` even when part or all of the credit was dropped. `utcDate` is the UTC date of the server clock at the call.
+- Daily cap (R15.8, R15.9): the transaction first locks every standing player's row (`select id from players where id in (...) order by id for update`), so two matches ending at once for one player serialise and cannot pass the cap; then for each player the router calls platform's `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` (never below 0) with `earnPoints` under reason `room_answer` (answer points) and `room_win` (+250), and stores `match_results` regardless. It returns `{ recorded: true, credited }` even when part or all of the credit was dropped; the match-end screen shows `credited[selfId]`, never the match points as if they were all paid. `utcDate` is the UTC date of the server clock at the call.
 - Everything else about tables is the platform spec's. This design only needs the columns listed in "Requirements on the platform spec".
 
 ## Failure handling

@@ -38,7 +38,7 @@ All under `src/features/daily-dig/` (planned). Pure modules have no React, DOM o
 | `themes.ts`         | The 65 themes, the exclude list, the 30-day `ROTATION`, the Haunted week list, the wildcard ids, `roomEligible(theme, playerCount)` | R2.1, R2.2, R2.4 to R2.8             |
 | `schedule.ts`       | `utcDate`, `dayNumber`, `promptForDate`, `isSubmittableDate`                                                                        | R1.1, R1.2, R1.6, R2.3 to R2.7, R5.2 |
 | `validity.ts`       | `VALID_CONFIDENCE_MIN`, `isValidAnswer`                                                                                             | R4                                   |
-| `rarity.ts`         | `strataTable`, `rarityToDepth`, `stratumFor`                                                                                        | R6                                   |
+| `rarity.ts`         | `STRATA`, `rarityToDepth`, `FOG`, `stratumName` (no depth-to-stratum function: the stratum is stored, R6.7)                         | R6                                   |
 | `streak.ts`         | `currentStreak`, `streakBonusFor`                                                                                                   | R8, R9.2                             |
 | `share.ts`          | `buildShareText`                                                                                                                    | R10                                  |
 | `round.ts`          | `roundReducer`, `initialRound`, the timing constants                                                                                | R3                                   |
@@ -49,7 +49,7 @@ All under `src/features/daily-dig/` (planned). Pure modules have no React, DOM o
 | `components/`       | `daily-round.tsx`, `daily-result.tsx`, `strata-strip.tsx`, `share-button.tsx`, `guess-chips.tsx`, `use-daily-round.ts`              | R3, R10, R15                         |
 | `index.ts`          | Barrel (R15.1)                                                                                                                      | R15                                  |
 
-Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16), `src/app/daily/page.tsx` (planned), and one line in `src/server/api/root.ts` adding `daily: dailyRouter`.
+Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16) and `src/app/daily/page.tsx` (planned). `src/server/api/root.ts` already registers `daily: dailyRouter` (platform 4.1); this spec keeps the export name and never edits `root.ts`.
 
 ### Exports for other specs
 
@@ -86,7 +86,7 @@ The exact export names of other specs are not final. If a name differs, change t
 5. If valid: `count` of valid rows for (date, label) and `total` of valid rows for date. Both include the new row, since it is inserted first. `depth = rarityToDepth(count, total).depth`. If not valid: depth 0.
 6. Update the row's depth.
 7. Read the player's submission dates (newest 400 at most) and compute the streak with `currentStreak`.
-8. Append ledger entries: `daily` (reference = date) if depth > 0, and `daily_streak` (reference = date) if `streakBonusFor(streak) > 0`. The ledger is unique on (player, reason, reference).
+8. Append ledger entries through `earnPoints` from `~/features/points`: `daily` (`refKey` = date) if depth > 0, and `daily_streak` (`refKey` = date) if `streakBonusFor(streak) > 0`. The ledger is unique on (player, reason, `ref_key`).
 
 Step 5's result is only trusted for the winner of step 4, so a concurrent loser never recomputes depth.
 
@@ -143,19 +143,24 @@ export function buildShareText(r: { dayNumber: number; depth: number; stratum: S
 
 States: `loading`, `ready`, `countdown`, `drawing`, `submitting`, `result`, `model-error`, `offline`.
 
-| Event               | From          | To            | Notes                                                                       |
-| ------------------- | ------------- | ------------- | --------------------------------------------------------------------------- |
-| `MODEL_READY`       | `loading`     | `ready`       | If the player had already pressed start, go straight to `countdown` (R3.2). |
-| `MODEL_FAILED`      | `loading`     | `model-error` | Try unused (R3.3).                                                          |
-| `RETRY`             | `model-error` | `loading`     |                                                                             |
-| `START`             | `ready`       | `countdown`   | Records `startedAtMs`.                                                      |
-| `START`             | `loading`     | `loading`     | Remembers the press.                                                        |
-| `TICK(nowMs)`       | `countdown`   | `drawing`     | When `nowMs - startedAtMs >= 3000`; records `drawStartMs`.                  |
-| `TICK(nowMs)`       | `drawing`     | `submitting`  | When `nowMs - drawStartMs >= 20000` (R3.4, R3.5, A10).                      |
-| `SUBMIT_EARLY`      | `drawing`     | `submitting`  | R3.6.                                                                       |
-| `SUBMIT_OK(result)` | `submitting`  | `result`      |                                                                             |
-| `SUBMIT_OFFLINE`    | `submitting`  | `offline`     | Pending entry kept (R11.1).                                                 |
-| `ONLINE`            | `offline`     | `submitting`  |                                                                             |
+| Event                      | From          | To            | Notes                                                                       |
+| -------------------------- | ------------- | ------------- | --------------------------------------------------------------------------- |
+| `MODEL_READY`              | `loading`     | `ready`       | If the player had already pressed start, go straight to `countdown` (R3.2). |
+| `MODEL_FAILED`             | `loading`     | `model-error` | Try unused (R3.3).                                                          |
+| `RETRY`                    | `model-error` | `loading`     |                                                                             |
+| `START`                    | `ready`       | `countdown`   | Records `startedAtMs`.                                                      |
+| `START`                    | `loading`     | `loading`     | Remembers the press.                                                        |
+| `TICK(nowMs)`              | `countdown`   | `drawing`     | When `nowMs - startedAtMs >= 3000`; records `drawStartMs`.                  |
+| `TICK(nowMs)`              | `drawing`     | `submitting`  | When `nowMs - drawStartMs >= 20000` (R3.4, R3.5, A10).                      |
+| `SUBMIT_EARLY`             | `drawing`     | `submitting`  | R3.6.                                                                       |
+| `SUBMIT_OK(result)`        | `submitting`  | `result`      |                                                                             |
+| `SUBMIT_OFFLINE`           | `submitting`  | `offline`     | Pending entry kept (R11.1).                                                 |
+| `ONLINE`                   | `offline`     | `submitting`  |                                                                             |
+| `SUBMIT_REJECTED(message)` | `submitting`  | `rejected`    | `BAD_REQUEST` or `FORBIDDEN`; pending entry cleared (R11.5).                |
+| `RECOVERED(result)`        | any           | `result`      | A pending entry sent at page load succeeded (R11.3).                        |
+| `PRACTICE`                 | `result`      | `ready`       | `practice` true, no result (R3.12).                                         |
+
+`START` and `MODEL_READY` carry `nowMs` so the reducer records `startedAtMs` without reading a clock. `roundClock(state, nowMs)` derives the countdown step and seconds left for display. Rate-limit waiting stays in the hook (phase stays `submitting`), following `planRetry` in `submit-outcome.ts`.
 
 Timing constants: `COUNTDOWN_MS = 3000`, `ROUND_MS = 20000`, `GUESS_INTERVAL_MS = 250`. Any event not listed for a state leaves the state unchanged.
 
@@ -181,6 +186,18 @@ Daily-dig has no retention code. The platform's `runRetention(db, now)` (platfor
 | Rate limit                                      | `TOO_MANY_REQUESTS` with `retryAfterSeconds` | Wait, retry (R11.4)                                       |
 | Network failure                                 | none (fetch error)                           | Offline state, retry (R11.1)                              |
 | Database error                                  | `INTERNAL_SERVER_ERROR`                      | Offline state, retry; the transaction left nothing behind |
+
+## Decided in planning (2026-11-26)
+
+- Depth is exactly R6.3 with no clamp; the stratum is stored next to it (R6.7, platform `daily_submissions.stratum`).
+- `LAUNCH_DATE = "2026-12-04"` (O1); `SHARE_URL = "oddsketch.app"` is a one-line placeholder for "the app URL" (R10.1) until a deploy URL exists.
+- Haunted week (R2.6) maps by date: 25 October is the first spooky theme of `prompt-themes.md` section 2 and 31 October the last, so the weekday difficulty rhythm holds only in years where 25 October is a Monday (2027, not 2026).
+- A repeat submit (R5.4) reports the streak as of the submission's own date and the points read back from the ledger by (player, reason, `refKey` = date); a grace-window submit for yesterday shows the streak ending yesterday.
+- No read in this spec exposes the streak before playing (R8.2, R8.3 are met by `currentStreak`, which the home hub, an app-shell screen, will call when it is specified).
+- `roomEligible` checks the class count only (R2.8); the "D" (daily-only) marks of `prompt-themes.md` section 3 are exposed as data (`use`) for ghost-rooms to filter.
+- `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds` (platform 5.4); the client's 5 s fallback is only a guard for a malformed value.
+- The fake recogniser is the shipped default until spike S1 delivers doodle-recognition, so a real run stores fake labels until then.
+- The result screen's bounty button links to `/board` (ad-bounties billboard).
 
 ## Correctness properties
 

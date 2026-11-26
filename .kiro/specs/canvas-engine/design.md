@@ -289,7 +289,11 @@ Shortcut input: `keyToAction(input: { key: string; ctrlKey?: boolean; metaKey?: 
 
 Everything below is exported from `src/features/canvas-engine/index.ts` (planned). Other features import from `~/features/canvas-engine` only.
 
-Types and constants: `Stroke`, `Drawing`, `Point`, `PaletteIndex`, `PenSize`, `Tool`, `LimitHit`, `CanvasOp`, `ApplyStatus`, `RemoteState`, `IndexBuffer`, `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `LIMITS`, `PEN_SIZES`, `PALETTE`, `REPLAY`.
+Types and constants: `Stroke`, `Drawing`, `Point`, `PaletteIndex`, `PenSize`, `Tool`, `LimitHit`, `CanvasOp`, `ApplyStatus`, `RemoteState`, `OpBatcher`, `IndexBuffer`, `DrawingController` (type only, exported with the React API), `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `LIMITS`, `PEN_SIZES`, `PALETTE`, `REPLAY`.
+
+Also exported for the hooks: `rasterizeStroke(buf, stroke, fromPoint?)` (incremental repaint) and the `IndexBuffer` type above.
+
+Server code (other features' routers and `scripts/`) imports only the types, constants and server-safe functions from this barrel, never the React API.
 
 Server-safe functions: `strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing(input: unknown)`, `drawingByteSize(strokes)`, `rasterizeStrokes(strokes, into?)`, `strokesToImageData(strokes, opts?)` (`ImageData` is a browser and worker type; call it only there), `indexBufferToRgba(buf, out)`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`.
 

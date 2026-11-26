@@ -12,6 +12,7 @@
 
 ## Global Constraints
 
+- The barrel serves server and client code. Server code in other features (routers, `scripts/`) imports only the pure names this plan exports above `// UI exports`, never a hook or component the frontend plan adds below it.
 - Canvas is 320x240 logical pixels (`CANVAS_WIDTH`, `CANVAS_HEIGHT`), shown at a whole-number scale with `image-rendering: pixelated`.
 - Palette has 16 entries. Index 0 is paper `#f4ead2` and the eraser colour; indexes 1 to 15 are pens. Same in both themes. Every pen has at least 3:1 WCAG contrast against paper.
 - Two pen sizes: `PEN_SIZES = { thin: 2, thick: 5 }`; the eraser uses the same two. The schema literal is `2 | 5`.
@@ -391,7 +392,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
 - [ ] 13. Public barrel (pure exports) and purity checks
   - Files: create `CE/index.ts`, `CE/purity.test.ts`; test `CE/index.test.ts`
   - Consumes: everything above
-  - Produces: `index.ts` ending with a `// UI exports` comment line and nothing below it (the frontend plan fills that in), re-exporting the design's "Frontend contract" types, constants and server-safe functions (`strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing`, `drawingByteSize`, `rasterizeStrokes`, `strokesToImageData`, `indexBufferToRgba`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`) plus the plan's additions the hooks need (`rasterizeStroke`, `IndexBuffer`, `DrawingRecorder`, `keyToAction`, `ShortcutAction`, `shouldAnimateReplay`, the tool-state functions and `ToolState`, `pointToLogical`, `fitScale`, `makeFakeDrawing`). No React export is added here. `strokesToPixels` and `bresenham` stay unexported.
+  - Produces: `index.ts` with a `// UI exports` comment line after the pure exports (the frontend plan adds lines below it; no test may assert the file ends with it), re-exporting the design's "Frontend contract" types (by name, with `export type`: `Stroke`, `Drawing`, `Point`, `PaletteIndex`, `PenSize`, `Tool`, `LimitHit`, `CanvasOp`, `ApplyStatus`, `RemoteState`, `OpBatcher`, `IndexBuffer`; a missing type only shows up at `make typecheck`, so list them all here), constants and server-safe functions (`strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing`, `drawingByteSize`, `rasterizeStrokes`, `strokesToImageData`, `indexBufferToRgba`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`) plus the plan's additions the hooks need (`rasterizeStroke`, `IndexBuffer`, `DrawingRecorder`, `keyToAction`, `ShortcutAction`, `shouldAnimateReplay`, the tool-state functions and `ToolState`, `pointToLogical`, `fitScale`, `makeFakeDrawing`). No React export is added here. `strokesToPixels` and `bresenham` stay unexported.
   - Step 1: write the failing tests:
 
     ```ts

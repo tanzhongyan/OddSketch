@@ -8,18 +8,19 @@
 
 **Spec:** `.kiro/specs/daily-dig/requirements.md` and `design.md`; prompt content in `.kiro/specs/daily-dig/prompt-themes.md`. The plan argues from the spec, so executors read all three. Numbers like "R6.3" are requirement numbers.
 
-**Split:** this file is the backend plan (WeiShen). The frontend plan is `.kiro/specs/daily-dig/tasks-frontend.md` (Zhong Yan). Backend owns: `src/features/daily-dig/*.ts` pure modules, `schemas/`, `server/`, `scripts/seed-daily-demo.ts`, all unit and db tests, and the `daily` registration in `src/server/api/root.ts`. Frontend owns hooks, components, stories, `src/app/daily/page.tsx` and the browser binding of storage.
+**Split:** this file is the backend plan (WeiShen). The frontend plan is `.kiro/specs/daily-dig/tasks-frontend.md` (Zhong Yan). Backend owns: `src/features/daily-dig/*.ts` pure modules, `schemas/`, `server/`, `scripts/seed-daily-demo.ts`, and all unit and db tests. The `daily` registration in `src/server/api/root.ts` is platform task 13's and is not edited here. Frontend owns hooks, components, stories, `src/app/daily/page.tsx` and the browser binding of storage.
 
 ## Depends on other plans (cite by export name)
 
-| Needs                                                                                                                                                             | From                                                           | Tasks here that wait for it     |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------- |
-| `fast-check` in `package.json`; `callerAs(session)` from `~/server/api/test-session`                                                                              | platform backend plan, task 1                                  | all `.1` property sub-tasks, 16 |
-| Tables `players`, `dailyPrompts`, `dailySubmissions`, `pointsLedger` from `~/server/db/schema`, with `daily_submissions` partial indexes                          | platform task 4                                                | 13, 14, 15, 17                  |
-| `earnPoints(tx, { playerId, amount, reason, refKey? })`, `Tx` and `LEDGER_REASONS` from `~/features/points/server/ledger`                                         | platform task 10                                               | 14                              |
-| `protectedProcedure`, `limits.read`, `limits.dailySubmit`, the `daily` stub router at `src/features/daily-dig/server/router.ts` and its registration in `root.ts` | platform tasks 8, 9, 13                                        | 16                              |
-| `players.isSeed`, `scripts/unseed.ts`                                                                                                                             | platform task 18                                               | 17                              |
-| `drawingSchema`, `Drawing`, `makeFakeDrawing` from `~/features/canvas-engine` (barrel)                                                                            | canvas-engine plan, task 13 (`drawingSchema` itself is task 2) | 10, 11, 12, 14, 17              |
+| Needs                                                                                                                                                                                                                                                                | From                                                           | Tasks here that wait for it     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------- |
+| `fast-check` in `package.json`; `callerAs(session)` from `~/server/api/test-session`                                                                                                                                                                                 | platform backend plan, task 1                                  | all `.1` property sub-tasks, 16 |
+| Tables `players`, `dailyPrompts`, `dailySubmissions`, `pointsLedger` from `~/server/db/schema`, with `daily_submissions` partial indexes                                                                                                                             | platform task 4                                                | 13, 14, 15, 17                  |
+| `earnPoints(tx, { playerId, amount, reason, refKey? })`, `Tx` and `LEDGER_REASONS` from the barrel `~/features/points` (never the deep path: the `feature-no-deep-imports` anti-slop rule rejects it)                                                                | platform task 10                                               | 14                              |
+| `daily_submissions.stratum` column                                                                                                                                                                                                                                   | platform task 4                                                | 14, 17                          |
+| `protectedProcedure`, `limits.read`, `limits.dailySubmit` (refusals carry `data.retryAfterSeconds`), the `dailyRouter` stub at `src/features/daily-dig/server/router.ts`, already registered in `root.ts`, and the `unbuilt` list in `src/server/api/routes.test.ts` | platform tasks 8, 9, 13                                        | 16                              |
+| `players.isSeed`, `scripts/unseed.ts`                                                                                                                                                                                                                                | platform task 18                                               | 17                              |
+| `drawingSchema`, `Drawing`, `makeFakeDrawing` from `~/features/canvas-engine` (barrel)                                                                                                                                                                               | canvas-engine plan, task 13 (`drawingSchema` itself is task 2) | 10, 11, 12, 14, 17              |
 
 Tasks 1 to 9 need nothing from other plans except `fast-check` for the property sub-tasks. If `fast-check` is missing from `package.json` (`grep -n fast-check package.json`), platform task 1 has not landed: do the tasks, skip the `.1` sub-tasks, and do those after it lands. Never install it here.
 
@@ -32,7 +33,7 @@ All under `src/features/daily-dig/` unless a path starts elsewhere. Each file ha
 | `themes.ts`                  | Theme catalogue, exclude list, rotation, Haunted list, wildcards, `roomEligible`          |
 | `schedule.ts`                | Date helpers and `promptForDate`                                                          |
 | `validity.ts`                | `VALID_CONFIDENCE_MIN`, `isValidAnswer`, `answerFromGuesses`                              |
-| `rarity.ts`                  | `STRATA`, `rarityToDepth`, `stratumForDepth`                                              |
+| `rarity.ts`                  | `STRATA`, `rarityToDepth`, `FOG`, `stratumName`                                           |
 | `streak.ts`                  | `currentStreak`, `streakBonusFor`                                                         |
 | `share.ts`                   | `buildShareText`, `SHARE_URL`                                                             |
 | `round.ts`                   | `roundReducer`, `initialRound`, timing constants                                          |
@@ -58,6 +59,7 @@ All under `src/features/daily-dig/` unless a path starts elsewhere. Each file ha
 - Credit line, exact text: `Quick, Draw! data CC BY 4.0` (R2.9; the frontend renders it, this plan exports `CREDIT_LINE` from `themes.ts`).
 - Share card line 1, exact shape: `OddSketch #<n> ⛏ <depth> m — <stratum name>` (R10.1).
 - Pure modules import no React, DOM or database code and touch no `window`, `document` or `localStorage` (R15.2).
+- Server code (`server/`, `scripts/seed-daily-demo.ts`) imports only pure names from feature barrels (`~/features/points`, `~/features/canvas-engine`), never a hook or component the frontend plans add under `// UI exports`. Other features import this one only through `~/features/daily-dig` (ghost-rooms reads `THEMES`, `themeById`, `roomEligible` after tasks 1 and 12).
 - No Playwright and no `*.test.tsx`: the repo has no DOM test project. Unit tests are `*.test.ts`, database tests `*.db.test.ts`.
 - Commands: one unit file `bun run test:unit <file>`; all unit `make test-unit`; one db file `bun run test --project=db <file>` (needs `docker-compose up -d postgres`, `make db-migrate`, `DATABASE_URL=postgresql://postgres:password@localhost:5432/OddSketch`).
 - Commits: Conventional Commits, no AI trailers, explicit paths only (`git commit -m "..." -- <paths>`); never `git add -A`, `git add .` or `git commit -a`; on `index.lock` wait 10 s and retry. Local `main` only; the owner pushes.
@@ -71,7 +73,7 @@ Each line has its test in the task named.
 2. A round that ends with an empty drawing or no guess still submits and scores 0 in the fog, and still counts toward the streak (tasks 4, 14).
 3. Double tap, retry after a dropped response, and two concurrent submits give one row and one ledger entry (task 14).
 4. A submit at 01:59:59 and 02:00:00 UTC for yesterday, and for two days ago or tomorrow (tasks 2, 14, 16).
-5. A share of exactly 30%, 15%, 5%, 2%, 0.5% lands in the deeper stratum, and a depth just under a band's bottom never reads as the next stratum (task 5).
+5. A share of exactly 30%, 15%, 5%, 2%, 0.5% lands in the deeper stratum, and a depth that rounds to a band's bottom metre keeps its own stratum, which is stored, never rebuilt from the depth (tasks 5, 14).
 6. Streaks across month, year and leap-day ends; a 0-point fail keeps the streak (tasks 6, 14).
 7. A pending entry with corrupted JSON, a wrong shape, or a date the server would refuse is removed, never thrown (task 10).
 8. A label with no stored valid submission gives `null`, not 0, from `labelRarity`; a chart request for an unplayed date is `FORBIDDEN`; for tomorrow `BAD_REQUEST` (tasks 14, 15).
@@ -185,7 +187,7 @@ Each line has its test in the task named.
 - [ ] 5. Rarity, strata and depth
   - Files: create `src/features/daily-dig/rarity.ts`, `src/features/daily-dig/rarity.test.ts`
   - Consumes: nothing
-  - Produces: `type StratumId = "lawn" | "topsoil" | "grave-row" | "catacombs" | "fossil" | "core" | "fog"`; `STRATA: readonly { id: Exclude<StratumId, "fog">; name: string; shareAbove: number; shareUpTo: number; depthTop: number; depthBottom: number }[]` (six rows in depth order, names `Lawn`, `Topsoil`, `Grave row`, `Catacombs`, `Fossil layer`, `Molten core`, percent bounds as in Global Constraints); `FOG = { stratum: "fog", depth: 0 } as const`; `stratumName(id: StratumId): string` (`"Lost in the fog"` for fog); `rarityToDepth(count: number, total: number): { stratum: Exclude<StratumId, "fog">; depth: number }` for integers `1 <= count <= total`, throws `RangeError` otherwise; `stratumForDepth(depth: number, valid: boolean): StratumId` (`fog` when not valid; otherwise Lawn below 10, Topsoil below 50, Grave row below 150, Catacombs below 400, Fossil layer below 900, else Molten core)
+  - Produces: `type StratumId = "lawn" | "topsoil" | "grave-row" | "catacombs" | "fossil" | "core" | "fog"`; `STRATA: readonly { id: Exclude<StratumId, "fog">; name: string; shareAbove: number; shareUpTo: number; depthTop: number; depthBottom: number }[]` (six rows in depth order, names `Lawn`, `Topsoil`, `Grave row`, `Catacombs`, `Fossil layer`, `Molten core`, percent bounds as in Global Constraints); `FOG = { stratum: "fog", depth: 0 } as const`; `stratumName(id: StratumId): string` (`"Lost in the fog"` for fog); `rarityToDepth(count: number, total: number): { stratum: Exclude<StratumId, "fog">; depth: number }` for integers `1 <= count <= total`, throws `RangeError` otherwise. No function rebuilds a stratum from a depth: bands share their edge metre (Lawn 0 to 10, Topsoil 10 to 50), so the stratum is stored in `daily_submissions.stratum` (platform task 4) next to the depth.
   - Step 1: write the failing tests (spec values; every expected depth is the interpolation of R6.3):
 
     ```ts
@@ -197,25 +199,20 @@ Each line has its test in the task named.
       [2, 100, "fossil", 400], [5, 400, "fossil", 650],
       [1, 200, "core", 900], [1, 1000, "core", 980],
     ])("rarityToDepth(%i, %i) is %s at %i m", (c, t, stratum, depth) => { expect(rarityToDepth(c, t)).toEqual({ stratum, depth }); });
-    it("a depth that rounds up to a band's bottom stays in its own stratum", () => { expect(rarityToDepth(31, 100)).toEqual({ stratum: "lawn", depth: 9 }); expect(rarityToDepth(151, 1000)).toEqual({ stratum: "topsoil", depth: 49 }); });
-    it("stratumForDepth: bounds belong to the deeper stratum and fog needs invalid", () => {
-      expect(stratumForDepth(9, true)).toBe("lawn"); expect(stratumForDepth(10, true)).toBe("topsoil");
-      expect(stratumForDepth(0, true)).toBe("lawn"); expect(stratumForDepth(0, false)).toBe("fog");
-      expect(stratumForDepth(1000, true)).toBe("core");
-    });
+    it("a depth that rounds to a band's bottom keeps the exact R6.3 value and its own stratum", () => { expect(rarityToDepth(31, 100)).toEqual({ stratum: "lawn", depth: 10 }); expect(rarityToDepth(151, 1000)).toEqual({ stratum: "topsoil", depth: 50 }); });
     it("stratumName", () => { expect(stratumName("fog")).toBe("Lost in the fog"); expect(stratumName("fossil")).toBe("Fossil layer"); });
     it.each([[0, 1], [2, 1], [1.5, 3], [-1, 3]])("rarityToDepth(%d, %d) throws", (c, t) => { expect(() => rarityToDepth(c, t)).toThrow(RangeError); });
     it("uses integer arithmetic: a share that is 30 in decimal lands on the boundary", () => { expect(rarityToDepth(3, 10).stratum).toBe("topsoil"); });
     ```
 
   - Step 2: run `bun run test:unit src/features/daily-dig/rarity.test.ts`; expected FAIL
-  - Step 3: implement as design "Pure functions" says: a band matches when `count * 100 <= shareUpTo * total` and `count * 100 > shareAbove * total` (scale the 0.5% bound by 10 so every comparison is on integers). Depth is `round(depthTop + (depthBottom - depthTop) * (shareUpTo * total - count * 100) / ((shareUpTo - shareAbove) * total))`, then clamped to at most `depthBottom - 1` for every band except the Molten core (see Spec issues in `scratch/plan-daily-dig.txt`: without the clamp a rounded depth can land on the next stratum's first metre and `stratumForDepth` would rebuild a different stratum for the same stored depth).
+  - Step 3: implement as design "Pure functions" says: a band matches when `count * 100 <= shareUpTo * total` and `count * 100 > shareAbove * total` (scale the 0.5% bound by 10 so every comparison is on integers). Depth is `round(depthTop + (depthBottom - depthTop) * (shareUpTo * total - count * 100) / ((shareUpTo - shareAbove) * total))`, exactly R6.3 with no clamp (owner decision 2026-11-26: the stratum is stored, so a depth on a shared edge metre never has to be read back as a stratum).
   - Step 4: run the same command; expected PASS
   - Step 5: commit `feat(daily-dig): rarity to stratum and depth`
   - _Requirements: 6.2, 6.3, 6.4, 6.6_
 
 - [ ] 5.1 Property test: Property 1, rarity-to-depth is monotonic and stays inside its band
-  - For any integers `1 <= c1 <= t1` and `1 <= c2 <= t2` (`t` up to 100000) with `c1 * t2 <= c2 * t1`, `rarityToDepth(c1, t1).depth >= rarityToDepth(c2, t2).depth`; for any `1 <= c <= t`, the depth lies between `depthTop` and `depthBottom` of the returned stratum, that stratum's interval contains `100 * c / t` (compared with integers), and `stratumForDepth(depth, true)` equals the returned stratum. Property test in `src/features/daily-dig/rarity.property.test.ts`; run `bun run test:unit src/features/daily-dig/rarity.property.test.ts`; commit `test(daily-dig): rarity properties`
+  - For any integers `1 <= c1 <= t1` and `1 <= c2 <= t2` (`t` up to 100000) with `c1 * t2 <= c2 * t1`, `rarityToDepth(c1, t1).depth >= rarityToDepth(c2, t2).depth`; for any `1 <= c <= t`, the depth lies between `depthTop` and `depthBottom` (both inclusive) of the returned stratum, and that stratum's interval contains `100 * c / t` (compared with integers). Property test in `src/features/daily-dig/rarity.property.test.ts`; run `bun run test:unit src/features/daily-dig/rarity.property.test.ts`; commit `test(daily-dig): rarity properties`
   - _Validates: 6.2, 6.3, 6.4, 6.5, 6.6_
 
 - [ ] 6. Streaks and the streak bonus
@@ -297,8 +294,12 @@ Each line has its test in the task named.
     it("RECOVERED (a pending entry that finally succeeded at page load) goes to result from any phase", () => {});
     it("events not listed for a phase return the same state object", () => { /* expect(next).toBe(state) */ });
     it("the reducer does not mutate its input", () => { /* Object.freeze(state) then call */ });
+    it("roundClock: countdownStep 3, 2, 1 at startedAtMs + 0, 1000, 2000 and null from 3000", () => {});
+    it("roundClock: secondsLeft is 20 at drawStartMs, 1 at drawStartMs + 19001, 0 at +20000 and never negative", () => {});
+    it("roundClock: secondsLeft is 20 and countdownStep null when no round has started", () => {});
     ```
 
+    `roundClock(state: RoundState, nowMs: number): { countdownStep: 3 | 2 | 1 | null; secondsLeft: number }` is also exported from `round.ts` (`secondsLeft = ceil(max(0, ROUND_MS - (nowMs - drawStartMs)) / 1000)` while drawing, `ROUND_MS / 1000` before): the frontend hook only calls it, so the display numbers have a unit test.
   - Step 2: run `bun run test:unit src/features/daily-dig/round.test.ts`; expected FAIL
   - Step 3: implement as a `switch` on `event.type` then `state.phase`; no clock reads (time arrives in events).
   - Step 4: run the same command; expected PASS
@@ -319,10 +320,14 @@ Each line has its test in the task named.
     it("TOO_MANY_REQUESTS waits retryAfterSeconds", () => { expect(classifySubmitError({ data: { code: "TOO_MANY_REQUESTS", retryAfterSeconds: 7 } })).toEqual({ kind: "rate-limited", waitMs: 7000 }); });
     it("a missing, zero, negative, NaN or huge retryAfterSeconds falls back to 5 s and is capped at 60 s", () => { expect(retryDelayMs(undefined)).toBe(5000); expect(retryDelayMs(0)).toBe(5000); expect(retryDelayMs(-3)).toBe(5000); expect(retryDelayMs(Number.NaN)).toBe(5000); expect(retryDelayMs(600)).toBe(60000); });
     it("null and non-objects are offline", () => { expect(classifySubmitError(null)).toEqual({ kind: "offline" }); expect(classifySubmitError("x")).toEqual({ kind: "offline" }); });
+    it("planRetry: rate-limited resends after waitMs and keeps the pending entry", () => { expect(planRetry({ kind: "rate-limited", waitMs: 7000 }, { signInRetried: false })).toEqual({ action: "resend-after", ms: 7000 }); });
+    it("planRetry: sign-in signs in and resends once, then gives up as rejected", () => { expect(planRetry({ kind: "sign-in" }, { signInRetried: false })).toEqual({ action: "sign-in-then-resend" }); expect(planRetry({ kind: "sign-in" }, { signInRetried: true })).toEqual({ action: "discard" }); });
+    it("planRetry: offline waits for the online event, rejected discards", () => { expect(planRetry({ kind: "offline" }, { signInRetried: false })).toEqual({ action: "wait-online" }); expect(planRetry({ kind: "rejected" }, { signInRetried: false })).toEqual({ action: "discard" }); });
     ```
 
+    Also produced: `planRetry(outcome: SubmitOutcome, attempt: { signInRetried: boolean }): { action: "resend-after"; ms: number } | { action: "sign-in-then-resend" } | { action: "wait-online" } | { action: "discard" }`, the retry policy the frontend hook follows ("discard" means clear the pending entry and show the rejected message).
   - Step 2: run `bun run test:unit src/features/daily-dig/submit-outcome.test.ts`; expected FAIL
-  - Step 3: implement. The 5 s fallback exists because the platform's limit error may not carry `retryAfterSeconds` (see Spec issues).
+  - Step 3: implement. Platform task 9 puts `data.retryAfterSeconds` on every `TOO_MANY_REQUESTS`; the 5 s fallback is only a guard for a malformed or missing value.
   - Step 4: run the same command; expected PASS
   - Step 5: commit `feat(daily-dig): classify submit errors for retry and discard`
   - _Requirements: 11.1, 11.4, 11.5, 12.3_
@@ -370,7 +375,7 @@ Each line has its test in the task named.
     ```
 
   - Step 2: run `bun run test:unit src/features/daily-dig/pending.test.ts`; expected FAIL
-  - Step 3: implement over `KeyValueStore` with `try/catch` around every store call and `submitInputSchema.safeParse(JSON.parse(raw))`. The `localStorage` binding is frontend task F3.
+  - Step 3: implement over `KeyValueStore` with `try/catch` around every store call and `submitInputSchema.safeParse(JSON.parse(raw))`. The `localStorage` binding lives inside `useDailyRound`, frontend task F2.
   - Step 4: run the same command; expected PASS
   - Step 5: commit `feat(daily-dig): pending submit storage over an injected store`
   - _Requirements: 11.1, 11.2_
@@ -378,8 +383,8 @@ Each line has its test in the task named.
 - [ ] 12. Pure barrel and purity check
   - Files: create `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`, `src/features/daily-dig/purity.test.ts`
   - Consumes: every pure module (tasks 1 to 11)
-  - Produces: `index.ts` re-exporting the public names of `themes.ts`, `schedule.ts`, `validity.ts`, `rarity.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts` and `schemas/daily.ts` (all names listed in those tasks' Produces lines) and nothing from `server/`. It ends with the comment line `// UI exports` and nothing after it; the frontend plan adds only lines under that comment.
-  - Step 1: write the failing tests. `index.test.ts`: `it("exports every name the frontend and ghost-rooms import")` checking `toHaveProperty` for `THEMES`, `themeById`, `roomEligible`, `EXCLUDED_CLASSES`, `promptForDate`, `isSubmittableDate`, `utcDate`, `nextPromptAt`, `dayNumber`, `isValidAnswer`, `answerFromGuesses`, `VALID_CONFIDENCE_MIN`, `STRATA`, `stratumName`, `rarityToDepth`, `currentStreak`, `buildShareText`, `roundReducer`, `initialRound`, `COUNTDOWN_MS`, `ROUND_MS`, `GUESS_INTERVAL_MS`, `classifySubmitError`, `retryDelayMs`, `savePending`, `loadPending`, `clearPending`, `PENDING_KEY`, `submitInputSchema`, `resultSchema`, `todaySchema`, `distributionSchema`, `historySchema`, `CREDIT_LINE`; and `it("does not export server code")` asserting no `submitDaily`, `ensurePrompt` or `dailyRouter`. `purity.test.ts`: `it("pure modules import no React, DOM or database code")` reads `themes.ts`, `schedule.ts`, `validity.ts`, `rarity.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts`, `schemas/daily.ts` with `node:fs` and asserts none matches `/from "(react|react-dom|next[^"]*|~\/server[^"]*|drizzle-orm[^"]*|postgres)"/` nor `/\b(window|document|localStorage|sessionStorage)\b/`.
+  - Produces: `index.ts` re-exporting the public names of `themes.ts`, `schedule.ts`, `validity.ts`, `rarity.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts` and `schemas/daily.ts` (all names listed in those tasks' Produces lines) and nothing from `server/`. Its last line, when this task commits it, is the comment `// UI exports`; the frontend plan adds only lines under that comment, so no test may assert the file ends with it (assert the line exists and nothing above it re-exports from `components/`).
+  - Step 1: write the failing tests. `index.test.ts`: `it("exports every name the frontend and ghost-rooms import")` checking `toHaveProperty` for `THEMES`, `themeById`, `roomEligible`, `EXCLUDED_CLASSES`, `promptForDate`, `isSubmittableDate`, `utcDate`, `nextPromptAt`, `dayNumber`, `isValidAnswer`, `answerFromGuesses`, `VALID_CONFIDENCE_MIN`, `STRATA`, `stratumName`, `rarityToDepth`, `currentStreak`, `buildShareText`, `roundReducer`, `initialRound`, `COUNTDOWN_MS`, `ROUND_MS`, `GUESS_INTERVAL_MS`, `classifySubmitError`, `retryDelayMs`, `planRetry`, `roundClock`, `savePending`, `loadPending`, `clearPending`, `PENDING_KEY`, `submitInputSchema`, `resultSchema`, `todaySchema`, `distributionSchema`, `historySchema`, `CREDIT_LINE`; and `it("does not export server code")` asserting no `submitDaily`, `ensurePrompt` or `dailyRouter`. `purity.test.ts`: `it("pure modules import no React, DOM or database code")` reads `themes.ts`, `schedule.ts`, `validity.ts`, `rarity.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts`, `schemas/daily.ts` with `node:fs` and asserts none matches `/from "(react|react-dom|next[^"]*|~\/server[^"]*|drizzle-orm[^"]*|postgres)"/` nor `/\b(window|document|localStorage|sessionStorage)\b/`.
   - Step 2: run `bun run test:unit src/features/daily-dig/index.test.ts src/features/daily-dig/purity.test.ts`; expected FAIL
   - Step 3: write `index.ts`.
   - Step 4: run the same command; expected PASS; then `make anti-slop`; expected exit 0
@@ -407,9 +412,9 @@ Each line has its test in the task named.
 
 - [ ] 14. Submit service
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
-  - Consumes: `ensurePrompt` (task 13), `dailySubmissions`, `pointsLedger` (platform task 4), `earnPoints`, `Tx` (platform task 10), `isSubmittableDate`, `dayNumber`, `utcDate` (task 2), `isValidAnswer` (task 4), `rarityToDepth`, `stratumForDepth` (task 5), `currentStreak`, `streakBonusFor` (task 6), `SubmitInput`, `Result` (task 10)
-  - Produces: `submitDaily(db: Db, now: Date, playerId: string, input: SubmitInput): Promise<Result>`; `resultFromRow(tx: Tx | Db, now: Date, row: SubmissionRow): Promise<Result>` (also used by task 15); `insertSubmission(tx: Tx | Db, row: { playerId: string; date: string; label: string | null; confidence: number; valid: boolean; strokes: Drawing | null }): Promise<{ id: number } | null>` (null when the unique key already existed; the one insert path shared with the seed script, task 17)
-  - Behaviour: throws `TRPCError({ code: "BAD_REQUEST" })` when `isSubmittableDate(input.date, now)` is false. In one transaction: `ensurePrompt`; `valid = isValidAnswer(input, prompt.classes)` (any client flag is ignored, R4.3); `insertSubmission`; if it returned null, read the stored row and return `resultFromRow` (R5.4, R5.5; no recomputation, no ledger write); else, when valid, `count` of valid rows for (date, label) and `total` of valid rows for the date (both include the new row), `depth = rarityToDepth(count, total).depth`, else 0; update the row's depth; read the player's dates (newest 400) and compute `streak = currentStreak(datesUpTo(input.date), input.date)`; `earnPoints(tx, { playerId, amount: depth, reason: "daily", refKey: input.date })` when `depth > 0`; `earnPoints(tx, { playerId, amount: STREAK_BONUS, reason: "daily_streak", refKey: input.date })` when `streakBonusFor(streak) > 0`. `resultFromRow` rebuilds from storage: `valid` and `depth` stored, `stratum = stratumForDepth(depth, valid)`, `sharePercent = valid ? 100 * count / total : 0` live, `streak` as of the row's date, `points = { depth: <ledger delta for reason daily and refKey date, else 0>, streakBonus: <same for daily_streak> }` read from `pointsLedger` (read only).
+  - Consumes: `ensurePrompt` (task 13), `dailySubmissions`, `pointsLedger` (platform task 4), `earnPoints`, `Tx` (platform task 10), `isSubmittableDate`, `dayNumber`, `utcDate` (task 2), `isValidAnswer` (task 4), `rarityToDepth`, `FOG` (task 5), `currentStreak`, `streakBonusFor` (task 6), `SubmitInput`, `Result` (task 10)
+  - Produces: `submitDaily(db: Db, now: Date, playerId: string, input: SubmitInput): Promise<Result>`; `resultFromRow(tx: Tx | Db, now: Date, row: SubmissionRow): Promise<Result>` (also used by task 15); `insertSubmission(tx: Tx | Db, row: { playerId: string; date: string; label: string | null; confidence: number; valid: boolean; strokes: Drawing | null }): Promise<{ id: number } | null>` (inserts `depth = 0` and `stratum = valid ? "lawn" : "fog"`; the submit path then updates both) (null when the unique key already existed; the one insert path shared with the seed script, task 17)
+  - Behaviour: throws `TRPCError({ code: "BAD_REQUEST" })` when `isSubmittableDate(input.date, now)` is false. In one transaction: `ensurePrompt`; `valid = isValidAnswer(input, prompt.classes)` (any client flag is ignored, R4.3); `insertSubmission`; if it returned null, read the stored row and return `resultFromRow` (R5.4, R5.5; no recomputation, no ledger write); else, when valid, `count` of valid rows for (date, label) and `total` of valid rows for the date (both include the new row), `{ stratum, depth } = rarityToDepth(count, total)`, else `FOG`; update the row's depth and stratum; read the player's dates (newest 400) and compute `streak = currentStreak(datesUpTo(input.date), input.date)`; `earnPoints(tx, { playerId, amount: depth, reason: "daily", refKey: input.date })` when `depth > 0`; `earnPoints(tx, { playerId, amount: STREAK_BONUS, reason: "daily_streak", refKey: input.date })` when `streakBonusFor(streak) > 0`. `resultFromRow` rebuilds from storage: `valid`, `depth` and `stratum` stored (never recomputed), `sharePercent = valid ? 100 * count / total : 0` live, `streak` as of the row's date, `points = { depth: <ledger delta for reason daily and refKey date, else 0>, streakBonus: <same for daily_streak> }` read from `pointsLedger` (read only).
   - Step 1: write the failing db tests (players inserted directly with `crypto.randomUUID()`; `now` is `${date}T12:00:00Z`):
 
     ```ts
@@ -422,7 +427,7 @@ Each line has its test in the task named.
     it("a client-sent 'valid: true' field is ignored", async () => { /* pass an input with an extra valid flag cast as SubmitInput; valid is recomputed */ });
     it("a retry returns the stored result unchanged and writes nothing", async () => { /* second call with a different label returns the first result, row count 1, ledger count unchanged */ });
     it("two concurrent submits give one row and one set of points", async () => { await Promise.all([submitDaily(...), submitDaily(...)]); /* rows 1; balance equals depth once */ });
-    it("a failure after the row is inserted leaves neither a row nor points", async () => { /* make earnPoints throw by passing a mocked ledger via vi.mock for this test; expect no daily_submissions row */ });
+    it("a failure after the row is inserted leaves neither a row nor points", async () => { /* make earnPoints throw with vi.mock("~/features/points", ...) (the barrel the service imports) for this test; expect no daily_submissions row */ });
     it("yesterday is accepted at 01:59:59 UTC and rejected at 02:00:00 UTC", async () => { /* BAD_REQUEST; nothing stored on rejection */ });
     it("tomorrow and two days ago are BAD_REQUEST", async () => {});
     it("a 7th consecutive day adds 50 points reason daily_streak refKey that date, once", async () => { /* insert 6 earlier submissions directly via insertSubmission, then submit day 7 */ });
@@ -463,9 +468,9 @@ Each line has its test in the task named.
   - _Requirements: 1.3, 1.4, 6.8, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 12.4, 13.2, 14.1, 14.2_
 
 - [ ] 16. Router
-  - Files: modify `src/features/daily-dig/server/router.ts`; check `src/server/api/root.ts`; create `src/features/daily-dig/server/router.db.test.ts`
+  - Files: modify `src/features/daily-dig/server/router.ts`, `src/server/api/routes.test.ts` (shrink its `unbuilt` list); create `src/features/daily-dig/server/router.db.test.ts`. Never edit `src/server/api/root.ts`.
   - Consumes: `protectedProcedure`, `createTRPCRouter` from `~/server/api/trpc`; `limits` from `~/server/api/rate-limit`; `callerAs` from `~/server/api/test-session`; service functions (tasks 13 to 15); schemas (task 10)
-  - Produces: `dailyRouter` replacing the platform stub's body in the same file (never a second router) with `today` (query, `limits.read`), `submit` (mutation, `limits.dailySubmit`, input `submitInputSchema`, output `resultSchema`), `distribution` (query, `limits.read`, input `distributionInputSchema`), `history` (query, `limits.read`, input `historyInputSchema`, default limit 30), `labelRarity` (query, `limits.read`, input `labelRarityInputSchema`). Each handler passes `new Date()` and `ctx.session.id` to the service. `root.ts` already registers `daily: dailyRouter` from platform task 13; if `git grep -n "daily: dailyRouter" src/server/api/root.ts` prints nothing, add that one line.
+  - Produces: `dailyRouter` replacing the platform stub's body in the same file (never a second router) with `today` (query, `limits.read`), `submit` (mutation, `limits.dailySubmit`, input `submitInputSchema`, output `resultSchema`), `distribution` (query, `limits.read`, input `distributionInputSchema`), `history` (query, `limits.read`, input `historyInputSchema`, default limit 30), `labelRarity` (query, `limits.read`, input `labelRarityInputSchema`). Each handler passes `new Date()` and `ctx.session.id` to the service. Platform task 13 registers `daily: dailyRouter` in `root.ts` under that export name; keep the name and do not touch `root.ts` (platform 4.1).
   - Step 1: write the failing db tests with `callerAs(session)` and `vi.useFakeTimers({ toFake: ["Date"] })` plus `vi.setSystemTime` for the clock:
 
     ```ts
@@ -481,15 +486,15 @@ Each line has its test in the task named.
     ```
 
   - Step 2: run `bun run test --project=db src/features/daily-dig/server/router.db.test.ts`; expected FAIL (stub answers `NOT_IMPLEMENTED`)
-  - Step 3: implement the router; keep `.use(limits.<class>)` as the only limiter.
-  - Step 4: run the same file, then `make typecheck` and `make anti-slop`; expected PASS
+  - Step 3: implement the router; keep `.use(limits.<class>)` as the only limiter. Remove the five `daily.*` paths from the `unbuilt` list in `src/server/api/routes.test.ts` (platform task 13).
+  - Step 4: run the same file, then `make test-unit` (includes `routes.test.ts`), `make typecheck` and `make anti-slop`; expected PASS
   - Step 5: commit `feat(daily-dig): the daily router`
   - _Requirements: 5.1, 5.2, 7.1, 7.2, 7.3, 7.4, 7.5, 12.1, 12.2, 12.3, 12.4, 14.1, 14.3_
 
 - [ ] 17. Demo seed script
   - Files: create `scripts/seed-daily-demo.ts`, `scripts/seed-daily-demo.db.test.ts`
-  - Consumes: `players` with `isSeed` (platform task 18), `insertSubmission`, `ensurePrompt` (tasks 13, 14), `promptForDate`, `isValidAnswer`, `rarityToDepth`, `addDays` (pure modules), `makeFakeDrawing` from `~/features/canvas-engine`; platform `scripts/unseed.ts` removes the data
-  - Produces: `seedDailyDemo(db: Db, opts: { recordingDay: string; players?: number; spookyThemeId?: string }): Promise<{ players: number; submissions: number }>` exported, run as `bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [spookyThemeId]` through an `import.meta.main` guard. It creates `players` rows with fixed ids derived from the index (so a second run finds the same ids) and `isSeed: true`, 60 players by default; for each of the 14 days before the recording day and for the recording day itself it inserts submissions through `insertSubmission` only (no points, no `earnPoints` import); the recording day's labels follow a long tail over the day's class list: the first label about 40% of the answers, the next two about 15% each, and at least four labels that hold under 2% of the valid answers (so Catacombs, Fossil layer and Molten core are reachable, R16.2); after the inserts it sets each valid row's `depth` with `rarityToDepth` over the final counts; when `spookyThemeId` is given it first inserts that theme's `daily_prompts` row for the recording day (do nothing if present, R16.6). It never writes `is_seed` outside `players` and never reads it.
+  - Consumes: `players` with `isSeed`, `assertNotProductionEnv` (platform task 18), `insertSubmission`, `ensurePrompt` (tasks 13, 14), `promptForDate`, `isValidAnswer`, `rarityToDepth`, `addDays` (pure modules), `makeFakeDrawing` from `~/features/canvas-engine`; platform `scripts/unseed.ts` removes the data
+  - Produces: `seedDailyDemo(db: Db, opts: { recordingDay: string; players?: number; spookyThemeId?: string }): Promise<{ players: number; submissions: number }>` exported, run as `bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [spookyThemeId]` through an `import.meta.main` guard. It creates `players` rows with fixed ids derived from the index (so a second run finds the same ids) and `isSeed: true`, 60 players by default; for each of the 14 days before the recording day and for the recording day itself it inserts submissions through `insertSubmission` only (no points, no `earnPoints` import); the recording day's labels follow a long tail over the day's class list: the first label about 40% of the answers, the next two about 15% each, and at least four labels that hold under 2% of the valid answers (so Catacombs, Fossil layer and Molten core are reachable, R16.2); after the inserts it sets each valid row's `depth` and `stratum` with `rarityToDepth` over the final counts; when `spookyThemeId` is given it first inserts that theme's `daily_prompts` row for the recording day (do nothing if present, R16.6). It never writes `is_seed` outside `players` and never reads it.
   - Step 1: write the failing db test:
 
     ```ts
@@ -502,7 +507,7 @@ Each line has its test in the task named.
     ```
 
   - Step 2: run `bun run test --project=db scripts/seed-daily-demo.db.test.ts`; expected FAIL
-  - Step 3: implement with a seeded mulberry32 generator (a few lines) so reruns choose the same labels; derive the submission set from `(playerIndex, day)` before inserting so a rerun produces the same keys and `insertSubmission` returns null for them. Header comment: local and demo databases only, removal is `bun scripts/unseed.ts` (platform).
+  - Step 3: implement with a seeded mulberry32 generator (a few lines) so reruns choose the same labels; derive the submission set from `(playerIndex, day)` before inserting so a rerun produces the same keys and `insertSubmission` returns null for them. Header comment: local and demo databases only, removal is `bun scripts/unseed.ts` (platform). The `import.meta.main` entry first calls `assertNotProductionEnv(process.env)` from `./unseed` (platform task 18) and exits 1 on a throw, so the seed refuses a production or preview environment just as unseed does; `seedDailyDemo(db)` itself has no guard so the db test can call it.
   - Step 4: run the same command; expected PASS. Run `make knip`; `scripts/*.{ts,mjs}` is already a knip entry, so no `package.json` change.
   - Step 5: commit `feat(daily-dig): demo seed script writing is_seed players and fake submissions`
   - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6_
@@ -574,6 +579,6 @@ Backend tasks (B) and frontend tasks (F, in `tasks-frontend.md`). Every requirem
 ## Self-review notes
 
 - Spec coverage: every requirement above has a task; the three tasks that depend on unbuilt neighbours (10, 14, 17) name the exact export they wait for.
-- Names match across tasks: `answerFromGuesses` (4, 12, F2), `stratumForDepth` (5, 14), `insertSubmission` (14, 17), `STREAK_BONUS` (6, 14), `KeyValueStore` (11, F3), `classifySubmitError` and `retryDelayMs` (9, 12, F2).
+- Names match across tasks: `answerFromGuesses` (4, 12, F2), `rarityToDepth` and `FOG` (5, 14, 17), `insertSubmission` (14, 17), `STREAK_BONUS` (6, 14), `KeyValueStore` (11, F3), `classifySubmitError` and `retryDelayMs` (9, 12, F2).
 - Not done here, by design: any `*.test.tsx`, Playwright, a limiter, a retention route, a migration (platform owns every schema item).
 - Untested by a unit test (no DOM project): the live guess loop never starting a run while one is pending (R3.7); frontend task F2 checks it in Storybook.

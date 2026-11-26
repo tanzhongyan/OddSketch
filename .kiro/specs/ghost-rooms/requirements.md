@@ -182,9 +182,9 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 **User story:** As someone who joins mid-turn, I want to see the drawing so far, so that I am not looking at a blank canvas.
 
 1. WHEN a browser joins during a turn THE SYSTEM SHALL broadcast a `sync_request` (TRACKER T7).
-2. WHEN the current holder receives a `sync_request` THE SYSTEM SHALL reply with `sync_reply` carrying the full stroke list and sequence number from canvas-engine's reset path, the match state copy, and the elapsed fuse time measured on the holder's own `performance.now` (A3).
+2. WHEN the current holder receives a `sync_request` THE SYSTEM SHALL reply with `sync_reply` carrying `strokes: { strokes, nextSeq }` (the full stroke list and the next op sequence number, the two arguments of canvas-engine's `resetTo`), the match state copy, and the elapsed fuse time measured on the holder's own `performance.now` (A3). The holder tracks `nextSeq` itself from the ops it forwards.
 3. IF the holder is not present THEN THE SYSTEM SHALL have the host reply with the match state and no strokes.
-4. WHEN a browser receives a `sync_reply` for its request THE SYSTEM SHALL reset its receiver and match state from it and start its fuse countdown from the remaining time.
+4. WHEN a browser receives a `sync_reply` for its request THE SYSTEM SHALL check `strokes` with canvas-engine's `validateDrawing` and `nextSeq` as an integer at least 0, SHALL drop the reply when either fails (canvas-engine R9.8, R9.9), and otherwise SHALL reset its receiver and match state from it and start its fuse countdown from the remaining time.
 5. THE SYSTEM SHALL apply a `sync_reply` only when it answers that browser's own request id, and SHALL ignore the rest.
 6. WHEN a canvas-engine receiver reports a gap THE SYSTEM SHALL send at most one `sync_request` per 2 seconds.
 
@@ -227,12 +227,14 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 1. WHEN a match ends with a winner THE SYSTEM SHALL have one browser call `rooms.recordMatch` with the match id, room code and standings (TRACKER T3c, `tech-stack.md`: the host writes results at match end).
 2. THE SYSTEM SHALL make the call idempotent on the match id: a repeat creates nothing new and credits nothing twice.
 3. WHEN the call succeeds THE SYSTEM SHALL store a `match_results` row kept 30 days and credit each player's room points to the points ledger, with +250 to the winner (`game-design.md` points economy, TRACKER T6).
-4. IF the call fails THEN THE SYSTEM SHALL retry with backoff up to 3 times and, if the host has left, let the browser that is now host retry (A11).
+4. IF the call fails THEN THE SYSTEM SHALL retry with backoff up to 3 times and, if the host has left, let the browser that is now host call it once more when its state copy shows the match ended with a winner (it cannot know whether the old host succeeded; R15.2 makes the extra call safe) (A11).
 5. IF a standing's points are above the plausible maximum THEN THE SYSTEM SHALL reject the whole call (A11).
 6. WHEN a match ends with no winner THE SYSTEM SHALL NOT call `rooms.recordMatch`.
 7. WHEN `rooms.recordMatch` succeeds THE SYSTEM SHALL extend the room's expiry to 24 hours after that time.
-8. THE SYSTEM SHALL credit a player at most 3000 room points per UTC day: the sum of that player's ledger deltas with reasons `room_answer` (room answer points) and `room_win` (the +250 win bonus) credited that UTC day, plus the new credit, SHALL NOT exceed 3000 (A11).
+8. THE SYSTEM SHALL credit a player at most 3000 room points per UTC day: the sum of that player's ledger deltas with reasons `room_answer` (room answer points) and `room_win` (the +250 win bonus) credited that UTC day, plus the new credit, SHALL NOT exceed 3000 (A11), also when two matches for the same player are recorded at the same moment (the call locks the players' rows before reading the day's total).
 9. WHEN a credit would pass the 3000 cap THE SYSTEM SHALL credit only the part up to the cap and drop the rest, SHALL still store the `match_results` row, and `rooms.recordMatch` SHALL still return success.
+10. `rooms.recordMatch` SHALL return `{ recorded, credited }`, where `credited` maps each player id to the points the ledger actually took for this match after the cap; a repeat of a stored match id returns `recorded: false` and `credited: {}` (success with a flag, R15.2). The match-end screen SHALL show the player's credited points, not the match points, as points earned.
+11. THE SYSTEM SHALL fill each standing's handle on the server from the player's row (fallback `Player`); the call carries no handle.
 
 ### Requirement 16: Untrusted messages
 
@@ -254,12 +256,14 @@ Ghost-rooms depends on these from `platform` (owner of schema, auth, tRPC base a
 4. A points ledger credit that is idempotent per match id and player (`match:<matchId>:<playerId>`), written in the same transaction as the match result, and that guests can earn into (T3: guests play rooms).
 5. Cleanup of expired rooms and their results in `src/server/cron.ts`.
 6. A read helper exported next to `earnPoints`, suggested name `pointsEarnedOn(tx, playerId, reasons, utcDate)`, that returns the sum of a player's ledger deltas for the given reasons on the given UTC day. `rooms.recordMatch` calls it with `room_answer` and `room_win` for the 3000 cap (R15.8). Platform adds it in a separate commit.
+7. A `TOO_MANY_REQUESTS` error that carries `data.retryAfterSeconds` (platform 5.4), so R1.5 can say when to retry.
+8. `earnPoints` and `pointsEarnedOn` exported from the barrel `~/features/points` (platform 9.13), and the `rooms` router stub exported as `roomsRouter`, already registered in `root.ts` (platform 4.1); ghost-rooms never edits `root.ts`.
 
 ## Requirements on other specs
 
 - canvas-engine: exports the live message types, `seq` handling and a receiver with reset (Requirement 9 there). The `stroke` event carries its payload unchanged.
 - canvas-engine: also exports `strokesToImageData(strokes): ImageData`, the input to `recognizeDoodle`.
-- doodle-recognition: exports `recognizeDoodle(pixels: ImageData)` and `preloadRecognizer()` (TRACKER T1). Rooms call it; they do not define it.
+- doodle-recognition: exports `recognizeDoodle(pixels: ImageData)` and `preloadRecognizer()` (TRACKER T1). Rooms call it; they do not define it. Until spike S1 delivers that module, ghost-rooms ships its own fake behind the same two signatures (`src/features/ghost-rooms/recogniser.ts`), and the fake is the default in a real run.
 - daily-dig: `daily.labelRarity` (read) for the room points bonus: it returns the all-time share of a label, or `null` when the label has no data (A10, Q3). daily-dig also owns `roomEligible(theme, playerCount)`.
 - daily-dig theme catalogue: `THEMES` and `roomEligible` from `~/features/daily-dig` (Q1, decided).
 

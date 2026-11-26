@@ -46,6 +46,22 @@ A row counts as ready only if it is Agreed, or Parked with a default stated. T5 
 | ghost-rooms        | T2, T2b, T5, T7, T8          | Yes in content (T9 only decides who runs it) | Drafted: `.kiro/specs/ghost-rooms/`   |
 | ad-bounties        | T2, T2b, T3, T3c, T4, T6     | Yes in content (T14 only affects prize copy) | Drafted: `.kiro/specs/ad-bounties/`   |
 
+## Build order across plans
+
+Task numbers below are those in each spec's `tasks.md` (backend, B) and `tasks-frontend.md` (frontend, F). `PT` is platform, `CT` canvas-engine, `DT` daily-dig, `GT` ghost-rooms, `AT` ad-bounties. A task waits only for the tasks named here and its own plan's earlier tasks. All executors commit to local `main` one at a time (shared git index); other work can run alongside.
+
+1. PT 1 to 4 before any pillar task that touches the database or `callerAs` (tooling, auth, env, schema with uuid `campaigns.id`/`ad_entries.id` and `daily_submissions.stratum`).
+2. CT 1 and 2 before any pillar schema that uses `drawingSchema` or `canvasOpSchema`; CT 13 (barrel) before DT 10, AT 6 and GT 1, 14.1 (they import `~/features/canvas-engine`). CT 4 before any use of `strokesToImageData`; CT 12 before stories that use `makeFakeDrawing`.
+3. PT 8 and 9 (procedure levels, `limits` with `data.retryAfterSeconds`) before DT 16, GT 12 and 13, AT 14.
+4. PT 10 and 11 (ledger and the `~/features/points` barrel) before DT 14, AT 9, 11, 13 and GT 13.
+5. PT 13 (router stubs `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter`, and the `unbuilt` list in `routes.test.ts`) before DT 16, GT 12 and AT 14. Each of those removes its own routes from `unbuilt`; none edits `root.ts`.
+6. PT 17 (`releaseExpiredRoomCode`) before GT 12.
+7. PT 18 (`is_seed` markers, `unseed`, `assertNotProductionEnv`) before DT 17 and AT 15.
+8. DT 1 and 12 (themes and the daily-dig barrel) before GT 5, 8, 12 and 13. DT 15 and 16 (`daily.labelRarity`) before GF F3 runs against a real server.
+9. PT 19 (`make smoke-realtime`) and PT 21 (README placeholder for the Realtime limits) before GT 20. PT 21 before AT 10 (its README line sits next to the retention-route paragraph).
+10. Each frontend plan starts a task only after the backend tasks named in its "Contract from backend" table. CF 3 and 4 stories need only CT 1, 2 and 12. GF F3 needs GT 19; AF F1 needs AT 8; DF F2 needs DT 8, 9 and 11.
+11. Backend barrels (CT 13, DT 12, GT 21, AT 8) exist before any frontend task appends below their `// UI exports` line.
+
 ## How to update
 
 1. When a decision lands, change its row in the Decisions table: Decision text, Status and Source.
