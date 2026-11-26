@@ -244,7 +244,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): streak and 7-day bonus`
   - _Requirements: 8.1, 8.2, 8.3, 9.2_
 
-- [ ] 6.1 Property test: Property 3, the streak is the run ending today or yesterday
+- [x] 6.1 Property test: Property 3, the streak is the run ending today or yesterday
   - For any set of distinct dates (offsets from 2026-12-01, `fc.uniqueArray`) and any `today`, `currentStreak` equals the length of the run computed by a naive reference (count back from today or yesterday while the date is in the set), is 0 when neither is in the set, never decreases when a date `<= today` is added, and is the same for a shuffled input. In `src/features/daily-dig/streak.property.test.ts`; run `bun run test:unit src/features/daily-dig/streak.property.test.ts`; commit `test(daily-dig): streak properties`
   - _Validates: 8.1, 8.2, 8.3_
 
