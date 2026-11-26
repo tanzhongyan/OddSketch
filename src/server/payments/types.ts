@@ -11,6 +11,7 @@ export interface NormalizedPaymentEvent {
   type: PaymentEventType;
   rawType: string;
   customerId: string | null;
+  clientReferenceId: string | null;
   /** Integer minor units (e.g. cents); never floating point. Null on non-money events. */
   amountMinor: number | null;
   currency: string | null;
@@ -23,6 +24,9 @@ export interface CheckoutParams {
   priceId?: string;
   amountMinor?: number;
   currency: string;
+  mode?: "payment" | "subscription";
+  productName?: string;
+  idempotencyKey?: string;
   successUrl: string;
   cancelUrl: string;
   metadata?: Record<string, string>;

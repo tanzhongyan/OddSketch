@@ -162,6 +162,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `CRON_SECRET`                   | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (guards `/api/cron/retention`)                          |
 | `PAYMENT_PROVIDER`              | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                                                       |
 | `STRIPE_WEBHOOK_SECRET`         | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                                               |
+| `STRIPE_SECRET_KEY`             | No       | none     | Stripe secret or restricted key (`sk_` or `rk_`) for checkout and billing portal sessions                          |
 | `SUPABASE_SERVICE_ROLE_KEY`     | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`                                |
 
 Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent finishes).

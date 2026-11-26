@@ -33,6 +33,11 @@ export const env = createEnv({
     PAYMENT_PROVIDER: z.enum(["stripe"]).default("stripe"),
     /** Stripe webhook signing secret per environment. Unset means the webhook answers 503. */
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+    /** Stripe secret or restricted API key (sk_ or rk_). Unset disables checkout and portal calls. */
+    STRIPE_SECRET_KEY: z
+      .string()
+      .regex(/^(sk|rk)_/)
+      .optional(),
     /** Supabase service role key. Bypasses row level security, so it stays server-only. */
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   },
@@ -74,6 +79,7 @@ export const env = createEnv({
     CRON_SECRET: process.env.CRON_SECRET,
     PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,

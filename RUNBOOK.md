@@ -50,7 +50,7 @@ Last drill: [date, by whom, result].
 
 ## Rotate secrets
 
-1. Generate the new secret at the provider (`CRON_SECRET`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `POSTHOG_API_KEY`, `SENTRY_DSN`).
+1. Generate the new secret at the provider (`CRON_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SECRET_KEY`, `RESEND_API_KEY`, `POSTHOG_API_KEY`, `SENTRY_DSN`).
 2. Add the new value to Vercel (production, then preview) or your container env file. Stripe webhooks support multiple active `v1` signatures during rotation.
 3. Redeploy and confirm `/api/health` and a test webhook succeed.
 4. Revoke the old value at the provider.

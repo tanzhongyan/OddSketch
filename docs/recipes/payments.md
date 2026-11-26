@@ -9,7 +9,7 @@ The template isolates payments behind the `PaymentProvider` interface in `src/se
    - `createCheckout(params)` — returns `{ checkoutUrl, sessionId }`.
    - `createBillingPortal(params)` — returns `{ portalUrl }`.
    - `verifyWebhook(rawBody, headers)` — verifies HMAC/signature + timestamp replay tolerance and maps provider events to `NormalizedPaymentEvent`.
-2. Add required secrets to `src/shared/config/env.js`, `.env.example`, and `README.md`, and add the provider key to `PAYMENT_PROVIDER`.
+2. Add required secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, or your gateway's equivalents) to `src/shared/config/env.js`, `.env.example`, and `README.md`, and add the provider key to `PAYMENT_PROVIDER`.
 3. Register the provider in `src/server/payments/index.ts`.
 4. Point the gateway webhook dashboard at `POST /api/webhooks/payments/<name>`.
 
@@ -47,5 +47,5 @@ Standard card rails charge a fixed per-transaction fee (for example ~$0.30–$0.
 If your app has no billing or paid tiers:
 
 1. Delete `src/server/payments/`, `src/app/api/webhooks/`, and `webhookEvents` from `src/server/db/schema.ts`.
-2. Remove `PAYMENT_PROVIDER` and `STRIPE_WEBHOOK_SECRET` from `src/shared/config/env.js`, `.env.example`, and `README.md`.
+2. Remove `PAYMENT_PROVIDER`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET` from `src/shared/config/env.js`, `.env.example`, and `README.md`.
 3. Run `make db-generate && make verify`.

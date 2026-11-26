@@ -10,6 +10,7 @@ const signAt = (body: string, timestamp: number, secret = SECRET): string =>
 describe("stripe payment provider", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it("verifies a valid signature and normalizes checkout.session.completed", () => {
@@ -34,6 +35,7 @@ describe("stripe payment provider", () => {
         type: "checkout.completed",
         rawType: "checkout.session.completed",
         customerId: "cus_123",
+        clientReferenceId: null,
         amountMinor: 1999,
         currency: "SGD",
         sessionId: "cs_123",
@@ -197,5 +199,155 @@ describe("stripe payment provider", () => {
       ok: false,
       status: 503,
     });
+  });
+
+  it("carries client_reference_id on webhook events when present and null when absent", () => {
+    const now = 1_700_000_000;
+    const withRefBody = JSON.stringify({
+      id: "evt_ref_1",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: "cs_ref",
+          customer: null,
+          client_reference_id: "player_42",
+          amount_total: 1000,
+          currency: "usd",
+        },
+      },
+    });
+    const withRef = stripeProvider.verifyWebhook(
+      withRefBody,
+      new Headers({ "stripe-signature": `t=${now},v1=${signAt(withRefBody, now)}` }),
+      now,
+    );
+    expect(withRef.ok).toBe(true);
+    if (withRef.ok) {
+      expect(withRef.event.clientReferenceId).toBe("player_42");
+    }
+
+    const withoutRefBody = JSON.stringify({
+      id: "evt_ref_2",
+      type: "checkout.session.completed",
+      data: { object: { id: "cs_noref", amount_total: 1000, currency: "usd" } },
+    });
+    const withoutRef = stripeProvider.verifyWebhook(
+      withoutRefBody,
+      new Headers({ "stripe-signature": `t=${now},v1=${signAt(withoutRefBody, now)}` }),
+      now,
+    );
+    expect(withoutRef.ok).toBe(true);
+    if (withoutRef.ok) {
+      expect(withoutRef.event.clientReferenceId).toBeNull();
+    }
+  });
+
+  it("fails createCheckout and createBillingPortal with not_configured when STRIPE_SECRET_KEY is unset", async () => {
+    vi.resetModules();
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    const fetchSpy = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { stripeProvider: unconfigured } = await import("./stripe");
+    await expect(
+      unconfigured.createCheckout({
+        customerId: "player_1",
+        amountMinor: 500,
+        currency: "usd",
+        successUrl: "https://app.test/s",
+        cancelUrl: "https://app.test/c",
+      }),
+    ).rejects.toMatchObject({ name: "PaymentProviderError", code: "not_configured" });
+
+    await expect(
+      unconfigured.createBillingPortal({
+        customerId: "cus_1",
+        returnUrl: "https://app.test/account",
+      }),
+    ).rejects.toMatchObject({ name: "PaymentProviderError", code: "not_configured" });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("creates checkout and billing portal sessions via Stripe REST API", async () => {
+    vi.resetModules();
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "cs_test_1", url: "https://checkout.stripe.com/c/1" }), {
+          status: 200,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ url: "https://billing.stripe.com/p/1" }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { stripeProvider: configured } = await import("./stripe");
+
+    const checkout = await configured.createCheckout({
+      customerId: "player_99",
+      amountMinor: 2500,
+      currency: "SGD",
+      idempotencyKey: "idem_checkout",
+      successUrl: "https://app.test/s",
+      cancelUrl: "https://app.test/c",
+    });
+    expect(checkout).toEqual({
+      checkoutUrl: "https://checkout.stripe.com/c/1",
+      sessionId: "cs_test_1",
+    });
+
+    const portal = await configured.createBillingPortal({
+      customerId: "cus_99",
+      returnUrl: "https://app.test/account",
+    });
+    expect(portal).toEqual({ portalUrl: "https://billing.stripe.com/p/1" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws provider_error when 2xx Stripe replies lack expected id or url", async () => {
+    vi.resetModules();
+    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_123");
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "cs_only" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { stripeProvider: configured } = await import("./stripe");
+
+    await expect(
+      configured.createCheckout({
+        customerId: "cus_1",
+        priceId: "price_1",
+        currency: "usd",
+        successUrl: "https://app.test/s",
+        cancelUrl: "https://app.test/c",
+      }),
+    ).rejects.toMatchObject({ name: "PaymentProviderError", code: "provider_error" });
+
+    await expect(
+      configured.createBillingPortal({
+        customerId: "cus_1",
+        returnUrl: "https://app.test/account",
+      }),
+    ).rejects.toMatchObject({ name: "PaymentProviderError", code: "provider_error" });
+  });
+
+  it("validates STRIPE_SECRET_KEY format in env schema", async () => {
+    for (const validKey of ["sk_test_abc", "rk_live_xyz"]) {
+      vi.resetModules();
+      vi.stubEnv("STRIPE_SECRET_KEY", validKey);
+      const { env: loaded } = await import("~/shared/config/env");
+      expect(loaded.STRIPE_SECRET_KEY).toBe(validKey);
+    }
+
+    vi.resetModules();
+    vi.stubEnv("STRIPE_SECRET_KEY", "pk_test_not_allowed");
+    await expect(import("~/shared/config/env")).rejects.toThrow();
   });
 });

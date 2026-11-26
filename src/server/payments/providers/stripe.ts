@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "~/shared/config/env";
+import { PaymentProviderError } from "../errors";
 import type { NormalizedPaymentEvent, PaymentEventType, PaymentProvider } from "../types";
+import { buildCheckoutForm, buildPortalForm, stripePost } from "./stripe-api";
 
 const STRIPE_TOLERANCE_SECONDS = 300;
 
@@ -46,6 +48,10 @@ const normalizeStripeEvent = (parsed: {
   }
 
   const sessionId = typeof obj.id === "string" && obj.id.length > 0 ? obj.id : undefined;
+  const clientReferenceId =
+    typeof obj.client_reference_id === "string" && obj.client_reference_id.length > 0
+      ? obj.client_reference_id
+      : null;
 
   return {
     ok: true,
@@ -55,12 +61,21 @@ const normalizeStripeEvent = (parsed: {
       type,
       rawType: parsed.type,
       customerId,
+      clientReferenceId,
       amountMinor,
       currency,
       sessionId,
       payload: parsed as Record<string, unknown>,
     },
   };
+};
+
+const requireSecretKey = (): string => {
+  const key = env.STRIPE_SECRET_KEY;
+  if (!key) {
+    throw new PaymentProviderError("not_configured", "STRIPE_SECRET_KEY is not configured");
+  }
+  return key;
 };
 
 /**
@@ -72,16 +87,37 @@ export const stripeProvider: PaymentProvider = {
 
   isConfigured: () => Boolean(env.STRIPE_WEBHOOK_SECRET),
 
-  async createCheckout() {
-    throw new Error(
-      "TEMPLATE-TODO(payments): wire Stripe Checkout or swap PaymentProvider (see docs/recipes/payments.md).",
-    );
+  async createCheckout(params) {
+    const secretKey = requireSecretKey();
+    const form = buildCheckoutForm(params);
+    const res = await stripePost<{ id?: unknown; url?: unknown }>("/v1/checkout/sessions", form, {
+      secretKey,
+      idempotencyKey: params.idempotencyKey,
+    });
+    if (
+      typeof res.id !== "string" ||
+      res.id.length === 0 ||
+      typeof res.url !== "string" ||
+      res.url.length === 0
+    ) {
+      throw new PaymentProviderError(
+        "provider_error",
+        "Stripe checkout response missing id or url",
+      );
+    }
+    return { checkoutUrl: res.url, sessionId: res.id };
   },
 
-  async createBillingPortal() {
-    throw new Error(
-      "TEMPLATE-TODO(payments): wire Stripe Billing Portal or swap PaymentProvider (see docs/recipes/payments.md).",
-    );
+  async createBillingPortal(params) {
+    const secretKey = requireSecretKey();
+    const form = buildPortalForm(params);
+    const res = await stripePost<{ url?: unknown }>("/v1/billing_portal/sessions", form, {
+      secretKey,
+    });
+    if (typeof res.url !== "string" || res.url.length === 0) {
+      throw new PaymentProviderError("provider_error", "Stripe portal response missing url");
+    }
+    return { portalUrl: res.url };
   },
 
   verifyWebhook(rawBody: string, headers: Headers, nowSeconds = Math.floor(Date.now() / 1000)) {
