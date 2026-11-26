@@ -106,7 +106,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(db): add the T6 schema with RLS` with `src/server/db/schema.ts`, the test, and every file under `drizzle/` that `git status` shows as new or changed
   - _Requirements: 6.1, 6.2, 6.5, 6.6, 6.7, 6.8, 7.1, 12.1, 12.2, 12.3, 12.4, 12.6_
 
-- [ ] 5. RLS test and migration-folder guard
+- [x] 5. RLS test and migration-folder guard
   - Files: create `src/server/db/rls.db.test.ts` (planned), `src/server/db/supabase-migrations.test.ts` (planned)
   - Consumes: the tables from task 4
   - Produces: a db test that fails when any `public` table lacks RLS or any `public` policy exists; a unit test that fails when a file in `supabase/migrations/` mentions a `public` table
