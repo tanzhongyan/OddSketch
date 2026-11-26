@@ -95,7 +95,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any two statuses, `canAdvance(from, to)` is true exactly when `to` follows `from` in `STATUS_ORDER`; for any campaign dates and any `now`, `nextCampaignStatus` is null for `draft`, `closed` and `pinned`, never skips a status, and is null before the relevant end time, as a property-based test in `ABD/lib/lifecycle.test.ts`.
   - _Validates: 1.2, 1.5, 1.6, 1.7_
 
-- [ ] 4. Ranking and pinning order
+- [x] 4. Ranking and pinning order
   - Files: create `ABD/lib/ranking.ts` (planned); test `ABD/lib/ranking.test.ts` (planned)
   - Consumes: nothing
   - Produces: `type RankableAd = { id: string; elo: number; createdAt: Date }`, `rankAds<T extends RankableAd>(ads: readonly T[]): T[]` (Elo descending, `createdAt` ascending, `id` ascending; returns a new array), `pickPinned<T extends RankableAd & { votes: number }>(ads: readonly T[], slots: number): T[]` (every ad when `ads.length < slots`; otherwise the first `slots` of `rankAds` among ads with `votes >= 1`, so a zero-vote ad is never pinned and a slot can stay empty, 7.2)
@@ -106,11 +106,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add ranking and pin selection`
   - _Requirements: 6.6, 7.1, 7.2_
 
-- [ ] 4.1 Property test: ranking is total and repeatable (P3)
+- [x] 4.1 Property test: ranking is total and repeatable (P3)
   - For any ads (random Elo drawn from a small range so ties are common, random times and ids, any input order), `rankAds` returns the same sequence for every permutation of the input, never mutates its input, and is sorted by Elo descending, then time ascending, then id ascending, as a property-based test in `ABD/lib/ranking.test.ts`.
   - _Validates: 6.6_
 
-- [ ] 4.2 Property test: pinning takes exactly the top slots (P4)
+- [x] 4.2 Property test: pinning takes exactly the top slots (P4)
   - For any ads with vote counts 0 to 3 and any `slots` 1 to 12: when `ads.length < slots`, `pickPinned` returns every ad; otherwise it returns `min(slots, voted)` distinct ads, none with zero votes, each ranking at or above every voted ad not returned, as a property-based test in `ABD/lib/ranking.test.ts`.
   - _Validates: 7.1, 7.2_
 
