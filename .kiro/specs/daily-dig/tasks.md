@@ -16,8 +16,9 @@
 - Strata and depth bands: Lawn above 30% (0 to 10 m), Topsoil above 15% up to 30% (10 to 50), Grave row above 5% up to 15% (50 to 150), Catacombs above 2% up to 5% (150 to 400), Fossil layer above 0.5% up to 2% (400 to 900), Molten core 0.5% or less (900 to 1000), invalid is Lost in the fog at 0 m. Boundary shares take the deeper stratum. Shares are compared with integers.
 - Points: depth in metres (reason `daily`), plus 50 (reason `daily_streak`) when the streak is a positive multiple of 7. Ledger entries are unique per player, reason and date.
 - Drawing limits and the stroke format belong to canvas-engine: import its schema, never copy it (2000 points per stroke, 200 strokes, 128 KB are its values).
-- Rate limits per user: `daily.submit` 10 per minute, every `daily` read 120 per minute (TRACKER T4), via `src/server/api/rate-limit.ts`.
+- Rate limits per user: `daily.submit` 10 per minute, every `daily` read 120 per minute (TRACKER T4), through the platform's `limits.dailySubmit` and `limits.read` middleware from `src/server/api/rate-limit.ts`; no limiter of our own.
 - Retention: strokes cleared after 30 days; label, confidence and depth forever (TRACKER T6).
+- Demo data: the seed script (task 15) is the only place fake players are created; real submissions never touch it.
 - Credit line, exact text: `Quick, Draw! data CC BY 4.0`.
 - Share card line 1, exact shape: `OddSketch #<n> ⛏ <depth> m — <stratum name>`; the app URL is the constant `SHARE_URL`, the placeholder `oddsketch.app`.
 - Button copy is a verb ("Dig", "Bury it"); errors say what happened and what to do next.
@@ -36,13 +37,12 @@ The spec implies these inputs; the task that owns each has a test for it.
 
 ## Tasks
 
-- [ ] 1. Add the property-test library
-  - Files: modify `package.json`, `docs/dependencies.md`
+- [ ] 1. Depend on the property-test library
+  - Files: none (no install here; platform's task 1 adds `fast-check` and its `docs/dependencies.md` row)
   - Consumes: nothing.
   - Produces: `fast-check` importable from tests.
-  - Step 1: check `package.json` and `docs/dependencies.md` for `fast-check`. If another spec's plan already added it, skip the rest of this task.
-  - Step 2: add `fast-check` as a dev dependency with `bun add -d fast-check`, and add one row to `docs/dependencies.md` with the rationale "property-based tests required by TRACKER T10 and `.kiro/steering/testing.md`".
-  - Step 3: run `make policy`; expected PASS.
+  - Step 1: check that `package.json` lists `fast-check`. If it does not, the platform's task 1 has not landed: run the pure tasks without the `.property.test.ts` sub-tasks and do those after it lands.
+  - Step 2: run `make policy`; expected PASS.
   - _Requirements: none (tooling for the property sub-tasks)_
 
 - [ ] 2. Theme data
@@ -332,7 +332,7 @@ The spec implies these inputs; the task that owns each has a test for it.
     it("adds the 50-point streak bonus on the 7th consecutive day only", () => {});
     it("rolls back the submission when the ledger append fails", () => {});
     it("counts only valid rows in the distribution and refuses it before the player has played", () => {});
-    it("returns 0 for a label never seen in labelRarity", () => {});
+    it("returns null for a label never seen in labelRarity", () => {});
     it("clears strokes older than 30 days, keeps label and depth, and is a no-op the second time", () => {});
     ```
 
@@ -343,8 +343,8 @@ The spec implies these inputs; the task that owns each has a test for it.
 
 - [ ] 11. Daily router, rate limits and registration (needs task 10)
   - Files: create `src/features/daily-dig/server/router.ts`, `src/features/daily-dig/index.ts`; modify `src/server/api/root.ts` (add `daily: dailyRouter` to the map); test `src/features/daily-dig/server/router.db.test.ts`
-  - Consumes: task 10 functions; task 9 schemas; the platform's guest-level procedure (the template's `protectedProcedure` until the platform names another); `createMemoryRateLimiter` from `~/server/api/rate-limit`.
-  - Produces: `dailyRouter` with `today`, `submit`, `distribution`, `history`, `labelRarity` as in `design.md`; `submitLimiter` (10 per 60 000 ms) and `readLimiter` (120 per 60 000 ms), both keyed by player id.
+  - Consumes: task 10 functions; task 9 schemas; the platform's guest-level procedure and its stub router at `src/features/daily-dig/server/router.ts`; `limits.read` and `limits.dailySubmit` from `~/server/api/rate-limit`.
+  - Produces: `dailyRouter` with `today`, `submit`, `distribution`, `history`, `labelRarity` as in `design.md`. The platform's stub body is replaced; no second router.
   - Step 1: write the failing tests, calling through `createCaller`:
 
     ```ts
@@ -360,7 +360,7 @@ The spec implies these inputs; the task that owns each has a test for it.
     ```
 
   - Step 2: run `make test`; expected FAIL with "daily is not a function" or a missing-module error.
-  - Step 3: implement the router. One middleware `limit(limiter)` runs `limiter.check(String(ctx.player.id))` and throws `TRPCError({ code: "TOO_MANY_REQUESTS", message: "Slow down: try again in N seconds", cause })` with `retryAfterSeconds` in the error data. Add the barrel `index.ts` exporting the pure modules, schemas and types (R15.1).
+  - Step 3: implement the router. Chain `.use(limits.dailySubmit)` on `submit` and `.use(limits.read)` on every other procedure; do not write a limiter. Add the barrel `index.ts` exporting the pure modules, schemas and types (R15.1).
   - Step 4: run `make test` and `make typecheck`; expected PASS.
   - _Requirements: 5.1, 12.1 to 12.5, 14.1, 15.1_
 
@@ -376,7 +376,7 @@ The spec implies these inputs; the task that owns each has a test for it.
 
 - [ ] 13. Round components and hook
   - Files: create `src/features/daily-dig/components/use-daily-round.ts`, `daily-round.tsx`, `daily-result.tsx`, `strata-strip.tsx`, `share-button.tsx`, `guess-chips.tsx`; tests `daily-round.test.tsx`, `share-button.test.tsx`; stories `daily-round.stories.tsx`, `daily-result.stories.tsx`
-  - Consumes: tasks 3, 5, 7, 8, 9; `recognizeDoodle`, `preloadRecognizer` from `~/features/doodle-recognition` (planned, injected as props so tests use a fake); canvas-engine's canvas components and `strokesToPixels`; `~/trpc/react` for `daily.*`.
+  - Consumes: tasks 3, 5, 7, 8, 9; `recognizeDoodle`, `preloadRecognizer` from `~/features/doodle-recognition` (planned, injected as props so tests use a fake); canvas-engine's canvas components and `strokesToImageData`; `~/trpc/react` for `daily.*`.
   - Produces: `useDailyRound(deps: { recognize: Recognizer; preload: () => Promise<void>; now: () => number; submit: (i: SubmitInput) => Promise<DailyResult>; storage: Storage }): { state: RoundState; start(): void; submitEarly(): void; guesses: Guess[] }` where `type Recognizer = (px: ImageData) => Promise<Guess[]>`; `<DailyRound />` (start, countdown, drawing, loading bar, error with retry); `<DailyResult result={DailyResult} />`; `<ShareButton text={string} />`.
   - Step 1: write the failing tests with a fake recogniser and a fake clock:
 
@@ -395,7 +395,7 @@ The spec implies these inputs; the task that owns each has a test for it.
     ```
 
   - Step 2: run `make test-unit`; expected FAIL with missing modules.
-  - Step 3: implement. The hook owns the interval (a `setInterval` at `GUESS_INTERVAL_MS` that skips when a run is pending) and feeds `TICK` from `now()`. On round end it runs the recogniser once, builds the submit input (null label and confidence 0 on an empty drawing or no guess), calls `savePending`, then `submit`, then `clearPending`. Add the credit line `Quick, Draw! data CC BY 4.0` to the footer of the daily screen. Convert pixels to `ImageData` through the adapter chosen in O4.
+  - Step 3: implement. The hook owns the interval (a `setInterval` at `GUESS_INTERVAL_MS` that skips when a run is pending) and feeds `TICK` from `now()`. On round end it runs the recogniser once, builds the submit input (null label and confidence 0 on an empty drawing or no guess), calls `savePending`, then `submit`, then `clearPending`. Add the credit line `Quick, Draw! data CC BY 4.0` to the footer of the daily screen. Call `recognize(strokesToImageData(strokes))`; there is no adapter.
   - Step 4: run `make test-unit`; expected PASS.
   - _Requirements: 3.1 to 3.12, 4.1, 10.4, 11.1 to 11.5, 15.3 to 15.5, 2.9_
 
@@ -409,7 +409,32 @@ The spec implies these inputs; the task that owns each has a test for it.
   - Step 4: run `make e2e`; expected PASS.
   - _Requirements: 3.11, 15.3_
 
-- [ ] 15. Full check
+- [ ] 15. Demo seed data (needs tasks 10 and the platform schema)
+  - Files: create `scripts/seed-daily-demo.ts` (planned); test `scripts/seed-daily-demo.db.test.ts` (planned); modify `package.json` scripts and the `Makefile` only if `make seed` is the template's entry point for seeds
+  - Consumes: `promptForDate`, `themeById`, `utcDate` from `~/features/daily-dig`; `ensurePrompt` and the tables from task 10; the platform's `players` table.
+  - Produces: `seedDailyDemo(db, opts: { recordingDate: string; haunted?: boolean; seed?: number }): Promise<{ players: number; submissions: number }>`; `removeDailyDemo(db): Promise<number>`; a CLI entry that calls them.
+  - Step 1: write the failing database tests:
+
+    ```ts
+    it("inserts 14 days of past fake submissions and a long-tailed recording day", async () => {
+      await seedDailyDemo(db, { recordingDate: D, seed: 1 });
+      const share = await shareByLabel(D);
+      expect(Math.max(...Object.values(share))).toBeLessThan(0.5);      // no label owns the day
+      expect(Object.values(share).filter((x) => x < 0.02).length).toBeGreaterThanOrEqual(3);
+    });
+    it("lets a real player reach the Fossil layer or deeper with a rare in-class label", () => {});
+    it("is idempotent: a second run adds no rows", () => {});
+    it("writes no ledger entries for fake players", () => {});
+    it("inserts the spooky prompt row for the recording day when haunted is true", () => {});
+    it("removes every fake player and its rows with removeDailyDemo", () => {});
+    ```
+
+  - Step 2: run `make test`; expected FAIL with "Cannot find module".
+  - Step 3: implement with a seeded pseudo-random generator so runs repeat. Fake players use ids with a fixed marker (a reserved UUID prefix, or the platform's flag if it has one). Insert submissions through the same insert as `submitDaily` step 4 with no ledger call. The recording day's weights follow a Zipf-like tail over its class list, with one or two labels near 30% and the rest falling away below 2%. With `haunted: true` insert `daily_prompts` for a spooky theme from `HAUNTED_WEEK` first (O2).
+  - Step 4: run `make test`; expected PASS. Then run the script against the local database and play one round by hand to see a deep stratum.
+  - _Requirements: 16.1 to 16.6_
+
+- [ ] 16. Full check
   - Files: none
   - Step 1: run `make verify`; expected PASS (typecheck, lint, unit tests, anti-slop, policy, tokens, contrast, brand-check, db-check).
   - Step 2: run `make test`; expected PASS with the daily db tests included.

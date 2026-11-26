@@ -76,7 +76,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 **User story:** As a player, I want a clear rule for what counts, so that a 0 never feels random.
 
-1. THE SYSTEM SHALL read the guess only through `recognizeDoodle` and `preloadRecognizer` (TRACKER T1), and SHALL take the drawing's pixels from canvas-engine's pixel buffer (`strokesToPixels`).
+1. THE SYSTEM SHALL read the guess only through `recognizeDoodle` and `preloadRecognizer` (TRACKER T1), and SHALL call it as `recognizeDoodle(strokesToImageData(strokes))`, where `strokesToImageData(strokes): ImageData` is exported by canvas-engine.
 2. THE SYSTEM SHALL call a submission valid only when the top-1 label is in the day's class list and its confidence is at least `VALID_CONFIDENCE_MIN`, which starts at 0.5 and lives in one constant.
 3. WHEN a submission arrives THE SYSTEM SHALL recompute validity on the server from the stored label, confidence and the day's class list, and SHALL ignore any validity flag from the client.
 4. THE SYSTEM SHALL store the validity result with the submission so that later changes to the threshold or the class list never change past results.
@@ -175,7 +175,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 **User story:** As the operator, I want guests to play without friction and abuse to stay cheap, so that the demo works with no sign-in.
 
 1. THE SYSTEM SHALL let any signed-in player, including an anonymous guest, call every `daily` procedure (TRACKER T3c), and SHALL reject a caller with no session with `UNAUTHORIZED`.
-2. THE SYSTEM SHALL limit `daily.submit` to 10 calls per minute per user and every `daily` read to 120 calls per minute per user (TRACKER T4), using the template's `src/server/api/rate-limit.ts`.
+2. THE SYSTEM SHALL limit `daily.submit` to 10 calls per minute per user and every `daily` read to 120 calls per minute per user (TRACKER T4), through the platform's `limits.dailySubmit` and `limits.read` middleware from `src/server/api/rate-limit.ts`. The platform owns the limit set; this spec builds no limiter of its own.
 3. WHEN a limit is exceeded THE SYSTEM SHALL answer `TOO_MANY_REQUESTS` with `retryAfterSeconds`.
 4. THE SYSTEM SHALL never return another player's id, handle or drawing from any `daily` procedure.
 5. THE SYSTEM SHALL read the date from the server clock for "today", never from the client.
@@ -192,7 +192,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 **User story:** As the rooms developer, I want a label's all-time rarity, so that a room answer's rarity bonus can use daily data.
 
-1. THE SYSTEM SHALL provide `daily.labelRarity` taking up to 8 labels and returning, for each, its share of all valid daily submissions of all dates, from 0 to 1, with 0 for a label never seen.
+1. THE SYSTEM SHALL provide `daily.labelRarity` taking up to 8 labels and returning, for each, its share of all valid daily submissions of all dates, from 0 to 1, and `null` (not 0) for a label with no stored valid submission, so that ghost-rooms gives no bonus for an unknown label.
 2. THE SYSTEM SHALL count per label across all themes and dates, never per theme. Default (conductor, changeable): rarity per label, global.
 3. THE SYSTEM SHALL leave the scaling to a 0 to 200 bonus to the ghost-rooms spec (`game-design.md`, Room points).
 
@@ -206,11 +206,22 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 4. THE SYSTEM SHALL make every control keyboard reachable with an accessible name, announce the countdown and the final result to screen readers, and respect reduced motion by showing the final dig depth without the animation (`experience.md`, accessibility).
 5. THE SYSTEM SHALL phrase buttons as verbs ("Dig", "Bury it") and errors as what happened and what to do next (`ui-brief.md`, voice).
 
+### Requirement 16: Demo data
+
+**User story:** As a judge opening the app on a fresh day, I want the day to already have answers, so that my first play can bury deep instead of landing on the Lawn.
+
+1. THE SYSTEM SHALL provide a seed script `scripts/seed-daily-demo.ts` (planned) that inserts fake past `daily_submissions` for fake players, for the 14 days before the recording day, and fake submissions for the recording day itself.
+2. THE SYSTEM SHALL spread the recording day's fake answers across the day's class list with a long tail: a few common labels and several labels that hold under 2% of the day's valid answers, so that players can reach Catacombs, Fossil layer and Molten core.
+3. THE SYSTEM SHALL mark every fake player so it can be told from a real one, and SHALL let the script remove them again.
+4. THE SYSTEM SHALL write fake submissions only through the same insert path as real ones except for the player id, and SHALL never write points for them.
+5. WHEN the script is run twice THE SYSTEM SHALL not duplicate rows.
+6. THE SYSTEM SHALL let the same script insert the spooky `daily_prompts` row for the recording day (O2).
+
 ## Not doing
 
 - Server-side validation of the CNN result or of the drawing's content. Decision S8: the label is stored unchecked. A player who clears browser storage gets a new guest and a new try; accepted.
 - The CNN module, model choice, vendored model files and the fake recogniser: doodle-recognition (TRACKER T1, T1b).
-- The stroke format, limits, recorder, canvas and replay: canvas-engine. This spec only calls its exported schema and `strokesToPixels`.
+- The stroke format, limits, recorder, canvas and replay: canvas-engine. This spec only calls its exported schema and `strokesToImageData`.
 - The `players`, `daily_prompts`, `daily_submissions` and ledger table definitions, auth, and base tRPC setup: platform. This spec lists only its requirements on them.
 - Ghost-room use of themes beyond the data and the two rules in requirements 2.8 and 14: ghost-rooms owns room rules.
 - An image share card, social posting and deep links. Text only for now (`game-design.md`: "image optional").
@@ -229,7 +240,8 @@ This spec does not define tables. It needs the following from the platform spec 
 - `daily_submissions`: unique on (player, date); label (nullable), confidence, valid flag, depth in whole metres, strokes (nullable JSON, cleared after 30 days), created time. Row-level security on with no public policies (TRACKER T6).
 - Indexes: one that serves "count valid submissions of a date grouped by label" (date, label, valid rows only); one that serves "all valid submissions of a label" (label, valid rows only); the unique (player, date) index also serves the streak and history reads.
 - Points ledger: an append function that takes a database transaction, a player, a positive amount, a reason and a reference string, is unique on (player, reason, reference), and does nothing on a repeat.
-- A procedure that accepts anonymous users (the template's `protectedProcedure` today, or the platform's guest procedure), and a rate-limit hook or the template's limiter usable per user id.
+- The `daily` router stub at `src/features/daily-dig/server/router.ts`, a guest-level procedure that accepts anonymous users, and the `limits.<class>` middleware (`limits.read` 120 per minute, `limits.dailySubmit` 10 per minute) from `src/server/api/rate-limit.ts`. This spec replaces the stub's body and adds no second router.
+- Every schema item above is added by the platform in `src/server/db/schema.ts` and `drizzle/`; this spec plans no migration.
 
 ## Open questions and assumptions
 
@@ -237,12 +249,12 @@ This spec does not define tables. It needs the following from the platform spec 
 
 Each has a recommended default that this spec already follows. None blocks drafting.
 
-- **O1. Launch date.** Day #1 and the rotation anchor need a calendar date, and the Kiroween deadline (Q1) is not known. Default: the constant `LAUNCH_DATE` in the schedule module, set when the deploy date is known; tests pass the date in.
-- **O2. Haunted week in the demo.** The Haunted window (25 to 31 Oct) may not fall in the judging period. Default: pre-insert a spooky `daily_prompts` row for the recording day with the seed script (a row, once present, wins by requirement 1.4), rather than add a runtime flag.
+- **O1. Launch date.** Decided. The Kiroween submission deadline is Fri 2026-12-04 14:00 PT. `LAUNCH_DATE` stays a constant in the schedule module, set to the deploy date; tests pass the date in.
+- **O2. Haunted week in the demo.** Decided. The Haunted week (25 to 31 Oct) falls before judging, so the demo relies on a pre-inserted spooky `daily_prompts` row for the recording day, written by the demo seed script (task 15). A row, once present, wins by requirement 1.4. No runtime flag.
 - **O3. Rotation after 30 days.** Default: the table repeats from day 1, so the weekday difficulty rhythm shifts after the first cycle. Revisit only if the game runs beyond one cycle.
-- **O4. Pixel adapter.** T1 takes an `ImageData`; canvas-engine yields an ink/background buffer. Default: doodle-recognition owns the conversion (`ImageData` as white ink on black at 320x240); if it does not, daily-dig adds a small adapter in `src/features/daily-dig/pixels.ts` (planned).
+- **O4. Pixel adapter.** Decided. canvas-engine exports `strokesToImageData(strokes): ImageData`; daily-dig calls `recognizeDoodle(strokesToImageData(strokes))` and has no adapter of its own.
 - **O5. Class list source for tests.** The theme tests need the 345 DoodleNet names. Default: import them from doodle-recognition when it exports them; until then, use a test fixture copied from the vendored model's `class_names.txt`.
-- **O6. Minimum sample size.** Early in the day one answer has share 100%. Default: none; rarity is best-effort (S8) and the day's first players simply dig shallow.
+- **O6. Minimum sample size.** Decided for the hackathon: today's share stays the rule, with no minimum. The demo is covered by preloaded fake data (requirement 16), so a judge's first play can land in a deep stratum. Parked for after the hackathon, not built: use the all-time share of a label until the day has 30 valid answers.
 - **O7. Confidence threshold.** `VALID_CONFIDENCE_MIN` starts at 0.5; the spike S1 may change it (`tech-stack.md`). Default: one constant, tests reference the constant.
 - **O8. Molten core cap.** `game-design.md` says "900 m+" with no cap. Default: cap at 1000 m (Assumption A2).
 

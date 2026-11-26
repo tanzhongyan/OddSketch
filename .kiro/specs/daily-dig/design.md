@@ -49,13 +49,17 @@ All under `src/features/daily-dig/` (planned). Pure modules have no React, DOM o
 | `components/`       | `daily-round.tsx`, `daily-result.tsx`, `strata-strip.tsx`, `share-button.tsx`, `guess-chips.tsx`, `use-daily-round.ts`              | R3, R10, R15                   |
 | `index.ts`          | Barrel (R15.1)                                                                                                                      | R15                            |
 
-Outside the folder: `src/app/daily/page.tsx` (planned), `src/app/api/cron/daily-cleanup/route.ts` (planned), and one line in `src/server/api/root.ts` adding `daily: dailyRouter`.
+Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16), `src/app/daily/page.tsx` (planned), `src/app/api/cron/daily-cleanup/route.ts` (planned), and one line in `src/server/api/root.ts` adding `daily: dailyRouter`.
+
+### Exports for other specs
+
+`themes.ts` exports the whole theme catalogue (`THEMES`, `themeById`, `roomEligible`, `EXCLUDED_CLASSES`, and the types) and `index.ts` re-exports it. ghost-rooms imports it from `~/features/daily-dig`, never from a deep path, and never copies the table.
 
 ### Imports from other specs
 
 | From                                      | Import                                                                                                 | Used for          |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------- |
-| `~/features/canvas-engine` (planned)      | `drawingSchema`, `Drawing`, `strokesToPixels`, the canvas and tool components                          | R5.1, R4.1, R15.3 |
+| `~/features/canvas-engine` (planned)      | `drawingSchema`, `Drawing`, `strokesToImageData`, the canvas and tool components                       | R5.1, R4.1, R15.3 |
 | `~/features/doodle-recognition` (planned) | `recognizeDoodle`, `preloadRecognizer`, the `Guess` type `{label: string; confidence: number}`         | R3.7, R3.8        |
 | platform (planned)                        | `players`, `dailyPrompts`, `dailySubmissions` tables, the ledger append function, `protectedProcedure` | R1 to R9          |
 
@@ -66,7 +70,7 @@ The exact export names of other specs are not final. If a name differs, change t
 1. `/daily` calls `daily.today`. The server runs `ensurePrompt(date)`: it computes `promptForDate(date)`, inserts the row with do-nothing-on-conflict, then reads the row. It returns the prompt and the caller's result if any.
 2. If the player has a result, the page shows the already-played screen. Otherwise it shows the start screen and calls `preloadRecognizer()`.
 3. `roundReducer` moves `loading` to `countdown` to `drawing` to `submitting` to `result` (below).
-4. In `drawing`, every 250 ms the hook runs `recognizeDoodle(toImageData(strokesToPixels(strokes)))` if no run is pending, and shows the top 3.
+4. In `drawing`, every 250 ms the hook runs `recognizeDoodle(strokesToImageData(strokes))` if no run is pending, and shows the top 3.
 5. At the deadline, or on early submit, the hook runs the recogniser once more on the final strokes, takes the top-1 as `{label, confidence}` (or `{label: null, confidence: 0}` for an empty drawing or no guess), writes the pending submission to local storage, and calls `daily.submit`.
 6. The server validates, runs one transaction (below), and returns the result. The client clears the pending entry and renders the dig.
 7. The share button copies `buildShareText(result)`.
@@ -88,7 +92,7 @@ Step 5's result is only trusted for the winner of step 4, so a concurrent loser 
 
 ### Procedures (R5, R7, R12, R14)
 
-All are guest-level procedures: a session is required, an anonymous user is enough. Reads share a `read` limiter (120 per minute, keyed by player id); `submit` has its own (10 per minute). Both come from `createMemoryRateLimiter` in `src/server/api/rate-limit.ts` and are applied by one small middleware in `server/router.ts` that throws `TOO_MANY_REQUESTS` with `retryAfterSeconds`.
+All are guest-level procedures: a session is required, an anonymous user is enough. The router lives in `src/features/daily-dig/server/router.ts`, where the platform creates a stub; this spec replaces its body and adds no second router. Limits come from the platform's `limits.<class>` middleware in `src/server/api/rate-limit.ts`: every read uses `.use(limits.read)` (120 per minute) and `submit` uses `.use(limits.dailySubmit)` (10 per minute). This spec builds no limiter of its own.
 
 | Procedure            | Kind     | Input                                                        | Output                                                                                         |
 | -------------------- | -------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -96,11 +100,11 @@ All are guest-level procedures: a session is required, an anonymous user is enou
 | `daily.submit`       | mutation | `{date, drawing, label: string \| null, confidence: number}` | `Result`                                                                                       |
 | `daily.distribution` | query    | `{date}`                                                     | `{date, total, top: {label, count}[], other}`                                                  |
 | `daily.history`      | query    | `{limit?: number}` (default 30, max 100)                     | `{date, label, depth, stratum}[]`                                                              |
-| `daily.labelRarity`  | query    | `{labels: string[]}` (1 to 8)                                | `{[label]: number}` (0 to 1)                                                                   |
+| `daily.labelRarity`  | query    | `{labels: string[]}` (1 to 8)                                | `{[label]: number                                                                              | null}` (0 to 1, null when the label has no stored valid submission) |
 
 `Result` is `{date, dayNumber, valid, label, depth, stratum, sharePercent, streak, points: {depth, streakBonus}}`. `stratum` is the id of a row of the strata table (`lawn`, `topsoil`, `grave-row`, `catacombs`, `fossil`, `core`, `fog`). `sharePercent` is `100 * count / total`, or 0 when invalid. A result returned for an already-submitted date is rebuilt from the stored row: depth and validity come from storage, and the share comes from the live count (the chart and the share percent are live, the depth is not, R6.7).
 
-`labelRarity` is `count(valid, label) / count(valid)` over all dates (R14.1). It returns 0 when nothing has been stored.
+`labelRarity` is `count(valid, label) / count(valid)` over all dates (R14.1). It returns `null` for a label with no stored valid submission, so ghost-rooms gives no bonus for an unknown label.
 
 ### Pure functions (signatures)
 
@@ -194,6 +198,6 @@ Properties 2 to 4 are ours, not T10's. If the owner wants only T10's seven, drop
 
 ## Risks
 
-- Early-day shares are noisy (O6). Accepted.
+- Early-day shares are noisy (O6). Accepted; the demo day is covered by preloaded fake data (R16, task 15).
 - The model's real confidence distribution may make 0.5 too strict or too loose (O7). One constant.
 - The platform's exact names for the ledger and the guest procedure are not final; tasks 10 and 11 start only when the platform schema task is done.
