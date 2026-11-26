@@ -32,6 +32,8 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["**/*.db.test.ts", "**/*.db.test.tsx"],
+          // One shared Postgres: seed and unseed tests assert global counts, so files run one at a time.
+          fileParallelism: false,
           exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**"],
         },
       },
