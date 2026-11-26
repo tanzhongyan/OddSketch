@@ -7,5 +7,6 @@ describe("points feature barrel", () => {
     expect(barrel.spendPoints).toBeTypeOf("function");
     expect(barrel.balanceOf).toBeTypeOf("function");
     expect(barrel.LEDGER_REASONS).toContain("shop_purchase");
+    expect(barrel.pointsEarnedOn).toBeTypeOf("function");
   });
 });

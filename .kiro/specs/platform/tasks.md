@@ -192,7 +192,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any amount in 1 to 1000, reason from `LEDGER_REASONS`, non-empty ref key and call count `n` in 1 to 5, `earnPoints` called `n` times adds exactly one row and raises the balance by `amount` once; `numRuns` 20; in `ledger.db.test.ts`
   - _Validates: 9.4_
 
-- [ ] 11. `pointsEarnedOn`
+- [x] 11. `pointsEarnedOn`
   - Files: modify `src/features/points/server/ledger.ts`, `src/features/points/server/ledger.db.test.ts`, `src/features/points/index.ts`, `src/features/points/index.test.ts`
   - Consumes: `Tx`, `LedgerReason`, `earnPoints` (task 10)
   - Produces: `pointsEarnedOn(tx: Tx | Db, playerId: string, reasons: readonly LedgerReason[], utcDate: string): Promise<number>`, `utcDate` as `YYYY-MM-DD`; read-only, no lock; re-exported from `~/features/points` (the barrel test gains `pointsEarnedOn`). Ghost-rooms calls it as `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`.

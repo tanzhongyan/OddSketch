@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { db as database } from "~/server/db";
 import { players, pointsLedger } from "~/server/db/schema";
 
@@ -60,6 +60,30 @@ export async function earnPoints(
     .onConflictDoNothing()
     .returning({ id: pointsLedger.id });
   return { inserted: rows.length > 0 };
+}
+
+/**
+ * Sum of the player's deltas for `reasons` whose `created_at` falls on the UTC day `utcDate`
+ * (YYYY-MM-DD). The range is half-open: 00:00:00.000Z up to the next 00:00Z. Read-only.
+ */
+export async function pointsEarnedOn(
+  tx: Tx | Db,
+  playerId: string,
+  reasons: readonly LedgerReason[],
+  utcDate: string,
+): Promise<number> {
+  const [row] = await tx
+    .select({ total: sql<number>`coalesce(sum(${pointsLedger.delta}), 0)::int` })
+    .from(pointsLedger)
+    .where(
+      and(
+        eq(pointsLedger.playerId, playerId),
+        inArray(pointsLedger.reason, [...reasons]),
+        gte(pointsLedger.createdAt, sql`((${utcDate})::date)::timestamp at time zone 'UTC'`),
+        lt(pointsLedger.createdAt, sql`(((${utcDate})::date + 1))::timestamp at time zone 'UTC'`),
+      ),
+    );
+  return row?.total ?? 0;
 }
 
 /**

@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "~/server/db";
 import { players, pointsLedger } from "~/server/db/schema";
-import { balanceOf, earnPoints, LEDGER_REASONS, spendPoints } from "./ledger";
+import { balanceOf, earnPoints, LEDGER_REASONS, pointsEarnedOn, spendPoints } from "./ledger";
 
 // Ledger rows cannot be deleted (append-only trigger), so each test uses fresh random player
 // ids. Only the player rows are removed afterwards.
@@ -180,5 +180,53 @@ describe("points ledger", () => {
       ),
       { numRuns: 20 },
     );
+  });
+});
+
+describe("pointsEarnedOn", () => {
+  const addRow = (
+    playerId: string,
+    delta: number,
+    reason: (typeof LEDGER_REASONS)[number],
+    createdAt: string,
+  ) => db.insert(pointsLedger).values({ playerId, delta, reason, createdAt: new Date(createdAt) });
+
+  it("is 0 for a player with no rows", async () => {
+    const playerId = await newPlayer();
+    await expect(
+      pointsEarnedOn(db, playerId, ["room_answer", "room_win"], "2026-12-01"),
+    ).resolves.toBe(0);
+  });
+
+  it("sums only the listed reasons", async () => {
+    const playerId = await newPlayer();
+    await addRow(playerId, 5, "daily", "2026-12-01T10:00:00.000Z");
+    await addRow(playerId, 7, "room_win", "2026-12-01T10:00:00.000Z");
+    await expect(
+      pointsEarnedOn(db, playerId, ["room_answer", "room_win"], "2026-12-01"),
+    ).resolves.toBe(7);
+  });
+
+  it("counts rows from 00:00:00.000Z up to but not including the next 00:00Z", async () => {
+    const playerId = await newPlayer();
+    await addRow(playerId, 1, "room_answer", "2026-12-01T00:00:00.000Z");
+    await addRow(playerId, 2, "room_answer", "2026-12-01T23:59:59.999Z");
+    await addRow(playerId, 4, "room_answer", "2026-12-02T00:00:00.000Z");
+    await expect(pointsEarnedOn(db, playerId, ["room_answer"], "2026-12-01")).resolves.toBe(3);
+  });
+
+  it("ignores other players", async () => {
+    const playerId = await newPlayer();
+    const otherId = await newPlayer();
+    await addRow(playerId, 3, "room_win", "2026-12-01T12:00:00.000Z");
+    await addRow(otherId, 50, "room_win", "2026-12-01T12:00:00.000Z");
+    await expect(pointsEarnedOn(db, playerId, ["room_win"], "2026-12-01")).resolves.toBe(3);
+  });
+
+  it("includes negative deltas of a listed reason", async () => {
+    const playerId = await newPlayer();
+    await addRow(playerId, 10, "room_win", "2026-12-01T08:00:00.000Z");
+    await addRow(playerId, -4, "room_win", "2026-12-01T09:00:00.000Z");
+    await expect(pointsEarnedOn(db, playerId, ["room_win"], "2026-12-01")).resolves.toBe(6);
   });
 });
