@@ -1,7 +1,6 @@
-import { initTRPC, TRPCError } from "@trpc/server";
+import { initTRPC, type TRPCDefaultErrorShape, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError, z } from "zod";
-import { clientIpFrom, createMemoryRateLimiter } from "~/server/api/rate-limit";
 import { getServerSession, isAdmin } from "~/server/auth";
 import { ensurePlayer } from "~/server/auth/players";
 import { db } from "~/server/db";
@@ -19,20 +18,43 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
   };
 };
 
+/** Cause of a TOO_MANY_REQUESTS refusal. The error formatter copies its seconds to the client. */
+export class RateLimitError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super("Too many requests");
+    this.name = "RateLimitError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export function errorFormatter({
+  shape,
+  error,
+  ctx,
+}: {
+  shape: TRPCDefaultErrorShape;
+  error: TRPCError;
+  ctx?: { requestId: string };
+}) {
+  const leaksInternals = error.code === "INTERNAL_SERVER_ERROR" && env.NODE_ENV === "production";
+  return {
+    ...shape,
+    message: leaksInternals ? "Internal server error" : shape.message,
+    data: {
+      ...shape.data,
+      requestId: ctx?.requestId ?? null,
+      zodError: error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
+      retryAfterSeconds:
+        error.cause instanceof RateLimitError ? error.cause.retryAfterSeconds : null,
+    },
+  };
+}
+
 const t = initTRPC.context<typeof createTRPCContext>().create({
   transformer: superjson,
-  errorFormatter({ shape, error, ctx }) {
-    const leaksInternals = error.code === "INTERNAL_SERVER_ERROR" && env.NODE_ENV === "production";
-    return {
-      ...shape,
-      message: leaksInternals ? "Internal server error" : shape.message,
-      data: {
-        ...shape.data,
-        requestId: ctx?.requestId ?? null,
-        zodError: error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
-      },
-    };
-  },
+  errorFormatter,
 });
 
 const timingMiddleware = t.middleware(async ({ ctx, path, type, next }) => {
@@ -82,19 +104,3 @@ export const adminProcedure = linkedProcedure.use(({ ctx, next }) => {
   }
   return next({ ctx });
 });
-
-/**
- * Middleware enforcing a sliding-window rate limit keyed by caller id or client IP.
- * Compose onto `publicProcedure` or `protectedProcedure`: `.use(rateLimit(...))`.
- */
-export function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
-  const limiter = createMemoryRateLimiter({ limit: opts.limit, windowMs: opts.windowMs });
-  return t.middleware(({ ctx, path, next }) => {
-    const identity = ctx.ownerId ?? clientIpFrom(ctx.headers);
-    const result = limiter.check(`${opts.keyPrefix ?? path}:${identity}`);
-    if (!result.allowed) {
-      throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many requests" });
-    }
-    return next();
-  });
-}

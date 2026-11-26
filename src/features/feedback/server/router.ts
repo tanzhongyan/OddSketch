@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
-import { adminProcedure, createTRPCRouter, protectedProcedure, rateLimit } from "~/server/api/trpc";
+import { rateLimit } from "~/server/api/rate-limit";
+import { adminProcedure, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { feedback } from "~/server/db/schema";
 import { submitFeedbackSchema } from "../schemas/feedback";
 

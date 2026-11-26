@@ -154,7 +154,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(trpc): add linked procedure and lazy player creation`
   - _Requirements: 1.6, 3.1, 3.4, 3.5, 3.6_
 
-- [ ] 9. Rate-limit classes
+- [x] 9. Rate-limit classes
   - Files: modify `src/server/api/rate-limit.ts`, `src/server/api/trpc.ts`, `src/server/api/rate-limit.test.ts`, `src/features/feedback/server/router.ts` (it imports `rateLimit` from `~/server/api/trpc` today; point it at `~/server/api/rate-limit`, no re-export, which would bring the import cycle back); create `src/server/api/limits.test.ts` (planned)
   - Consumes: `middleware` export from task 8, `createMemoryRateLimiter`, `clientIpFrom`
   - Produces: `rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string })` moved from `trpc.ts` into `rate-limit.ts` (which now imports `middleware` from `trpc.ts`; `trpc.ts` stops importing `rate-limit.ts`); `limits` with the six classes of the design, built once at module load; callers use `.use(limits.<class>)` only. A refused call throws `TRPCError` `TOO_MANY_REQUESTS` whose `cause` is a `RateLimitError` carrying the limiter's `retryAfterSeconds`; the `errorFormatter` in `trpc.ts` copies it to `data.retryAfterSeconds` (5.4). `RateLimitError` is defined in `trpc.ts` so the formatter needs no import from `rate-limit.ts`; the formatter becomes a named export `errorFormatter` so it can be unit-tested.
@@ -165,7 +165,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(trpc): one shared set of rate-limit classes`
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.7_
 
-- [ ] 9.1 Property test: P8, classes count exactly
+- [x] 9.1 Property test: P8, classes count exactly
   - For any class in `Object.keys(limits)` and any `n` from 1 to `limit + 5`, with all calls in one fake-clock window by one caller, exactly `min(n, limit)` succeed and the rest are `TOO_MANY_REQUESTS`; a second caller is unaffected; use a fresh caller id per run (`fc.uuid()`), `numRuns` 25; in `src/server/api/limits.test.ts`; run `make test-unit`
   - _Validates: 5.1, 5.2, 5.4_
 

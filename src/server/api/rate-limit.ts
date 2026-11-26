@@ -1,4 +1,6 @@
+import { TRPCError } from "@trpc/server";
 import { env } from "~/shared/config/env";
+import { middleware, RateLimitError } from "./trpc";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -138,6 +140,36 @@ export function clientIpFrom(headers: Headers, options: number | ClientIpOptions
   const realIpFallback = headers.get("x-real-ip")?.trim();
   return realIpFallback || "unknown";
 }
+
+/**
+ * Middleware enforcing a sliding-window rate limit keyed by caller id or client IP.
+ * Compose after the auth procedure so the key is the player id: `.use(rateLimit(...))`.
+ */
+export function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
+  const limiter = createMemoryRateLimiter({ limit: opts.limit, windowMs: opts.windowMs });
+  return middleware(({ ctx, path, next }) => {
+    const identity = ctx.ownerId ?? clientIpFrom(ctx.headers);
+    const result = limiter.check(`${opts.keyPrefix ?? path}:${identity}`);
+    if (!result.allowed) {
+      throw new TRPCError({
+        code: "TOO_MANY_REQUESTS",
+        message: "Too many requests",
+        cause: new RateLimitError(result.retryAfterSeconds),
+      });
+    }
+    return next();
+  });
+}
+
+/** The shared classes. Routes use `.use(limits.<class>)` only, so each class is one bucket. */
+export const limits = {
+  dailySubmit: rateLimit({ limit: 10, windowMs: 60_000, keyPrefix: "daily.submit" }),
+  vote: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "vote" }),
+  adSubmit: rateLimit({ limit: 5, windowMs: 3_600_000, keyPrefix: "ad.submit" }),
+  roomCreate: rateLimit({ limit: 10, windowMs: 600_000, keyPrefix: "room.create" }),
+  read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read" }),
+  write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
+} as const;
 
 /** Standard HTTP 429 response carrying Retry-After and the request id. */
 export function rateLimitResponse(result: RateLimitResult, requestId: string): Response {
