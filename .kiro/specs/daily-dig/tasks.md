@@ -184,7 +184,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): answer validity and top-1 answer`
   - _Requirements: 3.8, 3.9, 4.2, 4.5_
 
-- [ ] 5. Rarity, strata and depth
+- [x] 5. Rarity, strata and depth
   - Files: create `src/features/daily-dig/rarity.ts`, `src/features/daily-dig/rarity.test.ts`
   - Consumes: nothing
   - Produces: `type StratumId = "lawn" | "topsoil" | "grave-row" | "catacombs" | "fossil" | "core" | "fog"`; `STRATA: readonly { id: Exclude<StratumId, "fog">; name: string; shareAbove: number; shareUpTo: number; depthTop: number; depthBottom: number }[]` (six rows in depth order, names `Lawn`, `Topsoil`, `Grave row`, `Catacombs`, `Fossil layer`, `Molten core`, percent bounds as in Global Constraints); `FOG = { stratum: "fog", depth: 0 } as const`; `stratumName(id: StratumId): string` (`"Lost in the fog"` for fog); `rarityToDepth(count: number, total: number): { stratum: Exclude<StratumId, "fog">; depth: number }` for integers `1 <= count <= total`, throws `RangeError` otherwise. No function rebuilds a stratum from a depth: bands share their edge metre (Lawn 0 to 10, Topsoil 10 to 50), so the stratum is stored in `daily_submissions.stratum` (platform task 4) next to the depth.
