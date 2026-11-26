@@ -259,7 +259,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add CE/recorder.ts CE/recorder.test.ts CE/testing/arbitraries.ts`, `git commit -m "feat(canvas-engine): recorder with limits, undo, clear" -- <paths>`
   - _Requirements: 3.4, 3.5, 4.3, 5.6, 5.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
-- [ ] 7.1 Property test: P2 drawing limits (recorder half)
+- [x] 7.1 Property test: P2 drawing limits (recorder half)
   - For any action sequence from `recorderActionArb` (up to 400 actions; clock steps of 0 to 700000 ms), after every action `validateDrawing(recorder.strokes).success` is true and `recorder.bytes === drawingByteSize(recorder.strokes)`. Property-based test in `CE/recorder.property.test.ts`; the random runs rarely reach 200 strokes or 2000 points, so add one deterministic example that drives the recorder to each limit and asserts `validateDrawing` stays true. Run `bun run test:unit src/features/canvas-engine/recorder.property.test.ts`. Commit `test(canvas-engine): P2 limits property, recorder half` with the file as the explicit path.
   - _Validates: 4.3, 5.6, 5.7_
 
