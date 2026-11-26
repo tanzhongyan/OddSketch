@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Theme } from "~/features/daily-dig";
+import { validateTurnStart } from "../lib/match-state";
 import type {
   AnswerMsg,
   MatchEndMsg,
@@ -1118,7 +1119,7 @@ describe("createHostController", () => {
     expect(resultMsg?.outcome.kind).toBe("accepted");
   });
 
-  it("takeOver with turnDecided true starts the next turn with reason takeover instead of replaying", () => {
+  it("takeOver with turnDecided true starts the next turn with reason next instead of replaying", () => {
     const env = setupHostTest();
     const u2Controller = createHostController({
       ...env.deps,
@@ -1163,13 +1164,14 @@ describe("createHostController", () => {
 
     expect(takeoverMsg).toBeDefined();
     if (takeoverMsg) {
-      expect(takeoverMsg.reason).toBe("takeover");
+      expect(takeoverMsg.reason).toBe("next");
       expect(takeoverMsg.holderId).toBe("u1");
       expect(takeoverMsg.turnNo).toBe(4);
       expect(takeoverMsg.lap).toBe(1);
       expect(takeoverMsg.fuseMs).toBe(14000);
       expect(takeoverMsg.turnId).not.toBe("decided-turn-id");
       expect(takeoverMsg.snapshot.hostId).toBe("u2");
+      expect(validateTurnStart(copyAfterTurnResult, takeoverMsg)).toBe(true);
     }
   });
 

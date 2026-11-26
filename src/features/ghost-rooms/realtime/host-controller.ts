@@ -462,7 +462,7 @@ export function createHostController(deps: HostDeps): HostController {
     }
 
     if (opts?.turnDecided) {
-      advanceToNextTurn("takeover");
+      advanceToNextTurn("next");
       return;
     }
 
