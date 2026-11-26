@@ -1,6 +1,6 @@
 # Repository Engineering Guide
 
-This is the single agent instruction file for the repository. Cursor, Claude Code, Codex, Copilot, and Gemini all read it. Do not add CLAUDE.md, GEMINI.md, .cursorrules, or .github/copilot-instructions.md; `make policy` rejects them. Keep personal editor workflows out of the repository.
+This is the single agent instruction file for the repository. Cursor, Claude Code, Codex, Copilot, and Gemini all read it. Do not add CLAUDE.md, GEMINI.md, .cursorrules, or .github/copilot-instructions.md; `make policy` rejects them. The one exception is `.kiro/steering/`, which holds Kiro-specific steering that points back to this file and `docs/product/` and must not restate repo rules. Keep personal editor workflows out of the repository.
 
 ## Stack
 
