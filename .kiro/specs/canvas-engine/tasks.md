@@ -389,7 +389,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both, `git commit -m "feat(canvas-engine): sample drawing for frontend work" -- <paths>`
   - _Requirements: 12.1_
 
-- [ ] 13. Public barrel (pure exports) and purity checks
+- [x] 13. Public barrel (pure exports) and purity checks
   - Files: create `CE/index.ts`, `CE/purity.test.ts`; test `CE/index.test.ts`
   - Consumes: everything above
   - Produces: `index.ts` with a `// UI exports` comment line after the pure exports (the frontend plan adds lines below it; no test may assert the file ends with it), re-exporting the design's "Frontend contract" types (by name, with `export type`: `Stroke`, `Drawing`, `Point`, `PaletteIndex`, `PenSize`, `Tool`, `LimitHit`, `CanvasOp`, `ApplyStatus`, `RemoteState`, `OpBatcher`, `IndexBuffer`; a missing type only shows up at `make typecheck`, so list them all here), constants and server-safe functions (`strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing`, `drawingByteSize`, `rasterizeStrokes`, `strokesToImageData`, `indexBufferToRgba`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`) plus the plan's additions the hooks need (`rasterizeStroke`, `IndexBuffer`, `DrawingRecorder`, `keyToAction`, `ShortcutAction`, `shouldAnimateReplay`, the tool-state functions and `ToolState`, `pointToLogical`, `fitScale`, `makeFakeDrawing`). No React export is added here. `strokesToPixels` and `bresenham` stay unexported.
