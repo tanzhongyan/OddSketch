@@ -15,7 +15,7 @@ export const clientAnalyticsEvents = z.enum([
   "cta_clicked",
 ]);
 
-/** Server-only events (auth, payments, AI) rejected at the public client endpoint. */
+/** Server-only events (auth, payments, AI, voting) rejected at the public client endpoint. */
 export const serverAnalyticsEvents = z.enum([
   "signup_completed",
   "subscription_started",
@@ -24,6 +24,7 @@ export const serverAnalyticsEvents = z.enum([
   "payment_disputed",
   "ai_response",
   "ai_feedback",
+  "vote",
 ]);
 
 /** Full product event taxonomy across client and server. */

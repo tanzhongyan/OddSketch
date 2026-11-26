@@ -209,7 +209,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any mix of campaigns, ads, moderation states, pinned flags and votes, `listBillboard(db)` called with no player context returns objects whose keys are a subset of the 2.4 set and never an ad that is hidden, not pinned or in a `draft` campaign, as a property-based test (db, `numRuns` 25) in `ABD/server/ads.db.test.ts`.
   - _Validates: 2.4, 2.5_
 
-- [ ] 12. Votes service: duel and cast
+- [x] 12. Votes service: duel and cast
   - Files: create `ABD/server/votes.ts` (planned); modify `packages/shared/analytics.ts`; test `ABD/server/votes.db.test.ts` (planned)
   - Consumes: `pickDuel`, `pairKey`, `canonicalPair` (task 5), `applyVote` (task 2), `Duel`, schemas (task 6), `trackServer` from `~/server/analytics`
   - Produces: `getDuel(db, voterId: string, input: { campaignId: string; skip?: string[] }, random?: () => number): Promise<Duel>`; `castVote(db: Db, voterId: string, input: { campaignId: string; winnerId: string; loserId: string }): Promise<{ ok: true }>`. `packages/shared/analytics.ts` gains `"vote"` in `serverAnalyticsEvents` (the taxonomy rejects any other name, so without it `trackServer` silently drops the event); it stays server-only so browsers cannot forge it.
@@ -221,11 +221,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 6: commit `feat(ad-bounties): add duel and vote services`
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8_
 
-- [ ] 12.1 Property test: duplicate votes change Elo once (P8)
+- [x] 12.1 Property test: duplicate votes change Elo once (P8)
   - For any pair and n = 1 to 8 simultaneous `castVote` calls by one voter on that pair (`Promise.allSettled`, random winner/loser order across calls), exactly one `votes` row exists, exactly one call succeeds, the rest reject with `CONFLICT`, and the two ratings equal `applyVote` applied once, as a property-based test (db, `numRuns` 25) in `ABD/server/votes.db.test.ts`. Add `it("two voters voting on overlapping pairs at once lose no update and do not deadlock")` as a plain test: three ads, voter A on (1,2) and voter B on (2,3) in parallel, final Elo equals both updates applied (5.6).
   - _Validates: 5.2, 5.3, 5.6_
 
-- [ ] 13. Admin service
+- [x] 13. Admin service
   - Files: create `ABD/server/admin.ts` (planned); test `ABD/server/admin.db.test.ts` (planned)
   - Consumes: `earnPoints`, tables, `ReportedAd` (task 6)
   - Produces: `approveAd(db: Db, adId: string): Promise<void>`; `rejectAd(db: Db, adId: string): Promise<void>`; `hideAd(db: Db, adId: string): Promise<void>`; `reviewReports(db: Db): Promise<ReportedAd[]>`
