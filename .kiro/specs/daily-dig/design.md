@@ -33,23 +33,23 @@ Read `requirements.md` first. Numbers like "R6.3" point at its requirements. Pat
 
 All under `src/features/daily-dig/` (planned). Pure modules have no React, DOM or database imports (R15.2).
 
-| File                | Responsibility                                                                                                                      | Requirements                   |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `themes.ts`         | The 65 themes, the exclude list, the 30-day `ROTATION`, the Haunted week list, the wildcard ids, `roomEligible(theme, playerCount)` | R2.1, R2.2, R2.4 to R2.8       |
-| `schedule.ts`       | `utcDate`, `dayNumber`, `promptForDate`                                                                                             | R1.1, R1.2, R1.6, R2.3 to R2.7 |
-| `validity.ts`       | `VALID_CONFIDENCE_MIN`, `isValidAnswer`                                                                                             | R4                             |
-| `rarity.ts`         | `strataTable`, `rarityToDepth`, `stratumFor`                                                                                        | R6                             |
-| `streak.ts`         | `currentStreak`, `streakBonusFor`                                                                                                   | R8, R9.2                       |
-| `share.ts`          | `buildShareText`                                                                                                                    | R10                            |
-| `round.ts`          | `roundReducer`, `initialRound`, the timing constants                                                                                | R3                             |
-| `pending.ts`        | `savePending`, `loadPending`, `clearPending` over `localStorage`                                                                    | R11                            |
-| `schemas/daily.ts`  | zod schemas: `submitInputSchema`, `resultSchema`, `todaySchema`, `distributionSchema`, `historySchema`, `labelRarityInputSchema`    | R5.1, R7                       |
-| `server/service.ts` | Database logic: `ensurePrompt`, `submitDaily`, `getToday`, `getDistribution`, `getHistory`, `labelRarity`, `clearOldStrokes`        | R1, R5 to R9, R13, R14         |
-| `server/router.ts`  | `dailyRouter`: procedures, rate limits                                                                                              | R5, R7, R12, R14               |
-| `components/`       | `daily-round.tsx`, `daily-result.tsx`, `strata-strip.tsx`, `share-button.tsx`, `guess-chips.tsx`, `use-daily-round.ts`              | R3, R10, R15                   |
-| `index.ts`          | Barrel (R15.1)                                                                                                                      | R15                            |
+| File                | Responsibility                                                                                                                      | Requirements                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| `themes.ts`         | The 65 themes, the exclude list, the 30-day `ROTATION`, the Haunted week list, the wildcard ids, `roomEligible(theme, playerCount)` | R2.1, R2.2, R2.4 to R2.8             |
+| `schedule.ts`       | `utcDate`, `dayNumber`, `promptForDate`, `isSubmittableDate`                                                                        | R1.1, R1.2, R1.6, R2.3 to R2.7, R5.2 |
+| `validity.ts`       | `VALID_CONFIDENCE_MIN`, `isValidAnswer`                                                                                             | R4                                   |
+| `rarity.ts`         | `strataTable`, `rarityToDepth`, `stratumFor`                                                                                        | R6                                   |
+| `streak.ts`         | `currentStreak`, `streakBonusFor`                                                                                                   | R8, R9.2                             |
+| `share.ts`          | `buildShareText`                                                                                                                    | R10                                  |
+| `round.ts`          | `roundReducer`, `initialRound`, the timing constants                                                                                | R3                                   |
+| `pending.ts`        | `savePending`, `loadPending`, `clearPending` over `localStorage`                                                                    | R11                                  |
+| `schemas/daily.ts`  | zod schemas: `submitInputSchema`, `resultSchema`, `todaySchema`, `distributionSchema`, `historySchema`, `labelRarityInputSchema`    | R5.1, R7                             |
+| `server/service.ts` | Database logic: `ensurePrompt`, `submitDaily`, `getToday`, `getDistribution`, `getHistory`, `labelRarity`                           | R1, R5 to R9, R14                    |
+| `server/router.ts`  | `dailyRouter`: procedures, rate limits                                                                                              | R5, R7, R12, R14                     |
+| `components/`       | `daily-round.tsx`, `daily-result.tsx`, `strata-strip.tsx`, `share-button.tsx`, `guess-chips.tsx`, `use-daily-round.ts`              | R3, R10, R15                         |
+| `index.ts`          | Barrel (R15.1)                                                                                                                      | R15                                  |
 
-Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16), `src/app/daily/page.tsx` (planned), `src/app/api/cron/daily-cleanup/route.ts` (planned), and one line in `src/server/api/root.ts` adding `daily: dailyRouter`.
+Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16), `src/app/daily/page.tsx` (planned), and one line in `src/server/api/root.ts` adding `daily: dailyRouter`.
 
 ### Exports for other specs
 
@@ -79,7 +79,7 @@ The exact export names of other specs are not final. If a name differs, change t
 
 `submitDaily(db, now, playerId, input)` does, in one transaction:
 
-1. Reject a date that is not `utcDate(now)` or its previous day (R5.2).
+1. Reject a date that is not `utcDate(now)`, unless it is the previous day and `now` is before 02:00 UTC (`YESTERDAY_GRACE_END_UTC_HOUR`, R5.2). The check is a pure function `isSubmittableDate(date, now)` in `schedule.ts`, so tests cover 01:59:59 and 02:00:00 without a database.
 2. `ensurePrompt(input.date)`.
 3. Compute `valid = isValidAnswer(input, prompt.classes)`.
 4. Insert the submission with do-nothing-on-conflict on (player, date). If nothing was inserted, read the existing row and return its result (R5.4). This also covers two concurrent submits (R5.5): the unique constraint serialises them and the loser reads the winner's row.
@@ -112,6 +112,7 @@ All are guest-level procedures: a session is required, an anonymous user is enou
 // schedule.ts
 export const LAUNCH_DATE: string;                         // "YYYY-MM-DD", see O1
 export function utcDate(now: Date): string;               // "YYYY-MM-DD" in UTC
+export function isSubmittableDate(date: string, now: Date): boolean; // today, or yesterday before 02:00 UTC (R5.2)
 export function dayNumber(date: string, launch?: string): number; // 1 on the launch date
 export interface ScheduledPrompt { themeId: string; prompt: string; classes: string[]; challenge: boolean }
 export function promptForDate(date: string, launch?: string): ScheduledPrompt;
@@ -160,11 +161,15 @@ Timing constants: `COUNTDOWN_MS = 3000`, `ROUND_MS = 20000`, `GUESS_INTERVAL_MS 
 
 ### Client storage
 
-`pending.ts` stores one JSON entry under the key `oddsketch.daily.pending`: `{date, drawing, label, confidence}`. `loadPending(today)` returns null and removes the entry when its date is neither today nor yesterday (R11.2) or when it fails to parse against `submitInputSchema`.
+`pending.ts` stores one JSON entry under the key `oddsketch.daily.pending`: `{date, drawing, label, confidence}`. `loadPending(today)` returns null and removes the entry when `isSubmittableDate(date, now)` is false (R11.2) or when it fails to parse against `submitInputSchema`.
 
-### Retention job
+### Retention
 
-`clearOldStrokes(db, now)` sets `strokes` to null where the row is more than 30 days old (by `created_at`) and `strokes` is not null. The route `src/app/api/cron/daily-cleanup/route.ts` (planned) returns `unauthorized()` unless `cronAuthorized(request)`, then calls it and returns the number of rows cleared. A second run clears 0 rows (R13.3).
+Daily-dig has no retention code. The platform's `runRetention(db, now)` (platform design, section 8.1) clears `daily_submissions.strokes` older than 30 days from its own cron route and reports it as `strokesCleared`; platform property P6 tests it. Daily-dig only has to cope with null `strokes` (R13.2).
+
+### Seed data
+
+`scripts/seed-daily-demo.ts` sets `players.is_seed = true` on every fake player it creates (R16.3). No other daily-dig code reads or writes `is_seed`. Removal is the platform's `scripts/unseed.ts`.
 
 ### Error handling
 
@@ -184,7 +189,7 @@ Each is a property-based test (`.kiro/steering/testing.md`). Property 1 is the o
 - **Property 1: rarity-to-depth is monotonic and stays inside its band.** For any integer counts `1 <= c1 <= t1` and `1 <= c2 <= t2` with `c1 * t2 <= c2 * t1` (share 1 is at most share 2), `rarityToDepth(c1, t1).depth >= rarityToDepth(c2, t2).depth`; and for any `1 <= c <= t`, the depth lies between `depthTop` and `depthBottom` of the stratum returned, and that stratum is the one whose share interval contains `100 * c / t`. Validates R6.2, R6.3, R6.4, R6.5, R6.6.
 - **Property 2: the schedule is deterministic, fair and sparse in wildcards.** For any date, `promptForDate(date)` called twice gives equal results, its classes all appear in the theme's class list, and it has 5 to 12 classes. For any run of consecutive dates inside one calendar month, at most one has `challenge = true`, and every challenge date is a third Thursday. For any date on 25 to 31 October the theme is a spooky theme. Validates R1.2, R2.3, R2.6, R2.7.
 - **Property 3: the streak is the length of the run ending today or yesterday.** For any set of distinct UTC dates and any `today`, `currentStreak(dates, today)` equals the length of the longest run of consecutive dates that ends on `today` or the day before and contains no gap, and is 0 when neither date is in the set; adding a date never lowers the streak; the input order does not matter. Validates R8.1 to R8.3.
-- **Property 4: the share card has a fixed shape and takes no answer text.** For any day number from 1 to 10000, any depth from 0 to 1000 and any stratum id, `buildShareText` returns exactly three lines: line 1 matches `^OddSketch #<day number> ⛏ <depth> m — <stratum name>$`, line 2 is made only of the strip emoji of R10.2 and has one emoji per stratum from Lawn down to the given one (a single 🌫 for fog), and line 3 is the app URL. The function takes no label, prompt or class list, so none can appear. Validates R10.1 to R10.3. A component test adds the end-to-end check: a result whose label is `cat` produces a card that does not contain `cat`.
+- **Property 4: the share card has a fixed shape and takes no answer text.** For any day number from 1 to 10000, any depth from 0 to 1000 and any stratum id, `buildShareText` returns exactly three lines: line 1 matches `^OddSketch #<day number> ⛏ <depth> m — <stratum name>$`, line 2 is made only of the strip emoji of R10.2 and has one emoji per stratum from Lawn down to the given one (a single 🌫 for fog), and line 3 is the app URL. The function takes no label, prompt or class list, so none can appear. Validates R10.1 to R10.3. A unit example adds the check that a result whose label is `cat` produces a card that does not contain `cat`.
 
 Properties 2 to 4 are ours, not T10's. If the owner wants only T10's seven, drop 2 to 4; their example tests remain.
 
@@ -192,9 +197,9 @@ Properties 2 to 4 are ours, not T10's. If the owner wants only T10's seven, drop
 
 - Unit (`*.test.ts`, Node project): themes data invariants, schedule, validity, rarity table examples, streak, share text, round reducer, pending storage (with a stub `Storage`), schemas.
 - Property (`*.test.ts` using fast-check, once added): properties 1 to 4.
-- Database (`*.db.test.ts`): `service.db.test.ts` for the transaction, idempotence, concurrency (two `Promise.all` submits), the unique constraint, retention; `router.db.test.ts` for auth, validation and the two rate limits with an injected clock.
-- Component (`*.test.tsx`): the round screen with a fake recogniser and an injected clock; the result screen; the share button with a stubbed clipboard.
-- End to end (`e2e/daily.spec.ts`, planned): one guest plays a round with the fake recogniser and copies the card on a phone viewport.
+- Database (`*.db.test.ts`): `service.db.test.ts` for the transaction, idempotence, concurrency (two `Promise.all` submits), the unique constraint; `router.db.test.ts` for auth, validation, the yesterday grace window and the two rate limits with an injected clock. The `strokes`-cleanup test belongs to the platform (P6), not here.
+- No component tests (`*.test.tsx`): the repo has no DOM test project and jsdom was rejected. Logic lives in pure modules (`roundReducer`, share, streak, pending) that the unit project covers.
+- Postponed, not required: a Playwright end-to-end test `e2e/daily.spec.ts`, until a frontend exists (requirements, Postponed P1).
 
 ## Risks
 

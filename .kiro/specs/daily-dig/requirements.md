@@ -87,7 +87,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 **User story:** As a player, I want one ranked try per day that survives a flaky connection, so that I never lose my round or play it twice by accident.
 
 1. WHEN a player submits THE SYSTEM SHALL validate the input at the tRPC boundary: the drawing with canvas-engine's shared drawing schema (one place, TRACKER T2), the date as `YYYY-MM-DD`, the label as null or a string of at most 64 characters matching `[A-Za-z0-9_-]+`, and the confidence as a number from 0 to 1.
-2. THE SYSTEM SHALL accept a submission only for today's UTC date or yesterday's UTC date, and SHALL reject any other date with a `BAD_REQUEST` error. Assumption A4.
+2. THE SYSTEM SHALL accept a submission for today's UTC date at any time, and for yesterday's UTC date only until 02:00 UTC today (the grace window). WHEN the server clock is at or after 02:00 UTC THE SYSTEM SHALL accept only today's date. THE SYSTEM SHALL reject any other date, and yesterday's date after the window, with a `BAD_REQUEST` error. Acceptance: at 01:59:59 UTC a submission for yesterday is accepted; at 02:00:00 UTC it is rejected; at any time a submission for today is accepted and one for tomorrow or for two days ago is rejected. The server clock decides (requirement 12.5). Assumption A4.
 3. THE SYSTEM SHALL enforce one submission per player and date with a database unique constraint on player and date (TRACKER T6).
 4. WHEN a player submits for a date they have already submitted THE SYSTEM SHALL return the stored result unchanged and SHALL change nothing, so a retry after a dropped response is safe.
 5. WHEN two submits from the same player and date run at the same time THE SYSTEM SHALL end with one stored submission and one set of points.
@@ -165,7 +165,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 **User story:** As a player on a bad connection, I want my round kept, so that a dropped signal does not cost me my ranked try.
 
 1. WHEN a submit fails because the player is offline or the server is unreachable THE SYSTEM SHALL keep the drawing, label, confidence and date in local storage and retry on reconnect and on the next page load.
-2. WHEN a stored pending submission is older than yesterday's UTC date THE SYSTEM SHALL discard it.
+2. WHEN a stored pending submission is for a date the server would no longer accept (requirement 5.2) THE SYSTEM SHALL discard it. The client discards a pending submission for any date before today once the UTC clock is at or after 02:00; the server's `BAD_REQUEST` is authoritative.
 3. WHEN a pending submission finally succeeds THE SYSTEM SHALL clear it and show the result.
 4. WHEN the server answers with a rate-limit error THE SYSTEM SHALL wait for the `retryAfterSeconds` it returns and retry, and SHALL keep the pending submission meanwhile.
 5. IF the server rejects a submission as invalid input (`BAD_REQUEST`) THEN THE SYSTEM SHALL discard the pending submission and show an error that says what to do next.
@@ -184,9 +184,8 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 **User story:** As the operator, I want old drawings deleted, so that storage stays small and the retention promise holds.
 
-1. THE SYSTEM SHALL clear the `strokes` of submissions older than 30 days while keeping the row, label, confidence and depth forever (TRACKER T6).
-2. THE SYSTEM SHALL run that cleanup from a cron route guarded by `cronAuthorized` in `src/server/cron.ts`.
-3. THE SYSTEM SHALL make the cleanup safe to run twice in a row.
+1. THE SYSTEM SHALL rely on the platform's `runRetention` (platform spec, design section 8.1) to clear the `strokes` of `daily_submissions` older than 30 days while keeping the row, label, confidence and depth forever (TRACKER T6). This spec adds no cleanup function and no cron route of its own.
+2. THE SYSTEM SHALL keep working when `strokes` is null: no `daily` procedure reads the strokes of another player, and none fails on a row whose strokes were cleared.
 
 ### Requirement 14: All-time label rarity for rooms
 
@@ -212,7 +211,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 1. THE SYSTEM SHALL provide a seed script `scripts/seed-daily-demo.ts` (planned) that inserts fake past `daily_submissions` for fake players, for the 14 days before the recording day, and fake submissions for the recording day itself.
 2. THE SYSTEM SHALL spread the recording day's fake answers across the day's class list with a long tail: a few common labels and several labels that hold under 2% of the day's valid answers, so that players can reach Catacombs, Fossil layer and Molten core.
-3. THE SYSTEM SHALL mark every fake player so it can be told from a real one, and SHALL let the script remove them again.
+3. THE SYSTEM SHALL mark every fake player by setting the platform's `players.is_seed = true` (a column the platform spec adds in its own migration). Only the seed script writes `is_seed`; no `daily` procedure, service function or screen reads it. Removing seed data is the platform's `scripts/unseed.ts`, not this script.
 4. THE SYSTEM SHALL write fake submissions only through the same insert path as real ones except for the player id, and SHALL never write points for them.
 5. WHEN the script is run twice THE SYSTEM SHALL not duplicate rows.
 6. THE SYSTEM SHALL let the same script insert the spooky `daily_prompts` row for the recording day (O2).
@@ -263,7 +262,12 @@ Each has a recommended default that this spec already follows. None blocks draft
 - **A1. Depth is fixed at submit time.** `game-design.md` step 4 says the server "returns live rarity"; the data map keeps depth forever. We store the depth computed at submit, because points equal depth and must not change afterwards. The chart stays live.
 - **A2. Molten core spans 900 to 1000 m.** Needed so interpolation and the monotonic property have a bound; "900 m+" is otherwise open-ended.
 - **A3. Boundary shares belong to the deeper stratum.** The table in `game-design.md` overlaps at its edges ("15–30%" and "5–15%"). Depth is continuous at every boundary (10, 50, 150, 400, 900 m), so this only picks the stratum name.
-- **A4. Yesterday's date is accepted.** A round that ends just after 00:00 UTC, and an offline retry (`experience.md` F1), must still count. No stricter check is possible without server-held round state, which S8 makes pointless.
+- **A4. Yesterday's date is accepted until 02:00 UTC.** A round that ends just after 00:00 UTC, and an offline retry (`experience.md` F1), must still count, but only for a two-hour grace window; after that only today's date counts. No stricter check is possible without server-held round state, which S8 makes pointless. The 02:00 UTC cut-off is one constant, `YESTERDAY_GRACE_END_UTC_HOUR = 2`.
+
+### Postponed
+
+- **P1. End-to-end test `e2e/daily.spec.ts` (Playwright).** Postponed: there is no frontend yet. Not a requirement. Revisit when `/daily` exists.
+- **P2. Component tests (`*.test.tsx`).** Dropped: `vitest.config.ts` has only the Node `unit` and `db` projects, and adding jsdom was rejected. Screens are checked by hand and through the pure modules they call.
 - **A5. Streak bonus.** `game-design.md` says "+50 per 7-day streak". We pay 50 whenever the streak length reaches a positive multiple of 7 (7, 14, 21, ...).
 - **A6. Share strip emoji.** Taken from the one example in `game-design.md`; the Molten core 🔥 and fog 🌫 are ours.
 - **A7. Chart gated on having played.** Not in the docs. It costs one check and removes the cheapest way to copy popular answers.
