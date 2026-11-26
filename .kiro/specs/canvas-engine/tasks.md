@@ -354,7 +354,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - For any action sequence from `recorderActionArb`, drive a `DrawingRecorder` with `runRecorderActions`; whenever an action succeeds, feed the matching call to a `createOpBatcher` whose `send` collects ops (`begin` and each added point call `point`, `end` calls `end`, successful `undo` and `clear` call the same), fire the timer callback at random positions, `dispose()` at the end, then apply every collected op in order with `applyOp` from `createRemoteState()`. Every status is `"applied"` and `state.strokes` deep-equals `recorder.strokes`. Property-based test in `CE/live/live-rebuild.test.ts`. Run `bun run test:unit src/features/canvas-engine/live/live-rebuild.test.ts`. Commit `test(canvas-engine): P3 live rebuild property` with the file as the explicit path.
   - _Validates: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
 
-- [ ] 11. Keyboard shortcut mapping
+- [x] 11. Keyboard shortcut mapping
   - Files: create `CE/shortcuts.ts`; test `CE/shortcuts.test.ts`
   - Consumes: `Tool`, `PaletteIndex`
   - Produces: `type ShortcutAction = { type: "tool"; tool: Tool } | { type: "undo" } | { type: "color"; index: PaletteIndex }`; `keyToAction(input: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; repeat?: boolean; target: { tagName?: string; isContentEditable?: boolean } | null }): ShortcutAction | null`
