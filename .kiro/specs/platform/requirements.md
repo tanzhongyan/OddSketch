@@ -69,7 +69,7 @@ _As a player, I want my identity to be proven by my Supabase session, so that no
 1.4 WHEN `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` is unset in development or test THE SYSTEM SHALL resolve no session for every request.
 1.5 IF `NODE_ENV` is `production` (outside `next build`) or `VERCEL_ENV` is `production` or `preview` and either variable in 1.4 is unset THEN THE SYSTEM SHALL fail at boot with a message naming the variable.
 1.6 WHEN a session is resolved for a player with no `players` row THE SYSTEM SHALL create the row once, with a generated handle (A12, for example "Moody Teapot 4821") and no linked provider, and SHALL leave an existing row untouched.
-1.7 WHEN a verified token shows the player is linked and the `players` row has no linked provider THE SYSTEM SHALL store the provider name on the row.
+1.7 WHEN a verified token shows the player is linked and the `players` row has no linked provider THE SYSTEM SHALL store the provider name on the row. The resolved session carries it as `provider: string | null` (the last entry of `app_metadata.providers` that is not `anonymous` when linked, else null).
 
 ### 2. Guest on first load, linking keeps the id
 
@@ -168,7 +168,7 @@ _As a pillar builder, I want the tables to exist with their constraints, so that
 6.5 THE SYSTEM SHALL enforce uniqueness in the database, not in application code, for: one `daily_submissions` row per player and date; one `rooms` row per code; one `votes` row per voter and pair; one `inventory` row per player and item; one `daily_prompts` row per date; one `ad_entries` row per campaign and player; one `ad_reports` row per ad and reporter; one `match_results` row per match id.
 6.6 THE SYSTEM SHALL index `daily_submissions` on `(date, label)` where `valid` and on `(label)` where `valid`, so a label tally and an all-time label share are count queries. No tally table exists.
 6.8 THE SYSTEM SHALL add every table, column and index the pillar specs list under their "requirements on the platform schema" sections (daily-dig, ghost-rooms, ad-bounties), so no pillar adds a migration.
-6.9 A `rooms` code SHALL count as free again once its row is expired (more than 24 hours after `last_activity_at`); creating a room with that code SHALL first delete the expired row in the same transaction.
+6.9 A `rooms` code SHALL count as free again once its row is expired (more than 24 hours after `last_activity_at`); creating a room with that code SHALL first delete the expired row in the same transaction. The platform owns this as `releaseExpiredRoomCode(tx, code, now)` in `src/server/retention.ts`, which deletes the row only when expired and returns whether it did; ghost-rooms calls it inside its create transaction.
 6.7 THE SYSTEM SHALL NOT store chat messages (data map: "Not stored; realtime broadcast only").
 
 | Table               | Key fields                                                                                                                                                                                                                            | Constraints                                                                                                                                     | Retention                                             |
@@ -203,7 +203,7 @@ _As the operator, I want expired data removed on a schedule, so that the data ma
 8.2 `runRetention` SHALL return how many rows each rule changed, and SHALL be safe to run twice in a row (the second run changes nothing).
 8.3 `runRetention` SHALL NOT touch `daily_submissions` rows (only the `strokes` column), `players`, `points_ledger`, `inventory`, `campaigns`, `daily_prompts` or pinned ads.
 8.4 THE SYSTEM SHALL expose it at `GET /api/cron/retention` (planned) guarded by `cronAuthorized` from `src/server/cron.ts`, answering 401 with `unauthorized()` otherwise.
-8.5 IF one rule fails THEN THE SYSTEM SHALL still run the other rules, report the failure in the response body, and answer 500.
+8.5 IF one rule fails THEN THE SYSTEM SHALL still run the other rules, report the failure in the response body (the report's `errors` map, rule name to message; empty on success), and answer 500.
 8.6 THE SYSTEM SHALL NOT register a scheduler (no `vercel.json` cron entry): hosting is parked (T12). `README.md` SHALL say how to call the route by hand.
 
 ### 9. Points ledger
@@ -220,7 +220,7 @@ _As a player, I want my points to be correct, so that I can trust what I can buy
 9.8 WHEN `points.spend` succeeds THE SYSTEM SHALL record the ledger row and the `inventory` row in the same transaction. IF the player already owns the item THEN THE SYSTEM SHALL reject with `CONFLICT` and spend nothing.
 9.9 `points.spend` SHALL accept only an `item` that exists in the catalog constant at `src/features/points/server/catalog.ts` (planned) and SHALL charge that item's price, never a client-supplied price. (Open question Q4 on catalog contents.)
 9.10 Points SHALL NOT be convertible into real-world prizes anywhere in the platform (A6).
-9.11 THE SYSTEM SHALL export a `LEDGER_REASONS` constant from `src/features/points/server/ledger.ts` that includes at least `room_answer` and `room_win` (ghost-rooms), next to the reasons other pillars use. `earnPoints` and `spendPoints` SHALL reject a `reason` not in it.
+9.11 THE SYSTEM SHALL export a `LEDGER_REASONS` constant from `src/features/points/server/ledger.ts` that lists exactly these seven reasons: `daily` and `daily_streak` (daily-dig), `ad_pinned` and `ad_approved` (ad-bounties), `room_answer` and `room_win` (ghost-rooms), and `shop_purchase` (the `points.spend` charge). `earnPoints` and `spendPoints` SHALL reject a `reason` not in it.
 9.12 THE SYSTEM SHALL export `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`. It SHALL return the sum of the player's ledger `delta` values whose `reason` is in `reasons` and whose `created_at` falls on that UTC calendar day (0 when there are none). It is read-only. Ghost-rooms calls it with `room_answer` and `room_win` to cap room points at 3000 per player per UTC day (ghost-rooms R15.8-15.9).
 
 ### 10. Environment and documentation
@@ -267,7 +267,7 @@ _As the owner, I want fake demo players to be identifiable and deletable, and I 
 13.1 THE SYSTEM SHALL add `players.is_seed boolean not null default false`. It marks fake demo players created by seed scripts (the daily-dig seed and ad-bounties `scripts/seed-campaign.ts`).
 13.2 THE SYSTEM SHALL deliver the column in its own Drizzle migration, separate from the core schema migration, so removing it is dropping one migration and one column.
 13.3 THE SYSTEM SHALL NOT read `is_seed` from any request path, router, leaderboard or query. Only seed scripts write it (`true`), and only the cleanup script reads it.
-13.4 THE SYSTEM SHALL provide `scripts/unseed.ts` (planned), which deletes players with `is_seed = true` together with their dependent rows (`daily_submissions`, `ad_entries` and their `votes` and `ad_reports`, `ad_reports` and `votes` they made, `points_ledger`, `inventory`). `points_ledger` is append-only (9.1), so the script SHALL do the ledger delete in a way the trigger allows and SHALL say how in its header comment.
+13.4 THE SYSTEM SHALL provide `scripts/unseed.ts` (planned), which deletes players with `is_seed = true` together with their dependent rows (`daily_submissions`, `ad_entries` and their `votes` and `ad_reports`, `ad_reports` and `votes` they made, `points_ledger`, `inventory`). `points_ledger` is append-only (9.1), so the script SHALL, inside one transaction, disable the `points_ledger_append_only` trigger, delete, and re-enable the trigger before commit, and SHALL say so in its header comment. Only `scripts/unseed.ts` does this, and the script SHALL refuse to run (exit 1, nothing deleted) when `NODE_ENV` is `production` or `VERCEL_ENV` is `production` or `preview`.
 13.5 WHEN `scripts/unseed.ts` runs twice THE SYSTEM SHALL delete nothing the second time and exit 0.
 
 **Removing `is_seed`:** (1) delete the `isSeed` column from `schema.ts` and drop the column with a new migration (or delete the `players_is_seed` migration file if it has not been applied to any shared database); (2) delete `scripts/unseed.ts`; (3) remove the `is_seed: true` write from the seed scripts. Nothing else references it (13.3).
