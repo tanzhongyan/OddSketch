@@ -1,9 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { callerAs } from "~/server/api/test-session";
 
 describe("feedback router", () => {
-  const callerFor = (id: string, role: "user" | "admin" = "user") =>
-    callerAs({ id, role, linked: true, provider: null });
+  // Session ids are Supabase user ids (uuid), so each test name maps to one random uuid.
+  const uuids = new Map<string, string>();
+  const idFor = (name: string) => {
+    const existing = uuids.get(name);
+    if (existing) return existing;
+    const id = randomUUID();
+    uuids.set(name, id);
+    return id;
+  };
+  const callerFor = (name: string, role: "user" | "admin" = "user") =>
+    callerAs({ id: idFor(name), role, linked: true, provider: null });
 
   it("submit stores feedback and listMine isolates by owner", async () => {
     const alice = callerFor("feedback-alice");
@@ -21,7 +31,7 @@ describe("feedback router", () => {
 
     const aliceRows = await alice.feedback.listMine();
     expect(aliceRows.some((row) => row.body === aliceBody)).toBe(true);
-    expect(aliceRows.some((row) => row.ownerId !== "feedback-alice")).toBe(false);
+    expect(aliceRows.some((row) => row.ownerId !== idFor("feedback-alice"))).toBe(false);
     expect(aliceRows.some((row) => row.body === bobBody)).toBe(false);
   });
 

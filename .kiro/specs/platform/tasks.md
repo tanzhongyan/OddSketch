@@ -143,7 +143,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any `random` source built from `fc.array(fc.double({ min: 0, max: 0.999999 }), { minLength: 1 })` cycled, `generateHandle` returns 3 to 40 characters with no leading or trailing space and no control characters (`/\p{Cc}/u` does not match); in `src/server/auth/players.test.ts`; run `make test-unit`
   - _Validates: 1.6_
 
-- [ ] 8. Procedure levels
+- [x] 8. Procedure levels
   - Files: modify `src/server/api/trpc.ts`, `src/server/auth/index.ts`, `src/server/api/test-session.test.ts` (add `vi.mock("~/server/auth/players", () => ({ ensurePlayer: async () => {} }))`, so task 1's unit test still needs no database once `protectedProcedure` calls `ensurePlayer`); create `src/server/api/procedures.db.test.ts` (planned)
   - Consumes: `ensurePlayer` (task 7), `SessionUser.linked` and `SessionUser.provider` (task 2)
   - Produces: `publicProcedure` (unchanged), `protectedProcedure` (UNAUTHORIZED without session, then `ensurePlayer(ctx.db, ctx.session)`), `linkedProcedure` (protected, then `FORBIDDEN` with message `Link your account to do this` unless `session.linked`), `adminProcedure` (built on `linkedProcedure`, then `FORBIDDEN` unless `isAdmin`).

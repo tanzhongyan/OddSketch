@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { callerAs } from "./test-session";
+
+vi.mock("~/server/auth/players", () => ({ ensurePlayer: async () => {} }));
+
 import { createTRPCRouter, publicProcedure } from "./trpc";
 
 const validFeedback = { kind: "idea" as const, body: "hello", page: "/" };

@@ -1,11 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { describe, expect, it } from "vitest";
 import { appRouter } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
 import { callerAs } from "./test-session";
 
-const member = { id: "member-1", role: "user" as const, linked: true, provider: null };
-const admin = { id: "admin-1", role: "admin" as const, linked: true, provider: null };
+const member = { id: randomUUID(), role: "user" as const, linked: true, provider: null };
+const admin = { id: randomUUID(), role: "admin" as const, linked: true, provider: null };
 
 describe("identity and RBAC are fail-closed", () => {
   it("rejects a request with no session with UNAUTHORIZED", async () => {
@@ -21,9 +22,9 @@ describe("identity and RBAC are fail-closed", () => {
   });
 
   it("accepts a resolved session", async () => {
-    await expect(
-      callerAs({ ...member, id: `trpc-identity-${Date.now()}` }).feedback.listMine(),
-    ).resolves.toEqual([]);
+    await expect(callerAs({ ...member, id: randomUUID() }).feedback.listMine()).resolves.toEqual(
+      [],
+    );
   });
 
   it("rejects non-admin users on adminProcedure and permits admins", async () => {

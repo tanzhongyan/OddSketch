@@ -1,6 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { appRouter } from "~/server/api/root";
-import { db } from "~/server/db";
+import { callerAs } from "~/server/api/test-session";
 import { __setEmailTransportForTests } from "~/server/email";
 
 describe("example router", () => {
@@ -8,14 +8,16 @@ describe("example router", () => {
     __setEmailTransportForTests(null);
   });
 
-  const callerFor = (userId: string) =>
-    appRouter.createCaller({
-      db,
-      session: { id: userId, role: "user", linked: true, provider: null },
-      ownerId: userId,
-      requestId: "test-example-req",
-      headers: new Headers(),
-    });
+  // Session ids are Supabase user ids (uuid), so each name maps to one random uuid.
+  const uuids = new Map<string, string>();
+  const callerFor = (name: string) => {
+    let id = uuids.get(name);
+    if (!id) {
+      id = randomUUID();
+      uuids.set(name, id);
+    }
+    return callerAs({ id, role: "user", linked: true, provider: null });
+  };
 
   it("create notifies the owner and enforces tenant isolation", async () => {
     const sent: string[] = [];
