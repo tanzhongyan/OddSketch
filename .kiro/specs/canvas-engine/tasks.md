@@ -296,7 +296,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - For any `drawingArb` drawing d: (a) `drawingSchema.parse(JSON.parse(JSON.stringify(d)))` deep-equals d; (b) `rasterizeStrokes` of the parsed drawing equals `rasterizeStrokes(d)`; (c) `rasterizeStrokes(strokesAtReplayTime(d, replayDurationMs(d)))` equals `rasterizeStrokes(d)`; (d) painting each stroke with `rasterizeStroke(buf, s, k)` in chunks of any size (chunk boundaries from `fc.array(fc.integer({min:1,max:50}))`) equals `rasterizeStrokes(d)`. Property-based test in `CE/round-trip.test.ts`. Run `bun run test:unit src/features/canvas-engine/round-trip.test.ts`. Commit `test(canvas-engine): P1 round-trip property` with the file as the explicit path.
   - _Validates: 4.4, 7.2, 7.6, 8.4_
 
-- [ ] 9. Live op batcher
+- [x] 9. Live op batcher
   - Files: create `CE/live/batcher.ts`; test `CE/live/batcher.test.ts`
   - Consumes: `CanvasOp`, `Point`, `PaletteIndex`, `PenSize`, `LIMITS`
   - Produces: `type OpBatcher = { point(color, size, p: Point): void; end(): void; undo(): void; clear(): void; dispose(): void }`; `createOpBatcher(opts: { send: (op: CanvasOp) => void; intervalMs?: number; setIntervalFn?: typeof setInterval; clearIntervalFn?: typeof clearInterval }): OpBatcher`
