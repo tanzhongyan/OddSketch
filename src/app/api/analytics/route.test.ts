@@ -7,6 +7,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { __setAnalyticsAdapterForTests, getFeatureFlag, trackServer } from "~/server/analytics";
 import { __resetAnalyticsRateLimitForTests, POST } from "./route";
 
+vi.mock("~/server/auth", () => ({
+  getServerSession: async (headers: Headers) => {
+    const id = headers.get("x-test-session-id");
+    return id ? { id, role: "user", linked: true, provider: null } : null;
+  },
+}));
+
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   POST(
     new Request("http://localhost/api/analytics", {
@@ -102,7 +109,7 @@ describe("analytics route", () => {
 
     const authedRes = await post(
       { event: "feature_used", distinctId: "forged-other" },
-      { "x-user-id": "real-user" },
+      { "x-test-session-id": "real-user" },
     );
     expect(authedRes.status).toBe(200);
 

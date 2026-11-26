@@ -47,7 +47,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `test(platform): add fast-check and callerAs session helper` with the five paths above
   - _Requirements: 3.7, 10.5_
 
-- [ ] 2. Verified identity: claims mapping, token verification, `getServerSession`
+- [x] 2. Verified identity: claims mapping, token verification, `getServerSession`
   - Files: modify `src/server/auth/index.ts`, `src/server/auth/index.test.ts`, `src/server/api/trpc.db.test.ts`, `src/features/feedback/server/router.db.test.ts`, `src/app/api/analytics/route.test.ts`; create `src/server/auth/verify.ts` (planned), `src/server/auth/verify.test.ts` (planned)
   - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`, `env.ADMIN_USER_IDS`
   - Produces: in `index.ts`: `UserRole`, `SessionUser { id: string; role: UserRole; linked: boolean; provider: string | null }` (`provider` is the last entry of `app_metadata.providers` that is not `anonymous` when linked, else null; task 7 uses it), `Claims { sub: string; is_anonymous?: boolean; app_metadata?: { providers?: string[] } }`, exported `parseAdminIds(raw: string | undefined): Set<string>`, `sessionFromClaims(claims: Claims, adminIds: ReadonlySet<string>): SessionUser`, `getServerSession(headers: Headers): Promise<SessionUser | null>`, `isAdmin` unchanged. In `verify.ts`: `verifyAccessToken(token: string): Promise<Claims | null>`, the only file that calls Supabase.
@@ -76,11 +76,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 7: commit `feat(auth): resolve identity from verified Supabase token` with the paths above
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.2, 3.3, 3.7_
 
-- [ ] 2.1 Property test: P4, claims map to exactly the four states
+- [x] 2.1 Property test: P4, claims map to exactly the four states
   - For any `sub` string, `is_anonymous` in {true, false, undefined} and any admin id set, `sessionFromClaims` returns `linked === (is_anonymous === false)` and `role === "admin"` only when linked and `sub` is in the set; `fc.record` + `fc.oneof` in `src/server/auth/index.test.ts`; run `make test-unit`
   - _Validates: 3.2, 3.3_
 
-- [ ] 2.2 Property test: P5, bad tokens never produce a session
+- [x] 2.2 Property test: P5, bad tokens never produce a session
   - For any string as the `authorization` header (`fc.string()` and `fc.fullUnicodeString()`) and a mocked verifier that returns `{ sub: "u1" }` only for the exact token `good`, `getServerSession` resolves null or a session with `id === "u1"` and never throws; in `src/server/auth/index.test.ts`; run `make test-unit`
   - _Validates: 1.2, 1.3_
 

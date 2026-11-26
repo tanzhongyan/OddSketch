@@ -3,6 +3,7 @@ import { callerAs } from "./test-session";
 import { createTRPCRouter, publicProcedure } from "./trpc";
 
 const validFeedback = { kind: "idea" as const, body: "hello", page: "/" };
+const session = (id: string) => ({ id, role: "user" as const, linked: true, provider: null });
 
 describe("callerAs", () => {
   it("callerAs(null) is rejected as UNAUTHORIZED by a protected route", async () => {
@@ -13,9 +14,8 @@ describe("callerAs", () => {
   });
 
   it("callerAs(session) passes the session guard", async () => {
-    const caller = callerAs({ id: "u-test-1", role: "user" });
-    const result = caller.feedback.submit(validFeedback).catch((error: unknown) => error);
-    const outcome = await result;
+    const caller = callerAs(session("u-test-1"));
+    const outcome = await caller.feedback.submit(validFeedback).catch((error: unknown) => error);
     expect(outcome).not.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
@@ -23,7 +23,7 @@ describe("callerAs", () => {
     const router = createTRPCRouter({
       ping: publicProcedure.query(({ ctx }) => ({ owner: ctx.ownerId })),
     });
-    const caller = callerAs({ id: "u-test-2", role: "user" }, router);
+    const caller = callerAs(session("u-test-2"), router);
     await expect(caller.ping()).resolves.toEqual({ owner: "u-test-2" });
   });
 });

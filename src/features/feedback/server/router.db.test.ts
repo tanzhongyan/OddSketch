@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { appRouter } from "~/server/api/root";
-import { db } from "~/server/db";
+import { callerAs } from "~/server/api/test-session";
 
 describe("feedback router", () => {
   const callerFor = (id: string, role: "user" | "admin" = "user") =>
-    appRouter.createCaller({
-      db,
-      session: { id, role },
-      ownerId: id,
-      requestId: "test-feedback-req",
-      headers: new Headers({ "x-user-id": id }),
-    });
+    callerAs({ id, role, linked: true, provider: null });
 
   it("submit stores feedback and listMine isolates by owner", async () => {
     const alice = callerFor("feedback-alice");

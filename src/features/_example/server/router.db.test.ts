@@ -11,7 +11,7 @@ describe("example router", () => {
   const callerFor = (userId: string) =>
     appRouter.createCaller({
       db,
-      session: { id: userId, role: "user" },
+      session: { id: userId, role: "user", linked: true, provider: null },
       ownerId: userId,
       requestId: "test-example-req",
       headers: new Headers(),

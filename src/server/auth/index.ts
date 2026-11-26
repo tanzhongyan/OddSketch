@@ -1,36 +1,61 @@
-import { env, isEnvTrue } from "~/shared/config/env";
+import { env } from "~/shared/config/env";
+import { verifyAccessToken } from "./verify";
 
 export type UserRole = "user" | "admin";
 
 export interface SessionUser {
   id: string;
   role: UserRole;
+  /** False for a guest (anonymous Supabase user). */
+  linked: boolean;
+  /** Last non-anonymous provider on a linked account, else null. */
+  provider: string | null;
 }
 
-const parseAdminIds = (raw: string | undefined): Set<string> =>
-  new Set(
+/** The subset of Supabase access-token claims this app reads. */
+export interface Claims {
+  sub: string;
+  is_anonymous?: boolean;
+  app_metadata?: { providers?: string[] };
+}
+
+const BEARER_PREFIX = "Bearer ";
+
+export function parseAdminIds(raw: string | undefined): Set<string> {
+  return new Set(
     (raw ?? "")
       .split(",")
       .map((entry) => entry.trim())
       .filter(Boolean),
   );
+}
+
+export function sessionFromClaims(claims: Claims, adminIds: ReadonlySet<string>): SessionUser {
+  const linked = claims.is_anonymous === false;
+  const provider = linked
+    ? ((claims.app_metadata?.providers ?? []).filter((p) => p !== "anonymous").pop() ?? null)
+    : null;
+  const role: UserRole = linked && adminIds.has(claims.sub) ? "admin" : "user";
+  return { id: claims.sub, role, linked, provider };
+}
 
 /**
- * Resolve the caller session from request headers.
- *
- * TEMPLATE-TODO(auth): replace header identity in src/server/auth/index.ts with
- * real session auth (see docs/recipes/auth-providers.md).
+ * Resolve the caller session from a verified `Authorization: Bearer <token>` header.
+ * Identity never comes from other headers. Any failure resolves to null.
  */
 export async function getServerSession(headers: Headers): Promise<SessionUser | null> {
-  if (!isEnvTrue(env.TRUST_IDENTITY_HEADER)) return null;
-  const id = headers.get("x-user-id")?.trim();
-  if (!id) return null;
+  const authorization = headers.get("authorization") ?? "";
+  if (!authorization.startsWith(BEARER_PREFIX)) return null;
+  const token = authorization.slice(BEARER_PREFIX.length);
+  if (!token) return null;
 
-  const roleHeader = headers.get("x-user-role")?.trim();
-  const adminIds = parseAdminIds(env.ADMIN_USER_IDS);
-  const role: UserRole = roleHeader === "admin" || adminIds.has(id) ? "admin" : "user";
-
-  return { id, role };
+  try {
+    const claims = await verifyAccessToken(token);
+    if (!claims?.sub) return null;
+    return sessionFromClaims(claims, parseAdminIds(env.ADMIN_USER_IDS));
+  } catch {
+    return null;
+  }
 }
 
 /** @public Check whether a resolved session carries admin privileges. */
