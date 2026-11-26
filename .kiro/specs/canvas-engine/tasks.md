@@ -109,7 +109,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 6: `git add` the three files, then `git commit -m "feat(canvas-engine): drawing schemas, byte accounting, generators" -- <paths>`
   - _Requirements: 4.1, 4.2, 4.3, 5.1, 5.2, 5.3, 5.4, 5.5, 9.8_
 
-- [ ] 2.1 Property test: P2 drawing limits (schema half)
+- [x] 2.1 Property test: P2 drawing limits (schema half)
   - For any drawing grown past each limit separately (one stroke of 1990 to 2010 points; 190 to 210 one-point strokes; a drawing whose byte size is within 200 bytes either side of 131072), `validateDrawing(d).success` is true if and only if points <= 2000, strokes <= 200 and `drawingByteSize(d) <= 131072`. Property-based test in `CE/schemas/drawing.property.test.ts`, `numRuns: 30`. Run `bun run test:unit src/features/canvas-engine/schemas/drawing.property.test.ts`. Commit `test(canvas-engine): P2 limits property, schema half` with the file as the explicit path.
   - _Validates: 5.1, 5.2, 5.3, 5.4_
 
