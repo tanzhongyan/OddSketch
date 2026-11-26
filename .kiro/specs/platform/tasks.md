@@ -1,4 +1,4 @@
-# Implementation Plan: Platform
+# Implementation Plan: Platform (backend)
 
 **Goal:** Build the shared backend every pillar stands on: verified Supabase identity, a guarded tRPC route skeleton, the T6 schema with RLS, retention cleanup, an honest points ledger, and local verification of all of it.
 
@@ -7,6 +7,8 @@
 **Tech Stack:** Next.js 16, tRPC 11, Drizzle 0.45.4 and drizzle-kit 0.31.11, `@supabase/supabase-js` 2.119.2, Vitest (node only, no jsdom), `fast-check`, Supabase CLI 3.4.0 or newer, compose Postgres 19.
 
 **Spec:** `.kiro/specs/platform/requirements.md` and `design.md`. The plan argues from the spec, so executors read both. Pillar specs list what they need from this plan under "Requirements on the platform ..." in their own `requirements.md`; every item there is delivered by a task below.
+
+**Split:** this file is the backend plan (WeiShen). The frontend plan is `.kiro/specs/platform/tasks-frontend.md` (Zhong Yan); the platform spec names no screens, so it has one small task, F1, which wires task 14's modules into `src/trpc/react.tsx` and covers requirement 2.1. The two plans together cover every requirement number.
 
 ## Global Constraints
 
@@ -221,16 +223,16 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(trpc): add guarded router stubs for every pillar route`
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8_
 
-- [ ] 14. Browser auth functions and the token header
-  - Files: create `src/features/auth/client.ts`, `src/features/auth/client.test.ts`, `src/features/auth/index.ts` (all planned); modify `src/trpc/react.tsx`
+- [ ] 14. Browser auth functions and the tRPC auth header builder (plain modules, no React)
+  - Files: create `src/features/auth/client.ts`, `src/features/auth/client.test.ts`, `src/features/auth/index.ts`, `src/trpc/headers.ts`, `src/trpc/headers.test.ts` (all planned)
   - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  - Produces: `getSupabaseBrowserClient(): SupabaseClient`, `ensureGuestSession(): Promise<{ ok: true } | { ok: false; message: string }>`, `linkProvider(provider: "google" | "discord"): Promise<{ ok: true } | { ok: false; message: string }>`, `getAccessToken(): Promise<string | null>`; no component. `react.tsx`'s `headers()` becomes async and adds `Authorization: Bearer <token>` when `getAccessToken()` returns one.
-  - Step 1: write failing tests in node with `vi.mock("@supabase/supabase-js")`: `it("signs in anonymously when no session exists")`, `it("reuses an existing session and never calls signInAnonymously")` (2.2), `it("returns { ok: false, message } when anonymous sign-in fails, and calls it once, never in a loop")` (2.5), `it("linkProvider calls linkIdentity with the provider and a redirectTo")` (2.3), `it("linkProvider returns { ok: false, message } on error")`, `it("getAccessToken returns the current session's token, and the new one after a refresh")` (the mock `getSession` returns a different token on the second call, 2.4), `it("the module exports no React component")` (2.6: no export name starts with an uppercase letter)
+  - Produces: `getSupabaseBrowserClient(): SupabaseClient`, `ensureGuestSession(): Promise<{ ok: true } | { ok: false; message: string }>`, `linkProvider(provider: "google" | "discord"): Promise<{ ok: true } | { ok: false; message: string }>`, `getAccessToken(): Promise<string | null>`, all re-exported from `src/features/auth/index.ts` (the frontend plan adds nothing to it); `buildTrpcHeaders(getToken: () => Promise<string | null>): Promise<Headers>` in `src/trpc/headers.ts`, which sets `x-trpc-source: nextjs-react` and `Authorization: Bearer <token>` when a token exists. No component and no React import in either file. Frontend task F1 (`tasks-frontend.md`) wires these into `src/trpc/react.tsx`.
+  - Step 1: write failing tests in node with `vi.mock("@supabase/supabase-js")`: `it("signs in anonymously when no session exists")`, `it("reuses an existing session and never calls signInAnonymously")` (2.2), `it("two simultaneous ensureGuestSession calls share one sign-in")` (2.2; React strict mode runs effects twice), `it("returns { ok: false, message } when anonymous sign-in fails, and calls it once, never in a loop")` (2.5), `it("linkProvider calls linkIdentity with the provider and a redirectTo")` (2.3), `it("linkProvider returns { ok: false, message } on error")`, `it("getAccessToken returns the current session's token, and the new one after a refresh")` (the mock `getSession` returns a different token on the second call), `it("the module exports no React component")` (2.6: no export name starts with an uppercase letter). In `headers.test.ts`: `it("adds a Bearer header when a token exists")`, `it("omits Authorization when there is no token")`, `it("reads the token on every call")` (2.4)
   - Step 2: run `make test-unit`; expected FAIL
-  - Step 3: implement. The browser client is created lazily once with default storage. The tRPC `headers` callback must read the token on every request.
-  - Step 4: run `make test-unit`, `make typecheck`, `make anti-slop` (the `"use client"` boundary rule); expected PASS. Manual check, not automated: with `supabase start`, load `/` and see one anonymous user in Studio (2.1); linking Google and Discord stays disabled until real OAuth apps exist.
-  - Step 5: commit `feat(auth): guest sign-in, identity linking and bearer token for tRPC`
-  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
+  - Step 3: implement. The browser client is created lazily once with default storage.
+  - Step 4: run `make test-unit`, `make typecheck`, `make anti-slop`; expected PASS
+  - Step 5: commit `feat(auth): guest sign-in, identity linking and bearer header builder`
+  - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6_
 
 - [ ] 15. `runRetention`
   - Files: create `src/server/retention.ts` (planned), `src/server/retention.db.test.ts` (planned)
