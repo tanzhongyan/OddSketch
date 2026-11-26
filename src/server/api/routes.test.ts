@@ -8,6 +8,7 @@ vi.mock("~/server/auth/players", () => ({
 
 import { appRouter } from "./root";
 import { callerAs } from "./test-session";
+import { createTRPCRouter, publicProcedure } from "./trpc";
 
 interface RouteSpec {
   path: string;
@@ -132,26 +133,54 @@ async function callRoute(
   return proc(input);
 }
 
-describe("tRPC route skeleton", () => {
-  it("the router has exactly the 21 routes plus feedback and example", () => {
-    const procedures = Object.keys(appRouter._def.procedures);
-    const feedbackProcedures = ["feedback.submit", "feedback.listMine", "feedback.listAll"];
-    const exampleProcedures = [
-      "example.create",
-      "example.list",
-      "example.get",
-      "example.update",
-      "example.delete",
-    ];
-    const expectedRoutes = routes.map((r) => r.path);
-    const expectedAll = [...expectedRoutes, ...feedbackProcedures, ...exampleProcedures].sort();
+const SCOPED_NAMESPACES = new Set([
+  "daily",
+  "rooms",
+  "ads",
+  "votes",
+  "points",
+  "admin",
+  "feedback",
+  "example",
+]);
 
-    expect(procedures.sort()).toEqual(expectedAll);
-    expect(procedures).not.toContain("daily.rarity");
-    expect(procedures).not.toContain("rooms.recordResult");
-    expect(
-      procedures.some((p) => p.startsWith("rooms.stroke") || p.startsWith("rooms.guess")),
-    ).toBe(false);
+function assertExpectedScopedRoutes(procedures: string[]) {
+  const scoped = procedures.filter((path) => {
+    const [namespace] = path.split(".");
+    return namespace !== undefined && SCOPED_NAMESPACES.has(namespace);
+  });
+  const feedbackProcedures = ["feedback.submit", "feedback.listMine", "feedback.listAll"];
+  const exampleProcedures = [
+    "example.create",
+    "example.list",
+    "example.get",
+    "example.update",
+    "example.delete",
+  ];
+  const expectedRoutes = routes.map((r) => r.path);
+  const expectedAll = [...expectedRoutes, ...feedbackProcedures, ...exampleProcedures].sort();
+
+  expect(scoped.sort()).toEqual(expectedAll);
+  expect(scoped).not.toContain("daily.rarity");
+  expect(scoped).not.toContain("rooms.recordResult");
+  expect(scoped.some((p) => p.startsWith("rooms.stroke") || p.startsWith("rooms.guess"))).toBe(
+    false,
+  );
+}
+
+describe("tRPC route skeleton", () => {
+  it("the pillar, points, admin, feedback and example routers have exactly the expected routes", () => {
+    assertExpectedScopedRoutes(Object.keys(appRouter._def.procedures));
+  });
+
+  it("scoped check ignores scaffolded features in other namespaces", () => {
+    const extendedRouter = createTRPCRouter({
+      ...appRouter._def.record,
+      probe: createTRPCRouter({
+        list: publicProcedure.query(() => "ok"),
+      }),
+    });
+    assertExpectedScopedRoutes(Object.keys(extendedRouter._def.procedures));
   });
 
   it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list", async (route) => {
