@@ -16,7 +16,8 @@
       "!**/coverage",
       "!drizzle/meta",
       "!scripts/repo-policy.mjs",
-      "!docs/product/design/demos"
+      "!docs/product/design/demos",
+      "!.kiro/steering"
     ]
   },
   "formatter": {
