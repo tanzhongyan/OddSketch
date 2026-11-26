@@ -14,8 +14,8 @@ jobs:
     with:
       runtime: t3
       tool: zap
-      postgres-db: template_fullstack_t3
-      database-url: postgresql://postgres:password@localhost:5432/template_fullstack_t3
+      postgres-db: OddSketch
+      database-url: postgresql://postgres:password@localhost:5432/OddSketch
       base-url: http://localhost:3000
       health-url: http://localhost:3000/api/health
       install-command: bun install --frozen-lockfile

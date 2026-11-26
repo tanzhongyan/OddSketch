@@ -15,8 +15,8 @@ jobs:
     uses: tanzhongyan-org/.github/.github/workflows/ci.yml@770874f61526508deac7a5713e408079ba016d62 # v1
     with:
       runtime: t3
-      postgres-db: template_fullstack_t3
-      database-url: postgresql://postgres:password@localhost:5432/template_fullstack_t3
+      postgres-db: OddSketch
+      database-url: postgresql://postgres:password@localhost:5432/OddSketch
       install-command: bun install --frozen-lockfile
       db-setup-command: make db-migrate
       brand-check: true
