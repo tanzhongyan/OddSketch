@@ -144,7 +144,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add input schemas and shared types`
   - _Requirements: 1.4, 3.3, 3.7, 3.9, 4.8, 5.4, 10.4_
 
-- [ ] 7. Moderation seam
+- [x] 7. Moderation seam
   - Files: create `ABD/server/moderation.ts` (planned); test `ABD/server/moderation.test.ts` (planned)
   - Consumes: nothing
   - Produces: `type ModerationVerdict = "approved" | "pending" | "rejected"`, `moderateAd(entry: { strokes: unknown; playerId: string; campaignId: string }): Promise<ModerationVerdict>` (always `"pending"`), `REPORT_AUTO_HIDE_THRESHOLD = 3`
