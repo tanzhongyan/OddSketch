@@ -215,7 +215,7 @@ Each line has its test in the task named.
   - For any integers `1 <= c1 <= t1` and `1 <= c2 <= t2` (`t` up to 100000) with `c1 * t2 <= c2 * t1`, `rarityToDepth(c1, t1).depth >= rarityToDepth(c2, t2).depth`; for any `1 <= c <= t`, the depth lies between `depthTop` and `depthBottom` (both inclusive) of the returned stratum, and that stratum's interval contains `100 * c / t` (compared with integers). Property test in `src/features/daily-dig/rarity.property.test.ts`; run `bun run test:unit src/features/daily-dig/rarity.property.test.ts`; commit `test(daily-dig): rarity properties`
   - _Validates: 6.2, 6.3, 6.4, 6.5, 6.6_
 
-- [ ] 6. Streaks and the streak bonus
+- [x] 6. Streaks and the streak bonus
   - Files: create `src/features/daily-dig/streak.ts`, `src/features/daily-dig/streak.test.ts`
   - Consumes: `addDays` (task 2)
   - Produces: `currentStreak(dates: readonly string[], today: string): number` (input order and duplicates do not matter); `streakBonusFor(streak: number): number`; `STREAK_BONUS = 50`
