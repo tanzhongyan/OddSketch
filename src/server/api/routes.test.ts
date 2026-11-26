@@ -59,11 +59,6 @@ const routes: readonly RouteSpec[] = [
 
 // biome-ignore lint/suspicious/noExportsInTest: exported for pillar router tasks to shrink as routes are built
 export const unbuilt: string[] = [
-  "daily.today",
-  "daily.submit",
-  "daily.distribution",
-  "daily.history",
-  "daily.labelRarity",
   "ads.list",
   "ads.submit",
   "ads.report",
@@ -243,35 +238,35 @@ describe("tRPC route skeleton", () => {
 
   it("the limit applies before the body", async () => {
     const playerAId = randomUUID();
-    const callerA = callerAs(guest(playerAId));
-    type DailyCaller = {
-      daily: { today: () => Promise<unknown> };
+    const callerA = callerAs(linked(playerAId));
+    type ReadCaller = {
       ads: { list: () => Promise<unknown> };
+      votes: { duel: () => Promise<unknown> };
     };
-    const typedCallerA = callerA as unknown as DailyCaller;
+    const typedCallerA = callerA as unknown as ReadCaller;
 
     for (let i = 0; i < 120; i++) {
-      await expect(typedCallerA.daily.today()).rejects.toMatchObject({
+      await expect(typedCallerA.ads.list()).rejects.toMatchObject({
         code: "NOT_IMPLEMENTED",
       });
     }
-    await expect(typedCallerA.daily.today()).rejects.toMatchObject({
+    await expect(typedCallerA.ads.list()).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
     });
 
     const playerBId = randomUUID();
-    const callerB = callerAs(guest(playerBId));
-    const typedCallerB = callerB as unknown as DailyCaller;
+    const callerB = callerAs(linked(playerBId));
+    const typedCallerB = callerB as unknown as ReadCaller;
 
     for (let i = 0; i < 60; i++) {
-      await expect(typedCallerB.daily.today()).rejects.toMatchObject({
-        code: "NOT_IMPLEMENTED",
-      });
       await expect(typedCallerB.ads.list()).rejects.toMatchObject({
         code: "NOT_IMPLEMENTED",
       });
+      await expect(typedCallerB.votes.duel()).rejects.toMatchObject({
+        code: "NOT_IMPLEMENTED",
+      });
     }
-    await expect(typedCallerB.ads.list()).rejects.toMatchObject({
+    await expect(typedCallerB.votes.duel()).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
     });
   });

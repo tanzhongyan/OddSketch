@@ -467,7 +467,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): today, distribution, history and label rarity reads`
   - _Requirements: 1.3, 1.4, 6.8, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 12.4, 13.2, 14.1, 14.2_
 
-- [ ] 16. Router
+- [x] 16. Router
   - Files: modify `src/features/daily-dig/server/router.ts`, `src/server/api/routes.test.ts` (shrink its `unbuilt` list); create `src/features/daily-dig/server/router.db.test.ts`. Never edit `src/server/api/root.ts`.
   - Consumes: `protectedProcedure`, `createTRPCRouter` from `~/server/api/trpc`; `limits` from `~/server/api/rate-limit`; `callerAs` from `~/server/api/test-session`; service functions (tasks 13 to 15); schemas (task 10)
   - Produces: `dailyRouter` replacing the platform stub's body in the same file (never a second router) with `today` (query, `limits.read`), `submit` (mutation, `limits.dailySubmit`, input `submitInputSchema`, output `resultSchema`), `distribution` (query, `limits.read`, input `distributionInputSchema`), `history` (query, `limits.read`, input `historyInputSchema`, default limit 30), `labelRarity` (query, `limits.read`, input `labelRarityInputSchema`). Each handler passes `new Date()` and `ctx.session.id` to the service. Platform task 13 registers `daily: dailyRouter` in `root.ts` under that export name; keep the name and do not touch `root.ts` (platform 4.1).
@@ -491,7 +491,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): the daily router`
   - _Requirements: 5.1, 5.2, 7.1, 7.2, 7.3, 7.4, 7.5, 12.1, 12.2, 12.3, 12.4, 14.1, 14.3_
 
-- [ ] 17. Demo seed script
+- [x] 17. Demo seed script
   - Files: create `scripts/seed-daily-demo.ts`, `scripts/seed-daily-demo.db.test.ts`
   - Consumes: `players` with `isSeed`, `assertNotProductionEnv` (platform task 18), `insertSubmission`, `ensurePrompt` (tasks 13, 14), `promptForDate`, `isValidAnswer`, `rarityToDepth`, `addDays` (pure modules), `makeFakeDrawing` from `~/features/canvas-engine`; platform `scripts/unseed.ts` removes the data
   - Produces: `seedDailyDemo(db: Db, opts: { recordingDay: string; players?: number; spookyThemeId?: string }): Promise<{ players: number; submissions: number }>` exported, run as `bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [spookyThemeId]` through an `import.meta.main` guard. It creates `players` rows with fixed ids derived from the index (so a second run finds the same ids) and `isSeed: true`, 60 players by default; for each of the 14 days before the recording day and for the recording day itself it inserts submissions through `insertSubmission` only (no points, no `earnPoints` import); the recording day's labels follow a long tail over the day's class list: the first label about 40% of the answers, the next two about 15% each, and at least four labels that hold under 2% of the valid answers (so Catacombs, Fossil layer and Molten core are reachable, R16.2); after the inserts it sets each valid row's `depth` and `stratum` with `rarityToDepth` over the final counts; when `spookyThemeId` is given it first inserts that theme's `daily_prompts` row for the recording day (do nothing if present, R16.6). It never writes `is_seed` outside `players` and never reads it.
