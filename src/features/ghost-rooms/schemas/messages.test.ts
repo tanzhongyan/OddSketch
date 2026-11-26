@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { MAX_MESSAGE_BYTES, MAX_SYNC_REPLY_BYTES, parseMessage } from "./messages";
+import {
+  EVENT_NAMES,
+  guessSchema,
+  MAX_MESSAGE_BYTES,
+  MAX_SYNC_REPLY_BYTES,
+  matchStateSchema,
+  parseMessage,
+  parsePresence,
+  parseRoomCard,
+  payloadSchemas,
+} from "./messages";
 import { defaultSettings } from "./settings";
 
 const env = { v: 1, from: "p1", matchId: "m1" };
@@ -90,5 +100,25 @@ describe("parseMessage", () => {
       fuseElapsedMs: 0,
     });
     expect(parseMessage("sync_reply", withSize(reply, 9 * 1024))).not.toBeNull();
+  });
+});
+
+describe("schema surface", () => {
+  it("has one payload schema per event name", () => {
+    expect(Object.keys(payloadSchemas).sort()).toEqual([...EVENT_NAMES].sort());
+  });
+
+  it("matchStateSchema accepts a valid snapshot", () => {
+    expect(matchStateSchema.safeParse(snapshot).success).toBe(true);
+  });
+
+  it("guessSchema bounds confidence to 0..1", () => {
+    expect(guessSchema.safeParse({ label: "cat", confidence: 0.5 }).success).toBe(true);
+    expect(guessSchema.safeParse({ label: "cat", confidence: 1.5 }).success).toBe(false);
+  });
+
+  it.each([null, 42, "x", {}])("parsePresence and parseRoomCard return null for %j", (raw) => {
+    expect(parsePresence(raw)).toBeNull();
+    expect(parseRoomCard(raw)).toBeNull();
   });
 });

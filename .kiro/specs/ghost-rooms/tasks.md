@@ -67,7 +67,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add settings and message schemas` with the eight paths above
   - _Requirements: 1.2, 2.5, 13.3, 16.1, 16.5_
 
-- [ ] 2. Fuse schedule and countdown
+- [x] 2. Fuse schedule and countdown
   - Files: create `lib/fuse.ts` (planned); test `lib/fuse.test.ts`
   - Consumes: `RoomSettings` (task 1)
   - Produces: `fuseMs(settings: Pick<RoomSettings, "startFuseS" | "fuseShrinkS">, lap: number): number`; `createFuseTimer(now: () => number): { start(durationMs: number, elapsedMs?: number): void; remainingMs(): number; stop(): void }` (counts with the injected `now`, which the browser sets to `performance.now`; `remainingMs` is 0 when stopped or past zero, never negative; `elapsedMs` starts it part-way for a sync reply, R11.4)
@@ -78,7 +78,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add fuse schedule and countdown`
   - _Requirements: 5.2, 5.3, 11.4_
 
-- [ ] 2.1 Property test: P2 fuse schedule
+- [x] 2.1 Property test: P2 fuse schedule
   - For any `startFuseS` 8 to 30, `fuseShrinkS` 0 to 3 and `lap` 0 to 1000, `fuseMs / 1000` is at most `startFuseS` when `startFuseS >= 6`, at least 6, and `fuseMs(lap + 1) <= fuseMs(lap)`; in `lib/fuse.test.ts` with `fc.assert`; run `make test-unit`
   - _Validates: 5.2_
 

@@ -12,6 +12,7 @@ import {
 } from "./themes";
 
 const known = new Set(CLASS_NAMES);
+const rotationAt = (i: number): string => ROTATION[i] ?? "";
 
 describe("theme catalogue", () => {
   it("ships 65 themes with unique ids", () => {
@@ -44,8 +45,8 @@ describe("theme catalogue", () => {
 
   it("no two consecutive rotation days share a mood, wrap included", () => {
     for (let i = 0; i < 30; i++) {
-      const a = themeById(ROTATION[i]);
-      const b = themeById(ROTATION[(i + 1) % 30]);
+      const a = themeById(rotationAt(i));
+      const b = themeById(rotationAt((i + 1) % 30));
       expect(a?.mood, `day ${i + 1}`).not.toBe(b?.mood);
     }
   });
@@ -54,7 +55,7 @@ describe("theme catalogue", () => {
     const prefix = (id: string) => id.split("-")[0];
     for (let i = 0; i < 30; i++) {
       for (let j = i + 1; j < 30; j++) {
-        if (prefix(ROTATION[i]) !== prefix(ROTATION[j])) continue;
+        if (prefix(rotationAt(i)) !== prefix(rotationAt(j))) continue;
         const gap = Math.min(j - i, 30 - (j - i));
         expect(gap, `${ROTATION[i]} day ${i + 1} vs day ${j + 1}`).toBeGreaterThanOrEqual(3);
       }
@@ -78,7 +79,9 @@ describe("theme catalogue", () => {
   });
 
   it("roomEligible refuses fewer than 8 classes for 3 or more players only", () => {
-    const small = { ...THEMES[0], classes: THEMES[0].classes.slice(0, 7) };
+    const first = THEMES[0];
+    if (!first) throw new Error("THEMES is empty");
+    const small = { ...first, classes: first.classes.slice(0, 7) };
     expect(roomEligible(small, 2)).toBe(true);
     expect(roomEligible(small, 3)).toBe(false);
     expect(roomEligible({ ...small, classes: [...small.classes, "belt"] }, 3)).toBe(true);

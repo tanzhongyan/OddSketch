@@ -109,7 +109,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): theme catalogue, rotation and room eligibility` with the paths in Files
   - _Requirements: 2.1, 2.2, 2.5, 2.8, 2.9_
 
-- [ ] 2. Date helpers
+- [x] 2. Date helpers
   - Files: create `src/features/daily-dig/schedule.ts`, `src/features/daily-dig/schedule.test.ts`
   - Consumes: nothing
   - Produces: `LAUNCH_DATE: string` (`"2026-12-04"`, the Kiroween deadline; the deploy-date constant of O1, one line to change); `YESTERDAY_GRACE_END_UTC_HOUR = 2`; `utcDate(now: Date): string`; `isValidDateString(s: string): boolean` (real calendar date, strict `YYYY-MM-DD`); `addDays(date: string, days: number): string`; `dayNumber(date: string, launch?: string): number` (1 on the launch date, `launch` defaults to `LAUNCH_DATE`); `isSubmittableDate(date: string, now: Date): boolean`; `nextPromptAt(now: Date): Date` (next 00:00:00.000 UTC)

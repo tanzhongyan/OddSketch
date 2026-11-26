@@ -87,6 +87,7 @@ describe("points router", () => {
       .points.spend({ item: "ghost-hat-classic" })
       .catch((reason: unknown) => reason as TRPCError);
     expect(error).toBeInstanceOf(TRPCError);
+    if (!(error instanceof TRPCError)) throw new Error("expected a TRPCError");
     expect(error.code).toBe("BAD_REQUEST");
     expect(error.message).toBe("Not enough points");
     expect(await ownedItems(id)).toEqual([]);

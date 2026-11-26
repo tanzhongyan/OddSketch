@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, roomCodeSchema, roomSettingsSchema } from "./settings";
+import { defaultSettings, roomCodeSchema, roomSettingsSchema, SETTING_LIMITS } from "./settings";
 
 describe("roomSettingsSchema", () => {
   it("accepts the defaults", () => {
@@ -65,5 +65,25 @@ describe("roomCodeSchema", () => {
     expect(roomCodeSchema.safeParse("ABCD").success).toBe(true);
     expect(roomCodeSchema.safeParse("abcd").success).toBe(false);
     expect(roomCodeSchema.safeParse("ABC").success).toBe(false);
+  });
+});
+
+describe("SETTING_LIMITS", () => {
+  it("matches the schema bounds", () => {
+    for (const [key, { min, max }] of Object.entries(SETTING_LIMITS)) {
+      const base = { ...defaultSettings(), [key]: min };
+      expect(roomSettingsSchema.safeParse(base).success, `${key} min`).toBe(true);
+      expect(
+        roomSettingsSchema.safeParse({ ...base, [key]: min - 1 }).success,
+        `${key} min-1`,
+      ).toBe(false);
+      expect(roomSettingsSchema.safeParse({ ...base, [key]: max }).success, `${key} max`).toBe(
+        true,
+      );
+      expect(
+        roomSettingsSchema.safeParse({ ...base, [key]: max + 1 }).success,
+        `${key} max+1`,
+      ).toBe(false);
+    }
   });
 });

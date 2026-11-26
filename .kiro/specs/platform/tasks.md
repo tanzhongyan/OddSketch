@@ -203,7 +203,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(points): add pointsEarnedOn for the daily room cap`
   - _Requirements: 9.12_
 
-- [ ] 12. `points` router: balance and spend
+- [x] 12. `points` router: balance and spend
   - Files: create `src/features/points/server/catalog.ts` (planned), `src/features/points/server/router.ts` (planned), `src/features/points/server/router.db.test.ts` (planned); modify `src/server/api/root.ts`
   - Consumes: `balanceOf`, `spendPoints`, `earnPoints` (task 10), `inventory` (task 4), `protectedProcedure`, `linkedProcedure` (task 8), `limits` (task 9)
   - Produces: `catalog: Record<string, { price: number }>` with two placeholder items (`ghost-hat-classic` price 100, `pen-neon` price 150); `pointsRouter` with `balance: protectedProcedure.use(limits.read).query` returning `{ balance: number }` and `spend: linkedProcedure.use(limits.write).input(z.object({ item: z.string() })).mutation` returning `{ balance: number }`; registered in `root.ts` as `points`

@@ -7,6 +7,7 @@ import {
   LAUNCH_DATE,
   nextPromptAt,
   utcDate,
+  YESTERDAY_GRACE_END_UTC_HOUR,
 } from "./schedule";
 
 describe("UTC date helpers", () => {
@@ -17,6 +18,10 @@ describe("UTC date helpers", () => {
 
   it("LAUNCH_DATE is the Kiroween deadline day", () => {
     expect(LAUNCH_DATE).toBe("2026-12-04");
+  });
+
+  it("the yesterday grace window ends at 02:00 UTC", () => {
+    expect(YESTERDAY_GRACE_END_UTC_HOUR).toBe(2);
   });
 
   it("addDays crosses month, year and leap-day ends", () => {
