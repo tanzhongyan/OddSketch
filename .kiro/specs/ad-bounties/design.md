@@ -139,6 +139,8 @@ export const REPORT_AUTO_HIDE_THRESHOLD = 3;
 - Blind duels: `votes.duel` and `votes.cast` return no artist, Elo or counts, so nobody can vote for a friend by name or watch a rating move (4.7, 5.7).
 - Every write takes the voter or artist from the session, never from input (3.9).
 - `ads.list` is the only public route. Its select list is explicit (2.4, 2.5); a test asserts the exact key set, so a later column cannot leak by accident.
+- `ads.report` is linked-only (8.6, 10.1): guest accounts are free, so three of them could otherwise auto-hide any ad (8.8).
+- `scripts/seed-campaign.ts` (required, 1.12) is the only writer of `players.is_seed` (1.13). No ad-bounties app code reads it (1.14); `scripts/unseed.ts` (platform) removes seed data.
 - Seeded links must be `https` (1.4) so a campaign cannot hold a `javascript:` URL.
 - The in-memory rate limiter is per process (platform A10). This is acceptable while there is one instance.
 
