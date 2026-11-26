@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, PALETTE, PEN_SIZES, REPLAY } from "./constants";
 
+const entry = (i: number) => {
+  const e = PALETTE[i];
+  if (!e) throw new Error(`no palette entry ${i}`);
+  return e;
+};
+
 const parseHex = (hex: string): [number, number, number] => [
   Number.parseInt(hex.slice(1, 3), 16),
   Number.parseInt(hex.slice(3, 5), 16),
@@ -24,9 +30,9 @@ describe("constants", () => {
   it("has 16 palette entries with paper first and the spec's paper and ink hex", () => {
     expect(PALETTE).toHaveLength(16);
     // ast-grep-ignore: no-raw-hex
-    expect(PALETTE[0]).toMatchObject({ hex: "#f4ead2" });
+    expect(entry(0)).toMatchObject({ hex: "#f4ead2" });
     // ast-grep-ignore: no-raw-hex
-    expect(PALETTE[1]).toMatchObject({ hex: "#1d1b2e" });
+    expect(entry(1)).toMatchObject({ hex: "#1d1b2e" });
   });
 
   it("derives rgb from hex and keeps names unique and non-empty", () => {
@@ -38,16 +44,16 @@ describe("constants", () => {
   });
 
   it("gives every pen 1..15 a WCAG contrast of at least 3 against paper", () => {
-    const paper = luminance(PALETTE[0].rgb);
+    const paper = luminance(entry(0).rgb);
     for (let i = 1; i <= 15; i++) {
-      const pen = luminance(PALETTE[i].rgb);
+      const pen = luminance(entry(i).rgb);
       const ratio = (Math.max(paper, pen) + 0.05) / (Math.min(paper, pen) + 0.05);
       expect(ratio).toBeGreaterThanOrEqual(3);
     }
   });
 
   it("has no theme-dependent field on a palette entry", () => {
-    expect(Object.keys(PALETTE[3]).sort()).toEqual(["hex", "name", "rgb"]);
+    expect(Object.keys(entry(3)).sort()).toEqual(["hex", "name", "rgb"]);
   });
 
   it("pins the limits, sizes and replay bounds", () => {

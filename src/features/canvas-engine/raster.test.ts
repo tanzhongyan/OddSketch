@@ -10,7 +10,12 @@ import {
 } from "./raster";
 import type { Stroke } from "./types";
 
-const at = (buf: Uint8Array, x: number, y: number) => buf[y * CANVAS_WIDTH + x];
+const entry = (i: number) => {
+  const e = PALETTE[i];
+  if (!e) throw new Error(`no palette entry ${i}`);
+  return e;
+};
+const at = (buf: Uint8Array, x: number, y: number) => buf[y * CANVAS_WIDTH + x] ?? -1;
 const lines = (x0: number, y0: number, x1: number, y1: number) => {
   const out: [number, number][] = [];
   bresenham(x0, y0, x1, y1, (x, y) => out.push([x, y]));
@@ -195,7 +200,7 @@ describe("strokesToRgba and strokesToImageData", () => {
     buf[0] = 3;
     const out = new Uint8ClampedArray(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
     indexBufferToRgba(buf, out);
-    expect([out[0], out[1], out[2], out[3]]).toEqual([...PALETTE[3].rgb, 255]);
+    expect([out[0], out[1], out[2], out[3]]).toEqual([...entry(3).rgb, 255]);
   });
 
   it("every alpha byte is 255 for any drawing", () => {

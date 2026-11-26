@@ -75,7 +75,7 @@ describe("drawing schema", () => {
   });
 
   it("rejects the first drawing whose UTF-8 JSON passes 131072 bytes and accepts the one before", () => {
-    const withLastStrokePoints = (m: number): Drawing => [
+    const withLastStrokePoints = (m: number) => [
       ...Array.from({ length: 3 }, () =>
         strokeWith(
           Array.from({ length: 2000 }, () => [319, 239, LIMITS.maxT] as Point),

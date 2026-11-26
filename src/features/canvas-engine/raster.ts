@@ -56,10 +56,14 @@ function stamp(buf: IndexBuffer, x: number, y: number, size: number, color: numb
 // point k-1 or later, so a live stroke can be extended without repainting its start.
 export function rasterizeStroke(buf: IndexBuffer, stroke: Stroke, fromPoint = 0): void {
   const pts = stroke.points;
+  const first = pts[0];
+  if (!first) return;
   const plot = (x: number, y: number) => stamp(buf, x, y, stroke.size, stroke.color);
-  if (fromPoint === 0) plot(pts[0][0], pts[0][1]);
+  if (fromPoint === 0) plot(first[0], first[1]);
   for (let i = Math.max(1, fromPoint); i < pts.length; i++) {
-    bresenham(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], plot);
+    const a = pts[i - 1];
+    const b = pts[i];
+    if (a && b) bresenham(a[0], a[1], b[0], b[1], plot);
   }
 }
 
@@ -81,7 +85,7 @@ function strokesToPixels(strokes: readonly Stroke[]) {
 export function strokesToRgba(
   strokes: readonly Stroke[],
   opts: { invert?: boolean } = {},
-): Uint8ClampedArray {
+): Uint8ClampedArray<ArrayBuffer> {
   const { ink } = strokesToPixels(strokes);
   const out = new Uint8ClampedArray(ink.length * 4);
   for (let i = 0; i < ink.length; i++) {
@@ -104,7 +108,8 @@ export function strokesToImageData(
 // Full-colour render of a palette-index buffer. out must hold 320 * 240 * 4 bytes.
 export function indexBufferToRgba(buf: IndexBuffer, out: Uint8ClampedArray): void {
   for (let i = 0; i < buf.length; i++) {
-    const [r, g, b] = PALETTE[buf[i]].rgb;
+    // Indexes are 0..15 by construction; an out-of-range value paints black rather than throwing.
+    const [r, g, b] = PALETTE[buf[i] ?? 0]?.rgb ?? [0, 0, 0];
     out[i * 4] = r;
     out[i * 4 + 1] = g;
     out[i * 4 + 2] = b;

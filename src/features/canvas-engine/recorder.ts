@@ -56,7 +56,7 @@ export class DrawingRecorder {
     const s = this.current;
     if (!s || this.origin === null) return { ok: true, added: null };
     const last = s.points[s.points.length - 1];
-    if (last[0] === x && last[1] === y) return { ok: true, added: null };
+    if (last && last[0] === x && last[1] === y) return { ok: true, added: null };
     if (s.points.length >= LIMITS.maxPointsPerStroke) return { ok: false, limit: "points" };
     const p: Point = [x, y, this.timeAt(this.origin)];
     const added = 1 + pointBytes(p);
@@ -76,7 +76,7 @@ export class DrawingRecorder {
     this.list.pop();
     this.byteTotal = drawingByteSize(this.list);
     const last = this.list[this.list.length - 1];
-    this.lastT = last ? last.points[last.points.length - 1][2] : 0;
+    this.lastT = last?.points[last.points.length - 1]?.[2] ?? 0;
     if (this.list.length === 0) this.origin = null;
     return true;
   }

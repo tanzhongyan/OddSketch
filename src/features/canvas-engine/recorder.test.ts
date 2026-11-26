@@ -19,7 +19,7 @@ describe("DrawingRecorder", () => {
     rec.begin(1, 2, 5, 5);
     now = 1040;
     rec.extend(6, 6);
-    expect(rec.strokes[0].points).toEqual([
+    expect(rec.strokes[0]?.points).toEqual([
       [5, 5, 0],
       [6, 6, 40],
     ]);
@@ -36,20 +36,20 @@ describe("DrawingRecorder", () => {
     expect(rec.undo()).toBe(true);
     now = 1600;
     rec.begin(3, 2, 1, 1);
-    expect(rec.strokes[1].points[0][2]).toBe(600);
+    expect(rec.strokes[1]?.points[0]?.[2]).toBe(600);
 
     rec.end();
     rec.undo();
     rec.undo();
     now = 7000;
     rec.begin(1, 2, 0, 0);
-    expect(rec.strokes[0].points[0][2]).toBe(0);
+    expect(rec.strokes[0]?.points[0]?.[2]).toBe(0);
     rec.end();
     now = 9000;
     rec.clear();
     now = 9500;
     rec.begin(1, 2, 0, 0);
-    expect(rec.strokes[0].points[0][2]).toBe(0);
+    expect(rec.strokes[0]?.points[0]?.[2]).toBe(0);
   });
 
   it("drops a point equal to the previous x and y (added: null)", () => {
@@ -69,7 +69,7 @@ describe("DrawingRecorder", () => {
     rec.extend(1, 0);
     rec.extend(2, 0);
     rec.extend(3, 0);
-    expect(rec.strokes[0].points.map((p) => p[0])).toEqual([0, 1, 2, 3]);
+    expect(rec.strokes[0]?.points.map((p) => p[0])).toEqual([0, 1, 2, 3]);
   });
 
   it("never lets t decrease even if the clock steps back", () => {
@@ -78,7 +78,7 @@ describe("DrawingRecorder", () => {
     rec.extend(1, 0);
     now = 900;
     rec.extend(2, 0);
-    const ts = rec.strokes[0].points.map((p) => p[2]);
+    const ts = rec.strokes[0]?.points.map((p) => p[2]);
     expect(ts).toEqual([0, 100, 100]);
   });
 
@@ -86,7 +86,7 @@ describe("DrawingRecorder", () => {
     rec.begin(1, 2, 0, 0);
     now = 1000 + 700000;
     rec.extend(1, 0);
-    expect(rec.strokes[0].points[1][2]).toBe(LIMITS.maxT);
+    expect(rec.strokes[0]?.points[1]?.[2]).toBe(LIMITS.maxT);
   });
 
   it("undo and clear return false while a stroke is open or the drawing is empty", () => {
@@ -117,7 +117,7 @@ describe("DrawingRecorder", () => {
     rec.begin(1, 2, 0, 0);
     rec.begin(2, 2, 9, 9);
     expect(rec.strokes).toHaveLength(2);
-    expect(rec.strokes[0].points).toEqual([[0, 0, 0]]);
+    expect(rec.strokes[0]?.points).toEqual([[0, 0, 0]]);
   });
 
   it("refuses begin at 200 strokes with limit 'strokes' and accepts again after undo", () => {
