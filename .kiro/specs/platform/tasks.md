@@ -1,226 +1,313 @@
 # Implementation Plan: Platform
 
-**Goal:** Build the shared backend every pillar stands on: verified Supabase identity, guarded tRPC route skeleton, the T6 schema with RLS, retention cleanup, an honest points ledger, and local verification of all of it.
+**Goal:** Build the shared backend every pillar stands on: verified Supabase identity, a guarded tRPC route skeleton, the T6 schema with RLS, retention cleanup, an honest points ledger, and local verification of all of it.
 
-**Architecture:** `getServerSession` verifies a bearer token with `supabase-js` `auth.getClaims()` and maps claims to `{ id, role, linked }`. Procedures `public`, `protected`, `linked`, `admin` plus shared rate-limit classes guard stub routers. Drizzle owns tables and `.enableRLS()`; `supabase/migrations/` keeps only Realtime policies. Spending locks the player's row in one transaction.
+**Architecture:** `getServerSession` verifies a bearer token with `supabase-js` `auth.getClaims()` and maps claims to `{ id, role, linked }`. Four procedure levels plus one shared set of rate-limit classes guard stub routers that the pillar specs fill in. Drizzle owns tables, triggers and `.enableRLS()`; `supabase/migrations/` keeps only Realtime policies. Spending locks the player's row inside one transaction.
 
-**Tech Stack:** Next.js 16, tRPC 11, Drizzle 0.45.4, `@supabase/supabase-js` 2.119.2, Vitest 5, `fast-check` (property tests), Supabase CLI 3.4.0 or newer, compose Postgres 19.
+**Tech Stack:** Next.js 16, tRPC 11, Drizzle 0.45.4 and drizzle-kit 0.31.11, `@supabase/supabase-js` 2.119.2, Vitest (node only, no jsdom), `fast-check`, Supabase CLI 3.4.0 or newer, compose Postgres 19.
 
-**Spec:** `.kiro/specs/platform/requirements.md` and `design.md` — the plan argues from the spec, so executors read both.
+**Spec:** `.kiro/specs/platform/requirements.md` and `design.md`. The plan argues from the spec, so executors read both. Pillar specs list what they need from this plan under "Requirements on the platform ..." in their own `requirements.md`; every item there is delivered by a task below.
 
 ## Global Constraints
 
-- Commands: unit tests `make test-unit` (no database); database tests `make test` against compose Postgres `postgresql://postgres:password@localhost:5432/OddSketch`; gates `make lint`, `make typecheck`, `make policy`, `make anti-slop`, `make knip`, `make db-check`.
-- `*.test.ts` = unit project; `*.db.test.ts` = db project (`.kiro/steering/testing.md`).
-- Never trust a request header for identity (1.3). `SUPABASE_SERVICE_ROLE_KEY` never appears under `client` in `src/shared/config/env.js` (10.3).
-- Rate limits exactly: dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10/10 min, read 120/min, write 30/min (5.1, 5.3).
-- Retention exactly: strokes 30 days, rooms 24 h after last activity, match results 30 days, unpinned ads 90 days, votes campaign end + 30 days (8.1).
-- Every table in `public` has RLS on and no policy (6.2).
-- New direct dependency allowed: `fast-check` only, with a row in `docs/dependencies.md` in the same commit (AGENTS.md).
-- Commits: Conventional Commits, no AI trailers. Tasks that change files stage explicit paths only.
-- Paths marked (planned) do not exist yet; the task that creates them says so.
+- Test commands. Unit project (no database, no Supabase): `make test-unit`. One database test file: `bun run test --project=db <file>` (needs `docker-compose up -d postgres` and `make db-migrate` first, with `DATABASE_URL=postgresql://postgres:password@localhost:5432/OddSketch`). Everything with coverage: `make test`. Gates: `make lint`, `make typecheck`, `make policy`, `make anti-slop`, `make knip`, `make db-check`.
+- `*.test.ts` is the unit project, `*.db.test.ts` the db project (`vitest.config.ts`). No Playwright, no `*.test.tsx`, no jsdom: browser-side code is tested as plain functions in node with the Supabase client mocked.
+- Identity never comes from a request header (1.3). `SUPABASE_SERVICE_ROLE_KEY` never appears under `client` in `src/shared/config/env.js` (10.3).
+- Rate limits exactly: dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10 per 10 min, read 120/min, write 30/min (5.1, 5.3).
+- Retention exactly: strokes 30 days, rooms 24 h after `last_activity_at`, `match_results` 30 days after `ended_at`, unpinned ads 90 days, votes 30 days after the campaign's `voting_ends_at`; cut-offs are strict, a row exactly on the cut-off stays (8.1).
+- Every `public` table has RLS on and no policy (6.2). Only the platform edits `src/server/db/schema.ts` and `drizzle/`; migrations are `0001_*` core schema, `0002_points_ledger_append_only`, `0003_players_is_seed`, in that order, and are never edited after they are applied.
+- Only new direct dependency: `fast-check` (dev), with a row in `docs/dependencies.md` in the same commit (10.5).
+- Commits: Conventional Commits, no AI trailers. Stage explicit paths and use `git commit -m "..." -- <paths>`; never `git add -A`, `git add .` or `git commit -a`. Generated files (`drizzle/*.sql`, `drizzle/meta/*`) are listed in the task that creates them. Never write `.env` files (a hook blocks it); `.env.example` is allowed.
+- Paths marked (planned) do not exist yet; the task that lists them under `create` makes them.
 
 ## Review Focus
 
-Input classes the spec implies and the owning task's tests pin:
+Input classes the spec implies and the owning task's tests pin, most likely first:
 
-- A token that verifies but carries no `sub`, or an empty `Authorization: Bearer ` value: no session, no throw (task 2).
-- Two spends of the whole balance started at the same instant: exactly one succeeds (task 9).
-- A guest reading `points.balance` (allowed) and calling `points.spend` (FORBIDDEN): task 9. A guest calling every other `linkedProcedure` route and an unlinked admin-list id calling an admin route: FORBIDDEN, never a route body (task 4).
-- A row exactly on a retention cut-off (30 days to the millisecond): kept (task 8).
-- A new table added to `schema.ts` without `.enableRLS()`: the RLS test fails (task 6).
+- A spend of exactly the whole balance succeeds; a spend one point over, or an `earnPoints` amount of 0, -1 or 1.5, changes nothing and throws or returns `ok: false` (task 10).
+- `Authorization` values that are not `Bearer <token>`: `bearer x`, `Basic x`, `Bearer ` with nothing after it, a 100 kB string, and a verified token with no `sub`. All give null, never a throw (task 2).
+- A guest on a linked route gets `FORBIDDEN` "Link your account to do this", and a guest on an admin route gets that same linked message, never the route body and never `UNAUTHORIZED` (task 8).
+- A player who links Google after earning points keeps the same id and balance, and `ensurePlayer` only fills the provider once (task 7).
+- A room code freed by expiry is reusable, but a code whose row is 23 h 59 min old is not deleted (task 17).
 
 ## Tasks
 
-- [ ] 1. Test tooling: `fast-check`, test session helper
-  - Files: modify `package.json`, `bun.lock`, `docs/dependencies.md`; create `src/server/api/test-session.ts` (planned)
+- [ ] 1. Test tooling: `fast-check` and the `callerAs` helper
+  - Files: modify `package.json`, `bun.lock`, `docs/dependencies.md`; create `src/server/api/test-session.ts` (planned), `src/server/api/test-session.test.ts` (planned)
   - Consumes: nothing
-  - Produces: `fast-check` available to tests; `callerAs(session: SessionUser | null): Promise<ReturnType<typeof appRouter.createCaller>>` in `src/server/api/test-session.ts`, which builds the tRPC context with `session` and `ownerId` set directly and `headers: new Headers()`
-  - Step 1: confirm `package.json` has no `fast-check` (owner approved it; platform task 1 is the only task that adds it, other specs list "needs platform task 1")
-  - Step 2: run `bun add -d fast-check` and add one row to `docs/dependencies.md` (purpose: property-based tests required by T10; why the default was not enough: Vitest has no generators or shrinking; replaced: none)
-  - Step 3: run `make policy`; expected PASS
-  - Step 4: write `callerAs` and `src/server/api/test-session.test.ts` with `it("builds a caller with the given session", ...)` calling `createTRPCContext`-shaped context and asserting `ctx.ownerId === session.id`; run `make test-unit`; expected PASS
+  - Produces: `fast-check` installed (platform task 1 is the only task that installs it; the other specs only depend on it); `callerAs(session: SessionUser | null)` returning `appRouter.createCaller(ctx)` where `ctx = { db, session, ownerId: session?.id ?? null, requestId: "test", headers: new Headers() }`. `SessionUser` still has only `{ id, role }` here; task 2 adds `linked` and `provider`, and tests then pass full sessions.
+  - Step 1: write the failing test in `test-session.test.ts`: `it("callerAs(null) is rejected as UNAUTHORIZED by a protected route")` calling `feedback.submit` with a valid input, and `it("callerAs(session) passes the session guard")` asserting the same call does not reject with `UNAUTHORIZED`
+  - Step 2: run `make test-unit`; expected FAIL, module `./test-session` not found
+  - Step 3: `bun add -d fast-check`; add one row to `docs/dependencies.md` (purpose: property-based tests for T10; why the default was not enough: Vitest has no generators or shrinking; replaces: nothing); write `callerAs`
+  - Step 4: run `make test-unit` and `make policy`; expected PASS
+  - Step 5: commit `test(platform): add fast-check and callerAs session helper` with the five paths above
   - _Requirements: 3.7, 10.5_
 
-- [ ] 2. Claims mapping and token verification
-  - Files: modify `src/server/auth/index.ts`, `src/server/auth/index.test.ts`; create `src/server/auth/verify.ts` (planned), `src/server/auth/verify.test.ts` (planned)
-  - Consumes: `parseAdminIds` (private, move to be exported from `index.ts`), `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  - Produces: `Claims`, `SessionUser { id: string; role: UserRole; linked: boolean }`, `sessionFromClaims(claims: Claims, adminIds: ReadonlySet<string>): SessionUser`, `verifyAccessToken(token: string): Promise<Claims | null>`, `getServerSession(headers: Headers): Promise<SessionUser | null>`
-  - Step 1: replace the header tests in `src/server/auth/index.test.ts` with failing tests, mocking `./verify`:
+- [ ] 2. Verified identity: claims mapping, token verification, `getServerSession`
+  - Files: modify `src/server/auth/index.ts`, `src/server/auth/index.test.ts`, `src/server/api/trpc.db.test.ts`, `src/features/feedback/server/router.db.test.ts`, `src/app/api/analytics/route.test.ts`; create `src/server/auth/verify.ts` (planned), `src/server/auth/verify.test.ts` (planned)
+  - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`, `env.ADMIN_USER_IDS`
+  - Produces: in `index.ts`: `UserRole`, `SessionUser { id: string; role: UserRole; linked: boolean; provider: string | null }` (`provider` is the last entry of `app_metadata.providers` that is not `anonymous` when linked, else null; task 7 uses it), `Claims { sub: string; is_anonymous?: boolean; app_metadata?: { providers?: string[] } }`, exported `parseAdminIds(raw: string | undefined): Set<string>`, `sessionFromClaims(claims: Claims, adminIds: ReadonlySet<string>): SessionUser`, `getServerSession(headers: Headers): Promise<SessionUser | null>`, `isAdmin` unchanged. In `verify.ts`: `verifyAccessToken(token: string): Promise<Claims | null>`, the only file that calls Supabase.
+  - Step 1: rewrite the header tests in `src/server/auth/index.test.ts` as failing tests, mocking `./verify` with `vi.mock`:
 
     ```ts
     it("ignores x-user-id and x-user-role", async () => {
       await expect(getServerSession(new Headers({ "x-user-id": "alice", "x-user-role": "admin" }))).resolves.toBeNull();
     });
-    it("returns null for an empty bearer value", async () => {
-      await expect(getServerSession(new Headers({ authorization: "Bearer " }))).resolves.toBeNull();
+    it.each(["", "Bearer ", "bearer x", "Basic x", "x".repeat(100_000)])("returns null for %j", async (h) => {
+      await expect(getServerSession(new Headers({ authorization: h }))).resolves.toBeNull();
     });
-    it("maps a verified linked token to a linked user", async () => {
-      verify.mockResolvedValue({ sub: "u1", is_anonymous: false });
-      await expect(getServerSession(new Headers({ authorization: "Bearer t" }))).resolves.toEqual({ id: "u1", role: "user", linked: true });
+    it("returns null when the verifier returns null or a claim without sub", ...);
+    it("maps a verified linked token", async () => {
+      verify.mockResolvedValue({ sub: "u1", is_anonymous: false, app_metadata: { providers: ["anonymous", "google"] } });
+      await expect(getServerSession(new Headers({ authorization: "Bearer t" }))).resolves.toEqual({ id: "u1", role: "user", linked: true, provider: "google" });
     });
-    it("treats a missing is_anonymous claim as not linked", ...)  // linked: false
-    it("returns null when the verified claims have no sub", ...)
-    it("makes a linked id on ADMIN_USER_IDS admin, but not a guest with the same id", ...)
+    it("admin needs linked and a listed id", ...); // is_anonymous true or missing with a listed id stays role "user"
     ```
 
-  - Step 2: in `verify.test.ts` write failing tests with a mocked `@supabase/supabase-js` `createClient`: returns claims when `auth.getClaims` resolves `{ data: { claims }, error: null }`; returns null on `error`; returns null on a thrown error; returns null when either env var is unset
-  - Step 3: run `make test-unit`; expected FAIL (`verifyAccessToken` and `sessionFromClaims` not defined)
-  - Step 4: implement `verify.ts` (one `createClient` with `persistSession: false, autoRefreshToken: false`; catch everything, return null) and the new `getServerSession`/`sessionFromClaims` in `index.ts`; delete the `TRUST_IDENTITY_HEADER` branch. Keep `isAdmin`
-  - Step 5: run `make test-unit`; expected PASS for these files (other files that used the header still fail until task 3)
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.2, 3.3_
+  - Step 2: write `verify.test.ts` with a mocked `@supabase/supabase-js` `createClient`: `it("returns null when either Supabase env var is unset")`, `it("calls auth.getClaims(token) on a client built with persistSession false and autoRefreshToken false")`, `it("returns null when getClaims returns an error")`
+  - Step 3: in the three header-using test files, replace `x-user-id` identities with `callerAs` (task 1) or, for the analytics route test, `vi.mock("~/server/auth")` returning a session; remove the `TRUST_IDENTITY_HEADER` cases from `trpc.db.test.ts` and `index.test.ts`; sessions now carry `linked: true, provider: null`
+  - Step 4: run `make test-unit`; expected FAIL on the new auth tests
+  - Step 5: implement `verifyAccessToken` and `getServerSession` (strip the exact prefix `Bearer `, case-sensitive; catch every error and return null) and `sessionFromClaims` (`linked = claims.is_anonymous === false`; `role = linked && adminIds.has(sub) ? "admin" : "user"`).
+  - Step 6: run `make test-unit`; expected PASS. Run `bun run test --project=db src/server/api/trpc.db.test.ts src/features/feedback/server/router.db.test.ts`; expected PASS
+  - Step 7: commit `feat(auth): resolve identity from verified Supabase token` with the paths above
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.2, 3.3, 3.7_
 
-- [ ] 2.1 Property test: P4 claims map to exactly the four states
-  - For any claims (`fc.record({ sub: fc.uuid(), is_anonymous: fc.option(fc.boolean(), { nil: undefined }) })`) and any admin id set, `linked === (is_anonymous === false)` and `role === "admin"` implies linked and `adminIds.has(sub)`; in `src/server/auth/index.test.ts`
+- [ ] 2.1 Property test: P4, claims map to exactly the four states
+  - For any `sub` string, `is_anonymous` in {true, false, undefined} and any admin id set, `sessionFromClaims` returns `linked === (is_anonymous === false)` and `role === "admin"` only when linked and `sub` is in the set; `fc.record` + `fc.oneof` in `src/server/auth/index.test.ts`; run `make test-unit`
   - _Validates: 3.2, 3.3_
 
-- [ ] 2.2 Property test: P5 bad tokens never produce a session
-  - For any `fc.string()` as the whole `Authorization` header value with the verifier mocked to return null, `getServerSession` resolves null and never rejects; in `src/server/auth/index.test.ts`
+- [ ] 2.2 Property test: P5, bad tokens never produce a session
+  - For any string as the `authorization` header (`fc.string()` and `fc.fullUnicodeString()`) and a mocked verifier that returns `{ sub: "u1" }` only for the exact token `good`, `getServerSession` resolves null or a session with `id === "u1"` and never throws; in `src/server/auth/index.test.ts`; run `make test-unit`
   - _Validates: 1.2, 1.3_
 
-- [ ] 3. Env guard and header removal
-  - Files: modify `src/shared/config/env.js`, `.env.example`, `README.md` (env table row for `TRUST_IDENTITY_HEADER`, the blockquote at line 32), `src/server/api/trpc.db.test.ts`, `src/features/feedback/server/router.db.test.ts`, `src/app/api/analytics/route.test.ts`, `src/server/api/rate-limit.test.ts`, `src/features/_example/server/router.db.test.ts`; create `src/shared/config/env.test.ts` (planned) if none exists
-  - Consumes: `callerAs` from task 1
-  - Produces: env without `TRUST_IDENTITY_HEADER`; boot guard `assertSupabaseEnvForProduction(env)` logic inside `env.js` (throws naming the missing variable)
-  - Step 1: write failing tests in `src/shared/config/env.test.ts`: with `NODE_ENV=production` and no Supabase URL, importing `env.js` throws a message containing `NEXT_PUBLIC_SUPABASE_URL`; same for the anon key; with both set it does not throw; with `NODE_ENV=development` and neither set it does not throw; the `client` block contains no key named `SUPABASE_SERVICE_ROLE_KEY` (read `env.js` source and assert)
+- [ ] 3. Environment: boot guard for Supabase variables, remove `TRUST_IDENTITY_HEADER`
+  - Files: modify `src/shared/config/env.js`, `vitest.config.ts`, `.env.example`, `README.md` (env table row and the note on line 32), `RUNBOOK.md`, `ARCHITECTURE.md`, `docs/decisions/0002-fullstack-t3-stack.md`, `docs/recipes/auth-providers.md`, `docker-compose.prod.yml`, `.github/workflows/dast.yml`; create `src/shared/config/env.test.ts` (planned)
+  - Consumes: the `SessionUser` change from task 2
+  - Produces: no `TRUST_IDENTITY_HEADER` anywhere (`git grep -n TRUST_IDENTITY_HEADER` returns nothing outside `.kiro/specs/`); a boot guard in the server-only block at the bottom of `env.js`: when (`NODE_ENV === "production"` and `process.env.NEXT_BUILDING !== "1"`) or `VERCEL_ENV` is `production` or `preview`, a missing `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` throws an `Error` whose message names the variable
+  - Step 1: write failing tests in `env.test.ts`, each with `vi.resetModules()` and `vi.stubEnv`: `it("throws naming NEXT_PUBLIC_SUPABASE_URL in production when unset")`, same for the anon key and for `VERCEL_ENV=preview`, `it("does not throw in development or test when both are unset")`, `it("does not throw during next build")` (`NEXT_BUILDING=1`), `it("never lists SUPABASE_SERVICE_ROLE_KEY under client")` reading `env.js` as text and asserting the `client:` block does not contain it, and `it("env.js no longer mentions TRUST_IDENTITY_HEADER")`
   - Step 2: run `make test-unit`; expected FAIL
-  - Step 3: edit `env.js`: remove `TRUST_IDENTITY_HEADER` (schema, runtimeEnv, guard) and add the production guard from 1.5, keeping the `NEXT_BUILDING` exemption already used for `isRuntimeProd`
-  - Step 4: edit `.env.example` and `README.md` to match; rewrite each listed test to use `callerAs` instead of `x-user-id`; delete tests that only proved the header guard
-  - Step 5: run `make test-unit` then `make test`; expected PASS; run `make lint` and `make policy`; expected PASS
-  - _Requirements: 1.5, 3.7, 10.3, 10.4_
+  - Step 3: edit `env.js` (replace the `TRUST_IDENTITY_HEADER` schema entry, runtimeEnv entry and guard), then remove the variable from the other files listed, from `.env.example` and the README env table together, and update the README paragraph to say identity comes from Supabase tokens
+  - Step 4: run `make test-unit`, `make policy`, `make lint`; expected PASS
+  - Step 5: commit `feat(env): require Supabase variables in production, drop header identity`
+  - _Requirements: 1.4, 1.5, 3.7, 10.1, 10.3, 10.4_
 
-- [ ] 4. Procedure levels, rate-limit classes, router skeleton
-  - Files: modify `src/server/api/trpc.ts`, `src/server/api/root.ts`; `src/server/api/rate-limit.ts` (add `rateLimit` factory and `limits`) and `src/server/api/rate-limit.test.ts`; create `src/server/api/not-implemented.ts`, `src/server/api/skeleton.test.ts` (all planned); create the six router stubs at exactly: `src/features/daily-dig/server/router.ts`, `src/features/ghost-rooms/server/router.ts`, `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/ad-bounties/server/admin-router.ts`, `src/features/points/server/router.ts` (planned)
-  - Consumes: `SessionUser` (task 2), `rateLimit` (existing in `trpc.ts`, moves), `callerAs` (task 1)
-  - Produces: `linkedProcedure`; `limits` exported from `src/server/api/rate-limit.ts` with classes read, dailySubmit, vote, adSubmit, roomCreate, write (design.md); `trpc.ts` exports `middleware`; `notImplemented(owner: string): never`; the 21 routes of requirements 4.2 in the six files above, registered in `appRouter` as `daily`, `rooms`, `ads`, `votes`, `points`, `admin`
-  - Step 1: write failing table-driven tests in `src/server/api/skeleton.test.ts`: a `const routes: { path: string; level: "public"|"protected"|"linked"|"admin"; kind: "query"|"mutation" }[]` copied from requirements 4.2 (21 rows; `points.balance` is `protected`, `ads.list` `public`); also assert `appRouter._def.procedures` has no `daily.rarity` and no `rooms.recordResult`; for each route assert (a) no session: `UNAUTHORIZED` unless public; (b) guest `{ id, role: "user", linked: false }`: `FORBIDDEN` with message `Link your account to do this` for linked and admin levels; (c) linked non-admin on admin level: `FORBIDDEN`; (d) allowed session: `NOT_IMPLEMENTED` (never `UNAUTHORIZED`/`FORBIDDEN`); skip (d) for `points.*`
-  - Step 2: add tests for limits: for each class, call a route of that class `limit` times then once more expecting `TOO_MANY_REQUESTS`; for `read`, alternate `daily.today` and `votes.duel` (as linked) to show they share one bucket; use fake timers and unique session ids per test
-  - Step 3: run `make test-unit`; expected FAIL
-  - Step 4: add `linkedProcedure = protectedProcedure.use(...)` in `trpc.ts`, rebuild `adminProcedure` on it, move `rateLimit` into `rate-limit.ts` and have `trpc.ts` export `middleware = t.middleware` and stop importing `rate-limit.ts`, add `limits` there, create `not-implemented.ts`, create the six router stubs, register them in `root.ts` next to `feedback` and `example`; keep `rate-limit.test.ts` passing (it now loads `trpc.ts`)
-  - Step 5: run `make test-unit`, `make typecheck`, `make knip`; expected PASS (add the new router exports to `root.ts` only, so knip sees them used)
-  - Review Focus tests included: guest on every linked route; admin-list id with a guest session
-  - _Requirements: 3.1, 3.4, 3.5, 3.6, 4.1, 4.2, 4.3, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.7_
+- [ ] 4. Core schema and migration `0001`
+  - Files: modify `src/server/db/schema.ts`; create `src/server/db/schema.db.test.ts` (planned), `drizzle/0001_*.sql` and `drizzle/meta/0001_snapshot.json` and `drizzle/meta/_journal.json` (generated by `make db-generate`)
+  - Consumes: the existing `pgTable((d) => ...)` style and `webhookEvents`, `feedback`, `examples`
+  - Produces: Drizzle tables, exported by name `players`, `dailyPrompts`, `dailySubmissions`, `rooms`, `matchResults`, `campaigns`, `adEntries`, `adReports`, `votes`, `pointsLedger`, `inventory`, with the columns, uniques, checks and indexes of the table in requirement 6 (including `players.character` default `"ghost"`, `daily_prompts.theme_id/prompt/challenge/classes`, `daily_submissions.valid` and its two partial indexes, `match_results.match_id/ended_at/winner_id`, `campaigns.status/voting_ends_at` with `varchar` + `check`, `ad_entries.pin_rank` and unique `(campaign_id, player_id)`); `.enableRLS()` on every table including `webhook_events`, `feedback`, `examples`. `players.id` and every player reference are `uuid`; `points_ledger.id` is `bigint`; `rooms.code` is `char(4)`; `players` has no foreign key to `auth.users` (A3). No `is_seed` here (task 18).
+  - Step 1: write the failing db test `schema.db.test.ts`, one `it` per rule, inserting rows with `db` and asserting the Postgres error with `rejects.toThrow()` (the error is a Drizzle query error; read `.cause.code`): `unique (player_id, date) on daily_submissions` (6.5), `unique rooms.code`, `check rooms.code ~ '^[A-Z]{4}$'` rejects `"abc1"`, `unique votes (voter_id, ad_low_id, ad_high_id)`, `check ad_low_id < ad_high_id`, `check winner_id is one of the two`, `unique inventory (player_id, item)`, `unique daily_prompts date`, `unique ad_entries (campaign_id, player_id)`, `unique ad_reports (ad_id, reporter_id)`, `unique match_results.match_id`, `match_results.winner_id` not null, `campaigns` check `ends_at > starts_at` and `voting_ends_at > ends_at`, `points_ledger.delta = 0` rejected, `unique points_ledger (player_id, reason, ref_key)` where `ref_key` not null but two rows with null `ref_key` are allowed, deleting an `ad_entries` row cascades to its `votes` and `ad_reports`; and `it("creates no chat table")` listing `public` tables and asserting the set equals the 11 new tables plus `webhook_events`, `feedback`, `examples` (6.7). Each test cleans up its own rows in `afterEach`.
+  - Step 2: run `bun run test --project=db src/server/db/schema.db.test.ts`; expected FAIL, tables missing
+  - Step 3: edit `schema.ts`; run `make db-generate`; open the generated `0001_*.sql` and check it contains `ENABLE ROW LEVEL SECURITY` for every table and no `CREATE POLICY`
+  - Step 4: run `make db-migrate` against compose Postgres (12.3: it reads `DATABASE_DIRECT_URL`, else `DATABASE_URL`), then the db test again; expected PASS. Run `make db-check`; expected PASS (12.4)
+  - Step 5: commit `feat(db): add the T6 schema with RLS` with `src/server/db/schema.ts`, the test, and every file under `drizzle/` that `git status` shows as new or changed
+  - _Requirements: 6.1, 6.2, 6.5, 6.6, 6.7, 6.8, 7.1, 12.1, 12.2, 12.3, 12.4, 12.6_
 
-- [ ] 4.1 Property test: P8 rate-limit classes count exactly
-  - For any class in `limits` and any n from 1 to 3 times its limit, exactly `min(n, limit)` calls pass for one caller and a different caller is unaffected; in `src/server/api/skeleton.test.ts`
-  - _Validates: 5.1, 5.2, 5.4_
+- [ ] 5. RLS test and migration-folder guard
+  - Files: create `src/server/db/rls.db.test.ts` (planned), `src/server/db/supabase-migrations.test.ts` (planned)
+  - Consumes: the tables from task 4
+  - Produces: a db test that fails when any `public` table lacks RLS or any `public` policy exists; a unit test that fails when a file in `supabase/migrations/` mentions a `public` table
+  - Step 1: write `rls.db.test.ts`: `it("every public table has relrowsecurity")` querying `pg_class` joined to `pg_namespace` for `nspname = 'public'` and `relkind = 'r'` (excluding `__drizzle_migrations`), and `it("no public policies exist")` on `pg_policies`
+  - Step 2: write `supabase-migrations.test.ts`: `it("supabase migrations reference no public table")` reading every `supabase/migrations/*.sql` and asserting none matches `/\bpublic\.|\b(from|into|update|on|table)\s+(players|rooms|votes|campaigns|ad_entries|ad_reports|inventory|points_ledger|match_results|daily_)/i`
+  - Step 3: run `bun run test --project=db src/server/db/rls.db.test.ts` and `make test-unit`; expected PASS
+  - Step 4: confirm 7.5 by reading the test query: it must select every `public` table whose `relrowsecurity` is false and assert that list is empty, so a table added without `.enableRLS()` makes it fail with the table's name in the message
+  - Step 5: commit `test(db): assert RLS on every public table` with the two test files
+  - _Requirements: 6.2, 7.2, 7.4, 7.5, 12.8_
 
-- [ ] 5. Schema, RLS and generated migration
-  - Files: modify `src/server/db/schema.ts`; generate `drizzle/0001_*.sql` and `drizzle/meta/*`; create `src/server/db/schema.db.test.ts` (planned)
-  - Consumes: existing `pgTable` style in `schema.ts`
-  - Produces: tables `players`, `dailyPrompts`, `dailySubmissions`, `rooms`, `matchResults`, `campaigns`, `adEntries`, `adReports`, `votes`, `pointsLedger`, `inventory` exactly as the table in requirements 6 (including `campaigns.status`/`voting_ends_at`, `ad_entries.pin_rank`, `daily_submissions.valid`, `match_results.match_id`/`winner_id`/`ended_at`); this is the only task that edits `schema.ts` and `drizzle/` for the pillars; every table, including the template's `examples`, `webhookEvents`, `feedback`, ends with `.enableRLS()`
-  - Step 1: write failing db tests in `src/server/db/schema.db.test.ts` using the real `db`: a second `daily_submissions` row for the same player and date is rejected (unique violation `23505`); `rooms.code` `"abc1"` rejected by the check; two votes with the same voter and pair rejected; a vote with `ad_low_id >= ad_high_id` rejected; a `winner_id` that is neither ad rejected; an `ad_entries` insert with an unknown `campaign_id` rejected; a `points_ledger` row with `delta = 0` rejected; two ledger rows with the same non-null `(player_id, reason, ref_key)` rejected and two with null `ref_key` accepted; `campaigns` with `ends_at <= starts_at` rejected; both partial indexes on `daily_submissions` (`(date, label)` and `(label)`, `where valid`) exist (query `pg_indexes`); a second `ad_entries` row for the same campaign and player rejected; a second `ad_reports` row for the same ad and reporter rejected; deleting an ad deletes its reports; a second `match_results` row with the same `match_id` rejected; `campaigns` with `voting_ends_at <= ends_at` rejected and `status` `"open"` rejected
-  - Step 2: run `make test`; expected FAIL (tables missing)
-  - Step 3: add the tables to `schema.ts`; run `make db-generate` (writes `drizzle/0001_*.sql` and `drizzle/meta/`); run `make db-migrate` against compose Postgres (`DATABASE_URL=postgresql://postgres:password@localhost:5432/OddSketch`)
-  - Step 4: run `make test` and `make db-check`; expected PASS
-  - Step 5: add one throwaway column to a table in `schema.ts` without generating; run `make db-check`; expected FAIL naming `schema.ts`; revert the column
-  - Step 6: run `make db-migrate` with `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres` after `supabase start`; expected the same tables exist (`\dt`)
-  - _Requirements: 6.1, 6.2, 6.5, 6.6, 6.8, 6.9, 12.1, 12.2, 12.3, 12.4, 12.9_
+- [ ] 6. Append-only points ledger trigger, migration `0002`
+  - Files: create `drizzle/0002_points_ledger_append_only.sql` (custom, `drizzle-kit generate --custom --name points_ledger_append_only`), `src/features/points/server/ledger-trigger.db.test.ts` (planned); modify `drizzle/meta/_journal.json` (generated)
+  - Consumes: `pointsLedger` from task 4
+  - Produces: trigger `points_ledger_append_only` (`before update or delete` on `public.points_ledger`, raises an exception); the trigger name is fixed because task 18 disables it by name
+  - Step 1: write the failing db test: `it("rejects update")` and `it("rejects delete")` on a ledger row inserted directly with `db.insert(pointsLedger)` (no reason check exists yet), both `rejects.toThrow(/append-only/)`, and `it("still allows insert")`
+  - Step 2: run `bun run test --project=db src/features/points/server/ledger-trigger.db.test.ts`; expected FAIL, update succeeds
+  - Step 3: run `bunx drizzle-kit generate --custom --name points_ledger_append_only`, write the `create function ... returns trigger` and `create trigger points_ledger_append_only before update or delete on points_ledger for each row execute function ...` SQL, run `make db-migrate`
+  - Step 4: run the db test, `make db-check`; expected PASS. Test rows cannot be deleted afterwards, so every test inserts under a fresh `crypto.randomUUID()` `player_id` (the ledger has no foreign key to `players`); say so in a comment
+  - Step 5: commit `feat(db): make points_ledger append-only` with the new SQL, `drizzle/meta/*` changes and the test
+  - _Requirements: 9.1, 12.7_
 
-- [ ] 6. RLS structure test and append-only trigger
-  - Files: create `src/server/db/rls.db.test.ts` (planned), `drizzle/0002_points_ledger_append_only.sql` (custom, planned), `src/server/db/ledger-trigger.db.test.ts` (planned)
-  - Consumes: tables from task 5
-  - Produces: trigger `points_ledger_append_only` raising on update or delete
-  - Step 1: write failing tests: `rls.db.test.ts` queries `pg_class` joined to `pg_namespace` for every ordinary table in `public` and expects `relrowsecurity = true` for all, and `select count(*) from pg_policies where schemaname = 'public'` equals 0; `ledger-trigger.db.test.ts` inserts one ledger row then expects `update` and `delete` on it to reject with a message containing `append-only`
-  - Step 2: run `make test`; expected FAIL for the trigger test only (RLS test already passes from task 5; temporarily remove `.enableRLS()` from one table to see it fail, then restore)
-  - Step 3: run `bunx drizzle-kit generate --custom --name=points_ledger_append_only` and write the SQL: a plpgsql function that raises `points_ledger is append-only`, and a `before update or delete` row trigger on `points_ledger`
-  - Step 4: run `make db-migrate` then `make test` and `make db-check`; expected PASS
-  - Review Focus test included: the removed-`enableRLS` check above
-  - _Requirements: 6.2, 7.1, 7.4, 7.5, 9.1_
-
-- [ ] 7. Players: handle generator and lazy row creation
-  - Files: create `src/server/auth/players.ts`, `src/server/auth/players.test.ts`, `src/server/auth/players.db.test.ts` (all planned); modify `src/server/api/trpc.ts`
-  - Consumes: `SessionUser`, table `players` (task 5)
-  - Produces: `generateHandle(random: () => number): string`; `ensurePlayer(db: Db, session: SessionUser, provider: string | null): Promise<void>`; `protectedProcedure` calls `ensurePlayer` before the route body, skipping ids already in a bounded in-process `Set`
-  - Step 1: write failing tests: unit `generateHandle(() => 0.5)` matches `/^[A-Z][a-z]+ [A-Z][a-z]+ \d{4}$/`; db: `ensurePlayer` twice leaves one row and the first handle; a linked session with provider `"google"` sets `linked_provider` once and a later call with `null` does not clear it; a guest leaves `linked_provider` null
-  - Step 2: run `make test-unit` and `make test`; expected FAIL
-  - Step 3: implement with `insert ... on conflict (id) do nothing` and a guarded `update ... where linked_provider is null`; `verify.ts` exposes the provider as the last `app_metadata.providers` entry other than `"anonymous"` (add `provider: string | null` to the verified result and thread it into the context; keep `SessionUser` unchanged)
-  - Step 4: run `make test-unit`, `make test`; expected PASS
+- [ ] 7. Players: `generateHandle` and `ensurePlayer`
+  - Files: create `src/server/auth/players.ts` (planned), `src/server/auth/players.test.ts` (planned), `src/server/auth/players.db.test.ts` (planned); modify `src/server/auth/index.ts`
+  - Consumes: `players` table (task 4), `Claims`, `SessionUser` (task 2)
+  - Produces: `generateHandle(random: () => number): string` (adjective + noun + 4 digits, for example "Moody Teapot 4821", 3 to 40 characters, no leading or trailing space, no control characters); `ensurePlayer(db: Db, session: SessionUser): Promise<void>` where `Db = typeof db` from `~/server/db`
+  - Step 1: write failing tests: unit `it("handle looks like Adjective Noun 4821")` with a fixed `random`; db `it("creates the row once with a handle and null provider")` (call twice, one row, handle unchanged); db `it("fills linked_provider once for a linked session and leaves it after")`; db `it("a guest who links keeps the same id and the same points balance")` inserting one ledger row before linking; db `it("does not write on the second call for the same id")` spying `vi.spyOn(db, "insert")` and asserting one call across two `ensurePlayer` calls (the bounded in-process `Set`, 1.6)
+  - Step 2: run `make test-unit` and `bun run test --project=db src/server/auth/players.db.test.ts`; expected FAIL
+  - Step 3: implement. `insert ... on conflict (id) do nothing`; the provider update is `update players set linked_provider = <session.provider> where id = <session.id> and linked_provider is null`, run only when `session.linked` and `session.provider` is non-null; the seen-ids `Set` is capped (clear it when it reaches 10_000). Word lists are the builder's choice, at least 20 of each.
+  - Step 4: run both commands again; expected PASS
+  - Step 5: commit `feat(auth): create players lazily with a generated handle`
   - _Requirements: 1.6, 1.7_
 
-- [ ] 7.1 Property test: P7 handles are valid
-  - For any `fc.func(fc.double({ min: 0, max: 0.999999 }))` source, `generateHandle` returns 3 to 40 characters with no leading or trailing space and no control characters; in `src/server/auth/players.test.ts`
+- [ ] 7.1 Property test: P7, handles are valid
+  - For any `random` source built from `fc.array(fc.double({ min: 0, max: 0.999999 }), { minLength: 1 })` cycled, `generateHandle` returns 3 to 40 characters with no leading or trailing space and no control characters (`/\p{Cc}/u` does not match); in `src/server/auth/players.test.ts`; run `make test-unit`
   - _Validates: 1.6_
 
-- [ ] 8. Retention job and cron route
-  - Files: create `src/server/retention.ts`, `src/server/retention.db.test.ts`, `src/app/api/cron/retention/route.ts`, `src/app/api/cron/retention/route.test.ts` (all planned)
-  - Consumes: tables (task 5), `cronAuthorized`, `unauthorized` from `src/server/cron.ts`
-  - Produces: `RetentionReport`, `runRetention(db: Db, now: Date): Promise<RetentionReport>` (design.md); `GET` handler
-  - Step 1: write failing db tests with a fixed `now`: one row per rule 1 ms inside the cut-off stays and 1 ms past it goes (strokes become null but the submission row stays; unpinned ad deleted, pinned ad kept; vote deleted when its campaign `voting_ends_at` is more than 30 days before `now`; match result deleted when `ended_at` is more than 30 days before `now`; an ad's reports go with it); a second run returns all zeros; `players`, `points_ledger`, `inventory`, `campaigns`, `daily_prompts` row counts unchanged; deleting an ad cascades to its votes
-  - Step 2: write failing route tests (mock `runRetention`): no `CRON_SECRET` header in a non-dev env gives 401; correct bearer gives 200 with the report; when `runRetention` rejects for one rule the body lists the failed rule and the status is 500, and the other rules ran (use per-rule functions inside `retention.ts` exposed through a mock)
-  - Step 3: run `make test`; expected FAIL
-  - Step 4: implement five independent statements, each run in `try/catch`, collected into the report plus an `errors: string[]` field on the route's response only; cut-offs use `<` strictly. The cascades come from task 5 (`votes` ad keys and `ad_reports.ad_id`)
-  - Step 5: run `make test`, `make db-check`, `make anti-slop`; expected PASS
-  - Review Focus test included: row exactly on the cut-off is kept
-  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
+- [ ] 8. Procedure levels
+  - Files: modify `src/server/api/trpc.ts`, `src/server/auth/index.ts`; create `src/server/api/procedures.db.test.ts` (planned)
+  - Consumes: `ensurePlayer` (task 7), `SessionUser.linked` and `SessionUser.provider` (task 2)
+  - Produces: `publicProcedure` (unchanged), `protectedProcedure` (UNAUTHORIZED without session, then `ensurePlayer(ctx.db, ctx.session)`), `linkedProcedure` (protected, then `FORBIDDEN` with message `Link your account to do this` unless `session.linked`), `adminProcedure` (built on `linkedProcedure`, then `FORBIDDEN` unless `isAdmin`).
+  - Step 1: write failing db tests with a throwaway router built in the test (`createTRPCRouter` and `createCallerFactory` from `trpc.ts`) with one route per level: `it("protected: no session is UNAUTHORIZED")`, `it("protected: a guest passes and gets a players row")`, `it("linked: a guest is FORBIDDEN with 'Link your account to do this'")`, `it("linked: a linked user passes")`, `it("admin: no session is UNAUTHORIZED, guest and linked non-admin are FORBIDDEN")` asserting the guest message is the link message, `it("admin: a linked admin passes")`, `it("the route body does not run when a guard rejects")` with a spy
+  - Step 2: run `bun run test --project=db src/server/api/procedures.db.test.ts`; expected FAIL, `linkedProcedure` not exported
+  - Step 3: implement in `trpc.ts`. Add `export const middleware = t.middleware;` for task 9. Keep `timingMiddleware` first.
+  - Step 4: run that file and `make test-unit`; expected PASS
+  - Step 5: commit `feat(trpc): add linked procedure and lazy player creation`
+  - _Requirements: 1.6, 3.1, 3.4, 3.5, 3.6_
 
-- [ ] 8.1 Property test: P6 retention touches exactly the expired rows
-  - For any set of up to 20 rows across the five retention tables with random ages in whole hours from 0 to 4000 (and including each exact cut-off) and random `pinned`, `runRetention(db, now)` leaves exactly the rows the 8.1 rules do not name, and a second call changes nothing; db project, `numRuns: 20`, each run in a transaction or a truncate afterwards; in `src/server/retention.db.test.ts`
-  - _Validates: 8.1, 8.2, 8.3_
+- [ ] 9. Rate-limit classes
+  - Files: modify `src/server/api/rate-limit.ts`, `src/server/api/trpc.ts`, `src/server/api/rate-limit.test.ts`; create `src/server/api/limits.test.ts` (planned)
+  - Consumes: `middleware` export from task 8, `createMemoryRateLimiter`, `clientIpFrom`
+  - Produces: `rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string })` moved from `trpc.ts` into `rate-limit.ts` (which now imports `middleware` from `trpc.ts`; `trpc.ts` stops importing `rate-limit.ts`); `limits` with the six classes of the design, built once at module load; callers use `.use(limits.<class>)` only
+  - Step 1: write the failing test `limits.test.ts`: `it("limit values match the spec")` calling a throwaway route of each class `limit` times then expecting call `limit + 1` to reject `TOO_MANY_REQUESTS` (use a fake clock with `vi.useFakeTimers`, and a distinct caller id per class), `it("two routes of class read share one bucket")`, `it("a second caller is unaffected")`, `it("the limit runs after auth, so the key is the player id")` (two sessions behind one `x-forwarded-for` IP do not share a bucket), `it("a rejected call runs no body")`
+  - Step 2: run `make test-unit`; expected FAIL, `limits` not exported
+  - Step 3: move `rateLimit`, add `limits`; update `rate-limit.test.ts` imports if they referenced `trpc.ts`, and remove its `TRUST_IDENTITY_HEADER` stub if task 3 left it
+  - Step 4: run `make test-unit`, `make typecheck`, `make knip`; expected PASS (no import cycle)
+  - Step 5: commit `feat(trpc): one shared set of rate-limit classes`
+  - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.7_
 
-- [ ] 9. Points ledger and routes
-  - Files: create `src/features/points/server/ledger.ts`, `src/features/points/server/catalog.ts`, `src/features/points/server/ledger.db.test.ts`, `src/features/points/server/router.db.test.ts` (all planned); modify `src/features/points/server/router.ts` (from task 4)
-  - Consumes: tables `players`, `pointsLedger`, `inventory`; `protectedProcedure`, `linkedProcedure`, `limits.read`, `limits.write`; `callerAs`
-  - Produces: `balanceOf`, `earnPoints`, `spendPoints` (signatures in design.md, Points section); `catalog: Record<string, { price: number }>` with `"character-skeleton"` price 50 and `"pen-bone"` price 30 (placeholders, Q4); `points.balance` returns `{ balance: number }`; `points.spend({ item })` returns `{ balance: number }`
-  - Step 1: write failing db tests in `ledger.db.test.ts`: `earnPoints` with amount 0, -5 and 1.5 throws; balance equals the sum after three earns; `spendPoints` of exactly the balance returns `{ ok: true, balance: 0 }`; one more point returns `{ ok: false, balance }` and inserts no row; the same `refKey` earned twice gives one row
-  - Step 2: in `router.db.test.ts`: `points.spend({ item: "unknown" })` is `BAD_REQUEST`; spending with too few points is `BAD_REQUEST` `Not enough points` with no ledger or inventory row; buying the same item twice is `CONFLICT` and the balance is charged once; a client-supplied `price` field is stripped by the input schema; `points.balance` for a guest returns `{ balance }` (protected, guest-readable) and for no session is `UNAUTHORIZED`; `points.spend` for a guest is `FORBIDDEN`
-  - Step 3: run `make test`; expected FAIL
-  - Step 4: implement `ledger.ts` (`select ... for update` on `players`, then `balanceOf`, then conditional insert) and `points` router (one `db.transaction`; map unique violation `23505` on `inventory` to `CONFLICT`, checked before spending by reading `inventory` inside the same locked transaction so no points are written)
-  - Step 5: run `make test`, `make typecheck`, `make knip`; expected PASS
-  - Review Focus test included: two spends of the whole balance at the same instant
-  - _Requirements: 4.7, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.8, 9.9_
+- [ ] 9.1 Property test: P8, classes count exactly
+  - For any class in `Object.keys(limits)` and any `n` from 1 to `limit + 5`, with all calls in one fake-clock window by one caller, exactly `min(n, limit)` succeed and the rest are `TOO_MANY_REQUESTS`; a second caller is unaffected; use a fresh caller id per run (`fc.uuid()`), `numRuns` 25; in `src/server/api/limits.test.ts`; run `make test-unit`
+  - _Validates: 5.1, 5.2, 5.4_
 
-- [ ] 9.1 Property test: P1 balance never negative (T10)
-  - For any list of up to 30 operations, each `earn` of 1 to 100 or `spend` of 1 to 150, run in order against one player, the balance after each step is at least 0 and every refused spend had cost greater than the balance before it; db project in `src/features/points/server/ledger.db.test.ts`, tagged in the test title with `Property: points balance never negative`
+- [ ] 10. Points ledger functions
+  - Files: create `src/features/points/server/ledger.ts` (planned), `src/features/points/server/ledger.db.test.ts` (planned)
+  - Consumes: `pointsLedger`, `players` (task 4), trigger (task 6)
+  - Produces: `type Tx`, `balanceOf(tx: Tx | Db, playerId: string): Promise<number>`, `earnPoints(tx: Tx, a: { playerId: string; amount: number; reason: LedgerReason; refKey?: string }): Promise<{ inserted: boolean }>`, `spendPoints(tx: Tx, a: { playerId: string; cost: number; reason: LedgerReason; refKey?: string }): Promise<{ ok: true; balance: number } | { ok: false; balance: number }>`, `LEDGER_REASONS` as a `const` tuple `["daily", "daily_streak", "ad_pinned", "ad_approved", "room_answer", "room_win", "shop_purchase"] as const` and `type LedgerReason`
+  - Step 1: write failing db tests, each using a fresh random player (insert into `players`; ledger rows cannot be deleted, so rows stay and player ids are unique): `it("balance is the sum of deltas and 0 for a new player")`, `it.each([0, -1, 1.5, Number.NaN])("earn rejects amount %s")`, `it("earn with a refKey twice records one row and the same result")` (9.4), `it("earn without a refKey records every call")`, `it("rejects a reason outside LEDGER_REASONS")` for both earn and spend, `it("spend of exactly the whole balance succeeds and leaves 0")`, `it("spend one over the balance inserts nothing and returns ok false with the balance")`, `it.each([0, -1, 1.5])("spend rejects cost %s")`, `it("LEDGER_REASONS contains every reason the pillars use")` asserting the seven values above
+  - Step 2: run `bun run test --project=db src/features/points/server/ledger.db.test.ts`; expected FAIL
+  - Step 3: implement. `earnPoints`: `insert ... on conflict do nothing` on the partial unique index, `inserted` from the returned row count. `spendPoints`: `select id from players where id = $1 for update`, then `balanceOf`, then insert `delta = -cost` only when `balance >= cost`.
+  - Step 4: run the file; expected PASS
+  - Step 5: commit `feat(points): add append-only ledger earn and spend`
+  - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.11_
+
+- [ ] 10.1 Property test: P1, balance never negative
+  - For any sequence of up to 30 operations, each `earn(amount)` or `spend(cost)` with amount and cost in 1 to 500, applied in order to one fresh player: after every step the balance is at least 0, and a spend returns `ok: false` exactly when its cost exceeds the balance before it. `fc.array(fc.tuple(fc.constantFrom("earn", "spend"), fc.integer({ min: 1, max: 500 })))`, `numRuns` 20, in `ledger.db.test.ts`
   - _Validates: 9.2, 9.5, 9.6, 9.7_
 
-- [ ] 9.2 Property test: P2 concurrent spends never overdraw
-  - For any starting balance 0 to 200 and 2 to 8 spends of 1 to 120 started together with `Promise.all`, each in its own transaction, the final balance is at least 0 and equals start minus the sum of costs of the spends that returned `ok: true`; db project, `numRuns: 25`, in `ledger.db.test.ts`
+- [ ] 10.2 Property test: P2, concurrent spends never overdraw
+  - For any starting balance in 0 to 1000 and any array of 2 to 8 costs in 1 to 600, started together with `Promise.all`, each in its own `db.transaction`: the final balance is at least 0 and equals the start minus the costs of the spends that returned `ok: true`; `numRuns` 15; in `ledger.db.test.ts`
   - _Validates: 9.5, 9.7_
 
-- [ ] 9.3 Property test: P3 earn is idempotent per ref key
-  - For any amount 1 to 100, reason and ref key, calling `earnPoints` n times (1 to 5) adds one row and raises the balance by `amount` once; db project in `ledger.db.test.ts`
+- [ ] 10.3 Property test: P3, earn is idempotent per ref key
+  - For any amount in 1 to 1000, reason from `LEDGER_REASONS`, non-empty ref key and call count `n` in 1 to 5, `earnPoints` called `n` times adds exactly one row and raises the balance by `amount` once; `numRuns` 20; in `ledger.db.test.ts`
   - _Validates: 9.4_
 
-- [ ] 10. Browser auth functions and tRPC token header
+- [ ] 11. `pointsEarnedOn`
+  - Files: modify `src/features/points/server/ledger.ts`, `src/features/points/server/ledger.db.test.ts`
+  - Consumes: `Tx`, `LedgerReason`, `earnPoints` (task 10)
+  - Produces: `pointsEarnedOn(tx: Tx | Db, playerId: string, reasons: readonly LedgerReason[], utcDate: string): Promise<number>`, `utcDate` as `YYYY-MM-DD`; read-only, no lock. Ghost-rooms calls it as `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`.
+  - Step 1: write failing db tests (a separate commit from task 10, as ghost-rooms asked): `it("is 0 for a player with no rows")`, `it("sums only the listed reasons")`, `it("counts rows from 00:00:00.000Z up to but not including the next 00:00Z")` by inserting rows with explicit `created_at` of `2026-12-01T00:00:00.000Z`, `2026-12-01T23:59:59.999Z` and `2026-12-02T00:00:00.000Z` and asking for `"2026-12-01"` (expect the first two), `it("ignores other players")`, `it("includes negative deltas of a listed reason")`
+  - Step 2: run `bun run test --project=db src/features/points/server/ledger.db.test.ts`; expected FAIL
+  - Step 3: implement with `select coalesce(sum(delta), 0)::int` and a half-open range on `created_at`
+  - Step 4: run the file; expected PASS
+  - Step 5: commit `feat(points): add pointsEarnedOn for the daily room cap`
+  - _Requirements: 9.12_
+
+- [ ] 12. `points` router: balance and spend
+  - Files: create `src/features/points/server/catalog.ts` (planned), `src/features/points/server/router.ts` (planned), `src/features/points/server/router.db.test.ts` (planned); modify `src/server/api/root.ts`
+  - Consumes: `balanceOf`, `spendPoints`, `earnPoints` (task 10), `inventory` (task 4), `protectedProcedure`, `linkedProcedure` (task 8), `limits` (task 9)
+  - Produces: `catalog: Record<string, { price: number }>` with two placeholder items (`ghost-hat-classic` price 100, `pen-neon` price 150); `pointsRouter` with `balance: protectedProcedure.use(limits.read).query` returning `{ balance: number }` and `spend: linkedProcedure.use(limits.write).input(z.object({ item: z.string() })).mutation` returning `{ balance: number }`; registered in `root.ts` as `points`
+  - Step 1: write failing db tests with `callerAs`: `it("a guest can read their balance")` (9.4/4.7), `it("a guest cannot spend: FORBIDDEN")`, `it("spend charges the catalog price and records ledger and inventory together")` with reason `shop_purchase`, `it("an unknown item is BAD_REQUEST and spends nothing")`, `it("a client-supplied price is ignored")` (extra `price: 1` key in input is stripped or rejected, balance drops by the catalog price), `it("too little balance is BAD_REQUEST 'Not enough points' and writes no inventory row")`, `it("a second buy of the same item is CONFLICT and the balance is unchanged")` (9.8; Drizzle wraps Postgres errors, so map `error.cause?.code === "23505"` and run both inserts inside one `db.transaction` so the ledger row rolls back), `it("the points router has exactly balance and spend")` (9.10: no conversion route)
+  - Step 2: run `bun run test --project=db src/features/points/server/router.db.test.ts`; expected FAIL
+  - Step 3: implement, calling `spendPoints(tx, { playerId, cost: catalog[item].price, reason: "shop_purchase" })` then inserting `inventory` in the same `tx`
+  - Step 4: run the file; expected PASS
+  - Step 5: commit `feat(points): balance and spend routes with a placeholder catalog`
+  - _Requirements: 4.7, 9.8, 9.9, 9.10_
+
+- [ ] 13. Router skeleton for the other five routers
+  - Files: create `src/features/daily-dig/server/router.ts`, `src/features/ghost-rooms/server/router.ts`, `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/ad-bounties/server/admin-router.ts`, `src/server/api/not-implemented.ts`, `src/server/api/routes.test.ts` (all planned); modify `src/server/api/root.ts`
+  - Consumes: all procedure levels (task 8), `limits` (task 9), `pointsRouter` (task 12)
+  - Produces: `notImplemented(owner: string): never` (throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`); the 19 routes of the table in requirement 4.2 as stubs, each `<level>Procedure.use(limits.<class>)` then `.query/.mutation(() => notImplemented("<owner>"))`, with `daily.labelRarity` typed to return `number | null`; `root.ts` registers `daily`, `rooms`, `ads`, `votes`, `points`, `admin` and keeps `feedback` and `example`. These files are what the pillar specs replace; they must not add a second router.
+  - Step 1: write the failing unit test `routes.test.ts`. Mock `~/server/auth/players` so `ensurePlayer` is a no-op (no database). Define the expected table as data (path, kind, level, class) copied from 4.2 and assert: `it("the router has exactly the 21 routes plus feedback and example")` comparing `Object.keys(appRouter._def.procedures)` (so `daily.rarity` and `rooms.recordResult` are absent, 4.5, and nothing like `rooms.stroke` or `rooms.guess` exists, 4.4); `it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list")`; `it("guest is FORBIDDEN with the link message on every linked route, including ads.report")` (4.8); `it("guest on every admin route is FORBIDDEN, linked non-admin is FORBIDDEN")`; `it("a permitted caller gets NOT_IMPLEMENTED, not a guard error")` for the 19 stubs; `it("the limit applies before the body")`: calling `daily.today` 121 times as one player gives `TOO_MANY_REQUESTS` on call 121 while `ads.list` shares the `read` bucket per caller (use a fresh player id per test)
+  - Step 2: run `make test-unit`; expected FAIL
+  - Step 3: implement the five router files and `not-implemented.ts`, update `root.ts`
+  - Step 4: run `make test-unit`, `make typecheck`, `make anti-slop`, `make knip`; expected PASS (knip may flag unused stub exports; the routers are used through `root.ts`)
+  - Step 5: commit `feat(trpc): add guarded router stubs for every pillar route`
+  - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8_
+
+- [ ] 14. Browser auth functions and the token header
   - Files: create `src/features/auth/client.ts`, `src/features/auth/client.test.ts`, `src/features/auth/index.ts` (all planned); modify `src/trpc/react.tsx`
   - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  - Produces: `getSupabaseBrowserClient(): SupabaseClient | null` (singleton; null when env unset), `ensureGuestSession(): Promise<{ ok: true } | { ok: false; message: string }>`, `linkProvider(provider: "google" | "discord", redirectTo: string): Promise<{ ok: true } | { ok: false; message: string }>`, `getAccessToken(): Promise<string | null>`; exports re-exported from `src/features/auth/index.ts`
-  - Step 1: write failing unit tests with a mocked `@supabase/supabase-js`: with an existing session `signInAnonymously` is not called (2.2); with none it is called once (2.1); a rejected sign-in returns `{ ok: false, message }` and a second call to `ensureGuestSession` is allowed but there is no internal retry (2.5); `linkProvider("google", url)` calls `auth.linkIdentity({ provider: "google", options: { redirectTo: url } })` and never `signInWithOAuth` (2.3); `getAccessToken` returns the current session's `access_token`, read at call time (2.4)
-  - Step 2: add a test that the `headers()` option in `src/trpc/react.tsx` sets `authorization` to `Bearer <token>` when `getAccessToken` resolves a token and omits it when null; export the header builder as `buildTrpcHeaders(token: string | null): Headers` from `src/trpc/react.tsx` for the test
-  - Step 3: run `make test-unit`; expected FAIL
-  - Step 4: implement; make the tRPC `headers` callback async and await `getAccessToken()`
-  - Step 5: run `make test-unit`, `make typecheck`, `make knip`; expected PASS. Manual check, not automated: spike S3 (link Google, same id) needs real OAuth credentials and is recorded in `README.md` as unverified
+  - Produces: `getSupabaseBrowserClient(): SupabaseClient`, `ensureGuestSession(): Promise<{ ok: true } | { ok: false; message: string }>`, `linkProvider(provider: "google" | "discord"): Promise<{ ok: true } | { ok: false; message: string }>`, `getAccessToken(): Promise<string | null>`; no component. `react.tsx`'s `headers()` becomes async and adds `Authorization: Bearer <token>` when `getAccessToken()` returns one.
+  - Step 1: write failing tests in node with `vi.mock("@supabase/supabase-js")`: `it("signs in anonymously when no session exists")`, `it("reuses an existing session and never calls signInAnonymously")` (2.2), `it("returns { ok: false, message } when anonymous sign-in fails, and calls it once, never in a loop")` (2.5), `it("linkProvider calls linkIdentity with the provider and a redirectTo")` (2.3), `it("linkProvider returns { ok: false, message } on error")`, `it("getAccessToken returns the current session's token, and the new one after a refresh")` (the mock `getSession` returns a different token on the second call, 2.4), `it("the module exports no React component")` (2.6: no export name starts with an uppercase letter)
+  - Step 2: run `make test-unit`; expected FAIL
+  - Step 3: implement. The browser client is created lazily once with default storage. The tRPC `headers` callback must read the token on every request.
+  - Step 4: run `make test-unit`, `make typecheck`, `make anti-slop` (the `"use client"` boundary rule); expected PASS. Manual check, not automated: with `supabase start`, load `/` and see one anonymous user in Studio (2.1); linking Google and Discord stays disabled until real OAuth apps exist.
+  - Step 5: commit `feat(auth): guest sign-in, identity linking and bearer token for tRPC`
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6_
 
-- [ ] 11. RLS smoke script and make targets
-  - Files: create `supabase/smoke/rls-smoke.mjs` (planned); modify `Makefile`, `README.md`
-  - Consumes: schema migrated into local Supabase (`make db-migrate` with `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres`), `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  - Produces: `make smoke-realtime`, `make smoke-rls`
-  - Step 1: write `rls-smoke.mjs` following design.md "How it is verified", five numbered checks, one `PASS`/`FAIL` line each, exit 1 on any `FAIL`; when the API or database is unreachable print `Run: supabase start && DATABASE_URL=... make db-migrate` and exit 2
-  - Step 2: add to the Makefile `.PHONY` line and as targets: `smoke-realtime: node --env-file=.env supabase/smoke/realtime-smoke.mjs`, `smoke-rls: node --env-file=.env supabase/smoke/rls-smoke.mjs`
-  - Step 3: with Supabase stopped run `make smoke-rls`; expected exit 2 and the hint line
-  - Step 4: run `supabase start`, migrate, then `make smoke-rls`; expected five PASS lines. Then comment out `.enableRLS()` on `players`, regenerate, migrate, rerun; expected check 5 and check 4 FAIL; restore
-  - Step 5: run `make smoke-realtime`; expected the T5 baseline still passes (median under 150 ms, 2744/2744 order of magnitude)
-  - Step 6: run `make knip` and `make policy`; expected PASS
+- [ ] 15. `runRetention`
+  - Files: create `src/server/retention.ts` (planned), `src/server/retention.db.test.ts` (planned)
+  - Consumes: tables from task 4
+  - Produces: `RetentionReport { strokesCleared: number; roomsDeleted: number; matchResultsDeleted: number; adsDeleted: number; votesDeleted: number; errors: Record<string, string> }` and `runRetention(db: Db, now: Date): Promise<RetentionReport>`. `errors` is empty on success (see Spec issues in the evidence file: 8.5 needs a place to report a failed rule).
+  - Step 1: write failing db tests with fixed `now`: one `it` per rule that inserts a row 1 ms inside and a row 1 ms outside the cut-off and a row exactly on it, asserting only the outside row changes (`strokes` set null with the row kept; room deleted; match result deleted; unpinned ad deleted with its `ad_reports` and `votes`; vote deleted when the campaign's `voting_ends_at < now - 30 days`); `it("never touches players, points_ledger, inventory, campaigns, daily_prompts, pinned ads or daily_submissions rows")`; `it("returns per-rule counts")`; `it("a second run changes nothing and returns zeros")` (8.2); `it("one failing rule does not stop the others")`: pass a `db` proxy whose `delete` on `rooms` throws, expect the other four counts and `errors.rooms` set (8.5)
+  - Step 2: run `bun run test --project=db src/server/retention.db.test.ts`; expected FAIL
+  - Step 3: implement five independent statements, each in `try/catch`, each taking `now`; cut-offs strict (`<`)
+  - Step 4: run the file; expected PASS
+  - Step 5: commit `feat(retention): add runRetention`
+  - _Requirements: 8.1, 8.2, 8.3, 8.5_
+
+- [ ] 15.1 Property test: P6, retention touches exactly the expired rows
+  - For any set of up to 10 rows per table with ages drawn from `fc.integer` around each cut-off (including 0 offset) and random `pinned` flags, `runRetention(db, now)` removes or clears exactly the rows the rules in 8.1 name, leaves all other rows unchanged, and a second run returns zeros; `numRuns` 10; use unique key prefixes per run and delete leftovers in `afterEach`; in `src/server/retention.db.test.ts`
+  - _Validates: 8.1, 8.2, 8.3_
+
+- [ ] 16. Retention cron route
+  - Files: create `src/app/api/cron/retention/route.ts` (planned), `src/app/api/cron/retention/route.test.ts` (planned)
+  - Consumes: `runRetention` (task 15), `cronAuthorized`, `unauthorized` from `src/server/cron.ts`
+  - Produces: `GET /api/cron/retention`: 401 via `unauthorized()` when not authorised, otherwise `runRetention(db, new Date())` as JSON with 200, or 500 with the same body when `errors` is non-empty
+  - Step 1: write failing unit tests mocking `~/server/retention` and `~/server/cron`: `it("answers 401 without the secret and runs nothing")`, `it("answers 200 with the report")`, `it("answers 500 with the report when a rule failed")`
+  - Step 2: run `make test-unit`; expected FAIL
+  - Step 3: implement; no `vercel.json` cron entry is added (8.6)
+  - Step 4: run `make test-unit`, `make anti-slop`; expected PASS
+  - Step 5: commit `feat(retention): add the cron route`
+  - _Requirements: 8.4, 8.5, 8.6_
+
+- [ ] 17. Reusable expired room codes
+  - Files: modify `src/server/retention.ts`, `src/server/retention.db.test.ts`
+  - Consumes: `rooms` (task 4), `Tx`/`Db`
+  - Produces: `releaseExpiredRoomCode(tx: Tx | Db, code: string, now: Date): Promise<boolean>` which deletes the `rooms` row with that code only when `last_activity_at < now - 24 h`, and returns whether it deleted; ghost-rooms calls it inside its create transaction before inserting (6.9). It shares the 24-hour constant with the rooms rule in `runRetention`.
+  - Step 1: write failing db tests: `it("deletes a row 24 h and 1 ms old and returns true")`, `it("keeps a row exactly 24 h old and one 23 h 59 min old and returns false")`, `it("a missing code returns false")`, `it("after release, inserting the same code succeeds")`
+  - Step 2: run `bun run test --project=db src/server/retention.db.test.ts`; expected FAIL
+  - Step 3: implement and reuse the constant in the rooms statement
+  - Step 4: run the file; expected PASS
+  - Step 5: commit `feat(retention): free expired room codes for reuse`
+  - _Requirements: 6.9_
+
+- [ ] 18. Seed-player marker and `scripts/unseed.ts`
+  - Files: modify `src/server/db/schema.ts`; create `drizzle/0003_players_is_seed.sql` (generated with `bunx drizzle-kit generate --name players_is_seed`), `drizzle/meta/*` (generated), `scripts/unseed.ts` (planned), `scripts/unseed.db.test.ts` (planned)
+  - Consumes: all tables, trigger `points_ledger_append_only` (task 6)
+  - Produces: `players.isSeed` (`is_seed boolean not null default false`) in its own migration; `unseed(db: Db): Promise<{ players: number }>` exported from `scripts/unseed.ts`, run as `bun scripts/unseed.ts` through an `import.meta.main` guard. Deletion order: `votes` and `ad_reports` that reference or were made by seed players or their ads, `ad_entries`, `daily_submissions`, `inventory`, `points_ledger`, then `players`. The ledger delete runs inside one `db.transaction` that first runs `alter table points_ledger disable trigger points_ledger_append_only` and re-enables it before commit; the header comment says this and that the trigger stays on for everyone else. No router, procedure, query or leaderboard reads `is_seed` (13.3).
+  - Step 1: write the failing db test: seed two players with `is_seed: true` (one with a submission, an ad, a vote and a report made by them, a ledger row and an inventory row) and one normal player with their own rows and a vote on a seed ad; `it("deletes seed players and everything dependent on them, leaving the normal player's other rows")`, `it("a second run deletes nothing and returns 0")` (13.5), `it("the append-only trigger is enabled again afterwards")` (an update on `points_ledger` still throws), `it("no app code reads isSeed")` scanning `src/**/*.ts` (excluding `schema.ts` and tests) for `isSeed|is_seed` and expecting no match (13.3)
+  - Step 2: run `bun run test --project=db scripts/unseed.db.test.ts`; expected FAIL
+  - Step 3: edit `schema.ts`, run `make db-generate` (confirm the file is named `0003_players_is_seed.sql` and contains only the `add column`), `make db-migrate`, implement `unseed.ts`
+  - Step 4: run the db test, `make db-check`, `make knip` (add `scripts/unseed.ts` to the knip entry list in `package.json` if it reports it unused); expected PASS
+  - Step 5: commit `feat(db): add removable players.is_seed marker and unseed script`. Removal later: drop the column plus its migration, delete `scripts/unseed.ts`, remove the flag from the seed scripts (13, "Removing `is_seed`").
+  - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
+
+- [ ] 19. Smoke scripts and Make targets
+  - Files: create `supabase/smoke/rls-smoke.mjs` (planned); modify `Makefile`
+  - Consumes: existing `supabase/smoke/realtime-smoke.mjs`, `postgres` package
+  - Produces: `make smoke-realtime` (runs `realtime-smoke.mjs`, pass bars unchanged) and `make smoke-rls` (runs `rls-smoke.mjs`), both in `.PHONY`, both reading `.env`, both exiting non-zero and printing the one-line fix `Supabase is not running: run 'supabase start' and copy the URL and anon key from 'supabase status' into .env` when it is not. `rls-smoke.mjs` runs the five checks of design.md ("How it is verified"), prints one `PASS`/`FAIL` line per check and exits 1 on any failure; it deletes the row it inserted.
+  - Step 1: with Supabase stopped, run `make smoke-rls`; expected FAIL with `No rule to make target 'smoke-rls'`
+  - Step 2: add the targets and `rls-smoke.mjs`; run `make smoke-rls` with Supabase stopped; expected exit non-zero and the one-line fix on stderr; run `make smoke-realtime` the same way
+  - Step 3: with `supabase start` and `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres make db-migrate` done, run `make smoke-rls`; expected five `PASS` lines (a: role bypasses RLS, b: insert is readable by the connection, c: anonymous guest sees nothing, d: guest insert is refused, e: every table has RLS and zero `public` policies). If the Supabase CLI is not installed on the machine, record "not run" in the commit body.
+  - Step 4: run `make lint`, `make knip`; expected PASS
+  - Step 5: commit `feat(smoke): add RLS smoke test and make targets`
   - _Requirements: 6.3, 6.4, 7.3, 11.4, 11.6_
 
-- [ ] 12. README local-dev section and final gates
-  - Files: modify `README.md`; read `.kiro/specs/platform/requirements.md` requirement 11
-  - Consumes: all earlier tasks
-  - Produces: a "Local development" section stating the order in 11.1, both database URLs, the two smoke commands, the order `make db-generate`, `make db-migrate`, `make db-check` and which database each targets (requirement 12.9), re-running `make db-migrate` after `supabase db reset` (12.11), how to call `GET /api/cron/retention` by hand (`curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/retention`), the note that Supabase Realtime limits for chat and strokes are not yet verified (5.6), and that Google and Discord linking is unverified until OAuth apps exist
-  - Step 1: edit `README.md`; keep the env table in the exact column alignment `make lint` accepts
-  - Step 2: run `make lint`; expected PASS
-  - Step 3: run `make verify` and `make test`; expected PASS
-  - Step 4: run `make check`; expected PASS
-  - _Requirements: 5.6, 8.6, 10.2, 10.4, 11.1, 11.2, 11.3, 11.5, 12.9, 12.11_
-
-- [ ] 13. CI drift gate
-  - Files: modify `.github/workflows/ci.yml`; read `scripts/check-migrations.mjs`, `Makefile` target `db-check`
-  - Consumes: `make db-check` (needs no database)
-  - Produces: a `db-check` job in `ci.yml` that checks out the repo, installs Bun, runs `bun install --frozen-lockfile` and `make db-check`; `ci-passed.needs` becomes `[ci, db-check]`
-  - Step 1: confirm the gap: `.github/workflows/ci.yml` only calls the shared workflow `tanzhongyan-org/.github/.github/workflows/ci.yml@770874f...` with `db-setup-command: make db-migrate`; its steps are not in this repository, so `make db-check` in CI is unproven
-  - Step 2: add the job, mirroring the install steps in `.github/workflows/self-test.yml` (same Bun setup action and version); give it `permissions: contents: read` and `timeout-minutes: 10`
-  - Step 3: make `ci-passed` fail when `db-check` fails: add `db-check` to `needs` and check `needs.db-check.result` the same way as `needs.ci.result`
-  - Step 4: run `make lint` and `make policy`; expected PASS (a YAML syntax check with `bunx yaml-lint` is not installed, so read the diff). The first pull request run is the real test: a pull request that changes `schema.ts` without a migration must show `db-check` red
+- [ ] 20. CI `db-check` job
+  - Files: modify `.github/workflows/ci.yml`
+  - Consumes: nothing
+  - Produces: a job `db-check` (`runs-on: ubuntu-latest`, steps: checkout, set up Bun, `bun install --frozen-lockfile`, `make db-check`, with the same pinned action SHAs as other workflows in `.github/workflows/`), listed in `ci-passed`'s `needs`, and `ci-passed` also fails when its result is not success
+  - Step 1: run `git grep -n "db-check" .github/workflows/ci.yml`; expected no match (the failing check)
+  - Step 2: add the job and extend `needs: [ci, db-check]` and the result check in `ci-passed`
+  - Step 3: run `git grep -n "db-check" .github/workflows/ci.yml` (expect the job and the `needs`), `make policy`, `make lint`; expected PASS
+  - Step 4: commit `ci: run make db-check as its own job`
   - _Requirements: 12.5_
+
+- [ ] 21. README and docs
+  - Files: modify `README.md`, `.env.example` (only if task 3 left a gap), `docs/dependencies.md` (only if `make policy` asks)
+  - Consumes: all targets and scripts above
+  - Produces: README sections, in order: local setup (11.1: `supabase start` with CLI 3.4.0 or newer, copy the URL and anon key from `supabase status`, `docker-compose up -d postgres`, `make db-migrate`, then `make test-unit`, `make test`, `make smoke-rls`, `make smoke-realtime`); database setup (the `schema.ts` to `make db-generate` to `make db-migrate` to `make db-check` path, which database each command targets per 12.9, `make db-push` never for shared databases, and "after `supabase db reset` re-run `make db-migrate`", 11.5 and 12.11); how to call `GET /api/cron/retention` by hand with `curl -H "Authorization: Bearer $CRON_SECRET"` and that no scheduler is registered (8.6); `ADMIN_USER_IDS` (admin needs a linked account) and `CRON_SECRET` (guards the retention route) in the env table (10.2); a manual step "verify Supabase Realtime per-channel and per-second limits, record the result here", marked not yet done (5.6); how to remove `is_seed` and run `bun scripts/unseed.ts`
+  - Step 1: write the failing check: `git grep -n "docker-compose up -d postgres" README.md` and `git grep -n "retention" README.md`; expected no match
+  - Step 2: edit `README.md`; the command is spelled `docker-compose`, not `docker compose` (11.1)
+  - Step 3: run `git grep -n "docker-compose up -d postgres" README.md` (expect one match), `make lint`, `make policy`; expected PASS. The env table in README matches `env.js` and `.env.example` exactly (10.4).
+  - Step 4: commit `docs(platform): document local setup, database path, retention and env`
+  - README also states that `make test-unit` needs no database or Supabase and that `*.db.test.ts` need only compose Postgres (11.2, 11.3); every unit test in this plan mocks the database and Supabase.
+  - _Requirements: 5.6, 8.6, 10.2, 10.4, 11.1, 11.2, 11.3, 11.5, 12.9, 12.10, 12.11_
