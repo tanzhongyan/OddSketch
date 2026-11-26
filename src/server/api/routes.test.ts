@@ -57,21 +57,6 @@ const routes: readonly RouteSpec[] = [
   createRoute("admin.rejectAd", "mutation", "admin", "write"),
 ];
 
-// biome-ignore lint/suspicious/noExportsInTest: exported for pillar router tasks to shrink as routes are built
-export const unbuilt: string[] = [
-  "ads.list",
-  "ads.submit",
-  "ads.report",
-  "votes.duel",
-  "votes.cast",
-  "admin.hideAd",
-  "admin.reviewReports",
-  "admin.seedCampaign",
-  "admin.advanceCampaign",
-  "admin.approveAd",
-  "admin.rejectAd",
-];
-
 const guest = (id: string): SessionUser => ({
   id,
   role: "user",
@@ -227,30 +212,21 @@ describe("tRPC route skeleton", () => {
     }
   });
 
-  it.each(unbuilt)("%s: still answers NOT_IMPLEMENTED", async (path) => {
-    const route = routes.find((r) => r.path === path);
-    if (!route) throw new Error(`Route ${path} not found in routes table`);
-    const caller = permittedCaller(route.level);
-    await expect(callRoute(caller, path)).rejects.toMatchObject({
-      code: "NOT_IMPLEMENTED",
-    });
-  });
-
   it("the limit applies before the body", async () => {
     const playerAId = randomUUID();
     const callerA = callerAs(linked(playerAId));
     type ReadCaller = {
-      ads: { list: () => Promise<unknown> };
+      ads: { list: (input?: unknown) => Promise<unknown> };
       votes: { duel: () => Promise<unknown> };
     };
     const typedCallerA = callerA as unknown as ReadCaller;
 
     for (let i = 0; i < 120; i++) {
-      await expect(typedCallerA.ads.list()).rejects.toMatchObject({
-        code: "NOT_IMPLEMENTED",
+      await expect(typedCallerA.ads.list({ campaignId: "not-a-uuid" })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
       });
     }
-    await expect(typedCallerA.ads.list()).rejects.toMatchObject({
+    await expect(typedCallerA.ads.list({ campaignId: "not-a-uuid" })).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
     });
 
@@ -259,11 +235,11 @@ describe("tRPC route skeleton", () => {
     const typedCallerB = callerB as unknown as ReadCaller;
 
     for (let i = 0; i < 60; i++) {
-      await expect(typedCallerB.ads.list()).rejects.toMatchObject({
-        code: "NOT_IMPLEMENTED",
+      await expect(typedCallerB.ads.list({ campaignId: "not-a-uuid" })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
       });
       await expect(typedCallerB.votes.duel()).rejects.toMatchObject({
-        code: "NOT_IMPLEMENTED",
+        code: "BAD_REQUEST",
       });
     }
     await expect(typedCallerB.votes.duel()).rejects.toMatchObject({

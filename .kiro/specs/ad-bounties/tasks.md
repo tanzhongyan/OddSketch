@@ -236,7 +236,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add the admin moderation service`
   - _Requirements: 7.6, 8.3, 8.4, 8.5, 8.7_
 
-- [ ] 14. Router wiring and guards
+- [x] 14. Router wiring and guards
   - Files: modify `ABD/server/ads-router.ts`, `ABD/server/votes-router.ts`, `ABD/server/admin-router.ts` (stubs from platform, exporting `adsRouter`, `votesRouter`, `adminRouter`; keep those names), `src/server/api/routes.test.ts` (remove the eleven ad-bounties routes from its `unbuilt` list, platform task 13); test `ABD/server/routers.db.test.ts` (planned). Never edit `src/server/api/root.ts`.
   - Consumes: services (tasks 9, 11, 12, 13), schemas (task 6), `callerAs`, `limits`, `linkedProcedure`, `adminProcedure`, `publicProcedure`
   - Produces: the eleven routes of requirement 10.1 with those levels and limit classes: `ads.list(listAdsInput) -> BillboardResult`, `ads.submit(submitAdInput) -> SubmitAdResult`, `ads.report(reportAdInput) -> { ok: true }`, `votes.duel(duelInput) -> Duel`, `votes.cast(castVoteInput) -> { ok: true }`, `admin.seedCampaign(seedCampaignInput) -> { id: string }`, `admin.advanceCampaign(advanceCampaignInput) -> { status: CampaignStatus }`, `admin.approveAd`, `admin.rejectAd`, `admin.hideAd` (`adminAdInput`) `-> { ok: true }`, `admin.reviewReports() -> ReportedAd[]`. Every body passes `ctx.session.id` (never input) to the service.
@@ -247,7 +247,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): replace the stub routes with real bodies`
   - _Requirements: 1.3, 2.1, 3.1, 3.8, 3.9, 4.1, 5.1, 8.6, 8.10, 9.2, 9.3, 10.1, 10.2, 10.3, 10.4_
 
-- [ ] 15. Required demo seed script
+- [x] 15. Required demo seed script
   - Files: create `scripts/seed-campaign.ts` (planned), `scripts/seed-campaign.test.ts` (planned), `scripts/seed-campaign.db.test.ts` (planned)
   - Consumes: `makeFakeDrawing` from `~/features/canvas-engine`, tables `players` and `campaigns` (each with platform's `isSeed` column), `adEntries`, `Db`, `unseed` (all platform task 18)
   - Produces: `assertSeedAllowed(environment: { nodeEnv: string | undefined; vercelEnv: string | undefined }): void` (throws when `nodeEnv` is `production` or `vercelEnv` is `production` or `preview`, the same rule as platform `assertNotProductionEnv` in `scripts/unseed.ts`, task 18); `seedDemoCampaign(db: Db, now: Date): Promise<{ campaignId: string; created: boolean }>`; `SEED_BRAND = "Gloomy Gum"` (a fictional brand). Runs as `bun scripts/seed-campaign.ts` through an `import.meta.main` guard that calls `assertSeedAllowed` first. It writes `players.is_seed = true` for 6 fixed-uuid demo players with fixed handles, one `voting` campaign with `campaigns.is_seed = true` (so platform `unseed` removes it, 1.13) (draw ended an hour before `now`, voting ends 48 hours after `now`, Q5; slots 3; a fictional https link and prize line), and 6 `approved` ads at Elo 1000 with `makeFakeDrawing(1..6)`. It inserts ads directly (no `earnPoints`, no `submitAd`) and writes no ledger rows. It is the only code that writes `is_seed`, and no file under `src/` reads it (1.14).

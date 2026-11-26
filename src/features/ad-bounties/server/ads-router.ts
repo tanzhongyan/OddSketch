@@ -1,9 +1,24 @@
-import { notImplemented } from "~/server/api/not-implemented";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure, publicProcedure } from "~/server/api/trpc";
+import { listAdsInput, reportAdInput, submitAdInput } from "../schemas/ad-bounties";
+import { listBillboard, reportAd, submitAd } from "./ads";
 
 export const adsRouter = createTRPCRouter({
-  list: publicProcedure.use(limits.read).query(() => notImplemented("ad-bounties")),
-  submit: linkedProcedure.use(limits.adSubmit).mutation(() => notImplemented("ad-bounties")),
-  report: linkedProcedure.use(limits.write).mutation(() => notImplemented("ad-bounties")),
+  list: publicProcedure
+    .use(limits.read)
+    .input(listAdsInput)
+    .query(({ ctx, input }) => listBillboard(ctx.db, input?.campaignId)),
+
+  submit: linkedProcedure
+    .use(limits.adSubmit)
+    .input(submitAdInput)
+    .mutation(({ ctx, input }) => submitAd(ctx.db, ctx.session.id, input, new Date())),
+
+  report: linkedProcedure
+    .use(limits.write)
+    .input(reportAdInput)
+    .mutation(async ({ ctx, input }) => {
+      await reportAd(ctx.db, ctx.session.id, input.adId);
+      return { ok: true as const };
+    }),
 });
