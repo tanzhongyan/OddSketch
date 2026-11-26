@@ -39,7 +39,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
 
 ## Tasks
 
-- [ ] 1. Constants, types and palette
+- [x] 1. Constants, types and palette
   - Files: create `CE/constants.ts`, `CE/types.ts`; test `CE/constants.test.ts`
   - Consumes: nothing
   - Produces: `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `PEN_SIZES`, `LIMITS`, `REPLAY` exactly as in design "Constants"; `PALETTE: readonly { name: string; hex: string; rgb: readonly [number, number, number] }[]` (16 entries, the design table verbatim); types `PaletteIndex`, `PenSize`, `Point`, `Stroke`, `Drawing`, `Tool`, `LimitHit`, `CanvasOp` from design "Data types".
