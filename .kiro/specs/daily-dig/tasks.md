@@ -391,7 +391,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): public barrel for the pure modules`
   - _Requirements: 15.1, 15.2_
 
-- [ ] 13. Prompt service
+- [x] 13. Prompt service
   - Files: create `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
   - Consumes: `dailyPrompts` (platform task 4), `promptForDate` (task 3), `utcDate` (task 2)
   - Produces: `type Db = typeof db` from `~/server/db`; `type PromptRow = { date: string; themeId: string; prompt: string; classes: string[]; challenge: boolean }`; `ensurePrompt(db: Db | Tx, date: string): Promise<PromptRow>`: computes `promptForDate(date)`, inserts with do-nothing-on-conflict on `date`, then reads and returns the stored row
@@ -410,7 +410,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): create each day's prompt row once`
   - _Requirements: 1.3, 1.4, 5.8_
 
-- [ ] 14. Submit service
+- [x] 14. Submit service
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
   - Consumes: `ensurePrompt` (task 13), `dailySubmissions`, `pointsLedger` (platform task 4), `earnPoints`, `Tx` (platform task 10), `isSubmittableDate`, `dayNumber`, `utcDate` (task 2), `isValidAnswer` (task 4), `rarityToDepth`, `FOG` (task 5), `currentStreak`, `streakBonusFor` (task 6), `SubmitInput`, `Result` (task 10)
   - Produces: `submitDaily(db: Db, now: Date, playerId: string, input: SubmitInput): Promise<Result>`; `resultFromRow(tx: Tx | Db, now: Date, row: SubmissionRow): Promise<Result>` (also used by task 15); `insertSubmission(tx: Tx | Db, row: { playerId: string; date: string; label: string | null; confidence: number; valid: boolean; strokes: Drawing | null }): Promise<{ id: number } | null>` (inserts `depth = 0` and `stratum = valid ? "lawn" : "fog"`; the submit path then updates both) (null when the unique key already existed; the one insert path shared with the seed script, task 17)
@@ -442,7 +442,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): submit transaction with rarity, depth, streak and points`
   - _Requirements: 4.3, 4.4, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 6.1, 6.7, 6.8, 8.4, 9.1, 9.2, 9.3, 9.4, 12.5_
 
-- [ ] 15. Read services
+- [x] 15. Read services
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
   - Consumes: `ensurePrompt`, `resultFromRow` (tasks 13, 14), `nextPromptAt`, `dayNumber` (task 2), `Today`, `Distribution`, `HistoryItem` (task 10)
   - Produces: `getToday(db: Db, now: Date, playerId: string): Promise<Today>` (runs `ensurePrompt(utcDate(now))`; `played` is the rebuilt result or null); `getDistribution(db: Db, now: Date, playerId: string, date: string): Promise<Distribution>` (`BAD_REQUEST` when `date > utcDate(now)`, checked first; `FORBIDDEN` when the player has no submission for `date`; `total` is valid answers, `top` the 8 labels with most valid answers by count then label, `other` the rest summed); `getHistory(db: Db, playerId: string, limit: number): Promise<HistoryItem[]>` (newest first, never any drawing or other player's data); `labelRarity(db: Db, labels: string[]): Promise<Record<string, number | null>>` (valid count of the label over all dates divided by all valid count, `null` when the label has no valid row or no valid rows exist)
