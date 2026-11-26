@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@supabase/supabase-js": "^2.119.2",
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-query": "^5.108.4",
     "@trpc/client": "^11.31.3",
@@ -101,12 +102,14 @@
       "src/server/cron.ts",
       "src/shared/components/ui/*.tsx",
       "src/styles/globals.css",
-      "src/trpc/server.ts"
+      "src/trpc/server.ts",
+      "supabase/smoke/*.mjs"
     ],
     "project": [
       "src/**/*.{ts,tsx,js,jsx}",
       "packages/**/*.{ts,tsx}",
       "scripts/*.{ts,mjs}",
+      "supabase/smoke/*.mjs",
       "*.{js,ts}"
     ],
     "drizzle": false,

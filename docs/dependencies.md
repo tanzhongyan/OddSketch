@@ -28,6 +28,7 @@ Every direct dependency in `package.json` has one row. Add the row in the same p
 | `next-themes`                | Class-based theme provider with system detection            | A hand-rolled toggle flashes the wrong theme and fights hydration                                                 | Hand-rolled theme state           |
 | `posthog-node`               | Server-side analytics capture for the taxonomy              | Client capture is blocked by ad blockers, dropping money and signup events                                        | `fetch` to PostHog                |
 | `sonner`                     | Toast notifications through the shadcn Toaster              | The template needs one toast system; ad-hoc alerts do not stack or dismiss                                        | `alert()` calls                   |
+| `@supabase/supabase-js`      | Supabase Auth (anonymous sign-in, linking) and Realtime     | Realtime channels, presence and the auth session protocol are not reproducible with `fetch` and `WebSocket`       | Nothing; Supabase is new (S15)    |
 
 ## Development dependencies
 
