@@ -172,7 +172,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git commit -m "feat(canvas-engine): rgba and ImageData handoff" -- CE/raster.ts CE/raster.test.ts`
   - _Requirements: 10.1, 10.2, 10.3, 10.4_
 
-- [ ] 5. Pointer geometry
+- [x] 5. Pointer geometry
   - Files: create `CE/geometry.ts`; test `CE/geometry.test.ts`
   - Consumes: `CANVAS_WIDTH`, `CANVAS_HEIGHT`
   - Produces: `pointToLogical(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }): [number, number]`; `fitScale(containerWidth: number, containerHeight: number): number`
