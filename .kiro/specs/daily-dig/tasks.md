@@ -157,7 +157,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): deterministic prompt schedule`
   - _Requirements: 1.2, 2.3, 2.4, 2.6, 2.7_
 
-- [ ] 3.1 Property test: Property 2, the schedule is deterministic, fair and sparse in wildcards
+- [x] 3.1 Property test: Property 2, the schedule is deterministic, fair and sparse in wildcards
   - For any date from 2026-01-01 to 2035-12-31 (generate a day offset with `fc.integer`), `promptForDate(date)` twice gives equal results, `classes.length` is 5 to 12, and its classes equal the theme's; for any run of consecutive dates inside one calendar month, at most one has `challenge = true`, and every challenge date is a third Thursday; for any date on 25 to 31 October the theme id starts with `spk-`. Property test in `src/features/daily-dig/schedule.property.test.ts`; run `bun run test:unit src/features/daily-dig/schedule.property.test.ts`; commit `test(daily-dig): schedule properties`
   - _Validates: 1.2, 2.3, 2.6, 2.7_
 
