@@ -12,6 +12,7 @@ Install these prerequisites first:
 
 - [Bun](https://bun.sh) and Node.js 26.0 or later.
 - [Docker](https://docs.docker.com/get-docker/) for local PostgreSQL (or point `DATABASE_URL` at Supabase/Neon).
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.4.0 or later for the local Supabase stack. Older CLIs ship a Realtime server that cannot decode the default supabase-js protocol (2.54.11 pins Realtime v2.57.3; 3.4.0 pins v2.177.1).
 - GNU make. On Windows run `winget install ezwinports.make`; on macOS run `xcode-select --install`. Restart your terminal afterwards.
 
 Then run:

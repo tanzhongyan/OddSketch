@@ -19,7 +19,7 @@ const seconds = positiveInt("SMOKE_SECONDS", 20);
 const intervalMs = positiveInt("SMOKE_INTERVAL_MS", 50);
 const medianBarMs = 150; // spike S2 pass bar in docs/product/tech-stack.md
 // Realtime wire protocol. Unset uses the client default (2.0.0, binary frames); set "1.0.0" for
-// JSON frames when the local Realtime image is too old to decode binary broadcasts.
+// JSON frames. Only needed with Supabase CLI older than 3.4.0 (Realtime v2.57.3 cannot decode binary).
 const vsn = process.env.SMOKE_REALTIME_VSN || undefined;
 
 if (!anonKey) {
