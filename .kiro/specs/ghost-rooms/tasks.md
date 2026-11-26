@@ -82,7 +82,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any `startFuseS` 8 to 30, `fuseShrinkS` 0 to 3 and `lap` 0 to 1000, `fuseMs / 1000` is at most `startFuseS` when `startFuseS >= 6`, at least 6, and `fuseMs(lap + 1) <= fuseMs(lap)`; in `lib/fuse.test.ts` with `fc.assert`; run `make test-unit`
   - _Validates: 5.2_
 
-- [ ] 3. Turn order and laps
+- [x] 3. Turn order and laps
   - Files: create `lib/turn-order.ts` (planned); test `lib/turn-order.test.ts`
   - Consumes: nothing
   - Produces: `nextHolder(order: readonly UserId[], living: ReadonlySet<UserId>, currentId: UserId): { holderId: UserId; wrapped: boolean }`. It scans forward from `currentId`'s position (wrapping), returns the first living id, and `wrapped` is true when the scan crossed the end of `order` or landed on the first living player of `order`. Precondition: `living` is non-empty and a subset of `order`; `currentId` may no longer be living.
@@ -93,7 +93,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add turn order`
   - _Requirements: 5.4_
 
-- [ ] 3.1 Property test: P3 turn order
+- [x] 3.1 Property test: P3 turn order
   - For any `order` of 1 to 8 distinct ids, any non-empty `living` subset and any `currentId` in `order`, `nextHolder` returns a living id; starting from any living id and calling it `living.size` times visits every living id exactly once, with exactly one `wrapped === true` in that cycle; in `lib/turn-order.test.ts`; run `make test-unit`
   - _Validates: 5.4_
 
