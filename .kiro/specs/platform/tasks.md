@@ -169,7 +169,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any class in `Object.keys(limits)` and any `n` from 1 to `limit + 5`, with all calls in one fake-clock window by one caller, exactly `min(n, limit)` succeed and the rest are `TOO_MANY_REQUESTS`; a second caller is unaffected; use a fresh caller id per run (`fc.uuid()`), `numRuns` 25; in `src/server/api/limits.test.ts`; run `make test-unit`
   - _Validates: 5.1, 5.2, 5.4_
 
-- [ ] 10. Points ledger functions
+- [x] 10. Points ledger functions
   - Files: create `src/features/points/server/ledger.ts` (planned), `src/features/points/server/ledger.db.test.ts` (planned), `src/features/points/index.ts` (planned), `src/features/points/index.test.ts` (planned)
   - Consumes: `pointsLedger`, `players` (task 4), trigger (task 6)
   - Produces: `type Tx`, `balanceOf(tx: Tx | Db, playerId: string): Promise<number>`, `earnPoints(tx: Tx, a: { playerId: string; amount: number; reason: LedgerReason; refKey?: string }): Promise<{ inserted: boolean }>`, `spendPoints(tx: Tx, a: { playerId: string; cost: number; reason: LedgerReason; refKey?: string }): Promise<{ ok: true; balance: number } | { ok: false; balance: number }>`, `LEDGER_REASONS` as a `const` tuple `["daily", "daily_streak", "ad_pinned", "ad_approved", "room_answer", "room_win", "shop_purchase"] as const` and `type LedgerReason`; the barrel `src/features/points/index.ts` re-exporting `earnPoints`, `spendPoints`, `balanceOf`, `LEDGER_REASONS`, `type Tx`, `type LedgerReason` (task 11 adds `pointsEarnedOn`). Pillar plans import these as `~/features/points` (the `feature-no-deep-imports` anti-slop rule rejects `~/features/points/server/ledger` inside `src/features/**`); `src/server/**` and `scripts/` may deep-import (9.13).
@@ -180,15 +180,15 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(points): add append-only ledger earn and spend`
   - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.11, 9.13_
 
-- [ ] 10.1 Property test: P1, balance never negative
+- [x] 10.1 Property test: P1, balance never negative
   - For any sequence of up to 30 operations, each `earn(amount)` or `spend(cost)` with amount and cost in 1 to 500, applied in order to one fresh player: after every step the balance is at least 0, and a spend returns `ok: false` exactly when its cost exceeds the balance before it. `fc.array(fc.tuple(fc.constantFrom("earn", "spend"), fc.integer({ min: 1, max: 500 })))`, `numRuns` 20, in `ledger.db.test.ts`
   - _Validates: 9.2, 9.5, 9.6, 9.7_
 
-- [ ] 10.2 Property test: P2, concurrent spends never overdraw
+- [x] 10.2 Property test: P2, concurrent spends never overdraw
   - For any starting balance in 0 to 1000 and any array of 2 to 8 costs in 1 to 600, started together with `Promise.all`, each in its own `db.transaction`: the final balance is at least 0 and equals the start minus the costs of the spends that returned `ok: true`; `numRuns` 15; in `ledger.db.test.ts`
   - _Validates: 9.5, 9.7_
 
-- [ ] 10.3 Property test: P3, earn is idempotent per ref key
+- [x] 10.3 Property test: P3, earn is idempotent per ref key
   - For any amount in 1 to 1000, reason from `LEDGER_REASONS`, non-empty ref key and call count `n` in 1 to 5, `earnPoints` called `n` times adds exactly one row and raises the balance by `amount` once; `numRuns` 20; in `ledger.db.test.ts`
   - _Validates: 9.4_
 
