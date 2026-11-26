@@ -225,7 +225,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(trpc): add guarded router stubs for every pillar route`
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.8_
 
-- [ ] 14. Browser auth functions and the tRPC auth header builder (plain modules, no React)
+- [x] 14. Browser auth functions and the tRPC auth header builder (plain modules, no React)
   - Files: create `src/features/auth/client.ts`, `src/features/auth/client.test.ts`, `src/features/auth/index.ts`, `src/trpc/headers.ts`, `src/trpc/headers.test.ts` (all planned)
   - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`
   - Produces: `getSupabaseBrowserClient(): SupabaseClient`, `ensureGuestSession(): Promise<{ ok: true } | { ok: false; message: string }>`, `linkProvider(provider: "google" | "discord"): Promise<{ ok: true } | { ok: false; message: string }>`, `getAccessToken(): Promise<string | null>`, all re-exported from `src/features/auth/index.ts` (the frontend plan adds nothing to it); `buildTrpcHeaders(getToken: () => Promise<string | null>): Promise<Headers>` in `src/trpc/headers.ts`, which sets `x-trpc-source: nextjs-react` and `Authorization: Bearer <token>` when a token exists. No component and no React import in either file. Frontend task F1 (`tasks-frontend.md`) wires these into `src/trpc/react.tsx`.
