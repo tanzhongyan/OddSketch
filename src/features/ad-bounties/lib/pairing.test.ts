@@ -121,7 +121,7 @@ describe("pickDuel", () => {
             a.playerId !== "voter" &&
             b.playerId !== "voter" &&
             !voters.has(pairKey(a.id, b.id));
-          const pairs: Pool[number][][] = [];
+          const pairs: [Pool[number], Pool[number]][] = [];
           for (const a of ads)
             for (const b of ads) if (a.id < b.id && eligible(a, b)) pairs.push([a, b]);
           if (duel === null) {

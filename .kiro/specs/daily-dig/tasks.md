@@ -80,7 +80,7 @@ Each line has its test in the task named.
 
 ## Tasks
 
-- [ ] 1. Theme data
+- [x] 1. Theme data
   - Files: create `src/features/daily-dig/themes.ts`, `src/features/daily-dig/themes.test.ts`, `src/features/daily-dig/fixtures/class-names.ts` (only if `~/features/doodle-recognition` does not export the 345 DoodleNet names yet, O5)
   - Consumes: `.kiro/specs/daily-dig/prompt-themes.md` sections 0 to 3 (the data source; transcribe, do not reinterpret)
   - Produces: `type Mood = "spooky" | "cosy" | "silly" | "trivia"`; `type Difficulty = "easy" | "medium" | "hard"`; `interface Theme { id: string; mood: Mood; prompt: string; classes: readonly string[]; difficulty: Difficulty; use: "D" | "DG" }`; `THEMES: readonly Theme[]` (the 65 of section 1); `themeById(id: string): Theme | undefined`; `EXCLUDED_CLASSES: readonly string[]` (the 17 of section 0); `ROTATION: readonly string[]` (the 30 ids of the section 2 table, day 1 first); `HAUNTED_WEEK: readonly string[]` (7 ids for 25 to 31 October in order: `spk-storm`, `spk-wings`, `spk-bones`, `spk-crawl`, `spk-witch`, `spk-place`, `spk-trick`); `WILDCARDS: readonly string[]` (`bdy-limbs`, `shp-shapes`, `shp-wiggle`, `veh-jam`, in that order); `roomEligible(theme: Theme, playerCount: number): boolean`; `CREDIT_LINE = "Quick, Draw! data CC BY 4.0"`
