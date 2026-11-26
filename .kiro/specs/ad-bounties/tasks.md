@@ -51,7 +51,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 
 ## Tasks
 
-- [ ] 1. Preconditions: tooling, exports and platform schema
+- [x] 1. Preconditions: tooling, exports and platform schema
   - Files: test `ABD/server/preconditions.db.test.ts` (planned); no other edits (platform owns `schema.ts` and `drizzle/`)
   - Consumes: everything in the list above
   - Produces: proof that requirement 11 and the imports hold before any service is written
@@ -72,11 +72,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add Elo rating functions`
   - _Requirements: 6.1, 6.2_
 
-- [ ] 2.1 Property test: Elo conserves the total and stays sane (P1)
+- [x] 2.1 Property test: Elo conserves the total and stays sane (P1)
   - For any ratings 1 to 4000 and either order, `applyVote` returns integers whose sum equals the input sum and whose winner gain is in 0..K. For any sequence of up to 500 votes among 2 to 12 ads starting at 1000 (generator: ad count, then a list of distinct-index pairs with a winner flag), every rating is a finite integer, the sum is `1000 * n`, and each rating is within `K * votesInvolved` of 1000. As a property-based test in `ABD/lib/elo.test.ts`.
   - _Validates: 6.2, 6.3, 6.4, 6.5_
 
-- [ ] 2.2 Property test: upset gain is monotonic (P2)
+- [x] 2.2 Property test: upset gain is monotonic (P2)
   - For any ratings `a <= b`, the gain of `a` beating `b` is at least the gain of `b` beating `a`, as a property-based test in `ABD/lib/elo.test.ts`.
   - _Validates: 6.3_
 
@@ -133,7 +133,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any two different ids, `canonicalPair(a, b)` equals `canonicalPair(b, a)`, `low < high`, and `pairKey` is identical for both orders, as a property-based test in `ABD/lib/pairing.test.ts`.
   - _Validates: 5.2, 5.3_
 
-- [ ] 6. Input schemas, shared types and constants
+- [x] 6. Input schemas, shared types and constants
   - Files: create `ABD/schemas/ad-bounties.ts` (planned), `ABD/types.ts` (planned); test `ABD/schemas/ad-bounties.test.ts` (planned)
   - Consumes: `drawingSchema`, `Drawing` from `~/features/canvas-engine`; `CampaignStatus` (task 3)
   - Produces, in `schemas/ad-bounties.ts`: `AD_ROUND_MS = 30_000`, `MAX_AD_DURATION_MS = 35_000`, `MAX_SLOTS = 12`, `MAX_SKIP_KEYS = 20`; zod `z.strictObject` inputs `submitAdInput` (`{ campaignId: uuid, strokes }`), `reportAdInput` (`{ adId }`), `duelInput` (`{ campaignId, skip?: string[] }`, at most `MAX_SKIP_KEYS`, each matching `^[0-9a-f-]{36}:[0-9a-f-]{36}$`), `castVoteInput` (`{ campaignId, winnerId, loserId }`, `winnerId !== loserId`), `adminAdInput` (`{ adId }`, used by approve, reject and hide), `listAdsInput` (`{ campaignId?: uuid }`, optional whole input), `advanceCampaignInput` (`{ campaignId, expectedStatus?: CampaignStatus }`), `seedCampaignInput` (`{ brand, brief, link, prize, startsAt: Date, endsAt: Date, votingEndsAt: Date, slots }`) and their inferred input types `SubmitAdInput`, `SeedCampaignInput`. In `types.ts`: `BillboardCampaign = { id: string; brand: string; brief: string; link: string; prize: string; status: "live" | "voting" | "pinned"; endsAt: Date; votingEndsAt: Date; slots: number }`; `BillboardAd = { id: string; campaignId: string; rank: number; strokes: Drawing; brand: string; link: string; prize: string; artistHandle: string; artistCharacter: string }`; `BillboardResult = { campaigns: BillboardCampaign[]; ads: BillboardAd[] }`; `DuelAd = { adId: string; strokes: Drawing }`; `Duel = { done: true } | { done: false; left: DuelAd; right: DuelAd; brand: string; brief: string }`; `ReportedAd = { adId: string; reports: number; state: "pending" | "approved" | "rejected" | "hidden"; strokes: Drawing }`; `SubmitAdResult = { adId: string; moderationState: "approved" | "pending" | "rejected" }`.
