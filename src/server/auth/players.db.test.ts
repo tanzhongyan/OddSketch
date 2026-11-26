@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import { eq, inArray, sql } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { db } from "~/server/db";
+import { players, pointsLedger } from "~/server/db/schema";
+import type { SessionUser } from "./index";
+import { ensurePlayer } from "./players";
+
+const created: string[] = [];
+
+afterEach(async () => {
+  if (created.length > 0) {
+    await db.delete(players).where(inArray(players.id, created));
+  }
+  created.length = 0;
+});
+
+const guest = (id: string): SessionUser => ({
+  id,
+  role: "user",
+  linked: false,
+  provider: null,
+});
+
+const linked = (id: string, provider: string): SessionUser => ({
+  id,
+  role: "user",
+  linked: true,
+  provider,
+});
+
+const newId = () => {
+  const id = randomUUID();
+  created.push(id);
+  return id;
+};
+
+const pointsOf = async (playerId: string) => {
+  const [row] = await db
+    .select({ total: sql<number>`coalesce(sum(${pointsLedger.delta}), 0)::int` })
+    .from(pointsLedger)
+    .where(eq(pointsLedger.playerId, playerId));
+  return row?.total ?? 0;
+};
+
+describe("ensurePlayer", () => {
+  it("creates the row once with a handle and null provider", async () => {
+    const id = newId();
+    await ensurePlayer(db, guest(id));
+    await ensurePlayer(db, guest(id));
+
+    const rows = await db.select().from(players).where(eq(players.id, id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.handle).toMatch(/^\S.*\S$/);
+    expect(rows[0]?.linkedProvider).toBeNull();
+    expect(rows[0]?.character).toBe("ghost");
+  });
+
+  it("fills linked_provider once for a linked session and leaves it after", async () => {
+    const id = newId();
+    await ensurePlayer(db, linked(id, "google"));
+    await ensurePlayer(db, linked(id, "github"));
+
+    const [row] = await db.select().from(players).where(eq(players.id, id));
+    expect(row?.linkedProvider).toBe("google");
+  });
+
+  it("a guest who links keeps the same id and the same points balance", async () => {
+    const id = newId();
+    await ensurePlayer(db, guest(id));
+    await db.insert(pointsLedger).values({ playerId: id, delta: 5, reason: "daily" });
+    expect(await pointsOf(id)).toBe(5);
+
+    await ensurePlayer(db, linked(id, "google"));
+
+    const rows = await db.select().from(players).where(eq(players.id, id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.linkedProvider).toBe("google");
+    expect(await pointsOf(id)).toBe(5);
+  });
+
+  it("does not insert on the second call for the same id", async () => {
+    const id = newId();
+    const insert = vi.spyOn(db, "insert");
+    try {
+      await ensurePlayer(db, guest(id));
+      await ensurePlayer(db, guest(id));
+      expect(insert).toHaveBeenCalledTimes(1);
+    } finally {
+      insert.mockRestore();
+    }
+  });
+});

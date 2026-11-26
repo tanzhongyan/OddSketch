@@ -128,7 +128,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(db): make points_ledger append-only` with the new SQL, `drizzle/meta/*` changes and the test
   - _Requirements: 9.1, 12.7_
 
-- [ ] 7. Players: `generateHandle` and `ensurePlayer`
+- [x] 7. Players: `generateHandle` and `ensurePlayer`
   - Files: create `src/server/auth/players.ts` (planned), `src/server/auth/players.test.ts` (planned), `src/server/auth/players.db.test.ts` (planned); modify `src/server/auth/index.ts`
   - Consumes: `players` table (task 4), `Claims`, `SessionUser` (task 2)
   - Produces: `generateHandle(random: () => number): string` (adjective + noun + 4 digits, for example "Moody Teapot 4821", 3 to 40 characters, no leading or trailing space, no control characters); `ensurePlayer(db: Db, session: SessionUser): Promise<void>` where `Db = typeof db` from `~/server/db`
@@ -139,7 +139,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(auth): create players lazily with a generated handle`
   - _Requirements: 1.6, 1.7_
 
-- [ ] 7.1 Property test: P7, handles are valid
+- [x] 7.1 Property test: P7, handles are valid
   - For any `random` source built from `fc.array(fc.double({ min: 0, max: 0.999999 }), { minLength: 1 })` cycled, `generateHandle` returns 3 to 40 characters with no leading or trailing space and no control characters (`/\p{Cc}/u` does not match); in `src/server/auth/players.test.ts`; run `make test-unit`
   - _Validates: 1.6_
 
