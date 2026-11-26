@@ -16,28 +16,28 @@ Choice: B. The stroke list is the source of truth. The index buffer is derived f
 
 All under `src/features/canvas-engine/`. Scaffold with `make new-feature name=canvas-engine`, then keep only what is listed.
 
-| File                                                | Responsibility                                                                             | React/DOM? |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------- |
-| `constants.ts`                                      | Canvas size, `LIMITS`, `PALETTE`, `PEN_SIZES`, replay bounds                               | no         |
-| `types.ts`                                          | `Stroke`, `Drawing`, `Point`, `CanvasOp`, tool and result types                            | no         |
-| `schemas/drawing.ts`                                | zod schemas, `validateDrawing`, `drawingByteSize`, `pointBytes`, `strokeBaseBytes`         | no         |
-| `raster.ts`                                         | `bresenham`, `rasterizeStroke`, `rasterizeStrokes`, `strokesToPixels`, `indexBufferToRgba` | no         |
-| `geometry.ts`                                       | `pointToLogical`, `fitScale`                                                               | no         |
-| `recorder.ts`                                       | `DrawingRecorder` (strokes, limits, undo, clear, clock)                                    | no         |
-| `replay.ts`                                         | `replayDurationMs`, `truncateAt`, `strokesAtReplayTime`                                    | no         |
-| `live/batcher.ts`                                   | `createOpBatcher` (50 ms batches, end, undo, clear, `seq`)                                 | no         |
-| `live/receiver.ts`                                  | `createRemoteState`, `applyOp`                                                             | no         |
-| `shortcuts.ts`                                      | `keyToAction`: key to tool, undo or colour, with the text-field guard                      | no         |
-| `testing/fake-drawing.ts`, `testing/arbitraries.ts` | Sample drawing for the frontend; fast-check generators                                     | no         |
-| `hooks/use-drawing-canvas.ts`                       | Pointer events, tool state, repaint, wires recorder and batcher                            | yes        |
-| `hooks/use-shortcuts.ts`                            | Window `keydown` listener that calls `keyToAction`                                         | yes        |
-| `hooks/use-replay.ts`                               | Timer-driven replay frames                                                                 | yes        |
-| `hooks/use-remote-canvas.ts`                        | Holds `RemoteState`, exposes `apply`, `resetTo`                                            | yes        |
-| `components/drawing-canvas.tsx`                     | Interactive canvas element                                                                 | yes        |
-| `components/static-canvas.tsx`                      | Read-only canvas for any stroke list (results, live viewers, billboard)                    | yes        |
-| `components/replay-canvas.tsx`                      | Canvas that replays a stroke list                                                          | yes        |
-| `components/tool-dock.tsx`                          | Tools, sizes, swatches, undo, clear                                                        | yes        |
-| `index.ts`                                          | The public barrel (see Frontend contract)                                                  | mixed      |
+| File                                                | Responsibility                                                                                                                    | React/DOM? |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `constants.ts`                                      | Canvas size, `LIMITS`, `PALETTE`, `PEN_SIZES`, replay bounds                                                                      | no         |
+| `types.ts`                                          | `Stroke`, `Drawing`, `Point`, `CanvasOp`, tool and result types                                                                   | no         |
+| `schemas/drawing.ts`                                | zod schemas, `validateDrawing`, `drawingByteSize`, `pointBytes`, `strokeBaseBytes`                                                | no         |
+| `raster.ts`                                         | `bresenham`, `rasterizeStroke`, `rasterizeStrokes`, `strokesToPixels`, `strokesToRgba`, `strokesToImageData`, `indexBufferToRgba` | no         |
+| `geometry.ts`                                       | `pointToLogical`, `fitScale`                                                                                                      | no         |
+| `recorder.ts`                                       | `DrawingRecorder` (strokes, limits, undo, clear, clock)                                                                           | no         |
+| `replay.ts`                                         | `replayDurationMs`, `truncateAt`, `strokesAtReplayTime`                                                                           | no         |
+| `live/batcher.ts`                                   | `createOpBatcher` (50 ms batches, end, undo, clear, `seq`)                                                                        | no         |
+| `live/receiver.ts`                                  | `createRemoteState`, `applyOp`                                                                                                    | no         |
+| `shortcuts.ts`                                      | `keyToAction`: key to tool, undo or colour, with the text-field guard                                                             | no         |
+| `testing/fake-drawing.ts`, `testing/arbitraries.ts` | Sample drawing for the frontend; fast-check generators                                                                            | no         |
+| `hooks/use-drawing-canvas.ts`                       | Pointer events, tool state, repaint, wires recorder and batcher                                                                   | yes        |
+| `hooks/use-shortcuts.ts`                            | Window `keydown` listener that calls `keyToAction`                                                                                | yes        |
+| `hooks/use-replay.ts`                               | Timer-driven replay frames                                                                                                        | yes        |
+| `hooks/use-remote-canvas.ts`                        | Holds `RemoteState`, exposes `apply`, `resetTo`                                                                                   | yes        |
+| `components/drawing-canvas.tsx`                     | Interactive canvas element                                                                                                        | yes        |
+| `components/static-canvas.tsx`                      | Read-only canvas for any stroke list (results, live viewers, billboard)                                                           | yes        |
+| `components/replay-canvas.tsx`                      | Canvas that replays a stroke list                                                                                                 | yes        |
+| `components/tool-dock.tsx`                          | Tools, sizes, swatches, undo, clear                                                                                               | yes        |
+| `index.ts`                                          | The public barrel (see Frontend contract)                                                                                         | mixed      |
 
 Tests sit next to each file as `<name>.test.ts` (unit project, Node environment, no DOM). Hooks and components are not unit-tested here (no DOM project exists); see Testing.
 
@@ -46,7 +46,7 @@ Tests sit next to each file as `<name>.test.ts` (unit project, Node environment,
 ```ts
 export const CANVAS_WIDTH = 320;
 export const CANVAS_HEIGHT = 240;
-export const PEN_SIZES = { thin: 1, thick: 3 } as const; // Q2 default
+export const PEN_SIZES = { thin: 2, thick: 5 } as const; // decided in cross-spec review; spike S1 may tune
 export const LIMITS = {
   maxPointsPerStroke: 2000,
   maxStrokes: 200,
@@ -59,18 +59,26 @@ export const REPLAY = { minMs: 2000, maxMs: 3000 } as const;
 
 ### Palette (Q1 default; swap here only)
 
-Index 0 is paper and is the eraser colour. Indexes 1 to 15 are pens. Hex values 0, 1, 5, 9 come from the `dir-1.html` doodle (`#f4ead2`, `#1d1b2e`, `#e8742a`, `#2a9d8f`); 10, 8 and 14 reuse the mockup sky blue, grass green and wood brown; the rest are chosen.
+Index 0 is paper and is the eraser colour. Indexes 1 to 15 are pens. Hex values 0 and 1 come from the `dir-1.html` doodle (`#f4ead2`, `#1d1b2e`); the rest are chosen. Contrast check: every pen 1 to 15 has a WCAG relative-luminance contrast ratio of at least 3:1 against paper `#f4ead2` (ratios in the table), so no pen is near-invisible on the canvas; task 1 pins this in a test. The owner may change any colour (Q1).
 
-| Index | Name   | Hex       | Index | Name   | Hex       |
-| ----- | ------ | --------- | ----- | ------ | --------- |
-| 0     | Paper  | `#f4ead2` | 8     | Green  | `#2f7d2f` |
-| 1     | Ink    | `#1d1b2e` | 9     | Teal   | `#2a9d8f` |
-| 2     | Slate  | `#6e6a80` | 10    | Blue   | `#3f78d0` |
-| 3     | Mist   | `#b8b4c8` | 11    | Navy   | `#1f2a6b` |
-| 4     | Red    | `#c0392b` | 12    | Purple | `#7b4fb5` |
-| 5     | Orange | `#e8742a` | 13    | Pink   | `#e377a8` |
-| 6     | Yellow | `#f2c14e` | 14    | Brown  | `#7a4a2b` |
-| 7     | Lime   | `#7fd35a` | 15    | White  | `#ffffff` |
+| Index | Name   | Hex       | Contrast vs paper |
+| ----- | ------ | --------- | ----------------- |
+| 0     | Paper  | `#f4ead2` | (background)      |
+| 1     | Ink    | `#1d1b2e` | 14.05             |
+| 2     | Slate  | `#4a4660` | 7.51              |
+| 3     | Mist   | `#807c94` | 3.36              |
+| 4     | Red    | `#c0392b` | 4.54              |
+| 5     | Orange | `#d9600f` | 3.12              |
+| 6     | Gold   | `#a67c00` | 3.19              |
+| 7     | Lime   | `#4a8c1c` | 3.47              |
+| 8     | Forest | `#1d5c3a` | 6.64              |
+| 9     | Teal   | `#1a8a7a` | 3.54              |
+| 10    | Blue   | `#3f78d0` | 3.65              |
+| 11    | Navy   | `#1f2a6b` | 10.95             |
+| 12    | Purple | `#7b4fb5` | 4.84              |
+| 13    | Pink   | `#d1478a` | 3.52              |
+| 14    | Brown  | `#7a4a2b` | 6.17              |
+| 15    | Cyan   | `#0a8bb5` | 3.27              |
 
 `PALETTE: readonly { name: string; hex: string; rgb: readonly [number, number, number] }[]` has length 16 (R2.1). Same in both themes (R2.3).
 
@@ -79,7 +87,7 @@ Index 0 is paper and is the eraser colour. Indexes 1 to 15 are pens. Hex values 
 ```ts
 // types.ts
 export type PaletteIndex = number; // integer 0..15 (branded in code as 0|1|...|15 is optional)
-export type PenSize = 1 | 3;
+export type PenSize = 2 | 5;
 export type Point = readonly [x: number, y: number, t: number];
 export type Stroke = { color: PaletteIndex; size: PenSize; points: Point[] };
 export type Drawing = Stroke[];
@@ -105,7 +113,7 @@ const pointSchema = z.tuple([
 
 export const strokeSchema = z.strictObject({
   color: z.number().int().min(0).max(15),
-  size: z.union([z.literal(1), z.literal(3)]),
+  size: z.union([z.literal(2), z.literal(5)]),
   points: z.array(pointSchema).min(1).max(LIMITS.maxPointsPerStroke),
 });
 
@@ -150,7 +158,15 @@ export function bresenham(
 ): void;
 export function rasterizeStroke(buf: IndexBuffer, stroke: Stroke, fromPoint?: number): void;
 export function rasterizeStrokes(strokes: readonly Stroke[], into?: IndexBuffer): IndexBuffer;
-export function strokesToPixels(strokes: readonly Stroke[]): InkBuffer;
+export function strokesToPixels(strokes: readonly Stroke[]): InkBuffer; // internal building block
+export function strokesToRgba(
+  strokes: readonly Stroke[],
+  opts?: { invert?: boolean },
+): Uint8ClampedArray; // pure, 320*240*4
+export function strokesToImageData(
+  strokes: readonly Stroke[],
+  opts?: { invert?: boolean },
+): ImageData; // public handoff (T1/F)
 export function indexBufferToRgba(buf: IndexBuffer, out: Uint8ClampedArray): void; // PALETTE lookup, alpha 255
 ```
 
@@ -160,7 +176,9 @@ Rules (R7):
 - `rasterizeStroke(buf, stroke, fromPoint = 0)`: for `fromPoint = 0` stamp point 0, then for each `i >= 1` draw `bresenham(p[i-1], p[i])`. For `fromPoint = k > 0` draw only segments `i >= k`, so appending points paints only what is new.
 - The stamp for `(x, y)` fills the square `x - o .. x - o + size - 1` by the same in y, with `o = floor((size - 1) / 2)` (A1), clipped to the canvas, with value `stroke.color`.
 - `rasterizeStrokes` zero-fills the buffer (paper) when `into` is given, then draws strokes in order.
-- `strokesToPixels` rasterises, then sets `ink[i] = buf[i] !== 0 ? 1 : 0` (R10.2). It is the only handoff to doodle-recognition (Q4).
+- `strokesToPixels` rasterises, then sets `ink[i] = buf[i] !== 0 ? 1 : 0` (R10.2). It is an internal building block and is not exported from the barrel.
+- `strokesToRgba` maps ink to opaque white `255,255,255,255` and background (index 0, including erased pixels) to opaque black `0,0,0,255`. With `{ invert: true }` it swaps them (black ink on white) so doodle-recognition can change polarity after spike S1 without a second adapter.
+- `strokesToImageData` is `new ImageData(strokesToRgba(strokes, opts), 320, 240)`. It is the only handoff to doodle-recognition: `recognizeDoodle(strokesToImageData(strokes))` (TRACKER T1, cross-spec contract F). `ImageData` exists in browsers and Web Workers but not in the Node unit project, so tests cover `strokesToRgba` directly and `strokesToImageData` with a stubbed `ImageData` global.
 
 Server PNG (ad-bounties, daily-dig): `rasterizeStrokes(strokes)` plus `PALETTE[i].rgb`, then their own PNG encoder.
 
@@ -264,9 +282,9 @@ Tool state: `tool`, `color`, `size`. Pen strokes use `color`; eraser strokes use
 
 Everything below is exported from `src/features/canvas-engine/index.ts` (planned). Other features import from `~/features/canvas-engine` only.
 
-Types and constants: `Stroke`, `Drawing`, `Point`, `PaletteIndex`, `PenSize`, `Tool`, `LimitHit`, `CanvasOp`, `ApplyStatus`, `RemoteState`, `InkBuffer`, `IndexBuffer`, `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `LIMITS`, `PEN_SIZES`, `PALETTE`, `REPLAY`.
+Types and constants: `Stroke`, `Drawing`, `Point`, `PaletteIndex`, `PenSize`, `Tool`, `LimitHit`, `CanvasOp`, `ApplyStatus`, `RemoteState`, `IndexBuffer`, `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `LIMITS`, `PEN_SIZES`, `PALETTE`, `REPLAY`.
 
-Server-safe functions: `strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing(input: unknown)`, `drawingByteSize(strokes)`, `rasterizeStrokes(strokes, into?)`, `strokesToPixels(strokes)`, `indexBufferToRgba(buf, out)`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`.
+Server-safe functions: `strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing(input: unknown)`, `drawingByteSize(strokes)`, `rasterizeStrokes(strokes, into?)`, `strokesToImageData(strokes, opts?)` (`ImageData` is a browser and worker type; call it only there), `indexBufferToRgba(buf, out)`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`.
 
 React API:
 
@@ -314,7 +332,7 @@ function useRemoteCanvas(): {
 };
 ```
 
-Usage: daily screen calls `useDrawingCanvas()`, renders `DrawingCanvas` and `ToolDock`, and on submit sends `snapshot()` to the daily tRPC procedure whose input uses `drawingSchema`. A room viewer renders `StaticCanvas strokes={remote.strokes}`. The billboard renders `ReplayCanvas`. Doodle-recognition receives `strokesToPixels(snapshot())`. For the frontend developer's early work there is `makeFakeDrawing(seed)` in `src/features/canvas-engine/testing/fake-drawing.ts` (planned), which returns a valid sample drawing and is also used by tests.
+Usage: daily screen calls `useDrawingCanvas()`, renders `DrawingCanvas` and `ToolDock`, and on submit sends `snapshot()` to `daily.submit` (`src/features/daily-dig/server/router.ts`), whose input uses `drawingSchema`; ad drawings go to `ads.submit` (`src/features/ad-bounties/server/ads-router.ts`) the same way. A room viewer renders `StaticCanvas strokes={remote.strokes}`. The billboard renders `ReplayCanvas`. Doodle-recognition callers do `recognizeDoodle(strokesToImageData(snapshot()))`; no other spec writes an adapter. For the frontend developer's early work there is `makeFakeDrawing(seed)` in `src/features/canvas-engine/testing/fake-drawing.ts` (planned), which returns a valid sample drawing and is also used by tests.
 
 ## Correctness properties
 
@@ -324,10 +342,10 @@ Each is a property-based test (see `.kiro/steering/testing.md`) with a shared `d
 - **P2 (T10: drawing limits always enforced).** For any drawing d that is otherwise valid, `validateDrawing(d).success` is true if and only if every stroke has at most 2000 points, d has at most 200 strokes and `drawingByteSize(d) <= 131072`. Over-limit inputs are produced by growing a valid drawing past each limit separately. For any sequence of recorder actions (begin, extend, end, undo, clear) with arbitrary coordinates and clock steps, `recorder.strokes` always passes `validateDrawing`, and `recorder.bytes` equals `drawingByteSize(recorder.strokes)`. Validates R5.1 to R5.4, R5.6, R4.3.
 - **P3 (live messages rebuild the drawing; not a T10 tag).** For any sequence of recorder actions, passing the batcher's messages in order to `applyOp` from `createRemoteState()` gives `strokes` equal to the recorder's strokes, and every status is `applied`. Validates R9.1 to R9.6.
 
-Examples (not properties): `bresenham` known lines, a thick stroke stamp at an edge, `pointToLogical` clamping, `fitScale` values, `applyOp` returning `gap` and `stale`, `strokesToPixels` treating eraser pixels as background.
+Examples (not properties): `bresenham` known lines, a thick stroke stamp at an edge, `pointToLogical` clamping, `fitScale` values, `applyOp` returning `gap` and `stale`, `strokesToRgba` treating eraser pixels as background.
 
 ## Testing
 
 - Unit project (`make test-unit`, Node, no DOM): everything not marked React above.
 - Hooks and components: no DOM test project exists, and adding jsdom is a new dependency. They are checked by the frontend developer through Storybook stories (`make stories`) in `components/*.stories.tsx` (planned) and by the canvas e2e step in the daily-dig spec. This is a known gap.
-- A property-based testing library is needed: `fast-check` (devDependency, ledger row in `docs/dependencies.md` per `AGENTS.md`). The first task in this plan adds it unless a sibling spec already has.
+- A property-based testing library is needed: `fast-check` (devDependency, ledger row in `docs/dependencies.md` per `AGENTS.md`). The platform spec's task 1 adds it (owner approved); this plan depends on that task and never installs it.

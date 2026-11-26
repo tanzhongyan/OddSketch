@@ -125,12 +125,12 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 ### Requirement 10: Pixels for recognition
 
-**User story:** As the doodle-recognition developer, I want the drawing as a plain pixel buffer, so that I can crop and downsample it.
+**User story:** As the doodle-recognition developer, I want the drawing as an `ImageData`, so that I can crop and downsample it without writing an adapter.
 
-1. THE SYSTEM SHALL provide `strokesToPixels(strokes)` returning a 320x240 buffer where each pixel is ink or background.
-2. THE SYSTEM SHALL mark a pixel as ink when its final palette index is not 0, so erased pixels are background.
-3. THE SYSTEM SHALL build that buffer with the shared rasteriser (requirement 7).
-4. THE SYSTEM SHALL flatten colours itself: the buffer carries no palette information, matching the recogniser's "flatten all colours to white on black".
+1. THE SYSTEM SHALL provide `strokesToImageData(strokes)` returning a 320x240 `ImageData` for `recognizeDoodle(strokesToImageData(strokes))`; no other spec writes an adapter.
+2. THE SYSTEM SHALL paint a pixel as ink when its final palette index is not 0, and as background when it is 0, so erased pixels are background.
+3. THE SYSTEM SHALL by default paint ink white (`255,255,255,255`) on a black background (`0,0,0,255`), fully opaque, flattening every pen colour to the same ink value; doodle-recognition has the final say on this convention after spike S1, and `strokesToImageData` accepts an `invert` option so it can change without touching the rasteriser.
+4. THE SYSTEM SHALL build the image with the shared rasteriser (requirement 7).
 
 ### Requirement 11: Keyboard, touch and accessibility
 
@@ -154,7 +154,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 ## Not doing
 
-- Server PNG encoding itself, storing drawings in Postgres, tRPC procedure wiring for daily and ads: those belong to daily-dig, ad-bounties and platform. This spec provides the schema and `rasterizeStrokes`.
+- Server PNG encoding itself, storing drawings in Postgres, tRPC procedure wiring (`daily.submit`, `ads.submit`), rate limits (`limits.<class>` in `src/server/api/rate-limit.ts`) and schema: those belong to daily-dig, ad-bounties and platform. This spec provides the schema and `rasterizeStrokes`.
 - Cropping and downsampling to 28x28, the model, and `recognizeDoodle`: doodle-recognition (TRACKER T1).
 - Realtime channel setup, host authority, sync request and reply transport: ghost-rooms (TRACKER T7). This spec defines the payloads only.
 - Cosmetic pens such as Rainbow, Glow and Bone (`docs/product/game-design.md` lines 10 and 126), timers and countdowns, image upload, flood fill, shapes, zoom, text.
@@ -165,17 +165,17 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 Each has a recommended default that the design uses until answered.
 
-- **Q1. Which 16 colours?** No document lists them; the mockups in `docs/product/design/demos/` show scene colours only. Default: the palette in `design.md` (index 0 paper `#f4ead2` and ink, orange and teal taken from the `dir-1.html` doodle, the rest chosen). Held in one constant so a change touches one line. Changing it later recolours old drawings but breaks none (stored as indices).
-- **Q2. What are the two pen widths?** TRACKER T2 leaves them to this spec. Default: thin = 1 logical px, thick = 3 logical px, stored in `size` as the pixel width (1 or 3).
+- **Q1. Which 16 colours?** No document lists them; the mockups in `docs/product/design/demos/` show scene colours only. Default: the palette in `design.md` (index 0 paper `#f4ead2` and ink `#1d1b2e` from the `dir-1.html` doodle, the rest chosen so that every pen 1 to 15 has at least 3:1 WCAG contrast against paper; no near-invisible pens). Held in one constant so a change touches one line. Changing it later recolours old drawings but breaks none (stored as indices).
+- **Q2. What are the two pen widths?** Decided in the cross-spec review: thin = 2 logical px, thick = 5 logical px, stored in `size` as the pixel width (2 or 5). Spike S1 may tune the widths; they are held in one constant (`PEN_SIZES`) and the schema literal, so a change touches those two places.
 - **Q3. Keys for pens 11 to 15?** `docs/product/experience.md` gives 1 to 9 and 0, which is 10 keys for 15 pens. Default: 1 to 9 select pens 1 to 9, 0 selects pen 10, and pens 11 to 15 are reached by clicking or by arrow keys inside the swatch group.
-- **Q4. Handoff type to doodle-recognition?** TRACKER T1 says `recognizeDoodle(pixels: ImageData)`, while this brief asks for an ink/background buffer. Default: `strokesToPixels` returns `{width, height, ink: Uint8Array}` (1 = ink) and doodle-recognition converts it to white-on-black `ImageData` itself.
+- **Q4. (resolved) Handoff to doodle-recognition.** Decided in the cross-spec review: canvas-engine exports `strokesToImageData(strokes): ImageData` (R10), default white ink on black, final say to doodle-recognition after spike S1. Callers do `recognizeDoodle(strokesToImageData(strokes))`.
 - **Q5. How do cosmetic pens fit?** Rainbow Pen is an unlockable cosmetic, but a stroke has one colour index. Default: out of scope and the format does not change; a later spec may emit one normal stroke per colour change, which spends the 200-stroke budget.
 - **Q6. Is a longest drawing time needed?** Daily is 20 s and ads 30 s (`docs/product/ui-brief.md`, `experience.md`), but timers are not this spec's job. Default: no time cap in the schema except t at most 600000 (10 minutes), see A4.
 
 ### Assumptions
 
 - **A1. Square brush.** The brush is a square of `size` x `size` stamped on every Bresenham pixel, with the centre at offset `floor((size - 1) / 2)`, because the look is aliased and pixel-crisp (A10 in `docs/product/decisions.md`). A round brush would need a second shape rule shared by four consumers.
-- **A2. Size encoding.** `size` is the pixel width, so the schema is `1 | 3`. The alternative, an enum 0/1, would hide the width in a constant that every consumer must know.
+- **A2. Size encoding.** `size` is the pixel width, so the schema is `2 | 5` (spike S1 may tune the widths). The alternative, an enum 0/1, would hide the width in a constant that every consumer must know.
 - **A3. Stored encoding.** A saved drawing is the JSON of the stroke list, and the 128 KB limit is the UTF-8 byte length of `JSON.stringify(strokes)`. At about 16 bytes per point this is roughly 8000 points, so the size cap binds before 200 x 2000 points would.
 - **A4. Time rules.** t is a non-negative integer, non-decreasing across the whole drawing, capped at 600000 ms. The drawing start is the first begun stroke on an empty drawing (R6.2).
 - **A5. Duplicate points are dropped** by the recorder to save bytes (R6.3); the schema still accepts them.

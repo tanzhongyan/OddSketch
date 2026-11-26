@@ -4,7 +4,7 @@
 
 **Architecture:** The stroke list is the source of truth. One pure rasteriser turns it into a palette-index buffer that the screen, replay, server PNG and CNN input all read. Pure modules (schemas, raster, recorder, replay, batcher, receiver) have no React or DOM imports and are tested in the Node unit project; thin hooks and components wrap them.
 
-**Tech Stack:** TypeScript, React, Canvas 2D and pointer events, zod 4 (installed), Vitest (unit project), `fast-check` for property tests (added in task 1).
+**Tech Stack:** TypeScript, React, Canvas 2D and pointer events, zod 4 (installed), Vitest (unit project), `fast-check` for property tests (installed by platform task 1, not by this plan).
 
 **Spec:** `.kiro/specs/canvas-engine/requirements.md` and `design.md`. The plan argues from the spec, so executors read both. Paths below are all (planned) under `src/features/canvas-engine/`.
 
@@ -12,13 +12,14 @@
 
 - Canvas is 320x240 logical pixels, shown at a whole-number scale with smoothing off.
 - Palette has 16 entries: index 0 is paper (the eraser colour), indexes 1 to 15 are pens (TRACKER T2b).
-- Exactly two pen sizes, `thin = 1` and `thick = 3` pixels (Q2 default); the eraser uses the same two.
+- Exactly two pen sizes, `thin = 2` and `thick = 5` pixels (spike S1 may tune); the eraser uses the same two.
 - Stroke is `{color, size, points: [[x, y, t], ...]}`; x is an integer 0 to 319, y 0 to 239, t is integer milliseconds 0 to 600000, non-decreasing across the drawing.
 - Limits: 2000 points per stroke, 200 strokes per drawing, 131072 bytes (128 KB) of UTF-8 JSON per drawing, validated by one shared zod schema.
 - One Bresenham function and one rasteriser; no other module draws lines.
 - Live ops: `points`, `end`, `undo`, `clear`; 50 ms batches; each message has `seq` starting at 0.
 - Replay takes 2000 to 3000 ms; reduced motion shows the final frame.
 - Shortcuts: B pen, E eraser, Z undo, 1 to 9 and 0 colours; ignored in text fields.
+- Every pen colour 1 to 15 has at least 3:1 contrast against paper `#f4ead2`.
 - Pure modules import no React, DOM or `~/server/**`. Other features import only from `~/features/canvas-engine`.
 - No `console.log` in app code. Use `make test-unit` after every task.
 
@@ -35,9 +36,9 @@ Input classes the requirements imply that no single feature test covers, most li
 ## Tasks
 
 - [ ] 1. Scaffold, dependency, constants and types
-  - Files: scaffold with `make new-feature name=canvas-engine`, then delete generated files this spec does not use; create `src/features/canvas-engine/constants.ts`, `src/features/canvas-engine/types.ts`; test `src/features/canvas-engine/constants.test.ts`; modify `package.json` and `docs/dependencies.md`
-  - Consumes: nothing
-  - Produces: `CANVAS_WIDTH = 320`, `CANVAS_HEIGHT = 240`, `PEN_SIZES = { thin: 1, thick: 3 }`, `LIMITS` (design "Constants"), `REPLAY`, `PALETTE: readonly { name: string; hex: string; rgb: readonly [number, number, number] }[]`, and the types `PaletteIndex`, `PenSize`, `Point`, `Stroke`, `Drawing`, `Tool`, `LimitHit`, `CanvasOp` exactly as in design "Data types"
+  - Files: scaffold with `make new-feature name=canvas-engine`, then delete generated files this spec does not use; create `src/features/canvas-engine/constants.ts`, `src/features/canvas-engine/types.ts`; test `src/features/canvas-engine/constants.test.ts`
+  - Consumes: platform task 1 (installs `fast-check`; this plan never runs `bun add`)
+  - Produces: `CANVAS_WIDTH = 320`, `CANVAS_HEIGHT = 240`, `PEN_SIZES = { thin: 2, thick: 5 }`, `LIMITS` (design "Constants"), `REPLAY`, `PALETTE: readonly { name: string; hex: string; rgb: readonly [number, number, number] }[]`, and the types `PaletteIndex`, `PenSize`, `Point`, `Stroke`, `Drawing`, `Tool`, `LimitHit`, `CanvasOp` exactly as in design "Data types"
   - Step 1: write the failing test `palette and limits match the spec`:
 
     ```ts
@@ -47,12 +48,23 @@ Input classes the requirements imply that no single feature test covers, most li
       expect(PALETTE.every((c) => /^#[0-9a-f]{6}$/.test(c.hex))).toBe(true);
       expect(new Set(PALETTE.map((c) => c.hex)).size).toBe(16);
       expect(LIMITS).toMatchObject({ maxPointsPerStroke: 2000, maxStrokes: 200, maxBytes: 131072 });
-      expect(Object.values(PEN_SIZES)).toEqual([1, 3]);
+      expect(Object.values(PEN_SIZES)).toEqual([2, 5]);
+    });
+    it("every pen has at least 3:1 contrast against paper", () => {
+      const lum = ([r, g, b]: readonly number[]) => {
+        const f = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * f(r!) + 0.7152 * f(g!) + 0.0722 * f(b!);
+      };
+      const paper = lum(PALETTE[0]!.rgb);
+      for (const pen of PALETTE.slice(1)) {
+        const l = lum(pen.rgb);
+        expect((Math.max(l, paper) + 0.05) / (Math.min(l, paper) + 0.05)).toBeGreaterThanOrEqual(3);
+      }
     });
     ```
 
   - Step 2: run `make test-unit`; expected FAIL with "Cannot find module './constants'"
-  - Step 3: implement `constants.ts` and `types.ts` using the palette table in design.md; derive `rgb` from `hex` once at module load. Run `bun add -d fast-check` (skip if a sibling spec already added it) and add its row to `docs/dependencies.md` with the reason "property-based tests required by `.kiro/steering/testing.md`".
+  - Step 3: implement `constants.ts` and `types.ts` using the palette table in design.md; derive `rgb` from `hex` once at module load. Do not install anything: `fast-check` comes from platform task 1.
   - Step 4: run `make test-unit` and `make policy`; expected PASS
   - _Requirements: 2.1, 2.2, 2.3, 3.1, 4.1, 5.1 to 5.3_
 
@@ -64,23 +76,23 @@ Input classes the requirements imply that no single feature test covers, most li
 
     ```ts
     it("accepts a one-point eraser stroke", () => {
-      expect(validateDrawing([{ color: 0, size: 3, points: [[0, 0, 0]] }]).success).toBe(true);
+      expect(validateDrawing([{ color: 0, size: 5, points: [[0, 0, 0]] }]).success).toBe(true);
     });
     it.each([
-      ["x 320", [{ color: 1, size: 1, points: [[320, 0, 0]] }]],
-      ["y 240", [{ color: 1, size: 1, points: [[0, 240, 0]] }]],
-      ["colour 16", [{ color: 16, size: 1, points: [[0, 0, 0]] }]],
-      ["size 2", [{ color: 1, size: 2, points: [[0, 0, 0]] }]],
-      ["float x", [{ color: 1, size: 1, points: [[1.5, 0, 0]] }]],
-      ["t decreasing", [{ color: 1, size: 1, points: [[0, 0, 5], [1, 1, 4]] }]],
-      ["t decreasing across strokes", [{ color: 1, size: 1, points: [[0, 0, 9]] }, { color: 1, size: 1, points: [[0, 0, 3]] }]],
-      ["empty stroke", [{ color: 1, size: 1, points: [] }]],
-      ["extra key", [{ color: 1, size: 1, points: [[0, 0, 0]], id: 1 }]],
+      ["x 320", [{ color: 1, size: 2, points: [[320, 0, 0]] }]],
+      ["y 240", [{ color: 1, size: 2, points: [[0, 240, 0]] }]],
+      ["colour 16", [{ color: 16, size: 2, points: [[0, 0, 0]] }]],
+      ["size 3", [{ color: 1, size: 3, points: [[0, 0, 0]] }]],
+      ["float x", [{ color: 1, size: 2, points: [[1.5, 0, 0]] }]],
+      ["t decreasing", [{ color: 1, size: 2, points: [[0, 0, 5], [1, 1, 4]] }]],
+      ["t decreasing across strokes", [{ color: 1, size: 2, points: [[0, 0, 9]] }, { color: 1, size: 2, points: [[0, 0, 3]] }]],
+      ["empty stroke", [{ color: 1, size: 2, points: [] }]],
+      ["extra key", [{ color: 1, size: 2, points: [[0, 0, 0]], id: 1 }]],
     ])("rejects %s", (_n, input) => {
       expect(validateDrawing(input).success).toBe(false);
     });
     it("drawingByteSize equals the UTF-8 length of the JSON", () => {
-      const d = [{ color: 3, size: 1 as const, points: [[10, 20, 30]] as Point[] }];
+      const d = [{ color: 3, size: 2 as const, points: [[10, 20, 30]] as Point[] }];
       expect(drawingByteSize(d)).toBe(JSON.stringify(d).length);
     });
     it("canvasOpSchema rejects a batch of 101 points and a negative seq", () => { /* both false */ });
@@ -98,7 +110,7 @@ Input classes the requirements imply that no single feature test covers, most li
 - [ ] 3. Shared rasteriser and pixel handoff
   - Files: create `src/features/canvas-engine/raster.ts`; test `src/features/canvas-engine/raster.test.ts`
   - Consumes: `PALETTE`, `CANVAS_WIDTH`, `CANVAS_HEIGHT`, `Stroke`
-  - Produces: `IndexBuffer`, `InkBuffer`, `bresenham(x0, y0, x1, y1, plot)`, `rasterizeStroke(buf, stroke, fromPoint = 0): void`, `rasterizeStrokes(strokes, into?): IndexBuffer`, `strokesToPixels(strokes): InkBuffer`, `indexBufferToRgba(buf, out): void`
+  - Produces: `IndexBuffer`, `InkBuffer`, `bresenham(x0, y0, x1, y1, plot)`, `rasterizeStroke(buf, stroke, fromPoint = 0): void`, `rasterizeStrokes(strokes, into?): IndexBuffer`, `strokesToPixels(strokes): InkBuffer` (internal), `strokesToRgba(strokes, opts?: { invert?: boolean }): Uint8ClampedArray`, `strokesToImageData(strokes, opts?: { invert?: boolean }): ImageData`, `indexBufferToRgba(buf, out): void`
   - Step 1: write the failing tests:
 
     ```ts
@@ -108,18 +120,41 @@ Input classes the requirements imply that no single feature test covers, most li
       expect(seen).toEqual([[0, 0], [1, 0], [2, 1], [3, 1]]);
     });
     it("a zero-length line plots one pixel", () => { /* (5,5)-(5,5) gives [[5,5]] */ });
-    it("a one-point thick stroke at the corner stamps a clipped 2x2", () => {
-      const buf = rasterizeStrokes([{ color: 5, size: 3, points: [[0, 0, 0]] }]);
+    it("a one-point thick stroke at the corner stamps a clipped 3x3", () => {
+      const buf = rasterizeStrokes([{ color: 5, size: 5, points: [[0, 0, 0]] }]);
       const set = [...buf.keys()].filter((i) => buf[i] === 5);
-      expect(set).toEqual([0, 1, 320, 321]);
+      expect(set).toEqual([0, 1, 2, 320, 321, 322, 640, 641, 642]);
+    });
+    it("a one-point thin stroke stamps a 2x2 from the point", () => {
+      const buf = rasterizeStrokes([{ color: 5, size: 2, points: [[10, 10, 0]] }]);
+      const set = [...buf.keys()].filter((i) => buf[i] === 5);
+      expect(set).toEqual([3210, 3211, 3530, 3531]);
     });
     it("a later eraser stroke overwrites ink", () => { /* colour 4 line, then colour 0 over it: all background */ });
-    it("strokesToPixels marks non-zero indexes as ink and erased pixels as background", () => { /* length 76800, values 0 or 1 */ });
+    it("strokesToRgba paints ink white and background black, opaque", () => {
+      const rgba = strokesToRgba([{ color: 4, size: 2, points: [[0, 0, 0]] }]);
+      expect(rgba).toHaveLength(320 * 240 * 4);
+      expect([...rgba.slice(0, 4)]).toEqual([255, 255, 255, 255]);
+      expect([...rgba.slice(4 * 100, 4 * 100 + 4)]).toEqual([0, 0, 0, 255]);
+    });
+    it("erased pixels are background in strokesToRgba", () => {
+      const rgba = strokesToRgba([
+        { color: 4, size: 2, points: [[0, 0, 0], [20, 0, 10]] },
+        { color: 0, size: 5, points: [[0, 0, 20], [20, 0, 30]] },
+      ]);
+      expect(rgba.every((v, i) => (i % 4 === 3 ? v === 255 : v === 0))).toBe(true);
+    });
+    it("invert swaps ink and background", () => { /* first pixel [0,0,0,255], an empty pixel [255,255,255,255] */ });
+    it("strokesToImageData wraps the buffer as 320x240 ImageData", () => {
+      vi.stubGlobal("ImageData", class { constructor(public data: Uint8ClampedArray, public width: number, public height: number) {} });
+      const img = strokesToImageData([]);
+      expect([img.width, img.height, img.data.length]).toEqual([320, 240, 307200]);
+    });
     it("indexBufferToRgba writes the palette colour with alpha 255", () => { /* index 1 gives PALETTE[1].rgb */ });
     ```
 
   - Step 2: run `make test-unit`; expected FAIL with "Cannot find module './raster'"
-  - Step 3: implement per design "Rasteriser": the integer Bresenham with both endpoints, square stamp with offset `floor((size - 1) / 2)` clipped to bounds, `rasterizeStrokes` zero-fills `into` first. `strokesToPixels` returns `{ width: 320, height: 240, ink }`.
+  - Step 3: implement per design "Rasteriser": the integer Bresenham with both endpoints, square stamp with offset `floor((size - 1) / 2)` clipped to bounds, `rasterizeStrokes` zero-fills `into` first. `strokesToPixels` returns `{ width: 320, height: 240, ink }` for internal use. `strokesToRgba` maps ink to `255,255,255,255` and background to `0,0,0,255` (swapped when `invert` is true); `strokesToImageData` is `new ImageData(strokesToRgba(...), 320, 240)`.
   - Step 4: run `make test-unit`; expected PASS
   - _Requirements: 7.1 to 7.6, 10.1 to 10.4_
 
@@ -163,7 +198,7 @@ Input classes the requirements imply that no single feature test covers, most li
       clock = 1016; expect(r.extend(6, 5)).toMatchObject({ ok: true });
       clock = 1032; expect(r.extend(6, 5)).toEqual({ ok: true, added: null });
       r.end();
-      expect(r.strokes).toEqual([{ color: 4, size: 1, points: [[5, 5, 0], [6, 5, 16]] }]);
+      expect(r.strokes).toEqual([{ color: 4, size: 2, points: [[5, 5, 0], [6, 5, 16]] }]);
     });
     it("a tap makes a one-point stroke", () => { /* begin + end gives 1 stroke with 1 point */ });
     it("refuses the 201st stroke with limit 'strokes' and undo makes room", () => { /* 200 begin+end, 201st refused, undo(), begin ok */ });
@@ -179,7 +214,7 @@ Input classes the requirements imply that no single feature test covers, most li
   - _Requirements: 3.4, 3.5, 5.6, 5.7, 6.1 to 6.5_
 
 - [ ] 5.1 Property test: P2 drawing limits (recorder half)
-  - For any sequence of recorder actions (begin with any colour 0 to 15 and size 1 or 3, extend, end, undo, clear) with any in-range coordinates and any non-decreasing clock steps, `validateDrawing(recorder.strokes).success` is true and `recorder.bytes === drawingByteSize(recorder.strokes)`. Use a model generator of up to 3000 actions plus a variant that biases toward long strokes so the 2000-point and byte limits are reached. Property-based test in `src/features/canvas-engine/recorder.test.ts`.
+  - For any sequence of recorder actions (begin with any colour 0 to 15 and size 2 or 5, extend, end, undo, clear) with any in-range coordinates and any non-decreasing clock steps, `validateDrawing(recorder.strokes).success` is true and `recorder.bytes === drawingByteSize(recorder.strokes)`. Use a model generator of up to 3000 actions plus a variant that biases toward long strokes so the 2000-point and byte limits are reached. Property-based test in `src/features/canvas-engine/recorder.test.ts`.
   - _Validates: 5.6, 4.3_
 
 - [ ] 6. Replay timeline
@@ -189,11 +224,11 @@ Input classes the requirements imply that no single feature test covers, most li
   - Step 1: write the failing tests:
 
     ```ts
-    const d: Stroke[] = [{ color: 1, size: 1, points: [[0, 0, 0], [10, 0, 4000]] }];
+    const d: Stroke[] = [{ color: 1, size: 2, points: [[0, 0, 0], [10, 0, 4000]] }];
     it("clamps duration to 2000..3000 and returns 0 for an empty drawing", () => {
       expect(replayDurationMs(d)).toBe(3000);
-      expect(replayDurationMs([{ color: 1, size: 1, points: [[0, 0, 500]] }])).toBe(2000);
-      expect(replayDurationMs([{ color: 1, size: 1, points: [[0, 0, 2500]] }])).toBe(2500);
+      expect(replayDurationMs([{ color: 1, size: 2, points: [[0, 0, 500]] }])).toBe(2000);
+      expect(replayDurationMs([{ color: 1, size: 2, points: [[0, 0, 2500]] }])).toBe(2500);
       expect(replayDurationMs([])).toBe(0);
     });
     it("shows only points reached so far, scaled", () => {
@@ -225,7 +260,7 @@ Input classes the requirements imply that no single feature test covers, most li
       const b = createOpBatcher({ send: (o) => sent.push(o) });
       b.point(4, 1, [1, 1, 0]); b.point(4, 1, [2, 1, 10]);
       vi.advanceTimersByTime(50);
-      expect(sent).toEqual([{ op: "points", seq: 0, color: 4, size: 1, points: [[1, 1, 0], [2, 1, 10]] }]);
+      expect(sent).toEqual([{ op: "points", seq: 0, color: 4, size: 2, points: [[1, 1, 0], [2, 1, 10]] }]);
       vi.advanceTimersByTime(100);
       expect(sent).toHaveLength(1); // idle intervals send nothing
     });
@@ -256,8 +291,8 @@ Input classes the requirements imply that no single feature test covers, most li
     });
     it("rejects schema failures, a 2001st point, a 201st stroke, decreasing t, and a colour change mid-stroke", () => {});
     it("a late joiner resets from a snapshot and continues at nextSeq", () => {
-      const s = createRemoteState([{ color: 1, size: 1, points: [[0, 0, 0]] }], 7);
-      expect(applyOp(s, { op: "points", seq: 7, color: 1, size: 1, points: [[1, 0, 5]] }).status).toBe("applied");
+      const s = createRemoteState([{ color: 1, size: 2, points: [[0, 0, 0]] }], 7);
+      expect(applyOp(s, { op: "points", seq: 7, color: 1, size: 2, points: [[1, 0, 5]] }).status).toBe("applied");
     });
     ```
 
@@ -324,7 +359,7 @@ Input classes the requirements imply that no single feature test covers, most li
   - Files: create `src/features/canvas-engine/index.ts`; test `src/features/canvas-engine/index.test.ts`
   - Consumes: all modules
   - Produces: the export list under design "Frontend contract", nothing else
-  - Step 1: write the failing test `src/features/canvas-engine/index.test.ts`: import from `./index` and assert that `drawingSchema`, `validateDrawing`, `rasterizeStrokes`, `strokesToPixels`, `createOpBatcher`, `applyOp`, `PALETTE`, `LIMITS` are defined, and that `strokesToPixels(makeFakeDrawing(1)).ink.length === 76800`.
+  - Step 1: write the failing test `src/features/canvas-engine/index.test.ts`: import from `./index` and assert that `drawingSchema`, `validateDrawing`, `rasterizeStrokes`, `strokesToImageData`, `createOpBatcher`, `applyOp`, `PALETTE`, `LIMITS` are defined, and that `strokesToRgba(makeFakeDrawing(1)).length === 307200`.
   - Step 2: run `make test-unit`; expected FAIL with "Cannot find module './index'"
   - Step 3: write `index.ts` re-exporting the contract; do not export internals (`bresenham` stays unexported unless a consumer needs it, because only the rasteriser should draw lines, R7.2).
   - Step 4: run `make test-unit`, `bun run typecheck`, `make lint`, `make anti-slop`, `make knip`, `make policy`; expected PASS, with knip reporting no unused exports beyond the planned consumer features (add them to the knip entries only if the repo already does so for feature barrels).
