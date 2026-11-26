@@ -225,7 +225,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both, `git commit -m "feat(canvas-engine): pure tool state" -- <paths>`
   - _Requirements: 3.1, 3.2, 3.3, 3.7_
 
-- [ ] 7. Recorder with limits, undo and clear
+- [x] 7. Recorder with limits, undo and clear
   - Files: create `CE/recorder.ts`; modify `CE/testing/arbitraries.ts`; test `CE/recorder.test.ts`
   - Consumes: `drawingByteSize`, `pointBytes`, `strokeBaseBytes` (task 2), `LIMITS`, `Stroke`, `Point`, `LimitHit`, `PaletteIndex`, `PenSize`
   - Produces: `class DrawingRecorder` with the design's members: `constructor(now: () => number)`, `strokes`, `open`, `bytes` (2 for an empty drawing), `begin(color, size, x, y)`, `extend(x, y)`, `end()`, `undo()`, `clear()`, and results `{ ok: true } | { ok: false; limit: LimitHit }` and `{ ok: true; added: Point | null } | { ok: false; limit: LimitHit }`. In `arbitraries.ts`: `type RecorderAction = { type: "begin"; color: number; size: 2 | 5; x: number; y: number } | { type: "extend"; x: number; y: number } | { type: "end" } | { type: "undo" } | { type: "clear" } | { type: "advance"; ms: number }`, `recorderActionArb`, and `runRecorderActions(actions, recorder, clock, onResult?)`, a driver both this task and task 10.1 use (`advance` moves the injected clock; x and y are integers in range, `ms` goes 0 to 700000 so some runs pass maxT).
