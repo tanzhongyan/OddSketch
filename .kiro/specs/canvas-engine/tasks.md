@@ -378,7 +378,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both, `git commit -m "feat(canvas-engine): keyboard shortcut mapping" -- <paths>`
   - _Requirements: 11.1, 11.2_
 
-- [ ] 12. Sample drawing for the frontend
+- [x] 12. Sample drawing for the frontend
   - Files: create `CE/testing/fake-drawing.ts`; test `CE/testing/fake-drawing.test.ts`
   - Consumes: `validateDrawing` (task 2), `Drawing`
   - Produces: `makeFakeDrawing(seed: number): Drawing`, deterministic per seed, 3 to 6 strokes, valid, with at least two colours
