@@ -1,8 +1,10 @@
-# Implementation Plan: canvas-engine
+# Implementation Plan: canvas-engine (backend)
 
-**Goal:** Build the shared drawing engine: the 320x240 canvas, palette, tools, the stroke format and its limits, recorder, replay, one Bresenham rasteriser, live-room stroke messages and the `ImageData` handoff to doodle-recognition.
+**Goal:** Build the pure half of the shared drawing engine: palette, constants, the stroke format and its limits, rasteriser, recorder, replay timeline, live-room stroke messages, keyboard mapping and the `ImageData` handoff to doodle-recognition.
 
-**Architecture:** The stroke list is the source of truth. One pure rasteriser turns it into a palette-index buffer that the screen, replay, server PNG and CNN input all read. Everything with logic (schemas, raster, geometry, tool state, recorder, replay, batcher, receiver, shortcuts) is a pure module tested in the Node unit project. Hooks and components are thin wrappers with no logic of their own, checked by Storybook stories because no DOM test project exists.
+**Split:** This is the backend plan (WeiShen). The React hooks, components and stories are in `.kiro/specs/canvas-engine/tasks-frontend.md` (Zhong Yan), which depends on the exports this plan produces. This file keeps its name because Kiro's task runner reads `tasks.md`.
+
+**Architecture:** The stroke list is the source of truth. One pure rasteriser turns it into a palette-index buffer that the screen, replay, server PNG and CNN input all read. Everything with logic (schemas, raster, geometry, tool state, recorder, replay, batcher, receiver, shortcuts) is a pure module tested in the Node unit project. The hooks and components are the frontend plan's.
 
 **Tech Stack:** TypeScript strict, React 19, Canvas 2D and pointer events, zod 4 (installed), Vitest unit project (Node), `fast-check` (added by the platform plan's task 1, never by this plan).
 
@@ -20,8 +22,9 @@
 - Replay lasts `REPLAY.minMs` 2000 to `REPLAY.maxMs` 3000 ms; reduced motion shows the final frame.
 - Shortcuts: B pen, E eraser, Z undo, 1 to 9 pens 1 to 9, 0 pen 10 (Q3 default); ignored in text fields.
 - Pure modules import no React, no DOM and no `~/server/**`. Other features import only from `~/features/canvas-engine`.
+- A second plan (`tasks-frontend.md`) adds UI exports to `CE/index.ts` under a `// UI exports` comment. This plan never edits below that comment.
 - No `console.log`. Tests sit next to the file as `<name>.test.ts`; no `*.test.tsx`, no jsdom, no Playwright.
-- Tasks 1 to 13 write only under `CE/`. The slice is created by hand: do not run `make new-feature`, because it also adds a router, a database test, a `src/app/canvas-engine/` page and an edit to `src/server/api/root.ts`, none of which this spec has.
+- This plan writes only the files it names under `CE/`: no hooks, no `components/`, no `.tsx`. The slice is created by hand: do not run `make new-feature` (design "Module layout").
 
 ## Review Focus
 
@@ -31,7 +34,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
 - Live messages duplicated, late or out of order, and a late joiner resetting from a snapshot: no corruption, state object untouched on refusal (task 10).
 - A full drawing (200th stroke, 2000th point, 128 KB): the next input is refused with the named limit and undo makes room again (task 7).
 - A session that runs past 10 minutes: t stops at 600000 so the drawing stays valid (task 7).
-- Pointer released outside the canvas or window mid-stroke, and a second finger landing during a stroke: points clamp to the edge, the stroke ends once, the second pointer is ignored (tasks 5, 7, 14).
+- Pointer positions far outside the canvas, and a second `begin` while a stroke is open: positions clamp to the edge, the open stroke ends first (tasks 5, 7). The frontend plan covers the hook side.
 
 ## Tasks
 
@@ -195,7 +198,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
 - [ ] 6. Tool state
   - Files: create `CE/tool-state.ts`; test `CE/tool-state.test.ts`
   - Consumes: `Tool`, `PenSize`, `PaletteIndex`, `PEN_SIZES` (task 1)
-  - Produces: `type ToolState = { tool: Tool; color: PaletteIndex; size: PenSize }`; `initialToolState: ToolState`; `selectTool(s, tool): ToolState`; `selectColor(s, color): ToolState` (ignores 0 and non-integers; selecting a pen colour while the eraser is active switches to the pen); `selectSize(s, size): ToolState`; `strokeColor(s): PaletteIndex` (0 for the eraser, else `s.color`). This module has no design.md entry; the design puts this logic in `use-drawing-canvas.ts`, and the plan moves it into a pure module so the unit project covers it.
+  - Produces: `type ToolState = { tool: Tool; color: PaletteIndex; size: PenSize }`; `initialToolState: ToolState`; `selectTool(s, tool): ToolState`; `selectColor(s, color): ToolState` (ignores 0 and non-integers; selecting a pen colour while the eraser is active switches to the pen); `selectSize(s, size): ToolState`; `strokeColor(s): PaletteIndex` (0 for the eraser, else `s.color`). design "Hooks and components" describes it; the hook only holds the state.
   - Step 1: write the failing tests:
 
     ```ts
@@ -225,7 +228,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Files: create `CE/recorder.ts`; modify `CE/testing/arbitraries.ts`; test `CE/recorder.test.ts`
   - Consumes: `drawingByteSize`, `pointBytes`, `strokeBaseBytes` (task 2), `LIMITS`, `Stroke`, `Point`, `LimitHit`, `PaletteIndex`, `PenSize`
   - Produces: `class DrawingRecorder` with the design's members: `constructor(now: () => number)`, `strokes`, `open`, `bytes` (2 for an empty drawing), `begin(color, size, x, y)`, `extend(x, y)`, `end()`, `undo()`, `clear()`, and results `{ ok: true } | { ok: false; limit: LimitHit }` and `{ ok: true; added: Point | null } | { ok: false; limit: LimitHit }`. In `arbitraries.ts`: `type RecorderAction = { type: "begin"; color: number; size: 2 | 5; x: number; y: number } | { type: "extend"; x: number; y: number } | { type: "end" } | { type: "undo" } | { type: "clear" } | { type: "advance"; ms: number }`, `recorderActionArb`, and `runRecorderActions(actions, recorder, clock, onResult?)`, a driver both this task and task 10.1 use (`advance` moves the injected clock; x and y are integers in range, `ms` goes 0 to 700000 so some runs pass maxT).
-  - Plan decisions where the spec is silent: `t` is clamped to `LIMITS.maxT`; `begin` while a stroke is open ends that stroke first; `extend` with no open stroke returns `{ ok: true, added: null }`.
+  - Spec rules to implement: `t` is clamped to `LIMITS.maxT` (R6.6); `begin` while a stroke is open ends that stroke first (R6.7); `extend` with no open stroke returns `{ ok: true, added: null }`.
   - Step 1: write the failing tests in `recorder.test.ts` with a fake clock `let now = 1000`:
 
     ```ts
@@ -253,7 +256,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 3: implement. Keep `bytes` as a running total: a new stroke adds `(strokes.length > 0 ? 1 : 0) + strokeBaseBytes + pointBytes(p)`, an extra point adds `1 + pointBytes(p)`; check the limit before mutating. `strokes` returns the live array typed `readonly`.
   - Step 4: run the same command; expected PASS
   - Step 5: `git add CE/recorder.ts CE/recorder.test.ts CE/testing/arbitraries.ts`, `git commit -m "feat(canvas-engine): recorder with limits, undo, clear" -- <paths>`
-  - _Requirements: 3.4, 3.5, 4.3, 5.6, 5.7, 6.1, 6.2, 6.3, 6.4, 6.5_
+  - _Requirements: 3.4, 3.5, 4.3, 5.6, 5.7, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
 - [ ] 7.1 Property test: P2 drawing limits (recorder half)
   - For any action sequence from `recorderActionArb` (up to 400 actions; clock steps of 0 to 700000 ms), after every action `validateDrawing(recorder.strokes).success` is true and `recorder.bytes === drawingByteSize(recorder.strokes)`. Property-based test in `CE/recorder.property.test.ts`; the random runs rarely reach 200 strokes or 2000 points, so add one deterministic example that drives the recorder to each limit and asserts `validateDrawing` stays true. Run `bun run test:unit src/features/canvas-engine/recorder.property.test.ts`. Commit `test(canvas-engine): P2 limits property, recorder half` with the file as the explicit path.
@@ -388,7 +391,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
 - [ ] 13. Public barrel (pure exports) and purity checks
   - Files: create `CE/index.ts`, `CE/purity.test.ts`; test `CE/index.test.ts`
   - Consumes: everything above
-  - Produces: `index.ts` re-exporting the design's "Frontend contract" types, constants and server-safe functions (`strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing`, `drawingByteSize`, `rasterizeStrokes`, `strokesToImageData`, `indexBufferToRgba`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`) plus the plan's additions the hooks need (`DrawingRecorder`, `keyToAction`, `shouldAnimateReplay`, tool-state functions, `pointToLogical`, `fitScale`, `makeFakeDrawing`). React exports are added in task 16. `strokesToPixels` and `bresenham` stay unexported.
+  - Produces: `index.ts` ending with a `// UI exports` comment line and nothing below it (the frontend plan fills that in), re-exporting the design's "Frontend contract" types, constants and server-safe functions (`strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing`, `drawingByteSize`, `rasterizeStrokes`, `strokesToImageData`, `indexBufferToRgba`, `replayDurationMs`, `strokesAtReplayTime`, `createOpBatcher`, `createRemoteState`, `applyOp`) plus the plan's additions the hooks need (`rasterizeStroke`, `IndexBuffer`, `DrawingRecorder`, `keyToAction`, `ShortcutAction`, `shouldAnimateReplay`, the tool-state functions and `ToolState`, `pointToLogical`, `fitScale`, `makeFakeDrawing`). No React export is added here. `strokesToPixels` and `bresenham` stay unexported.
   - Step 1: write the failing tests:
 
     ```ts
@@ -408,51 +411,16 @@ Inputs the spec implies that no single feature test covers, most likely first. E
     ```
 
   - Step 2: run `bun run test:unit src/features/canvas-engine/index.test.ts src/features/canvas-engine/purity.test.ts`; expected FAIL with "Cannot find module './index'"
-  - Step 3: write `index.ts` (`export *` or named re-exports, types with `export type`).
+  - Step 3: write `index.ts` (`export *` or named re-exports, types with `export type`), ending with the line `// UI exports`.
   - Step 4: run the same command; expected PASS
   - Step 5: `git add` the three files, `git commit -m "feat(canvas-engine): public barrel and purity checks" -- <paths>`
   - _Requirements: 4.5, 5.5, 7.1, 7.2, 12.1, 12.2_
 
-- [ ] 14. Drawing hook and shortcut hook
-  - Files: create `CE/hooks/use-drawing-canvas.ts`, `CE/hooks/use-shortcuts.ts`
-  - Consumes: `DrawingRecorder` (7), `createOpBatcher` (9), `pointToLogical`, `fitScale` (5), tool-state functions (6), `rasterizeStroke`, `rasterizeStrokes`, `indexBufferToRgba` (3, 4), `keyToAction` (11)
-  - Produces: `useDrawingCanvas(opts?: { onOp?; disabled?; shortcuts?; now? }): DrawingController` and `useShortcuts(handler: (a: ShortcutAction) => void, enabled: boolean): void`, exactly as in design "Frontend contract". The hook contains wiring only: all decisions come from the pure modules above.
-  - Verification: no unit test is possible (no DOM project, design "Testing" known gap, and this plan adds no jsdom). The logic these files call is tested in tasks 3 to 11; behaviour is checked in the stories of task 16.
-  - Step 1: implement the flow in design "Hooks and components": `pointerdown` ignores events where `!event.isPrimary` or `disabled`, calls `setPointerCapture`, `recorder.begin(strokeColor(tool), size, ...)`, `batcher.point`; `pointermove` maps `getCoalescedEvents()` (fallback the event) through `pointToLogical` and calls `recorder.extend` then `batcher.point` for each `added` point; `pointerup`, `pointercancel` and `lostpointercapture` call `recorder.end` once and `batcher.end` once; after each event repaint through `rasterizeStroke(buf, stroke, fromPoint)` and one `requestAnimationFrame` repaint with `indexBufferToRgba`; undo and clear rebuild with `rasterizeStrokes` and call `batcher.undo`/`clear` only when the recorder returned true. Set `limit` from the refused result and clear it on undo or clear. The canvas props carry `width=320 height=240`, `touch-action: none`, `image-rendering: pixelated`, CSS width `320 * fitScale(...)` and `aria-hidden="true"`.
-  - Step 2: run `make typecheck`; expected exit 0
-  - Step 3: run `make lint`; expected exit 0 (run `node_modules/.bin/biome check --write src/features/canvas-engine` first if it reports formatting)
-  - Step 4: `git add` both, `git commit -m "feat(canvas-engine): drawing and shortcut hooks" -- <paths>`
-  - _Requirements: 1.2, 1.3, 1.5, 3.2, 3.4, 3.5, 3.6, 6.4, 11.1, 11.2_
-
-- [ ] 15. Replay hook and remote canvas hook
-  - Files: create `CE/hooks/use-replay.ts`, `CE/hooks/use-remote-canvas.ts`
-  - Consumes: `strokesAtReplayTime`, `replayDurationMs`, `shouldAnimateReplay` (8), `rasterizeStrokes`, `indexBufferToRgba`, `createRemoteState`, `applyOp` (10)
-  - Produces: `useReplay(strokes: readonly Stroke[], opts: { playing?: boolean; onDone?: () => void }): { frame: readonly Stroke[]; replay(): void }`; `useRemoteCanvas(): { strokes: readonly Stroke[]; apply(op: unknown): ApplyStatus; resetTo(strokes: Drawing, nextSeq: number): void }`
-  - Verification: as task 14, no unit test is possible; decisions live in tasks 8 and 10.
-  - Step 1: implement `useReplay` with `requestAnimationFrame`, calling `strokesAtReplayTime(strokes, elapsed)`; read `matchMedia("(prefers-reduced-motion: reduce)")` and show the final frame once when `shouldAnimateReplay(reduced, requested)` is false; an empty drawing calls `onDone` at once. Implement `useRemoteCanvas` holding `RemoteState` in a ref plus a version counter; `apply` returns the `ApplyStatus` and re-renders only on `applied`; `resetTo` calls `createRemoteState`.
-  - Step 2: run `make typecheck`; expected exit 0
-  - Step 3: run `make lint`; expected exit 0
-  - Step 4: `git add` both, `git commit -m "feat(canvas-engine): replay and remote canvas hooks" -- <paths>`
-  - _Requirements: 8.5, 8.6, 9.7, 9.9_
-
-- [ ] 16. Components, stories and the full barrel
-  - Files: create `CE/components/drawing-canvas.tsx`, `static-canvas.tsx`, `replay-canvas.tsx`, `tool-dock.tsx`, and one `*.stories.tsx` for each; modify `CE/index.ts`
-  - Consumes: hooks (14, 15), `PALETTE`, `PEN_SIZES`, `fitScale`, `makeFakeDrawing` (12), tokens from `packages/shared/tokens.ts` and primitives from `src/shared/components/ui/` for chrome
-  - Produces: `DrawingCanvas`, `ToolDock`, `StaticCanvas`, `ReplayCanvas`, `useDrawingCanvas`, `useRemoteCanvas`, `useReplay`, `useShortcuts` and the `DrawingController` type exported from `CE/index.ts`, with the props in design "Frontend contract". Client files start with `"use client"`.
-  - Verification: no unit test (no DOM project; known gap). Stories are the check: run `make stories` and walk each story below by hand.
-  - Step 1: write the stories: `DrawingCanvas` (draw with mouse, then with touch emulation; release outside the canvas ends the stroke), `ToolDock` (all controls reachable by Tab, each with an accessible name, pressed state visible, swatches named from `PALETTE[i].name`, undo and clear disabled on an empty drawing), `StaticCanvas` and `ReplayCanvas` (both fed `makeFakeDrawing(1)`; replay plays 2 to 3 s; with reduced motion on in the browser the final frame shows at once and the replay button plays it), plus an empty-drawing story for both.
-  - Step 2: implement the components. Every control is at least 44x44 CSS px, shows a visible focus ring from the existing tokens, and uses `aria-pressed` for tool, size and swatch selection. `DrawingCanvas` and `StaticCanvas` render the canvas with `aria-hidden="true"`, `image-rendering: pixelated` and the whole-number width from `fitScale`; all three canvases accept the same `readonly Stroke[]` type.
-  - Step 3: run `make typecheck`; expected exit 0
-  - Step 4: run `make lint` and `make anti-slop`; expected exit 0 (checks the `"use client"` and layer rules)
-  - Step 5: run `bun run test:unit src/features/canvas-engine/index.test.ts`; expected PASS (the barrel still exports the pure names after the React exports were added)
-  - Step 6: `git add CE/components CE/index.ts`, `git commit -m "feat(canvas-engine): components, stories and full barrel" -- CE/components CE/index.ts`
-  - _Requirements: 1.1, 2.3, 3.1, 3.6, 11.3, 11.4, 11.5, 11.6, 11.7, 12.1, 12.3_
-
-- [ ] 17. Final gates
-  - Files: none (fix only what a gate reports, inside `CE/`)
+- [ ] 14. Final gates (backend files)
+  - Files: none (fix only what a gate reports, inside this plan's files)
   - Step 1: run `make test-unit`; expected all canvas-engine tests PASS
   - Step 2: run `make typecheck`, `make lint`, `make anti-slop`, `make policy`; expected exit 0 each
-  - Step 3: run `make knip`; expected no unused files in `CE/`. Unused-export hits on the barrel are expected until daily-dig, ghost-rooms and ad-bounties import it: record them in the commit body and do not silence them.
+  - Step 3: run `make knip`; expected no unused files among this plan's files. Unused-export hits on the barrel are expected until daily-dig, ghost-rooms and ad-bounties import it: record them in the commit body and do not silence them.
   - Step 4: confirm `grep -rn "console\." src/features/canvas-engine` prints nothing and `git status --short` shows only canvas-engine paths from this plan.
-  - Step 5: if a gate forced a change, `git commit -m "fix(canvas-engine): satisfy final gates" -- <exact changed paths>`; otherwise no commit.
-  - _Requirements: 12.1, 12.2_
+  - Step 5: if a gate forced a change, `git commit -m "fix(canvas-engine): satisfy backend gates" -- <exact changed paths>`; otherwise no commit.
+  - _Requirements: 12.2_
