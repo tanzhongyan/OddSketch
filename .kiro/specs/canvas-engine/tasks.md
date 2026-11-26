@@ -73,7 +73,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add CE/constants.ts CE/types.ts CE/constants.test.ts` then `git commit -m "feat(canvas-engine): constants, types and palette" -- <those three paths>`
   - _Requirements: 2.1, 2.2, 2.3, 3.1, 4.1, 11.4_
 
-- [ ] 2. Drawing schemas, byte accounting and drawing generator
+- [x] 2. Drawing schemas, byte accounting and drawing generator
   - Files: create `CE/schemas/drawing.ts`, `CE/testing/arbitraries.ts`; test `CE/schemas/drawing.test.ts`
   - Consumes: `LIMITS`, `CANVAS_WIDTH`, `CANVAS_HEIGHT`, types (task 1)
   - Produces: `strokeSchema`, `drawingSchema`, `canvasOpSchema` (design "Data types and zod schema"), `validateDrawing(input: unknown)` returning `drawingSchema.safeParse`, `drawingByteSize(strokes: readonly Stroke[]): number`, `pointBytes(p: Point): number`, `strokeBaseBytes(color: PaletteIndex, size: PenSize): number`; in `arbitraries.ts`, `drawingArb: fc.Arbitrary<Drawing>` (0 to 8 strokes of 1 to 30 points, x/y in range, t built from cumulative non-negative deltas so it never decreases across strokes, colours 0 to 15, sizes 2 or 5)
