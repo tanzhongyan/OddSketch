@@ -47,7 +47,7 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 - [ ] 2. Message and settings schemas
   - Files: create `src/features/ghost-rooms/schemas/settings.ts` (planned), `src/features/ghost-rooms/schemas/messages.ts` (planned); test `src/features/ghost-rooms/schemas/settings.test.ts`, `src/features/ghost-rooms/schemas/messages.test.ts`
-  - Consumes: zod; canvas-engine's `LiveOp` schema from `~/features/canvas-engine` (planned). If canvas-engine has not landed, use `z.unknown()` for `op` behind a `// TODO` that task 14 removes (not a shipped state; check first).
+  - Consumes: zod; canvas-engine's `CanvasOp` schema from `~/features/canvas-engine` (planned). If canvas-engine has not landed, use `z.unknown()` for `op` behind a `// TODO` that task 14 removes (not a shipped state; check first).
   - Produces: `roomSettingsSchema`, `DEFAULT_SETTINGS: RoomSettings`, `roomCodeSchema`, one zod schema per message in `design.md` (`strokeMsgSchema`, `guessesMsgSchema`, `answerMsgSchema`, `turnStartMsgSchema`, `turnResultMsgSchema`, `matchEndMsgSchema`, `chatMsgSchema`, `syncRequestMsgSchema`, `syncReplyMsgSchema`, `presenceSchema`, `roomCardSchema`), and the inferred types exactly as named in `design.md`.
   - Step 1: write failing tests: `rejects fuse 7 and 31`, `rejects regainLifeAt 99 and 1001 but accepts null`, `rejects maxPlayers 1 and 9`, `rejects maxPoints 499 and 5001 but accepts null`, `DEFAULT_SETTINGS parses`, `roomCodeSchema rejects "abc1", "ABCDE", "abcd"`, `chat text over 140 chars fails`, `guesses with 4 entries fails`, `turn_start without fuseMs fails`.
   - Step 2: run `make test-unit`; expected FAIL, modules missing.
@@ -236,7 +236,7 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 - [ ] 16. Drawer controller (holder)
   - Files: create `src/features/ghost-rooms/realtime/drawer-controller.ts` (planned); test `src/features/ghost-rooms/realtime/drawer-controller.test.ts`
-  - Consumes: `RoomChannel`, `createRateGate` (task 11), canvas-engine batcher (planned) behind `{ onBatch(cb: (op: LiveOp) => void): void }`, `recognizeDoodle` (T1) injected as `recognize: () => Promise<Guess[]>`, wired in the hook as `recognizeDoodle(strokesToImageData(strokes))` with `strokesToImageData` from canvas-engine.
+  - Consumes: `RoomChannel`, `createRateGate` (task 11), canvas-engine batcher (planned) behind `{ onBatch(cb: (op: CanvasOp) => void): void }`, `recognizeDoodle` (T1) injected as `recognize: () => Promise<Guess[]>`, wired in the hook as `recognizeDoodle(strokesToImageData(strokes))` with `strokesToImageData` from canvas-engine.
   - Produces: `createDrawerController(deps): { onTurn(turn: TurnStartMsg): void; tick(): Promise<void>; stop(): void }`.
   - Step 1: write failing tests: `forwards a batch as a stroke event unchanged`, `sends nothing in an idle interval`, `guesses are sent at most every 250 ms`, `answer is sent after 2 consecutive reads of the same valid unused label` (A7), `no answer for a tombstoned top-1`, `no answer below 0.5 or outside the theme`, `no answer at all for an unrecognised drawing` (the fuse burns), `stop clears timers`.
   - Step 2: run `make test-unit`; expected FAIL.

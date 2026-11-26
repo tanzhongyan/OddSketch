@@ -61,7 +61,7 @@ Channel `room:<CODE>` is joined private (`config: { private: true }`), as allowe
 ### Payload types
 
 ```ts
-import type { LiveOp } from "~/features/canvas-engine"; // planned; canvas-engine owns the name, confirm when its design lands
+import type { CanvasOp } from "~/features/canvas-engine"; // planned; canvas-engine owns the name
 
 export type RoomCode = string; // /^[A-Z]{4}$/
 export type UserId = string; // Supabase user id
@@ -125,7 +125,7 @@ export interface MatchState {
 
 export interface StrokeMsg extends Envelope {
   turnId: string;
-  op: LiveOp;
+  op: CanvasOp;
 }
 
 export interface GuessesMsg extends Envelope {
