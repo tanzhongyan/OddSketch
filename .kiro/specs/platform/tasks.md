@@ -236,7 +236,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(auth): guest sign-in, identity linking and bearer header builder`
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6_
 
-- [ ] 15. `runRetention`
+- [x] 15. `runRetention`
   - Files: create `src/server/retention.ts` (planned), `src/server/retention.db.test.ts` (planned)
   - Consumes: tables from task 4
   - Produces: `RetentionReport { strokesCleared: number; roomsDeleted: number; matchResultsDeleted: number; adsDeleted: number; votesDeleted: number; errors: Record<string, string> }` and `runRetention(db: Db, now: Date): Promise<RetentionReport>`. `errors` is empty on success (see Spec issues in the evidence file: 8.5 needs a place to report a failed rule).
@@ -247,7 +247,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(retention): add runRetention`
   - _Requirements: 8.1, 8.2, 8.3, 8.5_
 
-- [ ] 15.1 Property test: P6, retention touches exactly the expired rows
+- [x] 15.1 Property test: P6, retention touches exactly the expired rows
   - For any set of up to 10 rows per table with ages drawn from `fc.integer` around each cut-off (including 0 offset) and random `pinned` flags, `runRetention(db, now)` removes or clears exactly the rows the rules in 8.1 name, leaves all other rows unchanged, and a second run returns zeros; `numRuns` 10; use unique key prefixes per run and delete leftovers in `afterEach`; in `src/server/retention.db.test.ts`
   - _Validates: 8.1, 8.2, 8.3_
 
@@ -262,7 +262,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(retention): add the cron route`
   - _Requirements: 8.4, 8.5, 8.6_
 
-- [ ] 17. Reusable expired room codes
+- [x] 17. Reusable expired room codes
   - Files: modify `src/server/retention.ts`, `src/server/retention.db.test.ts`
   - Consumes: `rooms` (task 4), `Tx`/`Db`
   - Produces: `releaseExpiredRoomCode(tx: Tx | Db, code: string, now: Date): Promise<boolean>` which deletes the `rooms` row with that code only when `last_activity_at < now - 24 h`, and returns whether it deleted; ghost-rooms calls it inside its create transaction before inserting (6.9). It shares the 24-hour constant with the rooms rule in `runRetention`.
