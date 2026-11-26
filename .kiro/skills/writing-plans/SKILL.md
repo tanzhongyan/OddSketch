@@ -1,19 +1,19 @@
 ---
 name: writing-plans
-description: Use when you have a spec or requirements for a multi-step task, before touching code
+description: Use when a Kiro spec in .kiro/specs/<name>/ has an approved requirements.md and design.md and needs its tasks.md, or when asked to plan how to implement a spec or a multi-step feature, before touching code.
 ---
+
+Adapted from [obra/superpowers](https://github.com/obra/superpowers) (MIT License, Copyright (c) 2025 Jesse Vincent) at 22f0b463e7a5e579904dd6211a520321035526f7. Changes are listed in `.kiro/skills/PROVENANCE.md`.
 
 # Writing Plans
 
 ## Overview
 
-Write implementation plans for an engineer who has not seen this codebase or this spec. Assume they write idiomatic code in the project's language once they know the exact interface and the exact test, and that they will make a reasonable choice wherever the plan leaves one open. What they cannot know is what you decided: which files, which names and signatures, which values from the spec, which tests prove each task. Document those. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
+Write implementation plans for an engineer who has not seen this codebase or this spec. Assume they write idiomatic code in the project's language once they know the exact interface and the exact test, and that they will make a reasonable choice wherever the plan leaves one open. What they cannot know is what you decided: which files, which names and signatures, which values from the spec, which tests prove each task. Document those. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD.
 
 **Announce at start:** "I'm using the writing-plans skill to create the implementation plan."
 
-**Context:** If working in an isolated worktree, it should have been created via the `superpowers:using-git-worktrees` skill at execution time.
-
-**Save plans to:** `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`
+**Save plans to:** `.kiro/specs/<kebab-name>/tasks.md`, next to the spec's `requirements.md` and `design.md`.
 - (User preferences for plan location override this default)
 
 ## Scope Check
@@ -47,16 +47,18 @@ independently testable deliverable.
 - "Run it to make sure it fails" - step
 - "Implement the minimal code to make the test pass" - step
 - "Run the tests and make sure they pass" - step
-- "Commit" - step
 
-## Plan Document Header
+## Plan Document Format
+
+`tasks.md` is a Kiro task list: Kiro shows each top-level checkbox as a
+task the owner can start, and runs independent tasks together on "Run
+all Tasks". So every task is a numbered checkbox, and the steps inside
+it are plain bullets, not checkboxes, so one Kiro task is one test cycle.
 
 **Every plan MUST start with this header:**
 
 ```markdown
-# [Feature Name] Implementation Plan
-
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+# Implementation Plan: [Feature Name]
 
 **Goal:** [One sentence describing what this builds]
 
@@ -64,8 +66,8 @@ independently testable deliverable.
 
 **Tech Stack:** [Key technologies/libraries]
 
-**Spec:** [path to the spec/design doc this plan implements — the plan
-argues from the spec, so the spec travels with it; executors read both]
+**Spec:** `.kiro/specs/<kebab-name>/requirements.md` and `design.md` — the
+plan argues from the spec, so executors read both.
 
 ## Global Constraints
 
@@ -86,56 +88,44 @@ break the program. Write the list here, once, with the spec in front of
 you. Then, for each line, add the test that pins it to the task that
 owns the code, in that task's own step style.]
 
----
+## Tasks
 ```
 
 ## Task Structure
 
 ````markdown
-### Task N: [Component Name]
+- [ ] 1. [Component Name]
+  - Files: create `exact/path/to/file.ts`; modify `exact/path/to/existing.ts:123-145`; test `exact/path/to/file.test.ts`
+  - Consumes: [what this task uses from earlier tasks — exact signatures]
+  - Produces: [what later tasks rely on — exact function names, parameter
+    and return types. A task's implementer sees only their own task; this
+    line is how they learn the names and types neighboring tasks use.]
+  - Step 1: write the failing test `specific behavior`:
 
-**Files:**
-- Create: `exact/path/to/file.py`
-- Modify: `exact/path/to/existing.py:123-145`
-- Test: `tests/exact/path/to/test.py`
+    ```ts
+    it("specific behavior", () => {
+      expect(fn(input)).toEqual(expected);
+    });
+    ```
 
-**Interfaces:**
-- Consumes: [what this task uses from earlier tasks — exact signatures]
-- Produces: [what later tasks rely on — exact function names, parameter
-  and return types. A task's implementer sees only their own task; this
-  block is how they learn the names and types neighboring tasks use.]
+  - Step 2: run `make test-unit`; expected FAIL with "fn is not defined"
+  - Step 3: implement `fn(input: InputType): ResultType` in `exact/path/to/file.ts`.
+    One line on the approach when the signature and the test leave a choice
+    (which library call, which data structure); a code block only for an
+    algorithm they do not determine.
+  - Step 4: run `make test-unit`; expected PASS
+  - _Requirements: 1.1, 1.2_
 
-- [ ] **Step 1: Write the failing test**
-
-```python
-def test_specific_behavior():
-    result = function(input)
-    assert result == expected
-```
-
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `pytest tests/path/test.py::test_name -v`
-Expected: FAIL with "function not defined"
-
-- [ ] **Step 3: Implement `function(input: InputType) -> ResultType` in `exact/path/to/file.py`**
-
-One line on the approach when the signature and the test leave a choice
-(which library call, which data structure); a code block only for an
-algorithm they do not determine.
-
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `pytest tests/path/test.py::test_name -v`
-Expected: PASS
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add tests/path/test.py src/path/file.py
-git commit -m "feat: add specific feature"
-```
+- [ ] 1.1 Property test: [Property N from design.md]
+  - For any [inputs], [property], as a property-based test in `exact/path/to/file.test.ts`
+  - _Validates: 1.2_
 ````
+
+Each correctness property in `design.md` gets its own sub-task under the
+task that owns the code, written as a property-based test as
+`.kiro/steering/testing.md` describes. The first plan that needs a
+property-based testing library adds it in its first task, following the
+dependency rule in `AGENTS.md`.
 
 ## What a Step Contains
 
@@ -151,7 +141,7 @@ of step carries what makes it unambiguous and nothing more:
   tests do not determine, or for exact copy the spec fixes.
 - **A verification step:** the command to run and the output that means it
   passed.
-- **A reference to another task:** that task's Interfaces block says what
+- **A reference to another task:** that task's Produces line says what
   to use; the plan does not repeat that task's code.
 
 A plan is the set of decisions the implementer cannot make alone. A plan
@@ -179,26 +169,9 @@ If you find issues, fix them inline. No need to re-review — just fix and move 
 ## Execution Handoff
 
 After saving and self-reviewing the plan, link it for your human partner
-to read. If they have already explicitly supplied an execution method, ask
-them to review the plan and confirm it captures what they want; wait for that
-review before implementation, then use the preserved method. Otherwise, ask
-them to review the plan and choose an execution method before implementation.
+to read, and stop:
 
-**When no execution method has already been supplied:**
+**"Plan complete and saved to `.kiro/specs/<kebab-name>/tasks.md`. Please review the plan. Does it capture what you want? When it does, start the tasks from Kiro's task list in `tasks.md`, one at a time or with Run all Tasks."**
 
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Which execution approach would you prefer?**
-
-- **Subagent-driven** - A fresh subagent implements each task and a fresh reviewer checks it before the next one starts, then a whole-branch review at the end. Most thorough; costs a fresh context per task and per review.
-- **Native** - I implement every task myself in this session, the way this harness runs work, then one fresh reviewer on the most capable model checks the whole branch. Cheapest and fastest; no independent review until the end. Runs well with a mid-tier session model, since the plan carries the design.
-
-**For this plan I recommend <one of the two>, because <one sentence from the plan: how much the tasks depend on each other's interfaces, how many there are, what a shipped mistake would cost>. Does the plan capture what you want, and which approach should we use?"**
-
-**When an execution method has already been supplied:**
-
-**"Plan complete and saved to `docs/superpowers/plans/<filename>.md`. Please review the plan. Does it capture what you want?"**
-
-**If Subagent-driven chosen:**
-- **REQUIRED SUB-SKILL:** Use superpowers:subagent-driven-development
-
-**If Native chosen:**
-- **REQUIRED SUB-SKILL:** Use superpowers:executing-plans
+Do not start implementing in this session. After each task, the
+`test-after-task` hook in `.kiro/hooks/` runs `make test-unit`.
