@@ -123,7 +123,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add room theme selection`
   - _Requirements: 7.10, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6_
 
-- [ ] 6. Standings order and end check
+- [x] 6. Standings order and end check
   - Files: create `lib/standings.ts`, `lib/match-end.ts` (planned); test `lib/standings.test.ts`, `lib/match-end.test.ts`
   - Consumes: `MatchState`, `Standing` (task 1); `joinedAt` per player from presence, passed in as `joinedAt: Readonly<Record<UserId, number>>`
   - Produces: `rankStandings(players: readonly PlayerState[], joinedAt: Readonly<Record<UserId, number>>): Standing[]` (order of A18; `placement` is 1-based and unique, ties are broken, never shared); `evaluateEnd(state: MatchState, ctx: { joinedAt: Readonly<Record<UserId, number>>; poolExhausted: boolean }): { ended: false } | { ended: true; reason: MatchEndMsg["reason"]; winnerId: UserId | null; standings: Standing[] }`. "Remaining" is players with `!out`; a player inside the grace is not out (R9.5). `max_points` wins over `last_standing` when both apply; `nobody_left` has `winnerId: null`; `pool_exhausted` winner is `standings[0]`.
@@ -134,7 +134,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add standings order and end check`
   - _Requirements: 8.1, 8.2, 8.3, 8.8, 8.9, 9.5_
 
-- [ ] 6.1 Property test: P5 end condition
+- [x] 6.1 Property test: P5 end condition
   - For any state with 2 to 8 players (random `out`, points, answers), any `maxPoints` in `{null} | 500..5000` and `poolExhausted` false, `evaluateEnd(...).ended` is true if and only if remaining is at most 1 or some points are at least `maxPoints`; the winner is the single remaining player or the max-points player (the one first in standings order when several reach it), and `nobody_left` has no winner. With `poolExhausted` true the reason is `pool_exhausted` and `winnerId` equals the first of `rankStandings`, never null, and permuting the `players` array gives the same winner. In `lib/match-end.test.ts`; run `make test-unit`
   - _Validates: 8.1, 8.2, 8.3, 8.8, 8.9_
 
@@ -194,7 +194,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any presence record of 1 to 8 users with any `joinedAt` (ties allowed) and any permutation of its keys, `electHost` returns the same id, a key of the record, with the minimum `(joinedAt, id)`; in `lib/election.test.ts`; run `make test-unit`
   - _Validates: 10.3_
 
-- [ ] 9. Disconnect grace
+- [x] 9. Disconnect grace
   - Files: create `lib/grace.ts` (planned); test `lib/grace.test.ts`
   - Consumes: nothing
   - Produces: `GRACE_MS = 20000`; `createGraceTracker(now: () => number): { left(id: UserId): void; returned(id: UserId): boolean; expired(): UserId[]; pending(): UserId[] }`. `left` records `now()` once (a second `left` keeps the first time); `returned` clears the entry and returns true when it was inside the grace (`now() - leftAt < 20000`); `expired()` returns, and removes, ids at or past 20000 ms.
@@ -205,11 +205,11 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add disconnect grace tracker`
   - _Requirements: 9.1, 9.2, 9.3_
 
-- [ ] 9.1 Property test: P6 grace
+- [x] 9.1 Property test: P6 grace
   - For any leave time and rejoin time with `rejoin >= leave`, `returned` is true if and only if `rejoin - leave < 20000`, and for any player state, a restored player's `lives` and `points` objects are untouched by the tracker (it holds ids and times only); in `lib/grace.test.ts`; run `make test-unit`
   - _Validates: 9.2, 9.3_
 
-- [ ] 10. Rate gate, receive gate, profanity filter
+- [x] 10. Rate gate, receive gate, profanity filter
   - Files: create `lib/throttle.ts`, `lib/profanity.ts` (planned); test `lib/throttle.test.ts`, `lib/profanity.test.ts`
   - Consumes: nothing
   - Produces: `createRateGate(minGapMs: number, now: () => number): { tryPass(): boolean; msUntilReady(): number }` (first call passes; a pass records `now()`); `createReceiveGate(minGapMs: number, now: () => number): { accept(senderId: UserId): boolean }` (per sender; with `minGapMs = 800` for chat, R12.4, A12); `GATES = { stroke: 50, guesses: 250, chat: 1000, chatReceive: 800, roomCard: 2000, syncRequest: 2000 }`; `filterText(text: string): string` (masks each word of a small in-repo list with `*` of the same length, case-insensitive, matching whole words and common leetspeak digits; no dependency, Q6); `prepareChat(text: string): string | null` (trim, null when empty, cut at 140 characters).
@@ -220,7 +220,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add rate gates and profanity filter`
   - _Requirements: 12.2, 12.3, 12.4, 13.1, 13.2_
 
-- [ ] 10.1 Property test: P8 rate gate
+- [x] 10.1 Property test: P8 rate gate
   - For any gap G from 1 to 5000 and any non-decreasing sequence of attempt times, the times at which `tryPass` returned true are pairwise at least G apart; in `lib/throttle.test.ts`; run `make test-unit`
   - _Validates: 12.2, 13.1_
 
@@ -295,7 +295,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any sequence of 1 to 6 `recordMatch` calls for one player (fresh uuid per run) inside one UTC day, with standings for 2 to 4 players, points from 0 to 3000 within the plausible bound, answers from 0 to 30, and the player winning or not in each, the sum of that player's `room_answer` and `room_win` ledger deltas that day is at most 3000, every call's `match_results` row exists, and every call returns without throwing; `fc.asyncProperty` with `numRuns: 20` in `server/router.db.test.ts`; run `bun run test --project=db src/features/ghost-rooms/server/router.db.test.ts`. A pure half (`planCredit` never exceeds the cap for any earned and wanted) goes in `server/credit.test.ts` with the default run count.
   - _Validates: 15.8, 15.9_
 
-- [ ] 14. Channel interface, fake channel, clock, room channel wrapper
+- [x] 14. Channel interface, fake channel, clock, room channel wrapper
   - Files: create `realtime/channel.ts`, `realtime/clock.ts`, `realtime/room-channel.ts`, `testing/fake-channel.ts`, `testing/fake-clock.ts` (planned); test `realtime/room-channel.test.ts`, `testing/fake-channel.test.ts`
   - Consumes: `parseMessage`, `EventName`, `Payload`, `RoomPresence`, `parsePresence` (task 1)
   - Produces: in `channel.ts`: `type ChannelStatus = "SUBSCRIBED" | "CHANNEL_ERROR" | "TIMED_OUT" | "CLOSED"` and `interface ChannelLike { send(event: string, payload: unknown): void; onBroadcast(event: string, cb: (payload: unknown) => void): void; onPresence(cb: (state: Record<string, unknown[]>) => void): void; track(meta: unknown): void; subscribe(cb: (status: ChannelStatus) => void): void; unsubscribe(): void }` (the frontend adapter implements it on Supabase's `RealtimeChannel`; `onPresence` receives the full presence state on every sync). In `clock.ts`: `interface Clock { now(): number; setTimeout(cb: () => void, ms: number): () => void }` and `realClock: Clock` over `performance.now` and `setTimeout`. In `room-channel.ts`: `interface RoomChannel { send<E extends EventName>(event: E, payload: Omit<Payload<E>, "v" | "from">): void; on<E extends EventName>(event: E, cb: (p: Payload<E>) => void): void; onPresence(cb: (state: Record<UserId, RoomPresence>) => void): void; track(meta: RoomPresence): void; subscribe(cb: (s: ChannelStatus) => void): void; leave(): void }` and `createRoomChannel(channel: ChannelLike, opts: { selfId: UserId }): RoomChannel` (adds `v: 1` and `from`; callbacks only get payloads that pass `parseMessage`; presence entries failing `parsePresence` are left out, and with several metas for one key the last wins; no callback throws into the channel). In `testing/`: `createFakeChannelPair(): ChannelLike[]` and `createFakeRoom(n: number): ChannelLike[]` (a broadcast reaches every other channel, not the sender; presence state is the union of every `track`ed meta keyed by the id given at creation; `drop(i)` removes channel `i` from presence and fires every presence callback; `rejoin(i)` re-adds it; delivery is synchronous), `createFakeClock(): Clock & { advance(ms: number): void }` (timers fire in order during `advance`).
@@ -306,7 +306,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add channel interface, fake channel and clock`
   - _Requirements: 13.3, 16.1_
 
-- [ ] 14.1 Validate sync strokes before they reach the receiver
+- [x] 14.1 Validate sync strokes before they reach the receiver
   - Files: create `lib/sync-strokes.ts` (planned); test `lib/sync-strokes.test.ts`
   - Consumes: canvas-engine `validateDrawing(input: unknown)` and `Drawing` (canvas-engine tasks 2, 13); canvas-engine R9.8 and R9.9: `createRemoteState` and `resetTo` do not validate, the caller must
   - Produces: `parseSyncStrokes(raw: unknown): { strokes: Drawing; nextSeq: number } | null`. `raw` is `SyncReplyMsg.strokes` and must be an object `{ strokes: unknown; nextSeq: unknown }`, the one wire shape fixed in task 1 and design "Payload types" (its two fields are the two arguments of canvas-engine's `resetTo(strokes, nextSeq)`); returns null unless `validateDrawing(strokes).success` and `nextSeq` is an integer at least 0. A host reply carries no strokes: `undefined` gives `{ strokes: [], nextSeq: 0 }`, which is a valid empty reset, while `null` and every other non-object give null. Never throws.
