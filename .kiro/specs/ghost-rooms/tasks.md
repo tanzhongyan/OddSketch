@@ -434,7 +434,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add room session and full-match test`
   - _Requirements: 2.3, 2.6, 3.4, 4.2, 4.3, 4.5, 8.6, 10.4, 10.6, 15.4, 15.10_
 
-- [ ] 20. Verify Realtime limits and run spike S2
+- [x] 20. Verify Realtime limits and run spike S2
   - Order: runs after platform task 19 (which wraps `realtime-smoke.mjs` as `make smoke-realtime`) and after platform task 21 (which leaves the README placeholder "verify Supabase Realtime per-channel and per-second limits"). This task is the only one that fills that placeholder.
   - Files: modify `supabase/smoke/realtime-smoke.mjs`; create `docs/product/realtime-limits.md` (planned); modify `README.md` (replace platform task 21's placeholder line with a link to the new file)
   - Consumes: local `supabase start` (platform task 19 prints the one-line fix when it is not running); a hosted Supabase project only if the owner has one (T12 parked)
@@ -446,7 +446,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `docs(ghost-rooms): record verified Realtime limits and spike S2 result`
   - _Requirements: 13.4, 13.5_
 
-- [ ] 21. Public exports, purity check, final gates
+- [x] 21. Public exports, purity check, final gates
   - Files: create `index.ts` (planned), `purity.test.ts` (planned)
   - Consumes: everything above
   - Produces: `index.ts` re-exporting the pure surface the frontend uses and nothing else: from `schemas/`, `defaultSettings`, `SETTING_LIMITS`, `roomSettingsSchema`, `roomCodeSchema`, `parsePresence`, the types `RoomSettings`, `RoomCode`, `UserId`, `Label`, `ThemeRef`, `MatchState`, `PlayerState`, `Guess`, `Standing`, `RoomPresence`, `RoomCard`, `TurnResultMsg`, `MatchEndMsg`, `ChatMsg`; `clampHandle`, `roomTopic`, `LOBBY_TOPIC`, `roomChannelOptions`, `type ChannelLike`, `type ChannelStatus`, `realClock`, `type Clock`, `createRoomSession`, `type RoomSession`, `type RoomView`, `type RoomStatus`, `type ChatLine`, `type StrokeReceiver`, `createLobbyReader`, `startBlocker`, `type StartBlocker`, `rankInRoom`, `fuseMs`, `eligibleThemes`, `toThemeRef`, `GRACE_MS`, `GATES`, `makeRoomView`, `makeMatchState`, `acquireSession`. When this task commits it, the last line of the file is the comment `// UI exports`; the frontend plan adds its lines under it, so the test checks only that the line exists and that nothing above it re-exports from `components/` or `hooks/`. `roomsRouter` is not exported here (it is reached through `appRouter`).

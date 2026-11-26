@@ -144,27 +144,35 @@ try {
 
   const drawer = guests[0].channel;
   let sent = 0;
-  const endAt = Date.now() + seconds * 1000;
+  let maxPayloadBytes = 0;
+  const broadcastStartAt = Date.now();
+  const endAt = broadcastStartAt + seconds * 1000;
   while (Date.now() < endAt) {
     const points = Array.from({ length: 8 }, (_, k) => [k * 3, k * 2, sent * intervalMs + k]);
+    const payload = { sentAt: Date.now(), seq: sent, colour: 3, size: 1, points };
+    const payloadBytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
+    if (payloadBytes > maxPayloadBytes) maxPayloadBytes = payloadBytes;
     await drawer.send({
       type: "broadcast",
       event: "strokes",
-      payload: { sentAt: Date.now(), seq: sent, colour: 3, size: 1, points },
+      payload,
     });
     sent++;
     await sleep(intervalMs);
   }
+  const elapsedSeconds = Math.max(0.001, (Date.now() - broadcastStartAt) / 1000);
   await sleep(1000); // let in-flight messages land
 
   const sorted = [...latencies].sort((a, b) => a - b);
   const median = percentile(sorted, 50);
   const p95 = percentile(sorted, 95);
   const expected = sent * (clientCount - 1);
+  const eventsPerSec = sent / elapsedSeconds;
+  const deliveryPct = (100 * delivered) / Math.max(1, expected);
   console.log(
-    `Broadcast: ${sent} batches sent, ${delivered}/${expected} deliveries ` +
-      `(${((100 * delivered) / Math.max(1, expected)).toFixed(1)}%), ` +
-      `median ${median} ms, p95 ${p95} ms, max ${sorted.at(-1)} ms`,
+    `Broadcast: ${sent} batches, events/s sent: ${eventsPerSec.toFixed(1)}, ` +
+      `max payload bytes: ${maxPayloadBytes}, ${delivered}/${expected} deliveries ` +
+      `(${deliveryPct.toFixed(1)}%), median ms: ${median}, p95 ${p95} ms, max ${sorted.at(-1)} ms`,
   );
   check(
     "WebSocket stayed up",
@@ -172,6 +180,11 @@ try {
     channelDrops === 0
       ? "no channel dropped during the run"
       : `${channelDrops} channel drops (first: ${lastDrop}); sends fell back to REST`,
+  );
+  check(
+    "100% delivery",
+    expected > 0 && delivered === expected,
+    `${delivered}/${expected} deliveries (${deliveryPct.toFixed(1)}%)`,
   );
   check(
     `median latency < ${medianBarMs} ms`,

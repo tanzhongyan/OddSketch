@@ -170,7 +170,7 @@ Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent
 
 Chat and stroke traffic is handled outside tRPC directly over Supabase Realtime channels.
 
-- **Verification step**: verify Supabase Realtime per-channel and per-second limits, record the result here: _[Not yet done — placeholder for ghost-rooms verification]_
+- Documented Supabase Realtime limits, the self-hosted tenant settings the deploy must raise, and local spike results are recorded in [docs/product/realtime-limits.md](docs/product/realtime-limits.md). Not verified on hosted.
 
 ## Seed data cleanup
 
