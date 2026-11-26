@@ -248,7 +248,7 @@ Each line has its test in the task named.
   - For any set of distinct dates (offsets from 2026-12-01, `fc.uniqueArray`) and any `today`, `currentStreak` equals the length of the run computed by a naive reference (count back from today or yesterday while the date is in the set), is 0 when neither is in the set, never decreases when a date `<= today` is added, and is the same for a shuffled input. In `src/features/daily-dig/streak.property.test.ts`; run `bun run test:unit src/features/daily-dig/streak.property.test.ts`; commit `test(daily-dig): streak properties`
   - _Validates: 8.1, 8.2, 8.3_
 
-- [ ] 7. Share card text
+- [x] 7. Share card text
   - Files: create `src/features/daily-dig/share.ts`, `src/features/daily-dig/share.test.ts`
   - Consumes: `STRATA`, `StratumId`, `stratumName` (task 5)
   - Produces: `SHARE_URL = "oddsketch.app"` (placeholder until the deploy URL is known; one line); `buildShareText(r: { dayNumber: number; depth: number; stratum: StratumId }, url?: string): string` returning exactly three lines joined by `\n`
@@ -269,7 +269,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): spoiler-free share card text`
   - _Requirements: 10.1, 10.2, 10.3, 10.5, 10.6_
 
-- [ ] 7.1 Property test: Property 4, the share card has a fixed shape and takes no answer text
+- [x] 7.1 Property test: Property 4, the share card has a fixed shape and takes no answer text
   - For any day number 1 to 10000, depth 0 to 1000 and stratum id: three lines; line 1 matches `^OddSketch #<n> ⛏ <depth> m — <stratum name>$`; line 2 contains only emoji of the strip set and has one emoji per stratum from Lawn down to the given one (a single 🌫 for fog); line 3 is the URL. In `src/features/daily-dig/share.property.test.ts`; run `bun run test:unit src/features/daily-dig/share.property.test.ts`; commit `test(daily-dig): share card properties`
   - _Validates: 10.1, 10.2, 10.3_
 
@@ -332,7 +332,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): classify submit errors for retry and discard`
   - _Requirements: 11.1, 11.4, 11.5, 12.3_
 
-- [ ] 10. Schemas
+- [x] 10. Schemas
   - Files: create `src/features/daily-dig/schemas/daily.ts`, `src/features/daily-dig/schemas/daily.test.ts`
   - Consumes: `drawingSchema` from `~/features/canvas-engine` (canvas-engine task 13 barrel); `StratumId` (task 5)
   - Produces (zod schemas and `z.infer` types of the same names in PascalCase): `dateSchema` (`^\d{4}-\d{2}-\d{2}$` and a real date); `labelSchema` (`^[A-Za-z0-9_-]+$`, 1 to 64 characters); `submitInputSchema` = `{ date, drawing: drawingSchema, label: labelSchema.nullable(), confidence: number 0 to 1 }`; `resultSchema` = `{ date, dayNumber, valid, label: string | null, depth, stratum: StratumId, sharePercent, streak, points: { depth, streakBonus } }`; `todaySchema` = `{ date, dayNumber, themeId, prompt, classes: string[], challenge, nextPromptAt: Date, played: Result | null }`; `distributionInputSchema` = `{ date }`; `distributionSchema` = `{ date, total, top: { label, count }[], other }`; `historyInputSchema` = `{ limit?: int 1 to 100 }` (default 30 applied by the router); `historySchema` = `{ date, label: string | null, depth, stratum: StratumId }[]`; `labelRarityInputSchema` = `{ labels: labelSchema[] }` (1 to 8); `labelRaritySchema` = record of label to `number | null`; types `SubmitInput`, `Result`, `Today`, `Distribution`, `HistoryItem`
@@ -356,7 +356,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): zod schemas for the daily procedures`
   - _Requirements: 5.1, 5.7, 7.1, 7.2, 7.5, 14.1_
 
-- [ ] 11. Pending-submit storage over an injected store
+- [x] 11. Pending-submit storage over an injected store
   - Files: create `src/features/daily-dig/pending.ts`, `src/features/daily-dig/pending.test.ts`
   - Consumes: `isSubmittableDate` (task 2); `SubmitInput`, `submitInputSchema` (task 10)
   - Produces: `PENDING_KEY = "oddsketch.daily.pending"`; `interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }` (structurally `Storage`); `savePending(store: KeyValueStore, entry: SubmitInput): boolean` (false when the store throws, for example quota or private mode); `loadPending(store: KeyValueStore, now: Date): SubmitInput | null` (removes and returns null when the JSON does not parse, fails `submitInputSchema`, or `isSubmittableDate(entry.date, now)` is false); `clearPending(store: KeyValueStore): void`
@@ -380,7 +380,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): pending submit storage over an injected store`
   - _Requirements: 11.1, 11.2_
 
-- [ ] 12. Pure barrel and purity check
+- [x] 12. Pure barrel and purity check
   - Files: create `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`, `src/features/daily-dig/purity.test.ts`
   - Consumes: every pure module (tasks 1 to 11)
   - Produces: `index.ts` re-exporting the public names of `themes.ts`, `schedule.ts`, `validity.ts`, `rarity.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts` and `schemas/daily.ts` (all names listed in those tasks' Produces lines) and nothing from `server/`. Its last line, when this task commits it, is the comment `// UI exports`; the frontend plan adds only lines under that comment, so no test may assert the file ends with it (assert the line exists and nothing above it re-exports from `components/`).
