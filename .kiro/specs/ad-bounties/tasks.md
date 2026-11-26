@@ -2,13 +2,13 @@
 
 **Goal:** Build pillar 3 on the platform floor: campaign lifecycle, ad submission, blind Elo duels, the public billboard and the admin routes that feed them.
 
-**Architecture:** Pure rule files (Elo, lifecycle, ranking, pairing) are written test-first and tested without a database. Thin server services run them inside Drizzle transactions. The platform's `ads`, `votes` and `admin` router stubs are replaced by calls to those services, keeping their auth level and limit class. Moderation and prizes are placeholders behind one seam (T14).
+**Architecture:** Pure rule files (Elo, lifecycle, ranking, pairing) are written test-first and tested without a database. Thin server services run them inside Drizzle transactions. The platform's stubs in `src/features/ad-bounties/server/ads-router.ts`, `votes-router.ts` and `admin-router.ts` get their bodies replaced by calls to those services, keeping their auth level and `limits.<class>`. Moderation and prizes are placeholders behind one seam (T14).
 
 **Tech Stack:** TypeScript strict, tRPC 11, Drizzle, zod, Vitest, `fast-check`, canvas-engine's `drawingSchema`.
 
 **Spec:** `.kiro/specs/ad-bounties/requirements.md` and `design.md`. The plan argues from the spec, so executors read both.
 
-Paths marked (planned) do not exist yet. Platform and canvas-engine are built first (TRACKER T11), so tasks 2 to 14 assume `callerAs` (`src/server/api/test-session.ts`), `linkedProcedure`, `limits` (`src/server/api/limits.ts`), `earnPoints` (`src/features/points/server/ledger.ts`) and `drawingSchema` (`~/features/canvas-engine`) exist as the platform and canvas-engine designs define them. If one is missing, stop and report; do not recreate it here.
+Paths marked (planned) do not exist yet. Platform and canvas-engine are built first (TRACKER T11), so tasks 2 to 14 assume `callerAs` (`src/server/api/test-session.ts`), `linkedProcedure`, `limits` (`src/server/api/rate-limit.ts`), `earnPoints` (`src/features/points/server/ledger.ts`) and `drawingSchema` (`~/features/canvas-engine`) exist as the platform and canvas-engine designs define them. If one is missing, stop and report; do not recreate it here.
 
 ## Global Constraints
 
@@ -36,22 +36,19 @@ Failure modes the spec implies that are most likely to bite, each pinned by a te
 ## Tasks
 
 - [ ] 1. Test tooling check
-  - Files: modify `package.json`, `bun.lock`, `docs/dependencies.md` only if needed
+  - Files: none (read only)
   - Consumes: nothing
   - Produces: `fast-check` and `callerAs` available to tests
   - Step 1: check `package.json` for `fast-check` and `src/server/api/test-session.ts` for `callerAs`; if both exist, do nothing else and tick the task
-  - Step 2: if `fast-check` is missing, follow platform task 1 steps 2 and 3 (add it, one ledger row, `make policy` PASS); if `callerAs` is missing, stop and report (platform not built)
+  - Step 2: if `fast-check` or `callerAs` is missing, stop and report that platform task 1 is not built; do not install or create either here
   - _Requirements: Constraints_
 
-- [ ] 2. Platform schema gaps
-  - Files: modify `src/server/db/schema.ts`; generate `drizzle/NNNN_ad_bounties.sql` (planned); test `src/features/ad-bounties/server/schema.db.test.ts` (planned)
-  - Consumes: platform tables `campaigns`, `ad_entries`, `votes`, `players` (requirement 11)
-  - Produces: columns and constraints of requirement 11 that the platform did not already add: `campaigns.status` (the five values of 1.1, default `draft`), `campaigns.voting_ends_at`, `ad_entries.pin_rank` (nullable integer), unique `(campaign_id, player_id)` on `ad_entries`, table `ad_reports (ad_id, reporter_id, created_at)` unique `(ad_id, reporter_id)` with RLS enabled and no policy; and `runRetention` (platform 8.1) counting votes from `voting_ends_at`
-  - Step 1: write failing db tests: inserting a second `ad_entries` row for the same campaign and player fails with code `23505`; inserting a campaign with status `"bogus"` fails; two `ad_reports` rows for the same ad and reporter fail with `23505`; `ad_reports` has `relrowsecurity` true and no `pg_policies` rows
-  - Step 2: run `make test`; expected FAIL on the missing columns or table (skip any assertion the platform already satisfies)
-  - Step 3: add only the missing parts to `src/server/db/schema.ts` in the existing style (`.enableRLS()` on the new table); run `make db-generate` and `make db-migrate`
-  - Step 4: if `src/server/retention.ts` keys vote deletion on `campaigns.ends_at`, change it to `voting_ends_at` and update its db test to a campaign whose draw end is 40 days ago but whose voting end is yesterday (votes kept)
-  - Step 5: run `make test` and `make db-check`; expected PASS
+- [ ] 2. Platform schema precondition
+  - Files: test `src/features/ad-bounties/server/schema.db.test.ts` (planned); no edits to `src/server/db/schema.ts` or `drizzle/` (platform owns them)
+  - Consumes: platform tables `campaigns`, `ad_entries`, `votes`, `ad_reports`, `players` as in requirement 11
+  - Produces: proof that requirement 11 holds before any service is written
+  - Step 1: write db tests that pass only if the platform delivered: inserting a second `ad_entries` row for the same campaign and player fails with code `23505`; a campaign with status `"bogus"` fails; two `ad_reports` rows for the same ad and reporter fail with `23505`; `campaigns.voting_ends_at` and `ad_entries.pin_rank` exist; `runRetention` keeps votes of a campaign whose draw end is 40 days ago but whose voting end is yesterday
+  - Step 2: run `make test`; expected PASS. If any assertion fails, stop and report the missing item to the platform spec; do not add a migration here
   - _Requirements: 3.6, 8.6, 11.1, 11.2, 11.3, 11.4, 11.5_
 
 - [ ] 3. Elo
@@ -199,12 +196,12 @@ Failure modes the spec implies that are most likely to bite, each pinned by a te
   - _Requirements: 7.6, 8.3, 8.4, 8.5, 8.7_
 
 - [ ] 13. Router wiring and guards
-  - Files: modify `src/features/ads/server/router.ts`, `src/features/votes/server/router.ts`, `src/features/admin/server/router.ts` (all planned by platform); test `src/features/ad-bounties/server/routers.db.test.ts` (planned)
+  - Files: modify `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/ad-bounties/server/admin-router.ts` (stubs planned by platform); test `src/features/ad-bounties/server/routers.db.test.ts` (planned)
   - Consumes: services from tasks 9 to 12, `callerAs`, `limits`, `linkedProcedure`, `adminProcedure`
   - Produces: the eleven routes of requirement 10.1 with those levels and limit classes
   - Step 1: write failing db tests with `callerAs`: `ads.list works with a null session`; `ads.submit, votes.duel and votes.cast as a guest are FORBIDDEN "Link your account to do this"`; `as no session are UNAUTHORIZED`; `every admin.* route as a linked non-admin is FORBIDDEN`; `ads.report as a guest succeeds` (protected level); `the 6th ads.submit in an hour is TOO_MANY_REQUESTS and runs no body` (assert no row stored); `the 31st votes.cast in a minute is TOO_MANY_REQUESTS`; `ads.list and votes.duel share one read bucket`; `an input with a playerId field is rejected`
   - Step 2: run `make test`; expected FAIL with `NOT_IMPLEMENTED`
-  - Step 3: replace the stubs; keep each route's existing procedure level and `.use(limits.<class>)` line; change only the `.input(...)` and the body
+  - Step 3: replace the stub bodies (no second router); keep each route's existing procedure level and `.use(limits.<class>)` line; change only the `.input(...)` and the body
   - Step 4: run `make test`; expected PASS
   - _Requirements: 3.1, 3.8, 4.1, 5.1, 10.1, 10.2, 10.3, 10.4_
 

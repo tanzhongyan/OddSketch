@@ -53,10 +53,10 @@ The brainstorming skill asks the owner questions. This draft could not ask, so e
 
 ## Constraints
 
-- tRPC routers per T3c, in `src/features/ad-bounties/server/` (planned), registered through the platform's `ads`, `votes` and `admin` router skeleton. Platform requirement 4.3 leaves unbuilt routes answering `NOT_IMPLEMENTED`; this spec replaces those stubs and keeps their auth level and limit class.
-- Rate limits are the platform's `limits` object (`src/server/api/limits.ts` (planned)): adSubmit 5 per hour, vote 30 per minute, read 120 per minute shared, write 30 per minute (T4 and platform A4). This spec adds no new limits.
+- tRPC routers per T3c, in `src/features/ad-bounties/server/` (planned), in `ads-router.ts`, `votes-router.ts` and `admin-router.ts` there. The platform creates stubs at exactly these paths and registers them; platform requirement 4.3 leaves unbuilt routes answering `NOT_IMPLEMENTED`. This spec replaces the stub bodies, never adds a second router, and keeps each route's auth level and limit class.
+- Rate limits are the platform's one `limits.<class>` set in `src/server/api/rate-limit.ts`: adSubmit 5 per hour, vote 30 per minute, read 120 per minute shared, write 30 per minute (T4 and platform A4). This spec adds no new limits.
 - Strokes arrive and leave as canvas-engine `Drawing`, validated by `drawingSchema` at the tRPC boundary (T2). Saved ads hold final strokes only.
-- Stack per `tech-stack.md`: tRPC 11, Drizzle, zod. New direct dependencies: none planned. `fast-check` is added by whichever spec is built first (platform Q9); task 1 checks `package.json`.
+- Stack per `tech-stack.md`: tRPC 11, Drizzle, zod. New direct dependencies: none planned. `fast-check` is added by platform task 1 (owner approved); this spec's task 1 only checks it is there.
 - Tests per `.kiro/steering/testing.md`: `*.test.ts` has no database, `*.db.test.ts` runs on compose Postgres.
 - Product copy uses fictional seeded brands (S18) and avoids Nintendo, Microsoft and Krillion names and look-alikes (A13).
 
@@ -209,19 +209,19 @@ _As the operator, I want each route's access and limit fixed, so that the floor 
 
 ### 11. Requirements on the platform schema
 
-This spec does not own the schema. It requires the platform spec's tables to provide the following; where the platform draft lacks one, the gap is listed in Open question Q9 and the plan's task 2 records it.
+This spec does not own the schema. It requires the platform spec's tables to provide the following; the platform spec adds all of them (decided, Q9). This spec edits neither `src/server/db/schema.ts` nor `drizzle/`.
 
-11.1 `campaigns` SHALL provide: `id`, `brand`, `brief`, `link`, `prize`, `slots`, a draw start and draw end (`starts_at`, `ends_at`), a **voting end**, and a **status** with the five values of 1.1. Platform T6 lists `starts_at`, `ends_at`, `slots` only, so the voting end and status are additions.
+11.1 `campaigns` SHALL provide: `id`, `brand`, `brief`, `link`, `prize`, `slots`, a draw start and draw end (`starts_at`, `ends_at`), a **voting end**, and a **status** with the five values of 1.1. These go beyond T6's list; the platform adds them.
 11.2 `ad_entries` SHALL provide: `id`, `campaign_id`, `player_id`, `strokes` (jsonb), `moderation_state` (`pending`, `approved`, `rejected`, `hidden`), `elo` (integer, default 1000), `pinned`, `created_at`, plus a **pin rank** (nullable) and a **unique `(campaign_id, player_id)`** (3.6).
 11.3 `votes` SHALL provide: `campaign_id`, `voter_id`, `ad_low_id`, `ad_high_id`, `winner_id`, with unique `(voter_id, ad_low_id, ad_high_id)` and the checks in platform requirement 6 (T6).
-11.4 A new table `ad_reports (ad_id, reporter_id, created_at)` with unique `(ad_id, reporter_id)` is needed for 8.6. Platform Q7 leaves it to this spec.
+11.4 A new table `ad_reports (ad_id, reporter_id, created_at)` with unique `(ad_id, reporter_id)` is needed for 8.6. The platform adds it.
 11.5 Vote retention SHALL count from the **voting end**, not the draw end: votes live until the campaign's voting end plus 30 days (T6: "kept until campaign end plus 30 days"). Platform 8.1 uses `ends_at`; with a voting phase after `ends_at` that could delete votes while voting is still open. (Q9.)
-11.6 `points_ledger`, `earnPoints`, `linkedProcedure`, `adminProcedure`, `limits` and the Drizzle `db`/transaction type SHALL be used as the platform defines them (`.kiro/specs/platform/design.md`).
+11.6 `points_ledger`, `earnPoints`, `linkedProcedure`, `adminProcedure`, `limits.<class>` (`src/server/api/rate-limit.ts`) and the Drizzle `db`/transaction type SHALL be used as the platform defines them (`.kiro/specs/platform/design.md`).
 
 ## Assumptions
 
 - **A1. Publishing is an admin action.** TRACKER and `game-design.md` list `Draft` but not who leaves it. Why: a draft campaign is unfinished; a clock alone should never expose it.
-- **A2. Extra admin routes.** `admin.advanceCampaign`, `admin.approveAd` and `admin.rejectAd` are added to T3c's `admin` router (T3c names hide ad and review reports; platform A6 already adds `seedCampaign` the same way). Why: `ui-brief.md` screen 17 has "approve, hide", and the lifecycle needs a manual step while no scheduler exists (T12).
+- **A2. Extra admin routes (decided: the platform route table now includes them).** `admin.advanceCampaign`, `admin.approveAd` and `admin.rejectAd` are added to T3c's `admin` router (T3c names hide ad and review reports; platform A6 already adds `seedCampaign` the same way). Why: `ui-brief.md` screen 17 has "approve, hide", and the lifecycle needs a manual step while no scheduler exists (T12).
 - **A3. Slots between 1 and 12.** Why: the billboard is "a fixed grid of slots in three sizes" with no count; a cap stops absurd input. Easy to change in one constant.
 - **A4. Deleted artist shows `Unknown ghost`.** Why: retention lets pinned ads outlive players (platform deletes players on account deletion).
 - **A5. Slot size is a UI decision from rank.** Why: the docs name three sizes but no rule; the server's job is the ranking.
@@ -246,5 +246,5 @@ Each has a recommended default that the design and tasks follow. The owner can o
 - **Q6. Admin hides a pinned ad: re-pin the next ad?** Default: no, the slot stays empty and points stay (7.6).
 - **Q7. Seeded demo ads.** The demo needs approved ads in the pool. Default: a seed script `scripts/seed-campaign.ts` (planned) inserts one `voting` campaign with 6 approved seeded ads by fictional players. Not built here unless the owner agrees; task 14 lists it as optional.
 - **Q8. Enforce the 30 s limit on the server?** Default: yes with 5 s grace (3.7).
-- **Q9. Platform schema gaps (11.1, 11.2, 11.4, 11.5).** Campaign status and voting end, ad pin rank, unique `(campaign_id, player_id)`, `ad_reports`, and vote retention from the voting end. Default: the platform spec adds them before ad-bounties is built (T11 order); if it has not, ad-bounties task 2 adds them in its own Drizzle migration.
+- **Q9 (decided). Platform schema gaps (11.1, 11.2, 11.4, 11.5).** Campaign status and voting end, ad pin rank, unique `(campaign_id, player_id)`, `ad_reports`, and vote retention from the voting end. **Decided:** the platform spec adds all of them before ad-bounties is built (T11 order); this spec does not migrate.
 - **Q10. Who builds ad-bounties (T9 / `decisions.md` Q3)?** Only decides who runs this spec; the content does not depend on it.
