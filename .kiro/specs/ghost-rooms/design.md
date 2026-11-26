@@ -300,4 +300,4 @@ Properties become property-based tests (`.kiro/steering/testing.md`). P1 is the 
 
 ## Tests that are not property tests
 
-Unit tests per module (see tasks), router tests in `server/router.db.test.ts` against the db project, a controller test with a fake channel and fake clock for a full 3-player match with a host drop, and one Playwright spec for two browsers (`experience.md` line 132). Spike S2 is run with the existing smoke script plus an extension (task 18).
+Unit tests per module (see tasks), router tests in `server/router.db.test.ts` against the db project, a controller test with a fake channel and fake clock for a full 3-player match with a host drop, and one Playwright spec for two browsers (`experience.md` line 132), postponed: the owner ruled on 2026-11-26 that no Playwright test is written while there is no frontend. Spike S2 is run with the existing smoke script plus an extension (task 18).
