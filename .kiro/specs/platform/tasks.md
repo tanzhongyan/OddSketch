@@ -251,7 +251,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any set of up to 10 rows per table with ages drawn from `fc.integer` around each cut-off (including 0 offset) and random `pinned` flags, `runRetention(db, now)` removes or clears exactly the rows the rules in 8.1 name, leaves all other rows unchanged, and a second run returns zeros; `numRuns` 10; use unique key prefixes per run and delete leftovers in `afterEach`; in `src/server/retention.db.test.ts`
   - _Validates: 8.1, 8.2, 8.3_
 
-- [ ] 16. Retention cron route
+- [x] 16. Retention cron route
   - Files: create `src/app/api/cron/retention/route.ts` (planned), `src/app/api/cron/retention/route.test.ts` (planned)
   - Consumes: `runRetention` (task 15), `cronAuthorized`, `unauthorized` from `src/server/cron.ts`
   - Produces: `GET /api/cron/retention`: 401 via `unauthorized()` when not authorised, otherwise `runRetention(db, new Date())` as JSON with 200, or 500 with the same body when `errors` is non-empty
