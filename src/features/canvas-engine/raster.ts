@@ -80,8 +80,7 @@ function strokesToPixels(strokes: readonly Stroke[]) {
   return { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, ink: buf.map((v) => (v !== 0 ? 1 : 0)) };
 }
 
-// Black-on-white is not used: default is white ink on black, as the CNN input expects.
-// invert swaps the two.
+// Default is white ink on black; `invert` gives black on white.
 export function strokesToRgba(
   strokes: readonly Stroke[],
   opts: { invert?: boolean } = {},

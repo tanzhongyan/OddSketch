@@ -173,7 +173,7 @@ export function indexBufferToRgba(buf: IndexBuffer, out: Uint8ClampedArray): voi
 
 Rules (R7):
 
-- `bresenham` is the classic integer algorithm, plotting both endpoints, so a zero-length line plots one pixel.
+- `bresenham` is the classic integer algorithm, plotting both endpoints, so a zero-length line plots one pixel. It orders the endpoints first, so a line and its reverse plot the same pixels (direction-independent; the server PNG author can rely on this).
 - `rasterizeStroke(buf, stroke, fromPoint = 0)`: for `fromPoint = 0` stamp point 0, then for each `i >= 1` draw `bresenham(p[i-1], p[i])`. For `fromPoint = k > 0` draw only segments `i >= k`, so appending points paints only what is new.
 - The stamp for `(x, y)` fills the square `x - o .. x - o + size - 1` by the same in y, with `o = floor((size - 1) / 2)` (A1), clipped to the canvas, with value `stroke.color`.
 - `rasterizeStrokes` zero-fills the buffer (paper) when `into` is given, then draws strokes in order.

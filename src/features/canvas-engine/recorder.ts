@@ -7,7 +7,7 @@ export type ExtendResult = { ok: true; added: Point | null } | { ok: false; limi
 export type UndoClearResult = boolean;
 
 // Owns the drawing while someone draws on it. Every add checks the three limits before it
-// mutates, so the stored drawing always passes validateDrawing. Time comes from the injected
+// mutates, so given in-range integer input the stored drawing always passes validateDrawing. Time comes from the injected
 // clock, relative to the first stroke of the drawing, and never decreases.
 export class DrawingRecorder {
   private list: Stroke[] = [];

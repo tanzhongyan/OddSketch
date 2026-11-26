@@ -14,6 +14,10 @@ describe("pointToLogical", () => {
     expect(pointToLogical(5000, -1, rect)).toEqual([319, 0]);
   });
 
+  it("returns [0, 0] for a zero-size rect instead of NaN", () => {
+    expect(pointToLogical(0, 0, { left: 0, top: 0, width: 0, height: 0 })).toEqual([0, 0]);
+  });
+
   it("floors fractional positions", () => {
     expect(pointToLogical(10.9, 20.7, { left: 0, top: 0, width: 320, height: 240 })).toEqual([
       10, 20,
@@ -22,6 +26,10 @@ describe("pointToLogical", () => {
 });
 
 describe("fitScale", () => {
+  it("returns 1 instead of NaN for a NaN container size", () => {
+    expect(fitScale(Number.NaN, 240)).toBe(1);
+  });
+
   it("returns whole-number scales, never below 1", () => {
     expect(fitScale(960, 720)).toBe(3);
     expect(fitScale(700, 500)).toBe(2);
