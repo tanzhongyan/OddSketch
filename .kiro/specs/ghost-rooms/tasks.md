@@ -112,7 +112,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any share in `[0, 1]` or null, `rarityBonus` is an integer from 0 to 200, and for `a <= b` in `[0, 1]`, `rarityBonus(a) >= rarityBonus(b)`; in `lib/rarity-bonus.test.ts`; run `make test-unit`. The "100 plus bonus" half of P9 is asserted in task 7.
   - _Validates: 7.3_
 
-- [ ] 5. Themes for rooms
+- [x] 5. Themes for rooms
   - Files: create `lib/themes.ts` (planned); test `lib/themes.test.ts`
   - Consumes: daily-dig `Theme`, `THEMES`, `roomEligible(theme, playerCount)`; `ThemeRef` (task 1). Tests build themes with a local `fixtureTheme(id, classes)` helper, except one test that imports the real `THEMES`.
   - Produces: `toThemeRef(t: Theme): ThemeRef`; `eligibleThemes(themes: readonly Theme[], playerCount: number): Theme[]` (wraps `roomEligible`); `pickSeed(random: () => number): number` (integer from 0 to 2^31 - 1); `pickTheme(args: { seed: number; turnNo: number; eligible: readonly Theme[]; previousId: ThemeId | null; tombstones: readonly Label[] }): Theme | null`; `poolExhausted(eligible: readonly Theme[], tombstones: readonly Label[]): boolean`; `themeForTurn(args: { settings: RoomSettings; seed: number; turnNo: number; themes: readonly Theme[]; playerCount: number; previousId: ThemeId | null; tombstones: readonly Label[] }): Theme | null` (null only when the pool is exhausted).
@@ -138,7 +138,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any state with 2 to 8 players (random `out`, points, answers), any `maxPoints` in `{null} | 500..5000` and `poolExhausted` false, `evaluateEnd(...).ended` is true if and only if remaining is at most 1 or some points are at least `maxPoints`; the winner is the single remaining player or the max-points player (the one first in standings order when several reach it), and `nobody_left` has no winner. With `poolExhausted` true the reason is `pool_exhausted` and `winnerId` equals the first of `rankStandings`, never null, and permuting the `players` array gives the same winner. In `lib/match-end.test.ts`; run `make test-unit`
   - _Validates: 8.1, 8.2, 8.3, 8.8, 8.9_
 
-- [ ] 7. Match state: answer decision, turn result, reducer
+- [x] 7. Match state: answer decision, turn result, reducer
   - Files: create `lib/match-state.ts` (planned); test `lib/match-state.test.ts`
   - Consumes: `MatchState`, `AnswerMsg`, `TurnStartMsg`, `TurnResultMsg`, `MatchEndMsg`, `Guess` (task 1); `fuseMs` (task 2); `nextHolder` (task 3); `rarityBonus` (task 4); `evaluateEnd` (task 6)
   - Produces:
@@ -171,15 +171,15 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add match state reducer`
   - _Requirements: 6.5, 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 10.2, 16.2_
 
-- [ ] 7.1 Property test: P1 no repeat answer in a match
+- [x] 7.1 Property test: P1 no repeat answer in a match
   - For any start state and any sequence of up to 60 `AnswerMsg` (labels from 3 themes including repeats, off-theme labels, confidence 0 to 1, wrong holders, old turn ids, elapsed 0 to 20000 ms), processed by a loop that calls `decideAnswer`, then `buildTurnResult` and `applyEvent` on accept and a burnt result on timeout: `tombstones` has no duplicates, every tombstone was in the theme of the turn it was accepted in, and an answer whose label is already in `tombstones` is never accepted. In `lib/match-state.test.ts`; run `make test-unit`
   - _Validates: 7.2, 7.4, 7.9_
 
-- [ ] 7.2 Property test: P7 state converges
+- [x] 7.2 Property test: P7 state converges
   - For any valid host event sequence (built by the same loop, 2 to 8 players, up to 30 turns) and any split index: a client that applies all events from the first `turn_start` and a client that starts from the `snapshot` of the first `turn_start` after the split and applies the rest hold equal `MatchState`; in `lib/match-state.test.ts`; run `make test-unit`. The generator is `hostEventsArb` in `testing/arbitraries.ts` (planned), reused by task 19.
   - _Validates: 10.2, 11.4_
 
-- [ ] 8. Election, slots, start rules, room card
+- [x] 8. Election, slots, start rules, room card
   - Files: create `lib/election.ts`, `lib/slots.ts`, `lib/start-rules.ts`, `lib/card.ts` (planned); test the same names with `.test.ts`
   - Consumes: `RoomPresence`, `RoomCard`, `RoomSettings` (task 1); daily-dig `roomEligible`
   - Produces: `electHost(presence: Readonly<Record<UserId, Pick<RoomPresence, "joinedAt">>>): UserId | null` (minimum `(joinedAt, userId)`; null for an empty list; independent of key order); `rankInRoom(presence: Readonly<Record<UserId, Pick<RoomPresence, "joinedAt">>>, selfId: UserId): number` (0-based, same order); `shouldLeaveFullRoom(presence, selfId, maxPlayers: number): boolean` (rank at or above `maxPlayers`); `type StartBlocker = "need_two" | "not_ready" | "theme_too_small"`; `startBlocker(args: { presence: Readonly<Record<UserId, RoomPresence>>; hostId: UserId; settings: RoomSettings; themes: readonly Theme[] }): StartBlocker | null` (A6, A1: fewer than 2 players, a non-host not ready, or a fixed theme with under 8 classes while 3 or more players are present; spectators of a match in progress are not in the lobby check); `buildRoomCard(args: { code: RoomCode; hostPresence: RoomPresence; playerCount: number; settings: RoomSettings; themes: readonly Theme[] }): RoomCard` (`category` is the fixed theme's prompt or `"Rotating"`; `status` from `hostPresence.host.phase`, `playing` unless `lobby`).
@@ -190,7 +190,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add host election, room slots, start rules and room card`
   - _Requirements: 2.4, 3.1, 4.4, 4.6, 10.3, 10.5_
 
-- [ ] 8.1 Property test: P4 election agrees
+- [x] 8.1 Property test: P4 election agrees
   - For any presence record of 1 to 8 users with any `joinedAt` (ties allowed) and any permutation of its keys, `electHost` returns the same id, a key of the record, with the minimum `(joinedAt, id)`; in `lib/election.test.ts`; run `make test-unit`
   - _Validates: 10.3_
 
@@ -224,7 +224,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any gap G from 1 to 5000 and any non-decreasing sequence of attempt times, the times at which `tryPass` returned true are pairwise at least G apart; in `lib/throttle.test.ts`; run `make test-unit`
   - _Validates: 12.2, 13.1_
 
-- [ ] 11. Credit plan and plausibility check
+- [x] 11. Credit plan and plausibility check
   - Files: create `server/credit.ts` (planned); test `server/credit.test.ts`
   - Consumes: daily-dig `THEMES` shape (`classes`) for the class count
   - Produces: `DAILY_ROOM_CAP = 3000`, `WIN_BONUS = 250`; `planCredit(args: { points: number; isWinner: boolean; earnedToday: number }): { answer: number; win: number }` (`remaining = max(0, 3000 - earnedToday)`; `answer = min(points, remaining)`; `win = isWinner ? min(250, remaining - answer) : 0`); `catalogueClassCount(themes: readonly { classes: readonly string[] }[]): number` (distinct labels); `isPlausibleStanding(s: { points: number; answers: number }, maxAnswers: number): boolean` (`points <= 300 * answers + 250` and `answers <= maxAnswers`, both non-negative integers).
@@ -235,7 +235,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add daily credit plan and plausibility check`
   - _Requirements: 15.5, 15.8, 15.9_
 
-- [ ] 12. `rooms` router: create and lookup
+- [x] 12. `rooms` router: create and lookup
   - Files: modify `server/router.ts` (platform's stub exporting `roomsRouter`; replace its body, keep the name, never add a second router), `src/server/api/routes.test.ts` (remove `rooms.create` and `rooms.lookup` from its `unbuilt` list, platform task 13); create `server/code.ts` (planned); test `server/code.test.ts`, `server/router.db.test.ts` (planned). Never edit `src/server/api/root.ts`: platform task 13 registers `rooms: roomsRouter`.
   - Consumes: `roomSettingsSchema`, `roomCodeSchema` (task 1); `protectedProcedure` (platform task 8); `limits.roomCreate`, `limits.read` (platform task 9; a refusal carries `data.retryAfterSeconds`); `releaseExpiredRoomCode(tx, code, now)` (platform task 17); tables `rooms`; daily-dig `themeById` from `~/features/daily-dig` (daily-dig tasks 1 and 12); `callerAs(session, router)` (platform task 1)
   - Produces: `roomsRouter` with `create: protectedProcedure.use(limits.roomCreate).input(roomSettingsSchema).mutation` returning `{ code: RoomCode; settings: RoomSettings }` and `lookup: protectedProcedure.use(limits.read).input(z.object({ code: roomCodeSchema })).query` returning `{ code: RoomCode; hostId: string; visibility: "public" | "private"; settings: RoomSettings; expiresAt: string }`; `pickFreeCode(isFree: (code: RoomCode) => Promise<boolean>, random: () => number, tries?: number): Promise<RoomCode | null>` in `code.ts` (four letters A-Z from `random`, default 5 tries, null when all taken). `recordMatch` is added in task 13 in the same file.
@@ -260,7 +260,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add rooms.create and rooms.lookup` with the paths above
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1_
 
-- [ ] 13. `rooms.recordMatch` with the daily cap
+- [x] 13. `rooms.recordMatch` with the daily cap
   - Files: modify `server/router.ts`, `src/server/api/routes.test.ts` (remove `rooms.recordMatch` from `unbuilt`); test `server/router.db.test.ts`
   - Consumes: `roomsRouter` (task 12); `planCredit`, `isPlausibleStanding`, `catalogueClassCount` (task 11); `limits.write`; `earnPoints`, `pointsEarnedOn` from `~/features/points` (platform tasks 10, 11); tables `match_results`, `rooms`, `players`; daily-dig `THEMES` from `~/features/daily-dig`
   - Produces: `rooms.recordMatch: protectedProcedure.use(limits.write).input(recordMatchInput).mutation` returning `{ recorded: boolean; credited: Record<UserId, number> }` (`credited` holds what the ledger took per standing player, 0 when the cap left nothing; `{}` on a repeat; R15.10), where `recordMatchInput = z.object({ matchId: z.string().min(1), code: roomCodeSchema, standings: z.array(z.object({ id: z.string(), points: z.number().int().min(0), answers: z.number().int().min(0), placement: z.number().int().min(1) })).min(2).max(8), winnerId: z.string() })`. Errors: `FORBIDDEN` when the caller is not in `standings`; `BAD_REQUEST` when `winnerId` is not in `standings` or a standing fails `isPlausibleStanding`; nothing is written in either case.
@@ -291,7 +291,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 4b: run `make test-unit` (`routes.test.ts` with `rooms.recordMatch` no longer in `unbuilt`); expected PASS
   - _Requirements: 15.1, 15.2, 15.3, 15.5, 15.7, 15.8, 15.9, 15.10, 15.11, platform requirements 1 to 4 and 6_
 
-- [ ] 13.1 Property test: P10 daily room-points cap
+- [x] 13.1 Property test: P10 daily room-points cap
   - For any sequence of 1 to 6 `recordMatch` calls for one player (fresh uuid per run) inside one UTC day, with standings for 2 to 4 players, points from 0 to 3000 within the plausible bound, answers from 0 to 30, and the player winning or not in each, the sum of that player's `room_answer` and `room_win` ledger deltas that day is at most 3000, every call's `match_results` row exists, and every call returns without throwing; `fc.asyncProperty` with `numRuns: 20` in `server/router.db.test.ts`; run `bun run test --project=db src/features/ghost-rooms/server/router.db.test.ts`. A pure half (`planCredit` never exceeds the cap for any earned and wanted) goes in `server/credit.test.ts` with the default run count.
   - _Validates: 15.8, 15.9_
 
