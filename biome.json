@@ -15,7 +15,8 @@
       "!**/dist",
       "!**/coverage",
       "!drizzle/meta",
-      "!scripts/repo-policy.mjs"
+      "!scripts/repo-policy.mjs",
+      "!docs/product/design/demos"
     ]
   },
   "formatter": {
