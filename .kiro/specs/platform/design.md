@@ -103,7 +103,7 @@ export const adminProcedure;      // linked + FORBIDDEN unless isAdmin
 
 ### Rate-limit classes
 
-`src/server/api/limits.ts` (planned) builds each limiter once at module load, so every route using a class shares one bucket per caller (5.2):
+`src/server/api/rate-limit.ts` exports `limits`, built once at module load, so every route using a class shares one bucket per caller (5.2). To avoid an import cycle (`trpc.ts` imported `rate-limit.ts`, and `limits` needs the tRPC middleware builder), the `rateLimit(opts)` factory moves from `trpc.ts` into `rate-limit.ts`, and `trpc.ts` exports `middleware = t.middleware` and stops importing `rate-limit.ts`. `rate-limit.ts` then imports `middleware` from `trpc.ts`, so its unit test now loads `trpc.ts` (and `~/server/db`, which only builds a lazy `postgres` client); `make test-unit` already sets a dummy `DATABASE_URL`. This is the one set for all specs; pillars use `.use(limits.x)` only (5.7).
 
 ```ts
 export const limits = {
@@ -120,17 +120,17 @@ A route declares `linkedProcedure.use(limits.vote).input(...)`. Order matters: t
 
 ## Router skeleton
 
-Each router file exports `<name>Router` built with `createTRPCRouter`. A skeleton route is:
+Each router file exports its router built with `createTRPCRouter`, at the paths in requirement 4.1: `daily` in `src/features/daily-dig/server/router.ts`, `rooms` in `src/features/ghost-rooms/server/router.ts`, `ads`, `votes` and `admin` in `src/features/ad-bounties/server/{ads,votes,admin}-router.ts`, `points` in `src/features/points/server/router.ts`. `root.ts` imports and registers all six. A skeleton route is:
 
 ```ts
 today: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig")),
 ```
 
-`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. The table in requirements 4.2 is the contract. `points.balance` and `points.spend` are real (below). The template's `_example` and `feedback` routers stay registered.
+`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. The table in requirements 4.2 is the contract (21 routes). `daily.labelRarity`'s stub is typed to return `number | null`. `points.balance` (protected) and `points.spend` (linked) are real (below). The template's `_example` and `feedback` routers stay registered.
 
 ## Schema and RLS
 
-Tables live in `src/server/db/schema.ts` using the existing `pgTable((d) => ...)` style and are enabled for RLS with `.enableRLS()`, including the template tables `webhook_events`, `feedback` and `examples`. Types: `players.id` and every `player_id`, `voter_id`, `host_id` are `uuid`; surrogate keys use `generatedByDefaultAsIdentity()` like the template; `points_ledger.id` is `bigint`. Checks use Drizzle's `check()` helper. `rooms.code` is `char(4)`.
+Tables live in `src/server/db/schema.ts` using the existing `pgTable((d) => ...)` style and are enabled for RLS with `.enableRLS()`, including the template tables `webhook_events`, `feedback` and `examples`. Types: `players.id` and every `player_id`, `voter_id`, `host_id` are `uuid`; surrogate keys use `generatedByDefaultAsIdentity()` like the template; `points_ledger.id` is `bigint`. Checks use Drizzle's `check()` helper. `rooms.code` is `char(4)`. The tables and extra columns are exactly those of the table in requirement 6, including the columns the three pillar specs asked for: `daily_prompts.theme_id/prompt/challenge/classes`, `daily_submissions.valid` with two partial indexes, `match_results.match_id/ended_at/winner_id`, `campaigns.status/voting_ends_at`, `ad_entries.pin_rank` with unique `(campaign_id, player_id)`, and `ad_reports`. `campaigns.status` and `ad_entries.moderation_state` are `varchar` with a `check` listing the allowed values, not Postgres enums, so a later value is a one-line migration.
 
 Custom SQL migration (generated with `drizzle-kit generate --custom`, file `drizzle/<n>_points_ledger_append_only.sql`): a `before update or delete` trigger on `points_ledger` raising an exception. A trigger cannot be expressed in `schema.ts`; `make db-check` keeps passing because the check compares the table snapshot only.
 
@@ -148,6 +148,28 @@ Why no policy: with RLS enabled and no policy, the `anon` and `authenticated` ro
 
 `src/server/db/rls.db.test.ts` (planned) repeats step 2 only, against compose Postgres.
 
+## Database setup
+
+One path from `schema.ts` to a database (requirement 12):
+
+```text
+edit src/server/db/schema.ts
+  -> make db-generate    drizzle-kit generate -> drizzle/0001_*.sql + drizzle/meta/   (0000_init.sql exists)
+  -> make db-migrate     drizzle-kit migrate  -> applies to DATABASE_DIRECT_URL ?? DATABASE_URL
+  -> make db-check       scripts/check-migrations.mjs: fails if schema.ts differs from drizzle/ (no database needed)
+```
+
+| Command            | Targets                                 | Notes                                                                                                              |
+| ------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `make db-generate` | files only                              | commit the SQL and `drizzle/meta/`                                                                                 |
+| `make db-migrate`  | whichever database `DATABASE_URL` names | dev: local Supabase `127.0.0.1:54322`; tests: compose `localhost:5432/OddSketch`; re-run after `supabase db reset` |
+| `make db-check`    | none                                    | part of `make verify`, `make check`, and the `lefthook.yml` pre-push hook                                          |
+| `make db-push`     | never used on shared databases          | `no-drizzle-push-in-ci` forbids it in CI                                                                           |
+
+Ownership: Drizzle owns tables, columns, indexes, checks, foreign keys and `.enableRLS()`. Triggers are custom SQL files made with `drizzle-kit generate --custom` (the append-only `points_ledger` trigger, `drizzle/0002_points_ledger_append_only.sql`). `supabase/migrations/` keeps only the Realtime policies in `20261126094711_ghost_room_realtime_channels.sql`.
+
+CI: `.github/workflows/ci.yml` is a thin caller of the shared workflow `tanzhongyan-org/.github/.github/workflows/ci.yml@770874f...` with `db-setup-command: make db-migrate`; that workflow is outside this repository, so whether it runs `make db-check` cannot be read here. `.github/workflows/self-test.yml` runs `make check` (which includes `db-check`) but is the template's self-test. The plan adds a job `db-check` (checkout, `bun install --frozen-lockfile`, `make db-check`) to `ci.yml` and lists it in `ci-passed`'s `needs`.
+
 ## Retention
 
 `src/server/retention.ts` (planned):
@@ -163,7 +185,7 @@ export interface RetentionReport {
 export async function runRetention(db: Db, now: Date): Promise<RetentionReport>;
 ```
 
-Five statements, each independent and each taking `now` as a parameter so tests control time. Cut-offs are strict: a row exactly 30 days old stays. `votes` uses a join on `campaigns.ends_at < now - 30 days`. Deleting an `ad_entries` row cascades to `votes` that reference it (foreign keys `on delete cascade`). The route `src/app/api/cron/retention/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls `runRetention(db, new Date())`, and returns the report as JSON. `Db` is `typeof db` from `src/server/db`.
+Five statements, each independent and each taking `now` as a parameter so tests control time. Cut-offs are strict: a row exactly 30 days old stays. `votes` uses a join on `campaigns.voting_ends_at < now - 30 days`; `match_results` uses `ended_at`. Deleting an `ad_entries` row cascades to the `votes` and `ad_reports` that reference it (foreign keys `on delete cascade`). The route `src/app/api/cron/retention/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls `runRetention(db, new Date())`, and returns the report as JSON. `Db` is `typeof db` from `src/server/db`.
 
 ## Points
 
@@ -184,7 +206,7 @@ export async function spendPoints(
 
 - `earnPoints` throws on a non-positive or non-integer `amount`. With a `refKey` it uses `on conflict do nothing` on the unique index, so a retry is a no-op (9.4).
 - `spendPoints` runs `select id from players where id = $1 for update`, then `balanceOf`, then inserts `delta = -cost` only if `balance >= cost`. Callers pass the same `tx` so inventory and ledger commit together (9.8). Throws on a non-positive or non-integer `cost`.
-- `points.balance` returns `{ balance }`. `points.spend` takes `{ item: z.string() }`, looks up `catalog[item]` (unknown: `BAD_REQUEST`), runs one transaction calling `spendPoints` then inserting `inventory`; unique violation maps to `CONFLICT` (9.8, 9.9); insufficient balance maps to `BAD_REQUEST` with message `Not enough points`.
+- `points.balance` (protected, so guests can read it) returns `{ balance }`. `points.spend` takes `{ item: z.string() }`, looks up `catalog[item]` (unknown: `BAD_REQUEST`), runs one transaction calling `spendPoints` then inserting `inventory`; unique violation maps to `CONFLICT` (9.8, 9.9); insufficient balance maps to `BAD_REQUEST` with message `Not enough points`.
 - `catalog.ts` is `Record<string, { price: number }>` with two placeholder entries (Q4).
 
 ## Environment and local development

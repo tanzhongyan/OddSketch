@@ -54,7 +54,8 @@ The brainstorming skill asks the owner questions. This draft could not ask, so e
 - `@supabase/supabase-js` 2.119.2 is installed; `@supabase/ssr` is not and stays out (design.md, Approaches).
 - Test database: compose Postgres named `OddSketch` (T5). It has no `auth` schema and no `anon` or `authenticated` roles. Anything that needs those runs against local Supabase (`supabase start`, database port 54322).
 - Repo rules in `AGENTS.md`: dependency ledger, `make policy`, `make anti-slop`, TDD.
-- Existing exports keep working: `publicProcedure`, `protectedProcedure`, `adminProcedure`, `rateLimit`, `cronAuthorized`.
+- Existing exports keep working: `publicProcedure`, `protectedProcedure`, `adminProcedure`, `cronAuthorized`. The `rateLimit` middleware factory moves from `src/server/api/trpc.ts` to `src/server/api/rate-limit.ts` (design.md, Rate-limit classes) so that file can export `limits`.
+- Cross-spec contract (owner-approved review 2026-11-26): the platform alone edits `src/server/db/schema.ts` and `drizzle/`; pillar specs never add a migration, a limiter or a second router.
 
 ## Requirements
 
@@ -97,28 +98,48 @@ _As a pillar builder, I want one procedure per access level, so that a route's r
 
 _As a pillar builder, I want every route named and guarded before I write its body, so that I only write behaviour._
 
-4.1 THE SYSTEM SHALL register routers `daily`, `rooms`, `ads`, `votes`, `points` and `admin` in `src/server/api/root.ts`, each in `src/features/<name>/server/router.ts`.
-4.2 THE SYSTEM SHALL declare the procedures and auth levels in the table below, each with a rate-limit class from requirement 5.
+4.1 THE SYSTEM SHALL create one router stub per file below, answering `NOT_IMPLEMENTED`, and register them in `src/server/api/root.ts` as `daily`, `rooms`, `ads`, `votes`, `points` and `admin`. Pillar specs replace the stub bodies in these same files and SHALL NOT create a second router.
+
+| Router   | File                                              | Owner       |
+| -------- | ------------------------------------------------- | ----------- |
+| `daily`  | `src/features/daily-dig/server/router.ts`         | daily-dig   |
+| `rooms`  | `src/features/ghost-rooms/server/router.ts`       | ghost-rooms |
+| `ads`    | `src/features/ad-bounties/server/ads-router.ts`   | ad-bounties |
+| `votes`  | `src/features/ad-bounties/server/votes-router.ts` | ad-bounties |
+| `admin`  | `src/features/ad-bounties/server/admin-router.ts` | ad-bounties |
+| `points` | `src/features/points/server/router.ts`            | platform    |
+
+4.2 THE SYSTEM SHALL declare the procedures, auth levels and limit classes in the table below. This table is the single source for the other specs.
 4.3 WHILE a route's owning spec has not been built THE SYSTEM SHALL answer that route with `NOT_IMPLEMENTED`, and SHALL still apply auth and rate limit first, so the guards are testable now.
 4.4 Room play (strokes, guesses, chat) SHALL NOT go over tRPC (T3c, T7).
+4.5 THE SYSTEM SHALL NOT offer `daily.rarity` or `rooms.recordResult`; the names are `daily.labelRarity` and `rooms.recordMatch`.
 
-| Route                 | Kind     | Level     | Limit class | Body owned by               |
-| --------------------- | -------- | --------- | ----------- | --------------------------- |
-| `daily.today`         | query    | protected | read        | daily-dig                   |
-| `daily.submit`        | mutation | protected | dailySubmit | daily-dig                   |
-| `daily.rarity`        | query    | protected | read        | daily-dig                   |
-| `rooms.create`        | mutation | protected | roomCreate  | ghost-rooms                 |
-| `rooms.recordResult`  | mutation | protected | write       | ghost-rooms                 |
-| `ads.list`            | query    | public    | read        | ad-bounties                 |
-| `ads.submit`          | mutation | linked    | adSubmit    | ad-bounties                 |
-| `ads.report`          | mutation | protected | write       | ad-bounties (Assumption A5) |
-| `votes.duel`          | query    | linked    | read        | ad-bounties                 |
-| `votes.cast`          | mutation | linked    | vote        | ad-bounties                 |
-| `points.balance`      | query    | linked    | read        | platform (req. 9)           |
-| `points.spend`        | mutation | linked    | write       | platform (req. 9)           |
-| `admin.hideAd`        | mutation | admin     | write       | ad-bounties                 |
-| `admin.reviewReports` | query    | admin     | read        | ad-bounties                 |
-| `admin.seedCampaign`  | mutation | admin     | write       | ad-bounties (Assumption A6) |
+| Route                   | Kind     | Level     | Limit class | Body owned by     |
+| ----------------------- | -------- | --------- | ----------- | ----------------- |
+| `daily.today`           | query    | protected | read        | daily-dig         |
+| `daily.submit`          | mutation | protected | dailySubmit | daily-dig         |
+| `daily.distribution`    | query    | protected | read        | daily-dig         |
+| `daily.history`         | query    | protected | read        | daily-dig         |
+| `daily.labelRarity`     | query    | protected | read        | daily-dig         |
+| `rooms.create`          | mutation | protected | roomCreate  | ghost-rooms       |
+| `rooms.lookup`          | query    | protected | read        | ghost-rooms       |
+| `rooms.recordMatch`     | mutation | protected | write       | ghost-rooms       |
+| `ads.list`              | query    | public    | read        | ad-bounties       |
+| `ads.submit`            | mutation | linked    | adSubmit    | ad-bounties       |
+| `ads.report`            | mutation | protected | write       | ad-bounties       |
+| `votes.duel`            | query    | linked    | read        | ad-bounties       |
+| `votes.cast`            | mutation | linked    | vote        | ad-bounties       |
+| `points.balance`        | query    | protected | read        | platform (req. 9) |
+| `points.spend`          | mutation | linked    | write       | platform (req. 9) |
+| `admin.hideAd`          | mutation | admin     | write       | ad-bounties       |
+| `admin.reviewReports`   | query    | admin     | read        | ad-bounties       |
+| `admin.seedCampaign`    | mutation | admin     | write       | ad-bounties       |
+| `admin.advanceCampaign` | mutation | admin     | write       | ad-bounties       |
+| `admin.approveAd`       | mutation | admin     | write       | ad-bounties       |
+| `admin.rejectAd`        | mutation | admin     | write       | ad-bounties       |
+
+4.6 `daily.labelRarity` SHALL return `null`, not 0, for a label with no stored submissions (contract E). Its body belongs to daily-dig; the platform stub keeps that return type.
+4.7 `points.balance` is protected, so guests can read their balance; this overrides the T3c wording "linked" (owner decision 2026-11-26). `points.spend` stays linked.
 
 `points.balance` and `points.spend` are the only routes whose bodies the platform writes, because they sit on the ledger.
 
@@ -126,9 +147,10 @@ _As a pillar builder, I want every route named and guarded before I write its bo
 
 _As the operator, I want per-player limits on every route, so that one client cannot flood the database._
 
-5.1 THE SYSTEM SHALL limit per caller id (client IP when there is no session) with `src/server/api/rate-limit.ts` as follows: dailySubmit 10 per minute; vote 30 per minute; adSubmit 5 per hour; roomCreate 10 per 10 minutes; read 120 per minute.
+5.1 THE SYSTEM SHALL export one set of limits as `limits.<class>` middleware from `src/server/api/rate-limit.ts`, limiting per caller id (client IP when there is no session), as follows: dailySubmit 10 per minute; vote 30 per minute; adSubmit 5 per hour; roomCreate 10 per 10 minutes; read 120 per minute.
 5.2 All routes of class `read` SHALL share one bucket per caller, not one bucket per route.
-5.3 Routes of class `write` (unlisted in T4) SHALL be limited to 30 per minute per caller. (Assumption A4.)
+5.3 Routes of class `write` (unlisted in T4) SHALL be limited to 30 per minute per caller. (Assumption A4.) The full set is: read 120/min, dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10 per 10 min, write 30/min.
+5.7 Pillar specs SHALL use `.use(limits.<class>)` only and SHALL NOT build their own limiter.
 5.4 IF a caller exceeds a limit THEN THE SYSTEM SHALL reject with `TOO_MANY_REQUESTS` before running the route body.
 5.5 THE SYSTEM SHALL apply the limit after authentication so the key is the player id, not the shared IP.
 5.6 Chat and stroke traffic is outside tRPC. This spec records the Supabase Realtime limit check as a manual verification step in `README.md` and SHALL NOT claim it is covered (T4: "still to verify"; Open question Q6).
@@ -141,22 +163,25 @@ _As a pillar builder, I want the tables to exist with their constraints, so that
 6.2 THE SYSTEM SHALL enable row-level security on every table in the `public` schema and SHALL create no policy on any of them.
 6.3 IF a client uses the Supabase public API with the anon key, or with a signed-in anonymous or linked user's token, THEN THE SYSTEM SHALL return no rows from, and refuse writes to, every `public` table.
 6.4 THE SYSTEM SHALL reach the database only through Drizzle on the server connection (`DATABASE_URL`), which uses a role that skips RLS.
-6.5 THE SYSTEM SHALL enforce uniqueness in the database, not in application code, for: one `daily_submissions` row per player and date; one `rooms` row per code; one `votes` row per voter and pair; one `inventory` row per player and item; one `daily_prompts` row per date.
-6.6 THE SYSTEM SHALL index `daily_submissions` on `(date, label)` so a label tally is a count query. No tally table exists.
+6.5 THE SYSTEM SHALL enforce uniqueness in the database, not in application code, for: one `daily_submissions` row per player and date; one `rooms` row per code; one `votes` row per voter and pair; one `inventory` row per player and item; one `daily_prompts` row per date; one `ad_entries` row per campaign and player; one `ad_reports` row per ad and reporter; one `match_results` row per match id.
+6.6 THE SYSTEM SHALL index `daily_submissions` on `(date, label)` where `valid` and on `(label)` where `valid`, so a label tally and an all-time label share are count queries. No tally table exists.
+6.8 THE SYSTEM SHALL add every table, column and index the pillar specs list under their "requirements on the platform schema" sections (daily-dig, ghost-rooms, ad-bounties), so no pillar adds a migration.
+6.9 A `rooms` code SHALL count as free again once its row is expired (more than 24 hours after `last_activity_at`); creating a room with that code SHALL first delete the expired row in the same transaction.
 6.7 THE SYSTEM SHALL NOT store chat messages (data map: "Not stored; realtime broadcast only").
 
-| Table               | Key fields                                                                                                                                                                          | Constraints                                                                                                  | Retention                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| `players`           | `id` uuid = Supabase user id; `handle`; `character`; `linked_provider` (null for guests); `created_at`                                                                              | primary key `id`                                                                                             | until account deletion                             |
-| `daily_prompts`     | `date` (UTC day); `category`; `classes` (list of QuickDraw class names)                                                                                                             | primary key `date`                                                                                           | forever                                            |
-| `daily_submissions` | `id`; `player_id`; `date`; `label`; `confidence`; `depth`; `strokes` (nullable `jsonb`); `created_at`                                                                               | unique `(player_id, date)`; index `(date, label)`; foreign key to `players`                                  | `strokes` set null after 30 days; row kept forever |
-| `rooms`             | `code` (4 letters A-Z); `host_id`; `settings` `jsonb`; `visibility` (`public` or `private`); `last_activity_at`; `created_at`                                                       | unique `code`; check `code ~ '^[A-Z]{4}$'`                                                                   | deleted 24 hours after `last_activity_at`          |
-| `match_results`     | `id`; `room_code` (no foreign key); `standings` `jsonb` (player id, points, place); `created_at`                                                                                    | none beyond the key                                                                                          | deleted after 30 days                              |
-| `campaigns`         | `id`; `brand`; `brief`; `link`; `prize`; `starts_at`; `ends_at`; `slots`                                                                                                            | check `ends_at > starts_at`                                                                                  | forever                                            |
-| `ad_entries`        | `id`; `campaign_id`; `player_id`; `strokes` `jsonb`; `moderation_state` (`pending`, `approved`, `rejected`, `hidden`); `elo` (default 1000); `pinned` (default false); `created_at` | foreign keys to `campaigns` and `players`                                                                    | deleted after 90 days unless `pinned`              |
-| `votes`             | `id`; `campaign_id`; `voter_id`; `ad_low_id`; `ad_high_id`; `winner_id`; `created_at`                                                                                               | unique `(voter_id, ad_low_id, ad_high_id)`; check `ad_low_id < ad_high_id` and `winner_id` is one of the two | deleted 30 days after the campaign's `ends_at`     |
-| `points_ledger`     | `id` (identity); `player_id`; `delta` (integer, not 0); `reason`; `ref_key` (nullable); `created_at`                                                                                | append-only; unique `(player_id, reason, ref_key)` where `ref_key` is not null                               | forever                                            |
-| `inventory`         | `id`; `player_id`; `item`; `created_at`                                                                                                                                             | unique `(player_id, item)`                                                                                   | forever                                            |
+| Table               | Key fields                                                                                                                                                                                                                            | Constraints                                                                                                                                     | Retention                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `players`           | `id` uuid = Supabase user id; `handle`; `character`; `linked_provider` (null for guests); `created_at`                                                                                                                                | primary key `id`                                                                                                                                | until account deletion                                |
+| `daily_prompts`     | `date` (UTC day); `theme_id`; `prompt` text; `challenge` boolean; `classes` (list of QuickDraw class names)                                                                                                                           | primary key `date`                                                                                                                              | forever                                               |
+| `daily_submissions` | `id`; `player_id`; `date`; `label` (nullable); `confidence`; `valid` boolean; `depth` (whole metres); `strokes` (nullable `jsonb`); `created_at`                                                                                      | unique `(player_id, date)`; indexes `(date, label)` and `(label)`, both where `valid`; foreign key to `players`                                 | `strokes` set null after 30 days; row kept forever    |
+| `rooms`             | `code` (4 letters A-Z); `host_id`; `settings` `jsonb`; `visibility` (`public` or `private`); `last_activity_at`; `created_at`                                                                                                         | unique `code`; check `code ~ '^[A-Z]{4}$'`; expired-code reuse per 6.9                                                                          | deleted 24 hours after `last_activity_at`             |
+| `match_results`     | `id`; `match_id` (unique); `room_code` (no foreign key); `ended_at`; `winner_id` (not null); `standings` `jsonb` (player id, handle, points, answers, placement); `created_at`                                                        | unique `match_id`                                                                                                                               | deleted 30 days after `ended_at`                      |
+| `campaigns`         | `id`; `brand`; `brief`; `link`; `prize`; `starts_at` (draw start); `ends_at` (draw end); `voting_ends_at`; `status` (`draft`, `live`, `voting`, `closed`, `pinned`; default `draft`); `slots`                                         | check `ends_at > starts_at` and `voting_ends_at > ends_at`                                                                                      | forever                                               |
+| `ad_entries`        | `id`; `campaign_id`; `player_id`; `strokes` `jsonb`; `moderation_state` (`pending`, `approved`, `rejected`, `hidden`; default `pending`); `elo` (default 1000); `pinned` (default false); `pin_rank` (nullable integer); `created_at` | foreign keys to `campaigns` and `players`; unique `(campaign_id, player_id)`                                                                    | deleted after 90 days unless `pinned`                 |
+| `ad_reports`        | `id`; `ad_id`; `reporter_id`; `created_at`                                                                                                                                                                                            | foreign key `ad_id` to `ad_entries` on delete cascade; unique `(ad_id, reporter_id)`                                                            | deleted with its ad                                   |
+| `votes`             | `id`; `campaign_id`; `voter_id`; `ad_low_id`; `ad_high_id`; `winner_id`; `created_at`                                                                                                                                                 | unique `(voter_id, ad_low_id, ad_high_id)`; check `ad_low_id < ad_high_id` and `winner_id` is one of the two; ad foreign keys on delete cascade | deleted 30 days after the campaign's `voting_ends_at` |
+| `points_ledger`     | `id` (identity); `player_id`; `delta` (integer, not 0); `reason`; `ref_key` (nullable); `created_at`                                                                                                                                  | append-only; unique `(player_id, reason, ref_key)` where `ref_key` is not null                                                                  | forever                                               |
+| `inventory`         | `id`; `player_id`; `item`; `created_at`                                                                                                                                                                                               | unique `(player_id, item)`                                                                                                                      | forever                                               |
 
 ### 7. Migration ownership and the RLS check
 
@@ -172,7 +197,7 @@ _As the backend owner, I want one place per kind of change, so that a fresh mach
 
 _As the operator, I want expired data removed on a schedule, so that the data map is true without manual work._
 
-8.1 THE SYSTEM SHALL provide `runRetention(db, now)` in `src/server/retention.ts` (planned) that applies, in one call: set `daily_submissions.strokes` to null where older than 30 days; delete `rooms` whose `last_activity_at` is older than 24 hours; delete `match_results` older than 30 days; delete unpinned `ad_entries` older than 90 days; delete `votes` whose campaign ended more than 30 days ago.
+8.1 THE SYSTEM SHALL provide `runRetention(db, now)` in `src/server/retention.ts` (planned) that applies, in one call: set `daily_submissions.strokes` to null where older than 30 days; delete `rooms` whose `last_activity_at` is older than 24 hours; delete `match_results` whose `ended_at` is older than 30 days; delete unpinned `ad_entries` older than 90 days (their `ad_reports` go with them); delete `votes` whose campaign's `voting_ends_at` is more than 30 days ago.
 8.2 `runRetention` SHALL return how many rows each rule changed, and SHALL be safe to run twice in a row (the second run changes nothing).
 8.3 `runRetention` SHALL NOT touch `daily_submissions` rows (only the `strokes` column), `players`, `points_ledger`, `inventory`, `campaigns`, `daily_prompts` or pinned ads.
 8.4 THE SYSTEM SHALL expose it at `GET /api/cron/retention` (planned) guarded by `cronAuthorized` from `src/server/cron.ts`, answering 401 with `unauthorized()` otherwise.
@@ -185,7 +210,7 @@ _As a player, I want my points to be correct, so that I can trust what I can buy
 
 9.1 THE SYSTEM SHALL treat `points_ledger` as append-only: the database SHALL reject `update` and `delete` on it, including from the server role.
 9.2 A player's balance SHALL be the sum of their `delta` values, computed on read. No balance column exists.
-9.3 THE SYSTEM SHALL provide `earnPoints(tx, { playerId, amount, reason, refKey? })` for pillars to award points. `amount` SHALL be a positive integer.
+9.3 THE SYSTEM SHALL provide `earnPoints(tx, { playerId, amount, reason, refKey? })` for pillars to award points; guests can earn (T3). Pillars pass `refKey` such as `match:<matchId>:<playerId>` to make a retry a no-op. `amount` SHALL be a positive integer.
 9.4 WHEN `earnPoints` is called twice with the same `playerId`, `reason` and non-null `refKey` THE SYSTEM SHALL record one row and return the same result both times.
 9.5 THE SYSTEM SHALL provide `spendPoints(tx, { playerId, cost, reason, refKey? })` that, in one transaction, locks the player's `players` row, reads the balance, and inserts a negative-delta row only when balance is at least `cost`.
 9.6 IF the balance is lower than `cost` THEN `spendPoints` SHALL insert nothing and return `{ ok: false, balance }`.
@@ -215,14 +240,30 @@ _As a developer, I want one documented way to run and test the backend, so that 
 11.5 Local Drizzle migrations SHALL run against both databases with the same command (`make db-migrate` with a different `DATABASE_URL`). After `supabase db reset` the developer re-runs it.
 11.6 THE SYSTEM SHALL keep the existing realtime smoke result as the T5 baseline and SHALL NOT change its pass bars.
 
+### 12. Database setup: Drizzle, migrations, drift gate
+
+_As a developer, I want one documented path from `schema.ts` to a migrated database, so that nobody hand-edits a database and CI catches a forgotten migration._
+
+12.1 THE SYSTEM SHALL define every table in `src/server/db/schema.ts` with Drizzle ORM and nowhere else. Only the platform edits that file and `drizzle/` (requirement 6.8).
+12.2 WHEN a developer runs `make db-generate` (runs `drizzle-kit generate`, config `drizzle.config.ts`) THE SYSTEM SHALL write a numbered SQL file and snapshot into `drizzle/` (`drizzle/0000_init.sql` exists; the next is `0001_*.sql`). Generated files are committed and never edited after they have been applied anywhere.
+12.3 WHEN a developer runs `make db-migrate` (runs `drizzle-kit migrate`) THE SYSTEM SHALL apply the unapplied files in order to the database named by `DATABASE_DIRECT_URL`, else `DATABASE_URL`.
+12.4 WHEN `schema.ts` has a change with no matching file in `drizzle/` THE SYSTEM SHALL fail `make db-check` (`scripts/check-migrations.mjs`, tested by `src/server/db/migrations.test.ts`). `make db-check` SHALL need no database.
+12.5 THE SYSTEM SHALL run `make db-check` in the local `make verify` and `make check` gates (already so, and in the `lefthook.yml` pre-push hook) and in pull-request CI. `.github/workflows/ci.yml` calls the shared reusable workflow `tanzhongyan-org/.github/.github/workflows/ci.yml` with only `db-setup-command: make db-migrate`, and that workflow's steps are not in this repository, so CI running `make db-check` is not proven; a `db-check` job SHALL be added to `.github/workflows/ci.yml` and made a `needs` of `ci-passed`.
+12.6 THE SYSTEM SHALL enable RLS on every table with `.enableRLS()` in `schema.ts` and SHALL define zero policies on `public` tables (requirement 6.2).
+12.7 THE SYSTEM SHALL create the append-only trigger on `points_ledger` as a custom Drizzle migration (`drizzle-kit generate --custom`) in `drizzle/`, since a trigger cannot be written in `schema.ts`.
+12.8 THE SYSTEM SHALL keep Supabase Realtime policies in `supabase/migrations/` (the existing `20261126094711_ghost_room_realtime_channels.sql`) and SHALL NOT put any statement that touches a `public` table there.
+12.9 THE SYSTEM SHALL target databases as follows, with the same commands and a different `DATABASE_URL`: development and `make smoke-rls` use local Supabase Postgres (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`, port from `supabase/config.toml` `[db]`); `make test` and `*.db.test.ts` use compose Postgres (`postgresql://postgres:password@localhost:5432/OddSketch`, from `compose.yaml`). `make test-unit` uses no database.
+12.10 THE SYSTEM SHALL NOT use `make db-push` for any shared or CI database (the `no-drizzle-push-in-ci` anti-slop rule already forbids it in CI).
+12.11 AFTER `supabase db reset` the developer SHALL re-run `make db-migrate`, because the reset drops Drizzle's tables; `README.md` says so.
+
 ## Assumptions
 
 - **A1.** Linked means `is_anonymous === false` in the verified JWT claims. Why: Supabase sets the claim to true for anonymous users and false once any identity is linked; T3 defines Linked as "Google/Discord linked to the same id". Check it in spike S3 (`tech-stack.md`).
 - **A2.** The browser keeps the session in Supabase's default browser storage and sends the access token as a bearer header. Server components calling tRPC have no token and therefore act as no login. Why: avoids `@supabase/ssr` (a new dependency) and every interactive call is made from the browser anyway.
 - **A3.** `players.id` has no database foreign key to `auth.users`, because the compose test database has no `auth` schema. The `players` row is created lazily (1.6), not by a trigger on `auth.users`.
-- **A4.** Unlisted mutations (`rooms.recordResult`, `ads.report`, `points.spend`, `admin.*`) get 30 per minute. T4 does not give a number.
-- **A5.** `ads.report` exists as a `protectedProcedure` route. Why: `tech-stack.md` says "Any player can report" and T3c's `admin` has "review reports", but T3c lists no report route.
-- **A6.** `admin.seedCampaign` exists. Why: `experience.md` lists "campaign seeding" as an admin job and T6 says campaigns are seeded; T3c lists no route for it.
+- **A4.** Unlisted mutations (`rooms.recordMatch`, `ads.report`, `points.spend`, `admin.*` writes) get 30 per minute. T4 does not give a number.
+- **A5.** `ads.report` exists as a `protectedProcedure` route (confirmed in the owner-approved route table, 2026-11-26). Why: `tech-stack.md` says "Any player can report" and T3c's `admin` has "review reports", but T3c lists no report route.
+- **A6.** `admin.seedCampaign` exists, with `advanceCampaign`, `approveAd` and `rejectAd` (confirmed in the owner-approved route table, 2026-11-26). Why: `experience.md` lists "campaign seeding" as an admin job and T6 says campaigns are seeded; T3c lists no route for it.
 - **A7.** `players.character` defaults to the string `ghost` until the UI work defines the set.
 - **A8.** `daily_submissions.depth` is an integer number of metres; `confidence` is a real in 0 to 1. Rarity maths belongs to daily-dig, which may change the column type through its own migration.
 - **A9.** A date column such as `daily_prompts.date` and `daily_submissions.date` is the UTC calendar day (A1 in `decisions.md`: reset at 00:00 UTC).
@@ -238,7 +279,15 @@ Each has a recommended default that the tasks already follow. The owner can over
 - **Q4. Shop catalog contents and prices.** Default: a constant with two placeholder cosmetics (one character, one pen) so Ship item 4 is testable. Real items belong to the UI and economy work; T6 has `inventory` but no catalog.
 - **Q5. Who awards points and how many?** Default: pillars call `earnPoints` from their own routes; amounts are theirs. Not in TRACKER.
 - **Q6. Supabase Realtime limits for chat and strokes (T4).** Default: not built here. Verify the local and hosted per-channel and per-second limits, and record the result in `README.md`. Client throttles belong to ghost-rooms.
-- **Q7. Reports storage.** T6 has no reports table, but "3 reports auto-hide" (A5 in `decisions.md`) needs one. Default: ad-bounties adds `ad_reports (ad_id, reporter_id)` with a unique pair in its own spec; this spec leaves `ads.report` as a stub.
 - **Q8. Who creates tomorrow's `daily_prompts` row, and when?** Default: daily-dig, as its own cron route using the same guard. T13 (prompt themes) is Open.
-- **Q9. Who adds `fast-check`?** Canvas-engine also needs it (T10). Default: whichever spec is built first; task 1 here checks `package.json` and adds it only if missing.
 - **Q10. Is any page other than `ads.list` public?** T3 says "public pages only" without naming them. Default: `ads.list` is the only public route; the home hub reads `daily.today` as a guest.
+
+## Decided by owner 2026-11-26
+
+These were open in the first draft and are closed by the cross-spec review.
+
+- **Reports storage (was Q7).** The platform adds `ad_reports (ad_id, reporter_id)` with a unique pair (requirement 6). Ad-bounties does not add it.
+- **`fast-check` (was Q9).** Approved. Platform task 1 adds it (dev dependency plus a `docs/dependencies.md` row). Other specs only list "needs platform task 1".
+- **`points.balance` level.** Protected, so guests can read their balance (requirement 4.7).
+- **Route names and folders, one limits set, schema ownership.** Requirements 4, 5 and 6.8.
+- **Deadline.** Kiroween submission is 2026-12-04 14:00 PT.
