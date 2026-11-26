@@ -306,7 +306,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 4: commit `ci: run make db-check as its own job`
   - _Requirements: 12.5_
 
-- [ ] 21. README and docs
+- [x] 21. README and docs
   - Files: modify `README.md`, `.env.example` (only if task 3 left a gap), `docs/dependencies.md` (only if `make policy` asks)
   - Consumes: all targets and scripts above
   - Produces: README sections, in order: local setup (11.1: `supabase start` with CLI 3.4.0 or newer, copy the URL and anon key from `supabase status`, `docker-compose up -d postgres`, `make db-migrate`, then `make test-unit`, `make test`, `make smoke-rls`, `make smoke-realtime`); database setup (the `schema.ts` to `make db-generate` to `make db-migrate` to `make db-check` path, which database each command targets per 12.9, `make db-push` never for shared databases, and "after `supabase db reset` re-run `make db-migrate`", 11.5 and 12.11); how to call `GET /api/cron/retention` by hand with `curl -H "Authorization: Bearer $CRON_SECRET"` and that no scheduler is registered (8.6); `ADMIN_USER_IDS` (admin needs a linked account) and `CRON_SECRET` (guards the retention route) in the env table (10.2); a manual step "verify Supabase Realtime per-channel and per-second limits, record the result here", marked not yet done (5.6; this task only leaves the placeholder, ghost-rooms task 20 fills in the numbers after task 19 here has wrapped the smoke script); how to remove `is_seed` and run `bun scripts/unseed.ts`

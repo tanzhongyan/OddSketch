@@ -6,36 +6,203 @@
 
 A production-ready, agent-friendly fullstack Next.js template built on the T3 stack: Next.js 16 (App Router), tRPC 11, Drizzle ORM on PostgreSQL/Supabase, Tailwind CSS 4, and shadcn/ui. Built with strict security boundaries, observability, provider-agnostic payments, and automated engineering gates from day one.
 
-## Quick start
+## Local setup
 
-Install these prerequisites first:
+Install prerequisites first:
 
 - [Bun](https://bun.sh) and Node.js 26.0 or later.
-- [Docker](https://docs.docker.com/get-docker/) for local PostgreSQL (or point `DATABASE_URL` at Supabase/Neon).
+- [Docker](https://docs.docker.com/get-docker/) for local PostgreSQL.
 - [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) 3.4.0 or later for the local Supabase stack. Older CLIs ship a Realtime server that cannot decode the default supabase-js protocol (2.54.11 pins Realtime v2.57.3; 3.4.0 pins v2.177.1).
 - GNU make. On Windows run `winget install ezwinports.make`; on macOS run `xcode-select --install`. Restart your terminal afterwards.
 
-Then run:
+Follow these setup steps in order:
 
-```bash
-gh repo create my-app --template tanzhongyan/OddSketch --private --clone
-cd my-app
-make setup
-bun run dev:setup
-make doctor
-make dev
-```
+1. **Install dependencies and git hooks**:
 
-`make setup` installs dependencies and git hooks. `bun run dev:setup` copies `.env.example` to `.env`, starts PostgreSQL, and runs migrations. `make doctor` checks your environment, database reachability, and migration state. `make dev` serves <http://localhost:3000>.
+   ```bash
+   make setup
+   ```
+
+   `make setup` installs dependencies and git hooks.
+
+2. **Initialize local environment and database**:
+
+   ```bash
+   bun run dev:setup
+   ```
+
+   `bun run dev:setup` copies `.env.example` to `.env`, starts PostgreSQL, and runs migrations.
+
+3. **Start Supabase**:
+
+   ```bash
+   supabase start
+   ```
+
+   Requires Supabase CLI 3.4.0 or newer.
+
+4. **Copy Supabase credentials**:
+   Run `supabase status`, then copy the API URL (e.g. `http://127.0.0.1:54321`) and anon key into `.env` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Copy `.env.example` to `.env` if you have not already.
+
+5. **Start test PostgreSQL**:
+
+   ```bash
+   docker-compose up -d postgres
+   ```
+
+   Starts the local PostgreSQL container defined in `compose.yaml`.
+
+6. **Run migrations**:
+
+   ```bash
+   make db-migrate
+   ```
+
+7. **Verify environment**:
+
+   ```bash
+   make doctor
+   ```
+
+   `make doctor` checks your environment, database reachability, and migration state.
+
+8. **Run test suites**:
+
+   ```bash
+   make test-unit
+   make test
+   make smoke-rls
+   make smoke-realtime
+   ```
+
+9. **Start the development server**:
+
+   ```bash
+   make dev
+   ```
+
+   `make dev` serves <http://localhost:3000>.
 
 > [!NOTE]
-> Identity comes from Supabase access tokens sent as `Authorization: Bearer <token>`. Request headers never set identity. Production and preview boot fail unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (see [auth recipes](docs/recipes/auth-providers.md)).
+> `make test-unit` needs no database and no Supabase running; every unit test mocks the database and Supabase.
+> `*.db.test.ts` suites (run by `make test`) require compose Postgres only (`postgresql://postgres:password@localhost:5432/OddSketch`) and do not need `supabase start`.
+> Smoke checks run RLS verification against local Supabase Postgres (via `smoke-rls`) and channel authorization against local Supabase Realtime (via `smoke-realtime`).
+
+Identity comes from Supabase access tokens sent as `Authorization: Bearer <token>`. Request headers never set identity. Production and preview boot fail unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (see [auth recipes](docs/recipes/auth-providers.md)).
+
+## Database setup
+
+Drizzle owns tables, columns, indexes, checks, foreign keys, and `.enableRLS()`. Realtime policies stay in `supabase/migrations/`.
+
+### Migration workflow
+
+1. **Schema edits**: Modify tables in `src/server/db/schema.ts`.
+2. **Generate migration**: Run `make db-generate` to create a new SQL migration in `drizzle/` and update `drizzle/meta/`. Always commit both.
+3. **Apply migration**: Run `make db-migrate` against your target database.
+4. **Drift verification**: Run `make db-check` to verify zero drift between `src/server/db/schema.ts` and `drizzle/`. `make db-check` requires no database and runs in `make verify`, `make check`, and git hooks.
+
+### Database targets
+
+Different commands target different databases using the same migration commands with different `DATABASE_URL` values:
+
+- **Local Supabase Postgres** (`postgresql://postgres:postgres@127.0.0.1:54322/postgres`, port from `supabase/config.toml` `[db]`): used by the local development server and smoke tests.
+- **Compose Postgres** (`postgresql://postgres:password@localhost:5432/OddSketch`, from `compose.yaml`): used by `make test` and all `*.db.test.ts` integration test suites.
+- **No database**: `make test-unit` and `make db-check` run completely without a database.
+
+> [!IMPORTANT]
+> `make db-push` directly syncs schema changes without creating a migration file. It is permitted only for local scratch experimentation and MUST NEVER be used on shared or CI databases (enforced by the `no-drizzle-push-in-ci` rule).
+>
+> After `supabase db reset`, always re-run `make db-migrate`, because `supabase db reset` drops Drizzle's tables.
+
+## Retention cleanup
+
+Data retention rules are implemented in `runRetention(db, now)` (`src/server/retention.ts`) and exposed at `GET /api/cron/retention`:
+
+- Clears `daily_submissions.strokes` to null for submissions older than 30 days.
+- Deletes `rooms` whose `last_activity_at` is older than 24 hours (freeing expired room codes).
+- Deletes `match_results` whose `ended_at` is older than 30 days.
+- Deletes unpinned `ad_entries` older than 90 days (cascading to their votes and reports).
+- Deletes `votes` whose campaign `voting_ends_at` is older than 30 days.
+- Cut-offs are strict: rows exactly on the boundary stay.
+- Safe to run repeatedly: a second consecutive run changes nothing.
+
+No scheduler is registered (no `vercel.json` cron entry) because hosting is parked.
+
+To invoke the retention route manually:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/retention
+```
+
+## Configuration
+
+Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/config/env.js`](src/shared/config/env.js)** right alongside `site.ts` and `security-headers.js`.
+
+| Variable                        | Required | Default  | Description                                                                                                        |
+| ------------------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                  | Yes      | none     | PostgreSQL connection string (supports pooled port `6543` / `pgbouncer=true`)                                      |
+| `DATABASE_DIRECT_URL`           | No       | none     | Direct (non-pooled) URL for Drizzle migrations; falls back to `DATABASE_URL`                                       |
+| `DB_PREPARE_STATEMENTS`         | No       | auto     | Override prepared statements (defaults to `false` for transaction poolers)                                         |
+| `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                         |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key for browser auth and realtime; shown by `supabase status`. Boot fails in prod/preview when unset |
+| `ADMIN_USER_IDS`                | No       | none     | Comma-separated user IDs granted `admin` role in `src/server/auth/index.ts` (admin needs a linked account)         |
+| `POSTGRES_PORT`                 | No       | `5432`   | Host port for the local PostgreSQL Docker container                                                                |
+| `RESEND_API_KEY`                | No       | none     | Resend API key for email. Unset prints to console in local dev only                                                |
+| `EMAIL_FROM`                    | No       | none     | Sender address. Required when `RESEND_API_KEY` is set                                                              |
+| `POSTHOG_API_KEY`               | No       | none     | Server PostHog key for tamper-proof `trackServer` & `getFeatureFlag`                                               |
+| `POSTHOG_HOST`                  | No       | US cloud | PostHog API host (`https://us.i.posthog.com` or `https://eu.i.posthog.com`)                                        |
+| `NEXT_PUBLIC_POSTHOG_KEY`       | No       | none     | Client PostHog key enabling `<AnalyticsProvider />` (dormant when unset)                                           |
+| `NEXT_PUBLIC_POSTHOG_HOST`      | No       | US cloud | Client PostHog host                                                                                                |
+| `NEXT_PUBLIC_POSTHOG_REPLAY`    | No       | `false`  | Enable privacy-masked PostHog session replay when `NEXT_PUBLIC_POSTHOG_KEY` is set                                 |
+| `NEXT_PUBLIC_POSTHOG_HEATMAPS`  | No       | `false`  | Enable PostHog click heatmaps when `NEXT_PUBLIC_POSTHOG_KEY` is set                                                |
+| `SENTRY_DSN`                    | No       | none     | Optional Sentry DSN for server error reporting in `src/instrumentation.ts` and tRPC                                |
+| `CRON_SECRET`                   | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (guards `/api/cron/retention`)                          |
+| `PAYMENT_PROVIDER`              | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                                                       |
+| `STRIPE_WEBHOOK_SECRET`         | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                                               |
+| `SUPABASE_SERVICE_ROLE_KEY`     | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`                                |
+
+Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent finishes).
+
+## Realtime limits verification
+
+Chat and stroke traffic is handled outside tRPC directly over Supabase Realtime channels.
+
+- **Verification step**: verify Supabase Realtime per-channel and per-second limits, record the result here: _[Not yet done — placeholder for ghost-rooms verification]_
+
+## Seed data cleanup
+
+The test and demo data scripts mark generated players and campaigns with `is_seed = true` (delivered in migration `0003_seed_markers.sql`).
+
+### Running unseed
+
+Run the cleanup script to delete all seed players and seed campaigns along with their dependent records:
+
+```bash
+bun scripts/unseed.ts
+```
+
+- Deletes seed players and their dependent rows (`daily_submissions`, `ad_entries`, `votes`, `ad_reports`, `inventory`, `points_ledger`).
+- Deletes seed campaigns and their remaining ad entries.
+- Safely disables the `points_ledger_append_only` trigger in a single transaction and re-enables it before committing.
+- Fails closed: refuses to run if `NODE_ENV` is `production` or `VERCEL_ENV` is `production` or `preview`.
+- Safe to run multiple times: a second run deletes nothing and exits 0.
+
+### Removing is_seed
+
+To permanently remove the `is_seed` marker:
+
+1. Remove `isSeed` from `players` and `campaigns` in `src/server/db/schema.ts`, and generate a migration to drop the columns (or delete `drizzle/0003_seed_markers.sql` if unapplied to shared environments).
+2. Delete `scripts/unseed.ts`.
+3. Remove `is_seed: true` writes from seed scripts (such as campaign seed scripts in `scripts/`).
+
+No runtime procedure, query, or leaderboard reads `is_seed`.
 
 ## What you get
 
 - **Typed fullstack core:** Next.js 16 App Router, React 19, TypeScript strict mode, tRPC 11 with timing/error logging, and Zod input validation.
 - **Database & Supabase readiness:** Drizzle ORM, SQL migrations in `drizzle/`, `DATABASE_DIRECT_URL` migration support, automatic transaction-pooler detection (`prepare: false` on port `6543`), and `make db-check` drift enforcement.
-- **Security & RBAC boundary:** Isolated `src/server/auth/index.ts` (`getServerSession`, `protectedProcedure`, `adminProcedure`), sliding-window `src/server/api/rate-limit.ts`, fail-closed production env guards, `parseJsonBody`/`readRawBody` body-size caps, security headers, and constant-time cron auth in `src/server/cron.ts`.
+- **Security & RBAC boundary:** Isolated `src/server/auth/index.ts` (`getServerSession`, `protectedProcedure`, `linkedProcedure`, `adminProcedure`), sliding-window `src/server/api/rate-limit.ts`, fail-closed production env guards, `parseJsonBody`/`readRawBody` body-size caps, security headers, and constant-time cron auth in `src/server/cron.ts`.
 - **Global payment interface:** Provider-agnostic `PaymentProvider` contract and webhook idempotency engine in `src/server/payments/` with hardened Stripe support (`5m` replay window, multi-`v1` secret rotation) and `/api/webhooks/payments/[provider]`.
 - **Observability & growth (dormant until keys are set):**
   - `src/instrumentation.ts` (`onRequestError`), structured JSON logs with `x-request-id`, and optional zero-dep Sentry reporting via `SENTRY_DSN`.
@@ -51,38 +218,6 @@ make dev
 3. Run `make brand-check` to inspect `TEMPLATE-BRAND` slots (name, URLs, legal copy, colors).
 4. Once you scaffold your own features with `make new-feature name=<kebab-case>`, run `make clean-examples` followed by `make db-generate` to strip the starter `_example` slice.
 5. Check `docs/recipes/` (including [mobile-tokens](docs/recipes/mobile-tokens.md)) to plug in Better Auth / Supabase Auth, additional global payment providers, AI metering/evals/crons, Uniwind tokens, or a pre-launch waitlist (and scaffold `notes` or other domain slices via `make new-feature`). Need to skip Storybook or payments on a project? Remove `.storybook/` + `src/**/*.stories.tsx` or `src/server/payments/` + `src/app/api/webhooks/` cleanly.
-
-## Configuration
-
-Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/config/env.js`](src/shared/config/env.js)** (rather than root src/env.js) right alongside site.ts and security-headers.js.
-
-| Variable                        | Required | Default  | Description                                                                           |
-| ------------------------------- | -------- | -------- | ------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                  | Yes      | none     | PostgreSQL connection string (supports pooled port `6543` / `pgbouncer=true`)         |
-| `DATABASE_DIRECT_URL`           | No       | none     | Direct (non-pooled) URL for Drizzle migrations; falls back to `DATABASE_URL`          |
-| `DB_PREPARE_STATEMENTS`         | No       | auto     | Override prepared statements (defaults to `false` for transaction poolers)            |
-| `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                            |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL. Boot fails in `production` or `preview` when unset                  |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key. Boot fails in `production` or `preview` when unset                 |
-| `ADMIN_USER_IDS`                | No       | none     | Comma-separated user IDs granted `admin` role in `src/server/auth/index.ts`           |
-| `POSTGRES_PORT`                 | No       | `5432`   | Host port for the local PostgreSQL Docker container                                   |
-| `RESEND_API_KEY`                | No       | none     | Resend API key for email. Unset prints to console in local dev only                   |
-| `EMAIL_FROM`                    | No       | none     | Sender address. Required when `RESEND_API_KEY` is set                                 |
-| `POSTHOG_API_KEY`               | No       | none     | Server PostHog key for tamper-proof `trackServer` & `getFeatureFlag`                  |
-| `POSTHOG_HOST`                  | No       | US cloud | PostHog API host (`https://us.i.posthog.com` or `https://eu.i.posthog.com`)           |
-| `NEXT_PUBLIC_POSTHOG_KEY`       | No       | none     | Client PostHog key enabling `<AnalyticsProvider />` (dormant when unset)              |
-| `NEXT_PUBLIC_POSTHOG_HOST`      | No       | US cloud | Client PostHog host                                                                   |
-| `NEXT_PUBLIC_POSTHOG_REPLAY`    | No       | `false`  | Enable privacy-masked PostHog session replay when `NEXT_PUBLIC_POSTHOG_KEY` is set    |
-| `NEXT_PUBLIC_POSTHOG_HEATMAPS`  | No       | `false`  | Enable PostHog click heatmaps when `NEXT_PUBLIC_POSTHOG_KEY` is set                   |
-| `SENTRY_DSN`                    | No       | none     | Optional Sentry DSN for server error reporting in `src/instrumentation.ts` and tRPC   |
-| `CRON_SECRET`                   | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (constant-time comparison) |
-| `PAYMENT_PROVIDER`              | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                          |
-| `STRIPE_WEBHOOK_SECRET`         | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                  |
-| `NEXT_PUBLIC_SUPABASE_URL`      | No       | none     | Supabase API URL; local `supabase start` serves `http://127.0.0.1:54321`              |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No       | none     | Supabase anon key for browser auth and realtime; shown by `supabase status`           |
-| `SUPABASE_SERVICE_ROLE_KEY`     | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`   |
-
-Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent finishes).
 
 ## Commands
 
