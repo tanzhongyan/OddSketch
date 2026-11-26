@@ -5,13 +5,13 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: password
-      POSTGRES_DB: template_fullstack_t3
+      POSTGRES_DB: OddSketch
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d template_fullstack_t3"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d OddSketch"]
       interval: 3s
       timeout: 3s
       retries: 10

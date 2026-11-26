@@ -2,14 +2,14 @@
 # Usage: docker compose -f docker-compose.prod.yml up --build
 # TEMPLATE-TODO(deploy): set POSTGRES_PASSWORD and the app secrets before launch.
 
-name: template-fullstack-t3-prod
+name: OddSketch-prod
 
 services:
   app:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/template_fullstack_t3
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/OddSketch
       TRUST_IDENTITY_HEADER: "false"
       # Docker sets HOSTNAME to the container id, which Next.js cannot bind to.
       HOSTNAME: "0.0.0.0"
@@ -26,11 +26,11 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-      POSTGRES_DB: template_fullstack_t3
+      POSTGRES_DB: OddSketch
     volumes:
       - prod-pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d template_fullstack_t3"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d OddSketch"]
       interval: 3s
       timeout: 3s
       retries: 10

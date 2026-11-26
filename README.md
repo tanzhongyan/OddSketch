@@ -1,7 +1,7 @@
-# template-fullstack-t3
+# OddSketch
 
-[![CI](https://github.com/tanzhongyan-org/template-fullstack-t3/actions/workflows/ci.yml/badge.svg)](https://github.com/tanzhongyan-org/template-fullstack-t3/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/tanzhongyan-org/template-fullstack-t3/actions/workflows/codeql.yml/badge.svg)](https://github.com/tanzhongyan-org/template-fullstack-t3/actions/workflows/codeql.yml)
+[![CI](https://github.com/tanzhongyan/OddSketch/actions/workflows/ci.yml/badge.svg)](https://github.com/tanzhongyan/OddSketch/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/tanzhongyan/OddSketch/actions/workflows/codeql.yml/badge.svg)](https://github.com/tanzhongyan/OddSketch/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A production-ready, agent-friendly fullstack Next.js template built on the T3 stack: Next.js 16 (App Router), tRPC 11, Drizzle ORM on PostgreSQL/Supabase, Tailwind CSS 4, and shadcn/ui. Built with strict security boundaries, observability, provider-agnostic payments, and automated engineering gates from day one.
@@ -17,7 +17,7 @@ Install these prerequisites first:
 Then run:
 
 ```bash
-gh repo create my-app --template tanzhongyan-org/template-fullstack-t3 --private --clone
+gh repo create my-app --template tanzhongyan/OddSketch --private --clone
 cd my-app
 make setup
 bun run dev:setup
