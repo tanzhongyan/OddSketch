@@ -15,7 +15,8 @@
       "packages",
       "public",
       "scripts",
-      "src"
+      "src",
+      "supabase"
     ],
     "forbid": [
       "CLAUDE.md",
