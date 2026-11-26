@@ -40,7 +40,7 @@ describe("electHost", () => {
         fc
           .uniqueArray(
             fc.record({
-              id: fc.string({ minLength: 1, maxLength: 10 }),
+              id: fc.uuid(),
               joinedAt: fc.integer({ min: 0, max: 1_000_000 }),
             }),
             { minLength: 1, maxLength: 8, selector: (item) => item.id },
