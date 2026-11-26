@@ -13,6 +13,9 @@
     "docs/archive/**",
     ".kiro/specs/**",
     ".kiro/skills/**",
-    ".worktrees/**"
+    ".worktrees/**",
+    "preview-checks/**",
+    "test-results/**",
+    "playwright-report/**"
   ]
 }
