@@ -285,7 +285,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(db): add removable is_seed markers and unseed script`. Removal later: drop both columns plus their migration, delete `scripts/unseed.ts`, remove the flag from the seed scripts (13, "Removing `is_seed`").
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
 
-- [ ] 19. Smoke scripts and Make targets
+- [x] 19. Smoke scripts and Make targets
   - Files: create `supabase/smoke/rls-smoke.mjs` (planned); modify `Makefile`
   - Consumes: existing `supabase/smoke/realtime-smoke.mjs`, `postgres` package
   - Produces: `make smoke-realtime` (runs `realtime-smoke.mjs`, pass bars unchanged; ghost-rooms task 20 edits that script and runs only after this task) and `make smoke-rls` (runs `rls-smoke.mjs`), both in `.PHONY`, both reading `.env`, both exiting non-zero and printing the one-line fix `Supabase is not running: run 'supabase start' and copy the URL and anon key from 'supabase status' into .env` when it is not. `rls-smoke.mjs` runs the five checks of design.md ("How it is verified"), prints one `PASS`/`FAIL` line per check and exits 1 on any failure; it deletes the row it inserted.
