@@ -321,7 +321,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both, `git commit -m "feat(canvas-engine): live op batcher" -- <paths>`
   - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-- [ ] 10. Live op receiver
+- [x] 10. Live op receiver
   - Files: create `CE/live/receiver.ts`; test `CE/live/receiver.test.ts`
   - Consumes: `canvasOpSchema`, `drawingByteSize`, `pointBytes`, `strokeBaseBytes` (task 2), `LIMITS`, `Stroke`, `Drawing`
   - Produces: `type RemoteState = { strokes: Stroke[]; open: boolean; nextSeq: number; bytes: number }`; `type ApplyStatus = "applied" | "gap" | "stale" | "rejected"`; `createRemoteState(strokes?: Drawing, nextSeq?: number): RemoteState` (`open` false; `bytes` from `drawingByteSize`; its input is trusted and typed, so a caller holding network data runs `validateDrawing` first); `applyOp(state: RemoteState, input: unknown): { state: RemoteState; status: ApplyStatus }`
