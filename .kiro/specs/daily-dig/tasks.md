@@ -134,7 +134,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): UTC date helpers and the yesterday grace window`
   - _Requirements: 1.1, 1.6, 5.2, 7.1, 12.5_
 
-- [ ] 3. Prompt schedule
+- [x] 3. Prompt schedule
   - Files: modify `src/features/daily-dig/schedule.ts`, `src/features/daily-dig/schedule.test.ts`
   - Consumes: `THEMES`, `ROTATION`, `HAUNTED_WEEK`, `WILDCARDS`, `themeById` (task 1); `dayNumber`, `isValidDateString` (task 2)
   - Produces: `interface ScheduledPrompt { themeId: string; prompt: string; classes: string[]; challenge: boolean }`; `promptForDate(date: string, launch?: string): ScheduledPrompt` (throws `RangeError` on an invalid date string). Precedence: Haunted week, then wildcard, then rotation.
