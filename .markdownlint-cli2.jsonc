@@ -12,6 +12,7 @@
     "docs/specs/**",
     "docs/archive/**",
     ".kiro/specs/**",
+    ".kiro/skills/**",
     ".worktrees/**"
   ]
 }

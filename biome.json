@@ -17,7 +17,8 @@
       "!drizzle/meta",
       "!scripts/repo-policy.mjs",
       "!docs/product/design/demos",
-      "!.kiro/steering"
+      "!.kiro/steering",
+      "!.kiro/skills"
     ]
   },
   "formatter": {
