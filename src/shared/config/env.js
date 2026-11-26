@@ -38,6 +38,8 @@ export const env = createEnv({
     PAYMENT_PROVIDER: z.enum(["stripe"]).default("stripe"),
     /** Stripe webhook signing secret per environment. Unset means the webhook answers 503. */
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+    /** Supabase service role key. Bypasses row level security, so it stays server-only. */
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   },
 
   /**
@@ -51,6 +53,10 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_REPLAY: z.stringbool().default(false),
     /** Enables PostHog click heatmaps when NEXT_PUBLIC_POSTHOG_KEY is set. */
     NEXT_PUBLIC_POSTHOG_HEATMAPS: z.stringbool().default(false),
+    /** Supabase API URL (local CLI default: http://127.0.0.1:54321). */
+    NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
+    /** Supabase anon (publishable) key; safe in the browser because RLS guards the data. */
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
   },
 
   /**
@@ -74,10 +80,13 @@ export const env = createEnv({
     CRON_SECRET: process.env.CRON_SECRET,
     PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_POSTHOG_REPLAY: process.env.NEXT_PUBLIC_POSTHOG_REPLAY,
     NEXT_PUBLIC_POSTHOG_HEATMAPS: process.env.NEXT_PUBLIC_POSTHOG_HEATMAPS,
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   },
   /**
    * Set `SKIP_ENV_VALIDATION` to skip validation, for example in Docker builds.
