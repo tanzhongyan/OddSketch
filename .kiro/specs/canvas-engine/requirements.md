@@ -34,6 +34,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 4. WHEN a pointer position falls outside the canvas during a stroke THE SYSTEM SHALL clamp it to x 0 to 319 and y 0 to 239.
 5. WHEN the pointer is cancelled (`pointercancel`) or lost THE SYSTEM SHALL end the current stroke as if the pointer were released.
 6. THE SYSTEM SHALL map each position to logical integers by flooring `(clientX - left) / width * 320` and the matching y formula.
+7. WHILE a stroke is in progress THE SYSTEM SHALL ignore pointers other than the primary one, so a second finger does not start or change a stroke.
 
 ### Requirement 2: Palette
 
@@ -86,6 +87,8 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 3. WHEN a new position equals the previous point's x and y THE SYSTEM SHALL not add a point.
 4. WHEN a pointer move reports coalesced events THE SYSTEM SHALL record each one in order.
 5. WHEN a stroke ends THE SYSTEM SHALL close it and a single click SHALL produce a one-point stroke that draws a dot.
+6. WHEN the clock reads more than 600000 ms (`LIMITS.maxT`) after the drawing start THE SYSTEM SHALL record t as 600000, so a long session still produces a valid drawing (A4, R5.6).
+7. WHEN a stroke begins while another is still open THE SYSTEM SHALL end the open stroke first.
 
 ### Requirement 7: One shared drawing function
 
@@ -120,8 +123,8 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 5. THE SYSTEM SHALL carry the colour and size in every `points` message so a receiver can open a stroke from any batch.
 6. WHEN a receiver applies the messages in sequence order THE SYSTEM SHALL rebuild exactly the drawer's stroke list.
 7. WHEN a receiver sees a sequence number that is not the next expected one THE SYSTEM SHALL report a gap or a stale message and not apply it, so the room layer can request a sync (TRACKER T7).
-8. THE SYSTEM SHALL treat incoming messages as untrusted: a message that fails the schema, or would break a drawing limit, SHALL be rejected without changing the receiver's drawing.
-9. THE SYSTEM SHALL provide a way to reset a receiver to a full stroke list and sequence number, for late joiners.
+8. THE SYSTEM SHALL treat incoming messages as untrusted: a message that fails the schema, or would break a drawing limit, SHALL be rejected without changing the receiver's drawing. The same holds for the reset in criterion 9: its stroke list is untrusted until it has passed `validateDrawing`.
+9. THE SYSTEM SHALL provide a way to reset a receiver to a full stroke list and sequence number, for late joiners. The reset trusts its typed input: callers holding network data (ghost-rooms types the `sync_reply` strokes as `unknown`) SHALL run `validateDrawing` on the strokes first and SHALL pass `nextSeq` as an integer of at least 0, and SHALL NOT reset on a failed check.
 
 ### Requirement 10: Pixels for recognition
 
@@ -177,7 +180,7 @@ Each has a recommended default that the design uses until answered.
 - **A1. Square brush.** The brush is a square of `size` x `size` stamped on every Bresenham pixel, with the centre at offset `floor((size - 1) / 2)`, because the look is aliased and pixel-crisp (A10 in `docs/product/decisions.md`). A round brush would need a second shape rule shared by four consumers.
 - **A2. Size encoding.** `size` is the pixel width, so the schema is `2 | 5` (spike S1 may tune the widths). The alternative, an enum 0/1, would hide the width in a constant that every consumer must know.
 - **A3. Stored encoding.** A saved drawing is the JSON of the stroke list, and the 128 KB limit is the UTF-8 byte length of `JSON.stringify(strokes)`. At about 16 bytes per point this is roughly 8000 points, so the size cap binds before 200 x 2000 points would.
-- **A4. Time rules.** t is a non-negative integer, non-decreasing across the whole drawing, capped at 600000 ms. The drawing start is the first begun stroke on an empty drawing (R6.2).
+- **A4. Time rules.** t is a non-negative integer, non-decreasing across the whole drawing, capped at 600000 ms (the recorder clamps, R6.6). The drawing start is the first begun stroke on an empty drawing (R6.2).
 - **A5. Duplicate points are dropped** by the recorder to save bytes (R6.3); the schema still accepts them.
 - **A6. Shortcut scope.** Shortcuts are active while the canvas page is focused and not in a text field; Enter to submit belongs to the screen, not the engine.
 - **A7. Touch target 44x44 CSS px**, stricter than the WCAG 2.2 AA minimum of 24 px, because players draw with thumbs.

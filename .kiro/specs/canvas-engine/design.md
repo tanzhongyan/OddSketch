@@ -14,7 +14,7 @@ Choice: B. The stroke list is the source of truth. The index buffer is derived f
 
 ## Module layout (planned)
 
-All under `src/features/canvas-engine/`. Scaffold with `make new-feature name=canvas-engine`, then keep only what is listed.
+All under `src/features/canvas-engine/`. Create the slice by hand; do not run `make new-feature`, because it also adds a router, a database test, a `src/app/canvas-engine/` page and an edit to `src/server/api/root.ts`, none of which this feature has.
 
 | File                                                | Responsibility                                                                                                                    | React/DOM? |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------- |
@@ -23,8 +23,9 @@ All under `src/features/canvas-engine/`. Scaffold with `make new-feature name=ca
 | `schemas/drawing.ts`                                | zod schemas, `validateDrawing`, `drawingByteSize`, `pointBytes`, `strokeBaseBytes`                                                | no         |
 | `raster.ts`                                         | `bresenham`, `rasterizeStroke`, `rasterizeStrokes`, `strokesToPixels`, `strokesToRgba`, `strokesToImageData`, `indexBufferToRgba` | no         |
 | `geometry.ts`                                       | `pointToLogical`, `fitScale`                                                                                                      | no         |
+| `tool-state.ts`                                     | `ToolState`, `initialToolState`, `selectTool`, `selectColor`, `selectSize`, `strokeColor` (R3.2, R3.3, R3.7)                      | no         |
 | `recorder.ts`                                       | `DrawingRecorder` (strokes, limits, undo, clear, clock)                                                                           | no         |
-| `replay.ts`                                         | `replayDurationMs`, `truncateAt`, `strokesAtReplayTime`                                                                           | no         |
+| `replay.ts`                                         | `replayDurationMs`, `truncateAt`, `strokesAtReplayTime`, `shouldAnimateReplay` (R8.5)                                             | no         |
 | `live/batcher.ts`                                   | `createOpBatcher` (50 ms batches, end, undo, clear, `seq`)                                                                        | no         |
 | `live/receiver.ts`                                  | `createRemoteState`, `applyOp`                                                                                                    | no         |
 | `shortcuts.ts`                                      | `keyToAction`: key to tool, undo or colour, with the text-field guard                                                             | no         |
@@ -215,6 +216,8 @@ export class DrawingRecorder {
 - `begin` refuses with `strokes` at 200 and with `size` when one more one-point stroke would pass 131072 bytes. `extend` refuses with `points` at 2000 points (the stroke stays open, later moves are ignored until `end`) and with `size` likewise (R5.6, R5.7).
 - `extend` returns `added: null` when x,y equal the last point (A5, R6.3).
 - `clear` resets `startedAt`; `undo` to empty also resets it (R6.2).
+- `t` is also capped: `t = Math.min(t, LIMITS.maxT)` after the monotone step (R6.6), so the recorder never emits a `t` the schema rejects.
+- `begin` while `open` calls `end()` first (R6.7). `extend` with no open stroke returns `{ ok: true, added: null }`.
 
 ## Replay
 
@@ -257,7 +260,7 @@ export function createOpBatcher(opts: {
 // live/receiver.ts
 export type RemoteState = { strokes: Stroke[]; open: boolean; nextSeq: number; bytes: number };
 export type ApplyStatus = "applied" | "gap" | "stale" | "rejected";
-export function createRemoteState(strokes?: Drawing, nextSeq?: number): RemoteState; // late joiner reset (R9.9)
+export function createRemoteState(strokes?: Drawing, nextSeq?: number): RemoteState; // late joiner reset (R9.9); `open` false, `bytes` from `drawingByteSize`
 export function applyOp(
   state: RemoteState,
   input: unknown,
@@ -276,7 +279,11 @@ On `applied`, `nextSeq` rises by one and the state is a new object. On `gap`, `s
 
 Interactive canvas flow: `pointerdown` calls `setPointerCapture`, `recorder.begin`, `batcher.point`; `pointermove` reads `getCoalescedEvents()` (falls back to the event itself), maps each with `pointToLogical`, calls `recorder.extend` and `batcher.point` for each added point; `pointerup`, `pointercancel` and `lostpointercapture` call `recorder.end` and `batcher.end`. After each event it calls `rasterizeStroke(buf, stroke, fromPoint)` and schedules one repaint (`indexBufferToRgba` into an `ImageData`, `putImageData`). Undo and clear rebuild the buffer with `rasterizeStrokes`. The canvas element has `width=320 height=240`, CSS `image-rendering: pixelated`, CSS width `320 * fitScale(...)`, `touch-action: none`, and `aria-hidden="true"` (R11.6).
 
-Tool state: `tool`, `color`, `size`. Pen strokes use `color`; eraser strokes use 0. Switching tools never loses `color` (R3.3).
+Tool state lives in the pure `tool-state.ts`; the hook only holds it. `ToolState = { tool: Tool; color: PaletteIndex; size: PenSize }`, `initialToolState = { tool: "pen", color: 1, size: 2 }`. `strokeColor(state)` is 0 for the eraser and `color` otherwise. `selectColor` ignores 0 and non-integers, and picking a pen colour while erasing returns to the pen. Switching tools never loses `color` (R3.3).
+
+Pointer rules in the hook (R1.7): `pointerdown` ignores events where `isPrimary` is false, or while `disabled`. The hook always calls `batcher.end()` (with `recorder.end()`) before a colour or size change can reach the batcher, so a queued batch never mixes colours or sizes; the batcher does not check this itself.
+
+Shortcut input: `keyToAction(input: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; repeat?: boolean; target: { tagName?: string; isContentEditable?: boolean } | null }): ShortcutAction | null`, with `ShortcutAction = { type: "tool"; tool: Tool } | { type: "undo" } | { type: "color"; index: PaletteIndex }`. It compares `key.toLowerCase()`, returns null in input, textarea, select and contentEditable targets, and returns null when ctrl, meta or alt is held (so Ctrl+Z and Cmd+B keep their browser meaning) or when `repeat` is true (so holding Z does not undo the whole drawing). `shouldAnimateReplay(prefersReducedMotion, requested)` is false only when reduced motion is preferred and no replay control was pressed (R8.5).
 
 ## Frontend contract
 
