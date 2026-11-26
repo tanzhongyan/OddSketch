@@ -417,7 +417,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` the three files, `git commit -m "feat(canvas-engine): public barrel and purity checks" -- <paths>`
   - _Requirements: 4.5, 5.5, 7.1, 7.2, 12.1, 12.2_
 
-- [ ] 14. Final gates (backend files)
+- [x] 14. Final gates (backend files)
   - Files: none (fix only what a gate reports, inside this plan's files)
   - Step 1: run `make test-unit`; expected all canvas-engine tests PASS
   - Step 2: run `make typecheck`, `make lint`, `make anti-slop`, `make policy`; expected exit 0 each
