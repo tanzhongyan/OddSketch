@@ -4,7 +4,7 @@
 
 **Architecture:** Pure game logic (fuse, turn order, reducer, end check, election, grace, themes, throttles) in `src/features/ghost-rooms/lib/`, tested first and property-tested. Thin controllers on an injected channel and clock wire the logic to Supabase Realtime. A `rooms` tRPC router handles create, lookup and result recording. The stroke payload is canvas-engine's and passes through unchanged.
 
-**Tech Stack:** TypeScript, zod 4, Vitest (unit and db projects), fast-check (added in task 1, needs the owner's yes), `@supabase/supabase-js` (installed), tRPC 11, Drizzle (platform spec), Playwright.
+**Tech Stack:** TypeScript, zod 4, Vitest (unit and db projects), fast-check (owner approved; added by the platform spec's task 1), `@supabase/supabase-js` (installed), tRPC 11, Drizzle (platform spec), Playwright.
 
 **Spec:** `.kiro/specs/ghost-rooms/requirements.md` and `design.md`. The plan argues from the spec, so executors read both.
 
@@ -36,16 +36,14 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 ## Tasks
 
-- [ ] 1. Add the property-test library
-  - Files: modify `package.json`, `bun.lock`, `docs/dependencies.md`; create `src/features/ghost-rooms/lib/pbt-smoke.test.ts` (planned)
-  - Consumes: the owner's yes to Q7 (`fast-check` as a dev dependency); `AGENTS.md` dependency rule.
-  - Produces: `fast-check` importable from tests.
-  - Step 1: write the failing test `fast-check is installed`: `import fc from "fast-check"; it("runs a property", () => fc.assert(fc.property(fc.integer(), (n) => n + 0 === n)));`
-  - Step 2: run `make test-unit`; expected FAIL, "Cannot find package 'fast-check'".
-  - Step 3: run `bun add -d fast-check`, add its row (name, purpose, licence, version) to `docs/dependencies.md` following the existing rows.
-  - Step 4: run `make test-unit` and `make policy`; expected PASS.
-  - Step 5: delete `pbt-smoke.test.ts` once task 3 has a real property test.
-  - _Requirements: Q7, `.kiro/steering/testing.md`_
+- [ ] 1. Confirm the property-test library is available
+  - Files: create `src/features/ghost-rooms/lib/pbt-smoke.test.ts` (planned)
+  - Consumes: the platform spec's task 1, which adds `fast-check` as a dev dependency and logs it in `docs/dependencies.md`. This task runs after it and installs nothing.
+  - Produces: `fast-check` confirmed importable from ghost-rooms tests.
+  - Step 1: write the test `fast-check is available`: `import fc from "fast-check"; it("runs a property", () => fc.assert(fc.property(fc.integer(), (n) => n + 0 === n)));`
+  - Step 2: run `make test-unit`; expected PASS once platform task 1 has landed (if it fails with "Cannot find package 'fast-check'", stop: platform task 1 is not merged).
+  - Step 3: delete `pbt-smoke.test.ts` once task 3 has a real property test.
+  - _Requirements: Q7 (decided), `.kiro/steering/testing.md`_
 
 - [ ] 2. Message and settings schemas
   - Files: create `src/features/ghost-rooms/schemas/settings.ts` (planned), `src/features/ghost-rooms/schemas/messages.ts` (planned); test `src/features/ghost-rooms/schemas/settings.test.ts`, `src/features/ghost-rooms/schemas/messages.test.ts`
@@ -101,7 +99,7 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 - [ ] 6. Theme eligibility and rotating pick
   - Files: create `src/features/ghost-rooms/lib/themes.ts` (planned); test `src/features/ghost-rooms/lib/themes.test.ts`
-  - Consumes: `ThemeRef` (task 2). The catalogue is passed in as an argument, so this task needs no catalogue module (Q1).
+  - Consumes: `ThemeRef` (task 2). The catalogue (`THEMES`, `roomEligible`) comes from `~/features/daily-dig`; functions here take it as an argument so tests use a small fixture (Q1, decided).
   - Produces: `eligibleThemes(all: ThemeRef[], playerCount: number): ThemeRef[]`; `pickTheme(args: { seed: number; turnNo: number; eligible: ThemeRef[]; tombstones: Label[]; previousId: ThemeId | null }): ThemeRef | null`; `canStartFixed(theme: ThemeRef, playerCount: number): boolean`.
   - Step 1: write failing tests: `7-class theme is dropped at 3 players but kept at 2`, `8-class theme is kept at 8 players`, `pickTheme is deterministic for the same inputs`, `never repeats previousId when more than one theme remains`, `skips a theme whose classes are all tombstoned`, `returns null when every class in the pool is tombstoned`, `canStartFixed false for 5 classes with 3 players`.
   - Step 2: run `make test-unit`; expected FAIL.
@@ -184,9 +182,9 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
   - _Validates: 12.2, 13.1_
 
 - [ ] 12. `rooms` router (create, lookup, recordMatch)
-  - Files: create `src/features/ghost-rooms/server/router.ts` (planned); test `src/features/ghost-rooms/server/router.db.test.ts`; modify `src/server/api/root.ts` to mount `rooms`.
-  - Consumes: the platform spec's `rooms` and `match_results` tables, points ledger credit, `protectedProcedure`-style guest procedure in `src/server/api/trpc.ts`, `createMemoryRateLimiter` from `src/server/api/rate-limit.ts`, `roomSettingsSchema` (task 2). If the platform schema is not merged yet, stop and report: this task cannot start.
-  - Produces: `roomsRouter` with `create`, `lookup`, `recordMatch` and the types in `design.md` "Server: `rooms` router".
+  - Files: modify `src/features/ghost-rooms/server/router.ts` (platform creates the stub: replace its body, never add a second router); test `src/features/ghost-rooms/server/router.db.test.ts`; modify `src/server/api/root.ts` to mount `rooms`.
+  - Consumes: the platform spec's `rooms` and `match_results` tables, points ledger credit, guest procedure in `src/server/api/trpc.ts`, and the platform's `limits.roomCreate`, `limits.read`, `limits.write` middleware from `src/server/api/rate-limit.ts` (never `createMemoryRateLimiter` directly), `roomSettingsSchema` (task 2). If the platform schema is not merged yet, stop and report: this task cannot start.
+  - Produces: `roomsRouter` with `create` (`.use(limits.roomCreate)`), `lookup` (`.use(limits.read)`), `recordMatch` (`.use(limits.write)`) and the types in `design.md` "Server: `rooms` router".
   - Step 1: write failing db tests: `create returns a 4-letter code and stores the host and settings`, `11th create in 10 minutes is rate limited`, `create rejects fuse 7`, `lookup returns NOT_FOUND for an expired room`, `an expired row's code can be reused by create`, `recordMatch writes a result and credits each player once`, `recordMatch twice with the same matchId returns recorded false and credits nothing more`, `recordMatch rejects a caller not in standings`, `recordMatch rejects points above 300 * answers + 250`, `recordMatch extends the room expiry`.
   - Step 2: run `make test`; expected FAIL, router missing.
   - Step 3: implement the router. Code generation: four random letters from `crypto.getRandomValues`, up to 5 tries against unexpired rows. One transaction for result plus ledger credits keyed `match:<matchId>:<playerId>`.
@@ -215,7 +213,7 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 - [ ] 15. Host controller (turn loop)
   - Files: create `src/features/ghost-rooms/realtime/host-controller.ts` (planned); test `src/features/ghost-rooms/realtime/host-controller.test.ts`
-  - Consumes: tasks 3 to 10, `RoomChannel`, an injected `Clock { now(): number; setTimeout(cb, ms): () => void }` (fake in tests), `recordMatch: (input) => Promise<{ recorded: boolean }>`, `getShares: (labels: Label[]) => Promise<Record<Label, number>>` (a daily-dig read, Q3; a stub in tests).
+  - Consumes: tasks 3 to 10, `RoomChannel`, an injected `Clock { now(): number; setTimeout(cb, ms): () => void }` (fake in tests), `recordMatch: (input) => Promise<{ recorded: boolean }>`, `getRarity: (label: Label) => Promise<number | null>` (wraps `daily.labelRarity` with a 1 s timeout, `null` on no data or failure, Q3; a stub in tests).
   - Produces: `createHostController(deps): { startMatch(args: { players: UserId[]; settings: RoomSettings; catalogue: ThemeRef[] }): Promise<void>; onAnswer(msg: AnswerMsg): void; onPresence(state): void; takeOver(state: MatchState): void; dispose(): void }`.
   - Step 1: write failing tests with a fake clock and fake channel pair, three players:
     - `startMatch broadcasts turn_start with fuseMs 15000 and a snapshot`
@@ -230,6 +228,7 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
     - `does not give the host role back on return` (Review Focus 3)
     - `recordMatch failure retries 3 times with 1 s, 2 s, 4 s backoff`
     - `a second answer for a decided turn is ignored`
+    - `a null rarity (no data, or a failed read) gives a bonus of 0 and the answer still counts` (no `?? 0` on the call path)
   - Step 2: run `make test-unit`; expected FAIL.
   - Step 3: implement the controller as a small state machine: `idle -> turn -> pause -> turn ... -> ended`. Use `applyEvent` for its own state so host and clients share one code path.
   - Step 4: run `make test-unit`; expected PASS.
@@ -237,7 +236,7 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 - [ ] 16. Drawer controller (holder)
   - Files: create `src/features/ghost-rooms/realtime/drawer-controller.ts` (planned); test `src/features/ghost-rooms/realtime/drawer-controller.test.ts`
-  - Consumes: `RoomChannel`, `createRateGate` (task 11), canvas-engine batcher (planned) behind `{ onBatch(cb: (op: LiveOp) => void): void }`, `recognizeDoodle` (T1) injected as `recognize: () => Promise<Guess[]>`.
+  - Consumes: `RoomChannel`, `createRateGate` (task 11), canvas-engine batcher (planned) behind `{ onBatch(cb: (op: LiveOp) => void): void }`, `recognizeDoodle` (T1) injected as `recognize: () => Promise<Guess[]>`, wired in the hook as `recognizeDoodle(strokesToImageData(strokes))` with `strokesToImageData` from canvas-engine.
   - Produces: `createDrawerController(deps): { onTurn(turn: TurnStartMsg): void; tick(): Promise<void>; stop(): void }`.
   - Step 1: write failing tests: `forwards a batch as a stroke event unchanged`, `sends nothing in an idle interval`, `guesses are sent at most every 250 ms`, `answer is sent after 2 consecutive reads of the same valid unused label` (A7), `no answer for a tombstoned top-1`, `no answer below 0.5 or outside the theme`, `no answer at all for an unrecognised drawing` (the fuse burns), `stop clears timers`.
   - Step 2: run `make test-unit`; expected FAIL.
@@ -289,4 +288,4 @@ Input classes the spec implies but a happy-path test would miss. Each line has a
 
 - Spec coverage: R1 task 12; R2 tasks 9, 12, 13, 19; R3 task 17; R4 tasks 6, 15, 19; R5 tasks 3, 4, 15; R6 tasks 14, 16; R7 tasks 5, 7, 15; R8 tasks 8, 15; R9 tasks 10, 14, 15; R10 tasks 9, 14, 15; R11 task 14; R12 tasks 11, 14; R13 tasks 11, 18; R14 task 6; R15 tasks 12, 15; R16 tasks 2, 13, 14.
 - Properties P1 to P9 have sub-tasks 7.1, 3.1, 4.1, 9.1, 8.1, 10.1, 7.2, 11.1, 5.1.
-- Not planned here: screens (frontend developer), the theme catalogue (T13, Q1), the points ledger and tables (platform).
+- Not planned here: screens (frontend developer), the theme catalogue (daily-dig, Q1), the points ledger and tables (platform).

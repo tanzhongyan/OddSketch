@@ -16,31 +16,31 @@ The owner agreed A in TRACKER T7 and T8; this design only fills in the mechanics
 
 All under `src/features/ghost-rooms/` (planned). Files in `lib/` and `schemas/` are pure TypeScript (no React, DOM or Supabase imports) so they run in the Node unit project.
 
-| Path                                      | Responsibility                                                                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `schemas/messages.ts` (planned)           | zod schemas and inferred types for every payload below.                                                               |
-| `schemas/settings.ts` (planned)           | `RoomSettings` schema, ranges and defaults (R1.2).                                                                    |
-| `lib/fuse.ts` (planned)                   | `fuseMs(settings, lap)` (R5.2).                                                                                       |
-| `lib/turn-order.ts` (planned)             | `nextHolder(order, players, currentId)` and lap counting (R5.4).                                                      |
-| `lib/match-state.ts` (planned)            | `applyEvent(state, event)` reducer: tombstones, points, lives, outs (R7).                                             |
-| `lib/match-end.ts` (planned)              | `evaluateEnd(state)` (R8).                                                                                            |
-| `lib/election.ts` (planned)               | `electHost(presence, leftId)` (R10.3).                                                                                |
-| `lib/grace.ts` (planned)                  | `GraceTracker`: disconnect timers on an injected clock (R9).                                                          |
-| `lib/themes.ts` (planned)                 | `eligibleThemes`, `pickTheme(seed, ...)` (R14).                                                                       |
-| `lib/rarity-bonus.ts` (planned)           | `rarityBonus(share)` (A10).                                                                                           |
-| `lib/throttle.ts` (planned)               | `createRateGate(minGapMs, now)` for chat and sends (R12, R13).                                                        |
-| `lib/profanity.ts` (planned)              | `filterText(text)` (R12.3).                                                                                           |
-| `lib/slots.ts` (planned)                  | `rankInRoom(presence, selfId)` for the full-room rule (R2.4).                                                         |
-| `realtime/room-channel.ts` (planned)      | Thin typed wrapper over a Supabase channel: send, subscribe, presence. Takes an injected channel so tests use a fake. |
-| `realtime/lobby-channel.ts` (planned)     | Publishes and reads room cards.                                                                                       |
-| `realtime/host-controller.ts` (planned)   | The host's turn loop on an injected clock and channel.                                                                |
-| `realtime/player-controller.ts` (planned) | Every browser: applies events, validates senders, drives sync.                                                        |
-| `realtime/drawer-controller.ts` (planned) | Holder only: stroke batches, guesses, auto-answer (A7).                                                               |
-| `server/router.ts` (planned)              | `rooms` tRPC router: `create`, `lookup`, `recordMatch`.                                                               |
-| `hooks/use-ghost-room.ts` (planned)       | Client hook the screens use.                                                                                          |
-| `index.ts` (planned)                      | Public exports.                                                                                                       |
+| Path                                      | Responsibility                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `schemas/messages.ts` (planned)           | zod schemas and inferred types for every payload below.                                                                   |
+| `schemas/settings.ts` (planned)           | `RoomSettings` schema, ranges and defaults (R1.2).                                                                        |
+| `lib/fuse.ts` (planned)                   | `fuseMs(settings, lap)` (R5.2).                                                                                           |
+| `lib/turn-order.ts` (planned)             | `nextHolder(order, players, currentId)` and lap counting (R5.4).                                                          |
+| `lib/match-state.ts` (planned)            | `applyEvent(state, event)` reducer: tombstones, points, lives, outs (R7).                                                 |
+| `lib/match-end.ts` (planned)              | `evaluateEnd(state)` (R8).                                                                                                |
+| `lib/election.ts` (planned)               | `electHost(presence, leftId)` (R10.3).                                                                                    |
+| `lib/grace.ts` (planned)                  | `GraceTracker`: disconnect timers on an injected clock (R9).                                                              |
+| `lib/themes.ts` (planned)                 | `eligibleThemes` (wraps daily-dig's `roomEligible`), `pickTheme(seed, ...)` (R14). Catalogue from `~/features/daily-dig`. |
+| `lib/rarity-bonus.ts` (planned)           | `rarityBonus(share)` (A10).                                                                                               |
+| `lib/throttle.ts` (planned)               | `createRateGate(minGapMs, now)` for chat and sends (R12, R13).                                                            |
+| `lib/profanity.ts` (planned)              | `filterText(text)` (R12.3).                                                                                               |
+| `lib/slots.ts` (planned)                  | `rankInRoom(presence, selfId)` for the full-room rule (R2.4).                                                             |
+| `realtime/room-channel.ts` (planned)      | Thin typed wrapper over a Supabase channel: send, subscribe, presence. Takes an injected channel so tests use a fake.     |
+| `realtime/lobby-channel.ts` (planned)     | Publishes and reads room cards.                                                                                           |
+| `realtime/host-controller.ts` (planned)   | The host's turn loop on an injected clock and channel.                                                                    |
+| `realtime/player-controller.ts` (planned) | Every browser: applies events, validates senders, drives sync.                                                            |
+| `realtime/drawer-controller.ts` (planned) | Holder only: stroke batches, guesses, auto-answer (A7).                                                                   |
+| `server/router.ts` (planned)              | `rooms` tRPC router: `create`, `lookup`, `recordMatch`.                                                                   |
+| `hooks/use-ghost-room.ts` (planned)       | Client hook the screens use.                                                                                              |
+| `index.ts` (planned)                      | Public exports.                                                                                                           |
 
-Imported, not defined here: `~/features/canvas-engine` (planned, `.kiro/specs/canvas-engine/`) for the stroke payload and receiver; `~/features/doodle-recognition` (planned) for `recognizeDoodle`.
+Imported, not defined here: `~/features/canvas-engine` (planned, `.kiro/specs/canvas-engine/`) for the stroke payload and receiver; `~/features/doodle-recognition` (planned) for `recognizeDoodle`, fed by canvas-engine's `strokesToImageData(strokes)`; `~/features/daily-dig` for `THEMES`, `roomEligible` and the `daily.labelRarity` read.
 
 ## Channel protocol
 
@@ -256,7 +256,7 @@ rooms.recordMatch: input {
                    } -> { recorded: boolean }   // false when matchId already stored
 ```
 
-- `create` is rate-limited 10 per 10 minutes per user with `createMemoryRateLimiter({ limit: 10, windowMs: 600_000 })` from `src/server/api/rate-limit.ts` (T4), and returns a rate-limit error with retry-after.
+- Limits come from the platform's `limits.<class>` middleware in `src/server/api/rate-limit.ts`: `create` uses `.use(limits.roomCreate)` (10 per 10 minutes, T4), `lookup` uses `limits.read`, `recordMatch` uses `limits.write`. This router never calls `createMemoryRateLimiter`. The router lives in `src/features/ghost-rooms/server/router.ts`, a stub platform creates; replace its body.
 - Code generation: four random upper-case letters, up to 5 tries against unexpired rows, then an error.
 - `recordMatch` caller must appear in `standings`; points are bounded by A11; one transaction writes `match_results` and the ledger credits (platform requirement 4).
 - Everything else about tables is the platform spec's. This design only needs the columns listed in "Requirements on the platform spec".

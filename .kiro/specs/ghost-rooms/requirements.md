@@ -22,7 +22,7 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 | Who names the doodle?                   | The drawer's browser runs `recognizeDoodle` (TRACKER T1) about 4 times a second; a valid answer is top-1 inside the category at confidence 0.5 or more (`game-design.md` shared engine table).                                                                                                                                                                                                                                                                |
 | How are rooms created and rate-limited? | `rooms` tRPC router, guest level (T3c); room create 10 per 10 minutes per user (T4). Chat and strokes bypass tRPC, so they need a client throttle plus Supabase Realtime limits "still to verify" (T4).                                                                                                                                                                                                                                                       |
 | What is stored?                         | `rooms` (code unique, host, settings, visibility, expires 24 h after last activity) and `match_results` (30 days) per TRACKER T6 and `experience.md` lines 112 and 113. Chat is never stored (line 114). Drawings in rooms are not stored (`tech-stack.md` line 49).                                                                                                                                                                                          |
-| Which prompts suit rooms?               | `/Users/weishen/.kiro/crew/workspace/scratch/prompt-themes.md` section 3 (research, themes still Open as TRACKER T13): a room theme needs many drawable, clearly different classes, because each accepted answer is a tombstone. Sets under 8 classes run out fast and stay out of rooms with 3 or more players (conductor default, changeable, see A1).                                                                                                      |
+| Which prompts suit rooms?               | `.kiro/specs/daily-dig/prompt-themes.md` section 3 (catalogue owned by daily-dig, imported from `~/features/daily-dig`): a room theme needs many drawable, clearly different classes, because each accepted answer is a tombstone. Sets under 8 classes run out fast and stay out of rooms with 3 or more players (conductor default, changeable, see A1).                                                                                                    |
 | What proves it works?                   | `experience.md` line 132: two browsers join one public room and play a full match with lives, tombstones, chat, live strokes and guesses. Spike S2 (`tech-stack.md` line 56): 8 clients, 5-minute room, median stroke latency under 150 ms. TRACKER T10: property "no repeat answer in a match".                                                                                                                                                              |
 
 ## Goals
@@ -51,7 +51,7 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 - Stack: Next.js, tRPC, Drizzle, Supabase Realtime (`docs/product/tech-stack.md`). Game logic modules are pure TypeScript with no React, DOM or Supabase imports so they run in the Node unit-test project (`*.test.ts`, `.kiro/steering/testing.md`).
 - Message names and rules are exactly TRACKER T7. This spec adds fields to payloads, never new event names, except where an assumption says otherwise.
 - The stroke payload is canvas-engine's and is carried untouched.
-- Rate limit room create 10 per 10 minutes (T4) through `src/server/api/rate-limit.ts`.
+- Rate limits are owned by platform: `rooms.create` uses `.use(limits.roomCreate)` (10 per 10 minutes, T4), `rooms.lookup` uses `limits.read` (120 per minute), `rooms.recordMatch` uses `limits.write` (30 per minute), all from `src/server/api/rate-limit.ts`. This spec never builds its own tRPC limiter.
 - Room code: 4 upper-case letters, matching the RLS pattern `^room:[A-Z]{4}$`.
 - Paths marked "(planned)" do not exist yet; the spec that builds them creates them.
 
@@ -119,7 +119,7 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 
 1. WHILE a player is the holder THE SYSTEM SHALL send canvas-engine stroke messages unchanged as the `stroke` event, one batch every 50 ms while drawing, and nothing in idle intervals (canvas-engine Requirement 9).
 2. WHEN a `stroke` message arrives from the current holder for the current turn id THE SYSTEM SHALL apply it with canvas-engine's receiver; IF the receiver reports a gap or stale message THEN THE SYSTEM SHALL send a sync request.
-3. WHILE a player is the holder THE SYSTEM SHALL run `recognizeDoodle` about 4 times a second and broadcast the top 3 guesses as the `guesses` event at most every 250 ms (`tech-stack.md` realtime model).
+3. WHILE a player is the holder THE SYSTEM SHALL run `recognizeDoodle(strokesToImageData(strokes))` (canvas-engine's `strokesToImageData`) about 4 times a second and broadcast the top 3 guesses as the `guesses` event at most every 250 ms (`tech-stack.md` realtime model).
 4. WHEN the holder's top-1 guess is a class of the current category, has confidence of at least 0.5 (the tuned threshold from `game-design.md`) and is not a tombstone, on 2 consecutive reads THE SYSTEM SHALL send the `answer` event with that label and confidence (A7).
 5. THE SYSTEM SHALL mark guesses that are tombstones or outside the category for every viewer, so nobody is misled about why a guess did not count.
 6. THE SYSTEM SHALL ignore `stroke`, `guesses` and `answer` messages for any turn id other than the current one, and from anyone other than the current holder.
@@ -131,7 +131,7 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 
 1. WHEN the host receives a valid `answer` before the fuse ends (plus a latency allowance, A8) THE SYSTEM SHALL accept it, pass the ghost on and broadcast `turn_result` with outcome accepted (TRACKER T7).
 2. THE SYSTEM SHALL treat an answer as valid only if its label is a class of the turn's category, its confidence is at least 0.5, and its label is not already a tombstone this match.
-3. THE SYSTEM SHALL award an accepted answer 100 points plus a rarity bonus of 0 to 200 (`game-design.md` room points; formula in A10).
+3. THE SYSTEM SHALL award an accepted answer 100 points plus a rarity bonus of 0 to 200 (`game-design.md` room points; formula in A10), taking the share from `daily.labelRarity` and passing a `null` share (no data) through to a bonus of 0.
 4. WHEN an answer is accepted THE SYSTEM SHALL add its label to the match's tombstones, and no later answer in the same match SHALL be accepted with that label (TRACKER T10, property).
 5. WHEN the fuse burns out THE SYSTEM SHALL broadcast `turn_result` with outcome burnt, take one life from the holder, and pass the ghost on.
 6. WHEN a player's lives reach zero THE SYSTEM SHALL mark them out and make them a spectator of the rest of the match (`game-design.md` rule 5).
@@ -211,7 +211,7 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 
 **User story:** As a host, I want categories that suit a room, so that tombstones do not run dry.
 
-1. THE SYSTEM SHALL read the room's categories from the prompt-theme catalogue (TRACKER T13, still Open), each theme being an id, a prompt line and 5 to 12 DoodleNet class labels (A1, Q1).
+1. THE SYSTEM SHALL read the room's categories from the daily-dig theme catalogue (`THEMES` in `~/features/daily-dig`, `themes.ts`), each theme being an id, a prompt line and 5 to 12 DoodleNet class labels (A1, Q1).
 2. WHERE 3 or more players are in the room THE SYSTEM SHALL not offer or draw themes with fewer than 8 classes (conductor default, A1).
 3. WHERE the room is fixed to one theme THE SYSTEM SHALL use only that theme until it is exhausted (A17).
 4. WHERE the room is rotating THE SYSTEM SHALL draw each turn's theme from the eligible pool, never the same theme twice in a row when more than one is eligible, using a seed carried in the first `turn_start` so every browser can verify the choice (A1).
@@ -246,16 +246,17 @@ Ghost-rooms depends on these from `platform` (owner of schema, auth, tRPC base a
 
 1. A `rooms` table (TRACKER T6): code (unique among unexpired rooms; an expired row's code can be reused), host user id, settings (JSON matching Requirement 1.2), visibility, created, last-activity time, expiry 24 h after last activity. Row-level security on with no public policies; all access through tRPC.
 2. A `match_results` table (T6): match id (unique), room code, ended time, winner user id (not null), standings (player id, handle, points, answers, placement), kept 30 days, cleaned by `src/server/cron.ts`.
-3. A `rooms` tRPC router with guest-level procedures `create`, `lookup` and `recordMatch` (T3c; `lookup` is an addition, A16), and the room create limit of 10 per 10 minutes (T4).
+3. A `rooms` tRPC router in `src/features/ghost-rooms/server/router.ts` (platform creates the stub; ghost-rooms replaces its body and never adds a second router) with guest-level procedures `create` (`limits.roomCreate`, 10 per 10 minutes, T4), `lookup` (`limits.read`) and `recordMatch` (`limits.write`) (T3c; `lookup` is an addition, A16).
 4. A points ledger credit that is idempotent per match id and player (`match:<matchId>:<playerId>`), written in the same transaction as the match result, and that guests can earn into (T3: guests play rooms).
 5. Cleanup of expired rooms and their results in `src/server/cron.ts`.
 
 ## Requirements on other specs
 
 - canvas-engine: exports the live message types, `seq` handling and a receiver with reset (Requirement 9 there). The `stroke` event carries its payload unchanged.
-- doodle-recognition: exports `recognizeDoodle(pixels)` and `preloadRecognizer()` (TRACKER T1). Rooms call it; they do not define it.
-- daily-dig (or platform): a read of all-time label rarity for the room points bonus (A10, Q3).
-- Theme catalogue (T13, Open): a typed list of themes (Q1).
+- canvas-engine: also exports `strokesToImageData(strokes): ImageData`, the input to `recognizeDoodle`.
+- doodle-recognition: exports `recognizeDoodle(pixels: ImageData)` and `preloadRecognizer()` (TRACKER T1). Rooms call it; they do not define it.
+- daily-dig: `daily.labelRarity` (read) for the room points bonus: it returns the all-time share of a label, or `null` when the label has no data (A10, Q3). daily-dig also owns `roomEligible(theme, playerCount)`.
+- daily-dig theme catalogue: `THEMES` and `roomEligible` from `~/features/daily-dig` (Q1, decided).
 
 ## Not doing
 
@@ -273,15 +274,15 @@ Ghost-rooms depends on these from `platform` (owner of schema, auth, tRPC base a
 
 Each has a recommended default that the design uses until answered.
 
-- **Q1. Where do themes come from?** TRACKER T13 is Open. Default: ghost-rooms reads a typed list from a prompt-theme module (planned, `src/features/prompt-themes/`, owner daily-dig or platform) and tests use a small fixture. Until T13 lands, a minimal catalogue of the research's three spooky and four farm/pet themes is enough to build.
+- **Q1. Where do themes come from? DECIDED (cross-spec review).** The catalogue lives in daily-dig (`~/features/daily-dig`, `themes.ts`, built from `.kiro/specs/daily-dig/prompt-themes.md`). Ghost-rooms imports `THEMES` and `roomEligible` and does not own a catalogue; tests use a small fixture of the same `Theme` shape.
 - **Q2. Can people join a match in progress?** T7 says late joiners ask the drawer for strokes, which implies yes. Default: they join as spectators and play from the next match (A5), and count towards max players.
-- **Q3. Where does room rarity come from and what is the formula?** `game-design.md` says "all-time rarity across daily data, scaled 0 to 200" without a formula. Default: a daily-dig read returns, per label, share = (submissions with the label) / (all submissions) in `[0, 1]`; bonus = `round(200 * (1 - share))`; a label with no data gets 0 (A10). The host prefetches shares for the match's pool at start.
+- **Q3. Where does room rarity come from and what is the formula?** Source decided: `daily.labelRarity` (read). `game-design.md` says "all-time rarity across daily data, scaled 0 to 200" without a formula. Default: the read returns a share in `[0, 1]` or `null` when the label has no data; bonus = `round(200 * (1 - share))` and `null` gives 0 (A10). The host calls it once per accepted answer for that one label (the read takes at most 8 labels, so prefetching a whole pool is not possible), passes `null` through unchanged (no `?? 0`), and treats a failed or slow call (over 1 second) as `null`.
 - **Q4. Who may call `recordMatch`?** T3c says "record match result; guest". The host may have left. Default: any signed-in user listed in the standings, idempotent on match id, with the plausibility cap in A11.
 - **Q5. What are Supabase Realtime's real limits?** T4: "still to verify". Default: design for 24 messages a second per drawer (T4 and `tech-stack.md`), message size cap 8 KB, and verify messages per second, payload size, joins per second and the free-tier quotas (200 connections, 2M messages a month per `tech-stack.md` line 13) in task 18 before relying on them. Local smoke already carried 20 messages a second without loss (`supabase/smoke/realtime-smoke.mjs`), which does not prove hosted limits.
 - **Q6. Profanity filter source.** A9 in `decisions.md`: "basic profanity filter", no list or library named. Default: a small in-repo word list and masking function, no dependency. A package would need the dependency ledger (`AGENTS.md` line 29).
-- **Q7. Property-test library.** None is installed (`.kiro/steering/testing.md`). Default: add `fast-check` as a dev dependency in task 1, logged in `docs/dependencies.md` per `AGENTS.md`. Needs the owner's yes before task 1 runs.
-- **Q8. Are extra tRPC procedures allowed?** T3c lists "create room, record match result". Join by code needs the room's settings and expiry. Default: add `rooms.lookup` (read, 120 per minute) and have `create` and `recordMatch` update last activity (A16).
-- **Q9. Seasonal spooky pool.** The research (decision 2) suggests one Haunted week plus the Ghost Room pool all month. Default: this spec does not make themes seasonal; the three spooky Ghost-suitable themes are always in the rotating pool.
+- **Q7. Property-test library. DECIDED: `fast-check`, owner approved.** The platform spec's task 1 adds it and logs it in `docs/dependencies.md`; ghost-rooms only depends on that task.
+- **Q8. Extra tRPC procedures. DECIDED yes.** `rooms.lookup` (read) is added next to `rooms.create` (limit class `roomCreate`) and `rooms.recordMatch` (write); `create` and `recordMatch` update last activity (A16). Platform's table uses these names.
+- **Q9. Seasonal spooky pool.** The research (decision 2) suggests one Haunted week plus the Ghost Room pool all month. Default kept: this spec does not make themes seasonal; the three spooky Ghost-suitable themes are always in the rotating pool. This is consistent with the conductor default.
 - **Q10. Exclude the research's "daily only" hard themes from rooms?** The conductor default only excludes themes under 8 classes. Default: size rule only, and the catalogue may later add a `roomSafe` flag without changing this spec.
 - **Q11. Is host-meta in presence acceptable?** T7 lists presence as handle, character, lives, ready. Default: add `joinedAt` for everyone and `settings`, `phase` for the host (A2), because takeover needs a join order and the lobby needs settings with no new event name.
 
