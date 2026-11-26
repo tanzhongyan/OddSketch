@@ -80,7 +80,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any ratings `a <= b`, the gain of `a` beating `b` is at least the gain of `b` beating `a`, as a property-based test in `ABD/lib/elo.test.ts`.
   - _Validates: 6.3_
 
-- [ ] 3. Lifecycle rules
+- [x] 3. Lifecycle rules
   - Files: create `ABD/lib/lifecycle.ts` (planned); test `ABD/lib/lifecycle.test.ts` (planned)
   - Consumes: nothing
   - Produces: `type CampaignStatus = "draft" | "live" | "voting" | "closed" | "pinned"`, `STATUS_ORDER: readonly CampaignStatus[]` (that order), `canAdvance(from: CampaignStatus, to: CampaignStatus): boolean` (true only when `to` is the next entry), `nextCampaignStatus(c: { status: CampaignStatus; endsAt: Date; votingEndsAt: Date }, now: Date): CampaignStatus | null`
@@ -91,7 +91,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ad-bounties): add campaign lifecycle rules`
   - _Requirements: 1.1, 1.2, 1.5, 1.6, 1.7, 1.8_
 
-- [ ] 3.1 Property test: lifecycle only moves forward one step (P7)
+- [x] 3.1 Property test: lifecycle only moves forward one step (P7)
   - For any two statuses, `canAdvance(from, to)` is true exactly when `to` follows `from` in `STATUS_ORDER`; for any campaign dates and any `now`, `nextCampaignStatus` is null for `draft`, `closed` and `pinned`, never skips a status, and is null before the relevant end time, as a property-based test in `ABD/lib/lifecycle.test.ts`.
   - _Validates: 1.2, 1.5, 1.6, 1.7_
 
