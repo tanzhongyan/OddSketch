@@ -97,7 +97,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - For any `order` of 1 to 8 distinct ids, any non-empty `living` subset and any `currentId` in `order`, `nextHolder` returns a living id; starting from any living id and calling it `living.size` times visits every living id exactly once, with exactly one `wrapped === true` in that cycle; in `lib/turn-order.test.ts`; run `make test-unit`
   - _Validates: 5.4_
 
-- [ ] 4. Rarity bonus
+- [x] 4. Rarity bonus
   - Files: create `lib/rarity-bonus.ts` (planned); test `lib/rarity-bonus.test.ts`
   - Consumes: nothing
   - Produces: `rarityBonus(share: number | null): number` (`null` gives 0; otherwise `round(200 * (1 - clamp(share, 0, 1)))`); `withTimeout<T>(p: Promise<T>, ms: number, clock: Clock): Promise<T | null>` is in task 14, not here; `rarityOrNull(read: () => Promise<number | null>, ms: number, clock: Clock): Promise<number | null>` lives in task 16.
@@ -108,7 +108,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(ghost-rooms): add rarity bonus`
   - _Requirements: 7.3_
 
-- [ ] 4.1 Property test: P9 points
+- [x] 4.1 Property test: P9 points
   - For any share in `[0, 1]` or null, `rarityBonus` is an integer from 0 to 200, and for `a <= b` in `[0, 1]`, `rarityBonus(a) >= rarityBonus(b)`; in `lib/rarity-bonus.test.ts`; run `make test-unit`. The "100 plus bonus" half of P9 is asserted in task 7.
   - _Validates: 7.3_
 
