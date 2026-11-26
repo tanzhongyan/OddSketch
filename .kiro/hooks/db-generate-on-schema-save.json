@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "db-generate-on-schema-save",
+      "description": "When the agent saves src/server/db/schema.ts, run make db-generate (drizzle-kit generate) to write the migration and snapshot. No running database is needed, but env validation requires DATABASE_URL to be a valid URL: Bun loads it from .env, so copy .env.example first. Needs node_modules (make setup).",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)src/server/db/schema\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "make db-generate"
+      },
+      "timeout": 120
+    }
+  ]
+}

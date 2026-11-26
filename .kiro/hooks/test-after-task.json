@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "test-after-task",
+      "description": "After a spec task finishes, run the Vitest unit project (make test-unit). Kiro does not pass the task's changed files to the hook, so the whole unit project runs. Needs node_modules (make setup); no database.",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "make test-unit"
+      },
+      "timeout": 300
+    }
+  ]
+}
