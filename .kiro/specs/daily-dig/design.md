@@ -1,0 +1,199 @@
+# Design: daily-dig
+
+Read `requirements.md` first. Numbers like "R6.3" point at its requirements. Paths marked (planned) do not exist yet.
+
+## Approaches considered
+
+### Where rarity is computed
+
+| Option                                                                                                 | Verdict                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Count query at submit time over `daily_submissions` (date, label, valid), depth stored with the row | Chosen. TRACKER T6 forbids a tally table and names this query. At hackathon volume (hundreds of players a day) a partial index makes it a few milliseconds. Depth is frozen at submit (R6.7). |
+| B. Tally table updated per submit, or a nightly rollup                                                 | Rejected by T6, and it adds a second write that can drift from the rows.                                                                                                                      |
+| C. Compute rarity on the client from a fetched chart                                                   | Rejected. The client would see the day's answers before playing, and depth must be stored server-side to pay points.                                                                          |
+
+### Where the prompt comes from
+
+| Option                                                                                                       | Verdict                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Pure function of the date over a typed theme table, row created lazily on first read, row wins afterwards | Chosen. No cron needed for creation, concurrent first requests converge on one row (insert, do nothing on conflict, then read), and the seed script can pre-insert any day (R1.3, R1.4, O2). |
+| B. Cron job that creates tomorrow's row                                                                      | Rejected. Adds a job that can fail at midnight and leave no prompt.                                                                                                                          |
+| C. Random pick stored on first read                                                                          | Rejected. Not reproducible in tests and not reviewable ahead of time.                                                                                                                        |
+
+### How the round is driven
+
+| Option                                                                                                         | Verdict                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| A. A pure reducer `(state, event) => state` with an injected clock, and a thin React hook that feeds it events | Chosen. The countdown, the 20 s deadline, loading and failure rules (R3) are testable in the Node project without a DOM or fake timers. |
+| B. State inside one big component                                                                              | Rejected. Timer and failure rules would only be testable through the DOM.                                                               |
+
+## Chosen design
+
+### Module map
+
+All under `src/features/daily-dig/` (planned). Pure modules have no React, DOM or database imports (R15.2).
+
+| File                | Responsibility                                                                                                                      | Requirements                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `themes.ts`         | The 65 themes, the exclude list, the 30-day `ROTATION`, the Haunted week list, the wildcard ids, `roomEligible(theme, playerCount)` | R2.1, R2.2, R2.4 to R2.8       |
+| `schedule.ts`       | `utcDate`, `dayNumber`, `promptForDate`                                                                                             | R1.1, R1.2, R1.6, R2.3 to R2.7 |
+| `validity.ts`       | `VALID_CONFIDENCE_MIN`, `isValidAnswer`                                                                                             | R4                             |
+| `rarity.ts`         | `strataTable`, `rarityToDepth`, `stratumFor`                                                                                        | R6                             |
+| `streak.ts`         | `currentStreak`, `streakBonusFor`                                                                                                   | R8, R9.2                       |
+| `share.ts`          | `buildShareText`                                                                                                                    | R10                            |
+| `round.ts`          | `roundReducer`, `initialRound`, the timing constants                                                                                | R3                             |
+| `pending.ts`        | `savePending`, `loadPending`, `clearPending` over `localStorage`                                                                    | R11                            |
+| `schemas/daily.ts`  | zod schemas: `submitInputSchema`, `resultSchema`, `todaySchema`, `distributionSchema`, `historySchema`, `labelRarityInputSchema`    | R5.1, R7                       |
+| `server/service.ts` | Database logic: `ensurePrompt`, `submitDaily`, `getToday`, `getDistribution`, `getHistory`, `labelRarity`, `clearOldStrokes`        | R1, R5 to R9, R13, R14         |
+| `server/router.ts`  | `dailyRouter`: procedures, rate limits                                                                                              | R5, R7, R12, R14               |
+| `components/`       | `daily-round.tsx`, `daily-result.tsx`, `strata-strip.tsx`, `share-button.tsx`, `guess-chips.tsx`, `use-daily-round.ts`              | R3, R10, R15                   |
+| `index.ts`          | Barrel (R15.1)                                                                                                                      | R15                            |
+
+Outside the folder: `src/app/daily/page.tsx` (planned), `src/app/api/cron/daily-cleanup/route.ts` (planned), and one line in `src/server/api/root.ts` adding `daily: dailyRouter`.
+
+### Imports from other specs
+
+| From                                      | Import                                                                                                 | Used for          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------- |
+| `~/features/canvas-engine` (planned)      | `drawingSchema`, `Drawing`, `strokesToPixels`, the canvas and tool components                          | R5.1, R4.1, R15.3 |
+| `~/features/doodle-recognition` (planned) | `recognizeDoodle`, `preloadRecognizer`, the `Guess` type `{label: string; confidence: number}`         | R3.7, R3.8        |
+| platform (planned)                        | `players`, `dailyPrompts`, `dailySubmissions` tables, the ledger append function, `protectedProcedure` | R1 to R9          |
+
+The exact export names of other specs are not final. If a name differs, change the import, not this spec.
+
+### Data flow of one round
+
+1. `/daily` calls `daily.today`. The server runs `ensurePrompt(date)`: it computes `promptForDate(date)`, inserts the row with do-nothing-on-conflict, then reads the row. It returns the prompt and the caller's result if any.
+2. If the player has a result, the page shows the already-played screen. Otherwise it shows the start screen and calls `preloadRecognizer()`.
+3. `roundReducer` moves `loading` to `countdown` to `drawing` to `submitting` to `result` (below).
+4. In `drawing`, every 250 ms the hook runs `recognizeDoodle(toImageData(strokesToPixels(strokes)))` if no run is pending, and shows the top 3.
+5. At the deadline, or on early submit, the hook runs the recogniser once more on the final strokes, takes the top-1 as `{label, confidence}` (or `{label: null, confidence: 0}` for an empty drawing or no guess), writes the pending submission to local storage, and calls `daily.submit`.
+6. The server validates, runs one transaction (below), and returns the result. The client clears the pending entry and renders the dig.
+7. The share button copies `buildShareText(result)`.
+
+### The submit transaction
+
+`submitDaily(db, now, playerId, input)` does, in one transaction:
+
+1. Reject a date that is not `utcDate(now)` or its previous day (R5.2).
+2. `ensurePrompt(input.date)`.
+3. Compute `valid = isValidAnswer(input, prompt.classes)`.
+4. Insert the submission with do-nothing-on-conflict on (player, date). If nothing was inserted, read the existing row and return its result (R5.4). This also covers two concurrent submits (R5.5): the unique constraint serialises them and the loser reads the winner's row.
+5. If valid: `count` of valid rows for (date, label) and `total` of valid rows for date. Both include the new row, since it is inserted first. `depth = rarityToDepth(count, total).depth`. If not valid: depth 0.
+6. Update the row's depth.
+7. Read the player's submission dates (newest 400 at most) and compute the streak with `currentStreak`.
+8. Append ledger entries: `daily` (reference = date) if depth > 0, and `daily_streak` (reference = date) if `streakBonusFor(streak) > 0`. The ledger is unique on (player, reason, reference).
+
+Step 5's result is only trusted for the winner of step 4, so a concurrent loser never recomputes depth.
+
+### Procedures (R5, R7, R12, R14)
+
+All are guest-level procedures: a session is required, an anonymous user is enough. Reads share a `read` limiter (120 per minute, keyed by player id); `submit` has its own (10 per minute). Both come from `createMemoryRateLimiter` in `src/server/api/rate-limit.ts` and are applied by one small middleware in `server/router.ts` that throws `TOO_MANY_REQUESTS` with `retryAfterSeconds`.
+
+| Procedure            | Kind     | Input                                                        | Output                                                                                         |
+| -------------------- | -------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `daily.today`        | query    | none                                                         | `{date, dayNumber, themeId, prompt, classes, challenge, nextPromptAt, played: Result \| null}` |
+| `daily.submit`       | mutation | `{date, drawing, label: string \| null, confidence: number}` | `Result`                                                                                       |
+| `daily.distribution` | query    | `{date}`                                                     | `{date, total, top: {label, count}[], other}`                                                  |
+| `daily.history`      | query    | `{limit?: number}` (default 30, max 100)                     | `{date, label, depth, stratum}[]`                                                              |
+| `daily.labelRarity`  | query    | `{labels: string[]}` (1 to 8)                                | `{[label]: number}` (0 to 1)                                                                   |
+
+`Result` is `{date, dayNumber, valid, label, depth, stratum, sharePercent, streak, points: {depth, streakBonus}}`. `stratum` is the id of a row of the strata table (`lawn`, `topsoil`, `grave-row`, `catacombs`, `fossil`, `core`, `fog`). `sharePercent` is `100 * count / total`, or 0 when invalid. A result returned for an already-submitted date is rebuilt from the stored row: depth and validity come from storage, and the share comes from the live count (the chart and the share percent are live, the depth is not, R6.7).
+
+`labelRarity` is `count(valid, label) / count(valid)` over all dates (R14.1). It returns 0 when nothing has been stored.
+
+### Pure functions (signatures)
+
+```ts
+// schedule.ts
+export const LAUNCH_DATE: string;                         // "YYYY-MM-DD", see O1
+export function utcDate(now: Date): string;               // "YYYY-MM-DD" in UTC
+export function dayNumber(date: string, launch?: string): number; // 1 on the launch date
+export interface ScheduledPrompt { themeId: string; prompt: string; classes: string[]; challenge: boolean }
+export function promptForDate(date: string, launch?: string): ScheduledPrompt;
+
+// validity.ts
+export const VALID_CONFIDENCE_MIN: number;                // 0.5
+export function isValidAnswer(answer: { label: string | null; confidence: number }, classes: readonly string[]): boolean;
+
+// rarity.ts
+export type StratumId = "lawn" | "topsoil" | "grave-row" | "catacombs" | "fossil" | "core" | "fog";
+export const STRATA: readonly { id: StratumId; name: string; shareAbove: number; shareUpTo: number; depthTop: number; depthBottom: number }[];
+export function rarityToDepth(count: number, total: number): { stratum: StratumId; depth: number }; // 1 <= count <= total
+export const FOG: { stratum: "fog"; depth: 0 };
+
+// streak.ts
+export function currentStreak(dates: readonly string[], today: string): number;
+export function streakBonusFor(streak: number): number;   // 50 when streak is a positive multiple of 7, else 0
+
+// share.ts
+export function buildShareText(r: { dayNumber: number; depth: number; stratum: StratumId }, url?: string): string;
+```
+
+`rarityToDepth` classifies with integer arithmetic. For a band with `shareAbove = a` and `shareUpTo = b` (percent), `count * 100 <= b * total` and `count * 100 > a * total` selects it; then `depth = round(depthTop + (depthBottom - depthTop) * (b * total - count * 100) / ((b - a) * total))`. The Lawn uses `b = 100`, `a = 30`; the core uses `b = 0.5`, `a = 0`, with bounds scaled by 10 so every bound is an integer.
+
+`promptForDate` order of precedence: Haunted week, then wildcard, then rotation. The third-Thursday rule uses the UTC weekday and day of month (day 15 to 21). The wildcard id is `WILDCARDS[(month - 1) % 4]`.
+
+### Round reducer (R3)
+
+States: `loading`, `ready`, `countdown`, `drawing`, `submitting`, `result`, `model-error`, `offline`.
+
+| Event               | From          | To            | Notes                                                                       |
+| ------------------- | ------------- | ------------- | --------------------------------------------------------------------------- |
+| `MODEL_READY`       | `loading`     | `ready`       | If the player had already pressed start, go straight to `countdown` (R3.2). |
+| `MODEL_FAILED`      | `loading`     | `model-error` | Try unused (R3.3).                                                          |
+| `RETRY`             | `model-error` | `loading`     |                                                                             |
+| `START`             | `ready`       | `countdown`   | Records `startedAtMs`.                                                      |
+| `START`             | `loading`     | `loading`     | Remembers the press.                                                        |
+| `TICK(nowMs)`       | `countdown`   | `drawing`     | When `nowMs - startedAtMs >= 3000`; records `drawStartMs`.                  |
+| `TICK(nowMs)`       | `drawing`     | `submitting`  | When `nowMs - drawStartMs >= 20000` (R3.4, R3.5, A10).                      |
+| `SUBMIT_EARLY`      | `drawing`     | `submitting`  | R3.6.                                                                       |
+| `SUBMIT_OK(result)` | `submitting`  | `result`      |                                                                             |
+| `SUBMIT_OFFLINE`    | `submitting`  | `offline`     | Pending entry kept (R11.1).                                                 |
+| `ONLINE`            | `offline`     | `submitting`  |                                                                             |
+
+Timing constants: `COUNTDOWN_MS = 3000`, `ROUND_MS = 20000`, `GUESS_INTERVAL_MS = 250`. Any event not listed for a state leaves the state unchanged.
+
+### Client storage
+
+`pending.ts` stores one JSON entry under the key `oddsketch.daily.pending`: `{date, drawing, label, confidence}`. `loadPending(today)` returns null and removes the entry when its date is neither today nor yesterday (R11.2) or when it fails to parse against `submitInputSchema`.
+
+### Retention job
+
+`clearOldStrokes(db, now)` sets `strokes` to null where the row is more than 30 days old (by `created_at`) and `strokes` is not null. The route `src/app/api/cron/daily-cleanup/route.ts` (planned) returns `unauthorized()` unless `cronAuthorized(request)`, then calls it and returns the number of rows cleared. A second run clears 0 rows (R13.3).
+
+### Error handling
+
+| Condition                                       | Code                                         | Client behaviour                                          |
+| ----------------------------------------------- | -------------------------------------------- | --------------------------------------------------------- |
+| No session                                      | `UNAUTHORIZED`                               | The app signs in anonymously and retries once             |
+| Bad input, date out of range, chart after today | `BAD_REQUEST`                                | Discard pending, show error (R11.5)                       |
+| Chart for an unplayed date                      | `FORBIDDEN`                                  | Show the start screen                                     |
+| Rate limit                                      | `TOO_MANY_REQUESTS` with `retryAfterSeconds` | Wait, retry (R11.4)                                       |
+| Network failure                                 | none (fetch error)                           | Offline state, retry (R11.1)                              |
+| Database error                                  | `INTERNAL_SERVER_ERROR`                      | Offline state, retry; the transaction left nothing behind |
+
+## Correctness properties
+
+Each is a property-based test (`.kiro/steering/testing.md`). Property 1 is the one TRACKER T10 assigns to this spec.
+
+- **Property 1: rarity-to-depth is monotonic and stays inside its band.** For any integer counts `1 <= c1 <= t1` and `1 <= c2 <= t2` with `c1 * t2 <= c2 * t1` (share 1 is at most share 2), `rarityToDepth(c1, t1).depth >= rarityToDepth(c2, t2).depth`; and for any `1 <= c <= t`, the depth lies between `depthTop` and `depthBottom` of the stratum returned, and that stratum is the one whose share interval contains `100 * c / t`. Validates R6.2, R6.3, R6.4, R6.5, R6.6.
+- **Property 2: the schedule is deterministic, fair and sparse in wildcards.** For any date, `promptForDate(date)` called twice gives equal results, its classes all appear in the theme's class list, and it has 5 to 12 classes. For any run of consecutive dates inside one calendar month, at most one has `challenge = true`, and every challenge date is a third Thursday. For any date on 25 to 31 October the theme is a spooky theme. Validates R1.2, R2.3, R2.6, R2.7.
+- **Property 3: the streak is the length of the run ending today or yesterday.** For any set of distinct UTC dates and any `today`, `currentStreak(dates, today)` equals the length of the longest run of consecutive dates that ends on `today` or the day before and contains no gap, and is 0 when neither date is in the set; adding a date never lowers the streak; the input order does not matter. Validates R8.1 to R8.3.
+- **Property 4: the share card has a fixed shape and takes no answer text.** For any day number from 1 to 10000, any depth from 0 to 1000 and any stratum id, `buildShareText` returns exactly three lines: line 1 matches `^OddSketch #<day number> ⛏ <depth> m — <stratum name>$`, line 2 is made only of the strip emoji of R10.2 and has one emoji per stratum from Lawn down to the given one (a single 🌫 for fog), and line 3 is the app URL. The function takes no label, prompt or class list, so none can appear. Validates R10.1 to R10.3. A component test adds the end-to-end check: a result whose label is `cat` produces a card that does not contain `cat`.
+
+Properties 2 to 4 are ours, not T10's. If the owner wants only T10's seven, drop 2 to 4; their example tests remain.
+
+## Test strategy
+
+- Unit (`*.test.ts`, Node project): themes data invariants, schedule, validity, rarity table examples, streak, share text, round reducer, pending storage (with a stub `Storage`), schemas.
+- Property (`*.test.ts` using fast-check, once added): properties 1 to 4.
+- Database (`*.db.test.ts`): `service.db.test.ts` for the transaction, idempotence, concurrency (two `Promise.all` submits), the unique constraint, retention; `router.db.test.ts` for auth, validation and the two rate limits with an injected clock.
+- Component (`*.test.tsx`): the round screen with a fake recogniser and an injected clock; the result screen; the share button with a stubbed clipboard.
+- End to end (`e2e/daily.spec.ts`, planned): one guest plays a round with the fake recogniser and copies the card on a phone viewport.
+
+## Risks
+
+- Early-day shares are noisy (O6). Accepted.
+- The model's real confidence distribution may make 0.5 too strict or too loose (O7). One constant.
+- The platform's exact names for the ledger and the guest procedure are not final; tasks 10 and 11 start only when the platform schema task is done.
