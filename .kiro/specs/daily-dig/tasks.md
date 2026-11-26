@@ -306,7 +306,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): round reducer with an injected clock`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.12, 11.3, 11.5_
 
-- [ ] 9. Submit outcome classification and retry delay
+- [x] 9. Submit outcome classification and retry delay
   - Files: create `src/features/daily-dig/submit-outcome.ts`, `src/features/daily-dig/submit-outcome.test.ts`
   - Consumes: nothing
   - Produces: `type SubmitOutcome = { kind: "offline" } | { kind: "rate-limited"; waitMs: number } | { kind: "rejected" } | { kind: "sign-in" }`; `classifySubmitError(error: unknown): SubmitOutcome`; `retryDelayMs(retryAfterSeconds: unknown): number`. `error` is the tRPC client error shape `{ data?: { code?: string; retryAfterSeconds?: number } | null }`. `UNAUTHORIZED` is `sign-in`; `BAD_REQUEST` and `FORBIDDEN` are `rejected`; `TOO_MANY_REQUESTS` is `rate-limited` with `waitMs = retryDelayMs(data.retryAfterSeconds)`; everything else (no `data.code`, `INTERNAL_SERVER_ERROR`, `TIMEOUT`, a plain `TypeError` from fetch) is `offline`.
