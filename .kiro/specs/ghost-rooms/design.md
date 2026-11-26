@@ -56,7 +56,7 @@ Channel `room:<CODE>` is joined private (`config: { private: true }`), as allowe
 | `match_end`    | host              | once              | Standings, winner, reason.                        |
 | `chat`         | anyone            | 1 a second each   | Not stored.                                       |
 | `sync_request` | joiner            | on join or gap    | At most one every 2 s.                            |
-| `sync_reply`   | holder, else host | per request       | Strokes, state, elapsed fuse.                     |
+| `sync_reply`   | holder, else host | per request       | Strokes, state, elapsed fuse. Cap 140 KB.         |
 
 ### Payload types
 
@@ -173,6 +173,7 @@ export interface Standing {
 
 export interface MatchEndMsg extends Envelope {
   winnerId: UserId | null;
+  // pool_exhausted: whole theme pool tombstoned (A17); winnerId is the top of standings (A18), never null
   reason: "last_standing" | "max_points" | "nobody_left" | "pool_exhausted";
   standings: Standing[];
 }
@@ -226,21 +227,21 @@ export interface RoomCard {
 - Turn end on the host: on `answer` the host checks turn id, holder, label in `theme.classes`, confidence at least 0.5, label not in `tombstones`, and elapsed (host `performance.now`) at most `fuseMs + 500`. First valid answer wins; a timer at `fuseMs + 500` otherwise burns the turn. The 500 ms is A8.
 - Grace: `GraceTracker` stores `performance.now()` at presence leave per player; a tick asks for players past 20 000 ms. Every browser tracks this locally for display. Only the host broadcasts the result, in the next `turn_result.out` or at once through `match_end` if it ends the match.
 - Takeover: on presence leave of `hostId`, every browser runs `electHost(presence)`. The browser that elects itself becomes host, reads its state copy, and sends `turn_start` with `reason: "takeover"`, same holder and theme, new `turnId`, fresh `fuseMs`. Others reset their canvas receivers at seq 0.
-- End check: `evaluateEnd(state)` runs after each `turn_result` and each out. Remaining = players with `!out`. Result: remaining at most 1 gives `last_standing` (winner when 1, `nobody_left` when 0); any `points >= maxPoints` when set gives `max_points`. If both apply in the same step, `max_points` wins, since reaching points caused it.
+- End check: `evaluateEnd(state)` runs after each `turn_result` and each out. Remaining = players with `!out`. Result: remaining at most 1 gives `last_standing` (winner when 1, `nobody_left` when 0); any `points >= maxPoints` when set gives `max_points`. If both apply in the same step, `max_points` wins, since reaching points caused it. When the pool is exhausted (A17) the result is `pool_exhausted` and the winner is the first in the standings order: points desc, answers desc, earliest `joinedAt`, user id (A18). `standings` and `placement` use this same order, and `pool_exhausted` is recorded like any match with a winner.
 - Recording: when the host broadcasts `match_end` with a winner it calls `rooms.recordMatch` with retry (3, backoff 1 s, 2 s, 4 s). A host that takes over after `match_end` and before success retries from its state copy if `phase` is ended and the match was not marked recorded in the snapshot. `recorded` is local; the server's idempotency makes double calls safe.
 
 ### Throttling
 
-| What         | Where                                                 | Limit                                                       |
-| ------------ | ----------------------------------------------------- | ----------------------------------------------------------- |
-| Strokes      | sender: `createRateGate` over canvas-engine's batcher | at least 50 ms between sends (20 a second)                  |
-| Guesses      | sender                                                | at least 250 ms between sends                               |
-| Chat         | sender and receiver                                   | 1 a second, 140 characters; receiver tolerance 800 ms (A12) |
-| Room card    | host                                                  | at least 2 s between updates                                |
-| Sync request | any                                                   | one per 2 s                                                 |
-| Message size | receiver                                              | drop above 8 KB until Q5 is verified                        |
+| What         | Where                                                 | Limit                                                                                                    |
+| ------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Strokes      | sender: `createRateGate` over canvas-engine's batcher | at least 50 ms between sends (20 a second)                                                               |
+| Guesses      | sender                                                | at least 250 ms between sends                                                                            |
+| Chat         | sender and receiver                                   | 1 a second, 140 characters; receiver tolerance 800 ms (A12)                                              |
+| Room card    | host                                                  | at least 2 s between updates                                                                             |
+| Sync request | any                                                   | one per 2 s                                                                                              |
+| Message size | receiver                                              | drop above 8 KB, except `sync_reply` above 140 KB (128 KB drawing plus state); both until Q5 is verified |
 
-Supabase Realtime limits: messages per second per client, payload size, channel joins per second, concurrent connections (200 on the free plan per `tech-stack.md`) and monthly messages (2M per `tech-stack.md`) are all **to verify**. Task 18 checks them against the Supabase docs and a hosted run, then replaces this paragraph with the numbers and sources. The local smoke test (`supabase/smoke/realtime-smoke.mjs`, 8 guests, 2744 of 2744 delivered, median 2 ms) proves the code path only.
+Supabase Realtime limits: messages per second per client, payload size, channel joins per second, concurrent connections (200 on the free plan per `tech-stack.md`) and monthly messages (2M per `tech-stack.md`) are all **to verify**. Task 18 checks them against the Supabase docs and a hosted run, then replaces this paragraph with the numbers and sources. If the verified Realtime payload limit is below 140 KB, `sync_reply` must be split (follow-up in Q5, not designed now). The local smoke test (`supabase/smoke/realtime-smoke.mjs`, 8 guests, 2744 of 2744 delivered, median 2 ms) proves the code path only.
 
 ## Server: `rooms` router
 
@@ -259,6 +260,7 @@ rooms.recordMatch: input {
 - Limits come from the platform's `limits.<class>` middleware in `src/server/api/rate-limit.ts`: `create` uses `.use(limits.roomCreate)` (10 per 10 minutes, T4), `lookup` uses `limits.read`, `recordMatch` uses `limits.write`. This router never calls `createMemoryRateLimiter`. The router lives in `src/features/ghost-rooms/server/router.ts`, a stub platform creates; replace its body.
 - Code generation: four random upper-case letters, up to 5 tries against unexpired rows, then an error.
 - `recordMatch` caller must appear in `standings`; points are bounded by A11; one transaction writes `match_results` and the ledger credits (platform requirement 4).
+- Daily cap (R15.8, R15.9): in that transaction, for each player the router calls platform's `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` (never below 0) with `earnPoints` under reason `room_answer` (answer points) and `room_win` (+250), and stores `match_results` regardless. It returns `{ recorded: true }` even when part or all of the credit was dropped. `utcDate` is the UTC date of the server clock at the call.
 - Everything else about tables is the platform spec's. This design only needs the columns listed in "Requirements on the platform spec".
 
 ## Failure handling
@@ -289,11 +291,12 @@ Properties become property-based tests (`.kiro/steering/testing.md`). P1 is the 
 - **P2. Fuse schedule.** For any starting fuse 8 to 30, shrink 0 to 3 and lap at least 0, `fuseMs / 1000` is at most the starting fuse, at least 6 when the starting fuse is at least 6, and never rises as the lap rises. Validates: 5.2.
 - **P3. Turn order.** For any turn order and set of living players with at least one living, `nextHolder` returns a living player, every living player is returned within one lap, and the lap count rises exactly when the order wraps. Validates: 5.4.
 - **P4. Host election agrees.** For any presence list, any permutation of it gives the same elected host, that host is a member of the list, and it has the minimum `(joinedAt, userId)` among them. Validates: 10.3.
-- **P5. End condition.** For any match state, `evaluateEnd` reports an end if and only if remaining players are at most 1, or max points is set and some player's points are at least it; the winner is the single remaining player or the max-points player, and `nobody_left` has no winner. Validates: 8.1, 8.2, 8.3.
+- **P5. End condition.** For any match state, `evaluateEnd` reports an end if and only if remaining players are at most 1, or max points is set and some player's points are at least it; the winner is the single remaining player or the max-points player, and `nobody_left` has no winner. When the pool is exhausted the reason is `pool_exhausted` and the winner is the first player by points desc, answers desc, earliest `joinedAt`, user id, never null, and permuting the players gives the same winner. Validates: 8.1, 8.2, 8.3, 8.8, 8.9.
 - **P6. Grace.** For any disconnect time and rejoin time, the player is restored if `rejoin - leave < 20000` and out otherwise, and a restored player's lives and points are unchanged. Validates: 9.2, 9.3.
 - **P7. State converges.** For any valid host event sequence and any split point, a client that applies all events and a client that starts from the snapshot at the split and applies the rest hold equal state. Validates: 10.2, 11.4.
 - **P8. Rate gate.** For any sequence of attempts with non-decreasing times, a gate with min gap G never admits two sends less than G apart. Validates: 12.2, 13.1.
 - **P9. Points.** For any accepted answer, points awarded equal 100 plus a bonus in 0 to 200, and `rarityBonus` is non-increasing in share. Validates: 7.3.
+- **P10. Daily room-points cap.** For any sequence of `recordMatch` calls for one player in one UTC day, with any standings and any order, the sum of that player's credited `room_answer` and `room_win` deltas that day is at most 3000, a call's `match_results` row is still stored, and the call returns success. Validates: 15.8, 15.9.
 
 ## Tests that are not property tests
 

@@ -151,6 +151,8 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 5. WHEN the host checks for the end THE SYSTEM SHALL do so after every `turn_result` and every player-out event, not only at turn boundaries.
 6. WHEN the match ends THE SYSTEM SHALL return the room to its lobby phase for a rematch, keeping the same code, with every player not ready (`experience.md` F2).
 7. WHEN a room has no one in it THE SYSTEM SHALL save no result, and its row SHALL expire 24 hours after its last activity (T8, T6).
+8. THE SYSTEM SHALL order standings and assign placement by points descending, then answers descending, then earliest `joinedAt`, then user id (A18).
+9. WHEN the match ends with reason `pool_exhausted` (A17) THE SYSTEM SHALL name the first player in that standings order the winner, so the match is recorded like any other match with a winner (R15.1; platform requires `match_results.winner_id` not null).
 
 ### Requirement 9: Disconnects and rejoining
 
@@ -203,7 +205,7 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 
 1. THE SYSTEM SHALL send no more than 20 `stroke` messages and 4 `guesses` messages per second from one browser (24 a second, `tech-stack.md` message budget).
 2. THE SYSTEM SHALL apply the chat limit of Requirement 12 before sending, and SHALL disable the send control while it applies.
-3. THE SYSTEM SHALL drop incoming messages larger than a fixed size cap, set after the limits are verified (Q5).
+3. THE SYSTEM SHALL drop incoming messages larger than 8 KB, except `sync_reply`, which it SHALL drop only above 140 KB (the 128 KB drawing limit, canvas-engine `LIMITS.maxBytes` 131072, plus the match state). Both caps stay until Q5 (Supabase Realtime payload limit) is verified.
 4. THE SYSTEM SHALL record the verified Supabase Realtime limits (messages per second per client, payload size, joins per second, concurrent connections, messages per month) with their source, replacing every "to verify" in this spec (TRACKER T4).
 5. WHEN the 8-client 5-minute run (spike S2) is run THE SYSTEM SHALL show a median stroke latency under 150 ms (`tech-stack.md` line 56).
 
@@ -229,6 +231,8 @@ The brainstorming skill asks the owner one question at a time. This draft could 
 5. IF a standing's points are above the plausible maximum THEN THE SYSTEM SHALL reject the whole call (A11).
 6. WHEN a match ends with no winner THE SYSTEM SHALL NOT call `rooms.recordMatch`.
 7. WHEN `rooms.recordMatch` succeeds THE SYSTEM SHALL extend the room's expiry to 24 hours after that time.
+8. THE SYSTEM SHALL credit a player at most 3000 room points per UTC day: the sum of that player's ledger deltas with reasons `room_answer` (room answer points) and `room_win` (the +250 win bonus) credited that UTC day, plus the new credit, SHALL NOT exceed 3000 (A11).
+9. WHEN a credit would pass the 3000 cap THE SYSTEM SHALL credit only the part up to the cap and drop the rest, SHALL still store the `match_results` row, and `rooms.recordMatch` SHALL still return success.
 
 ### Requirement 16: Untrusted messages
 
@@ -249,6 +253,7 @@ Ghost-rooms depends on these from `platform` (owner of schema, auth, tRPC base a
 3. A `rooms` tRPC router in `src/features/ghost-rooms/server/router.ts` (platform creates the stub; ghost-rooms replaces its body and never adds a second router) with guest-level procedures `create` (`limits.roomCreate`, 10 per 10 minutes, T4), `lookup` (`limits.read`) and `recordMatch` (`limits.write`) (T3c; `lookup` is an addition, A16).
 4. A points ledger credit that is idempotent per match id and player (`match:<matchId>:<playerId>`), written in the same transaction as the match result, and that guests can earn into (T3: guests play rooms).
 5. Cleanup of expired rooms and their results in `src/server/cron.ts`.
+6. A read helper exported next to `earnPoints`, suggested name `pointsEarnedOn(tx, playerId, reasons, utcDate)`, that returns the sum of a player's ledger deltas for the given reasons on the given UTC day. `rooms.recordMatch` calls it with `room_answer` and `room_win` for the 3000 cap (R15.8). Platform adds it in a separate commit.
 
 ## Requirements on other specs
 
@@ -278,7 +283,7 @@ Each has a recommended default that the design uses until answered.
 - **Q2. Can people join a match in progress?** T7 says late joiners ask the drawer for strokes, which implies yes. Default: they join as spectators and play from the next match (A5), and count towards max players.
 - **Q3. Where does room rarity come from and what is the formula?** Source decided: `daily.labelRarity` (read). `game-design.md` says "all-time rarity across daily data, scaled 0 to 200" without a formula. Default: the read returns a share in `[0, 1]` or `null` when the label has no data; bonus = `round(200 * (1 - share))` and `null` gives 0 (A10). The host calls it once per accepted answer for that one label (the read takes at most 8 labels, so prefetching a whole pool is not possible), passes `null` through unchanged (no `?? 0`), and treats a failed or slow call (over 1 second) as `null`.
 - **Q4. Who may call `recordMatch`?** T3c says "record match result; guest". The host may have left. Default: any signed-in user listed in the standings, idempotent on match id, with the plausibility cap in A11.
-- **Q5. What are Supabase Realtime's real limits?** T4: "still to verify". Default: design for 24 messages a second per drawer (T4 and `tech-stack.md`), message size cap 8 KB, and verify messages per second, payload size, joins per second and the free-tier quotas (200 connections, 2M messages a month per `tech-stack.md` line 13) in task 18 before relying on them. Local smoke already carried 20 messages a second without loss (`supabase/smoke/realtime-smoke.mjs`), which does not prove hosted limits.
+- **Q5. What are Supabase Realtime's real limits?** T4: "still to verify". Default: design for 24 messages a second per drawer (T4 and `tech-stack.md`), message size cap 8 KB for every message except `sync_reply` (140 KB, because it carries a drawing of up to 128 KB), and verify messages per second, payload size, joins per second and the free-tier quotas (200 connections, 2M messages a month per `tech-stack.md` line 13) in task 18 before relying on them. Local smoke already carried 20 messages a second without loss (`supabase/smoke/realtime-smoke.mjs`), which does not prove hosted limits. Follow-up, not designed now: if the verified Realtime payload limit is below 140 KB, `sync_reply` must be split into several messages.
 - **Q6. Profanity filter source.** A9 in `decisions.md`: "basic profanity filter", no list or library named. Default: a small in-repo word list and masking function, no dependency. A package would need the dependency ledger (`AGENTS.md` line 29).
 - **Q7. Property-test library. DECIDED: `fast-check`, owner approved.** The platform spec's task 1 adds it and logs it in `docs/dependencies.md`; ghost-rooms only depends on that task.
 - **Q8. Extra tRPC procedures. DECIDED yes.** `rooms.lookup` (read) is added next to `rooms.create` (limit class `roomCreate`) and `rooms.recordMatch` (write); `create` and `recordMatch` update last activity (A16). Platform's table uses these names.
@@ -298,10 +303,11 @@ Each has a recommended default that the design uses until answered.
 - **A8. Latency allowance.** The host accepts an `answer` up to 500 ms after its own fuse ends, because the holder's clock and the network lag behind the host's.
 - **A9. Life regain.** Each time a player's points cross a further multiple of the "points to regain a life" setting they gain one life, capped at the room's starting lives. The doc names the setting but not the rule.
 - **A10. Rarity bonus.** `round(200 * (1 - share))` from an all-time share; no data gives 0. See Q3.
-- **A11. Plausibility cap.** `recordMatch` rejects a standing whose points exceed `300 * answers + 250` (100 plus at most 200 per answer, plus the win bonus), or whose answers exceed the number of classes in the catalogue. Not anti-cheat; it only bounds the damage of a forged call (S8).
+- **A11. Plausibility cap.** `recordMatch` rejects a standing whose points exceed `300 * answers + 250` (100 plus at most 200 per answer, plus the win bonus), or whose answers exceed the number of classes in the catalogue. It also caps each player at 3000 room points per UTC day (R15.8, R15.9), so many forged matches cannot mint unlimited shop points; `recordMatch` trusts client-sent standings, so this is the bound on that. Not anti-cheat; it only bounds the damage of a forged call (S8).
 - **A12. Chat and card limits.** 140-character chat, 1 per second at the sender, receivers drop messages closer than 800 ms from the same sender (jitter allowance), room card updates at most every 2 seconds.
 - **A13. Pause between turns.** 3 seconds after each `turn_result`.
 - **A14. Takeover turn.** The restarted turn is a normal `turn_start` with reason `takeover`, same holder and same theme.
 - **A15. Envelope.** Every message carries `v: 1`, the sender's user id as `from`, and the match id. `from` is not authenticated (Non-goals).
 - **A16. Room procedures.** `rooms.lookup` and last-activity updates, see Q8. A public room card's display name is "<host handle>'s room"; no name setting exists in T6.
-- **A17. Exhausted theme.** If every class of the turn's theme is tombstoned, that turn draws from the rotating pool instead (even in fixed mode). If the whole pool is tombstoned the match ends with the standings as they stand; with a catalogue of around 300 classes this is not expected to happen.
+- **A17. Exhausted theme.** If every class of the turn's theme is tombstoned, that turn draws from the rotating pool instead (even in fixed mode). If the whole pool is tombstoned the match ends with reason `pool_exhausted` and the winner is the player with the most points, ties broken as in A18 (R8.9); with a catalogue of around 300 classes this is not expected to happen.
+- **A18. Standings order.** Standings and placement sort by points descending, then answers descending, then earliest `joinedAt`, then user id. The same order picks the `pool_exhausted` winner. The documents define no tie-break, so this is a drafter default.
