@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants";
-import { bresenham, rasterizeStroke, rasterizeStrokes } from "./raster";
+import { describe, expect, it, vi } from "vitest";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, PALETTE } from "./constants";
+import {
+  bresenham,
+  indexBufferToRgba,
+  rasterizeStroke,
+  rasterizeStrokes,
+  strokesToImageData,
+  strokesToRgba,
+} from "./raster";
 import type { Stroke } from "./types";
 
 const at = (buf: Uint8Array, x: number, y: number) => buf[y * CANVAS_WIDTH + x];
@@ -129,5 +136,70 @@ describe("rasterizeStroke and rasterizeStrokes", () => {
     rasterizeStroke(split, { ...s, points: s.points.slice(0, 2) });
     rasterizeStroke(split, s, 2);
     expect(split).toEqual(full);
+  });
+});
+describe("strokesToRgba and strokesToImageData", () => {
+  const black = [0, 0, 0, 255];
+  const white = [255, 255, 255, 255];
+  const pixel = (rgba: Uint8ClampedArray, x: number, y: number) => {
+    const i = (y * CANVAS_WIDTH + x) * 4;
+    return [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]];
+  };
+
+  it("paints ink white on background black by default", () => {
+    const rgba = strokesToRgba([dot(4, 4, 2, 5)]);
+    expect(rgba.length).toBe(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
+    expect(pixel(rgba, 4, 4)).toEqual(white);
+    expect(pixel(rgba, 0, 0)).toEqual(black);
+  });
+
+  it("paints erased pixels as background", () => {
+    const rgba = strokesToRgba([dot(4, 4, 2, 5), dot(4, 4, 2, 0)]);
+    expect(pixel(rgba, 4, 4)).toEqual(black);
+  });
+
+  it("flattens every pen colour 1..15 to the same ink value", () => {
+    for (let c = 1; c <= 15; c++) {
+      expect(pixel(strokesToRgba([dot(2, 2, 2, c)]), 2, 2)).toEqual(white);
+    }
+  });
+
+  it("swaps ink and background with invert: true", () => {
+    const rgba = strokesToRgba([dot(4, 4, 2, 5)], { invert: true });
+    expect(pixel(rgba, 4, 4)).toEqual(black);
+    expect(pixel(rgba, 0, 0)).toEqual(white);
+  });
+
+  it("strokesToImageData wraps the rgba in a 320x240 ImageData", () => {
+    class FakeImageData {
+      constructor(
+        public data: Uint8ClampedArray,
+        public width: number,
+        public height: number,
+      ) {}
+    }
+    vi.stubGlobal("ImageData", FakeImageData);
+    try {
+      const img = strokesToImageData([dot(1, 1)]) as unknown as FakeImageData;
+      expect(img).toBeInstanceOf(FakeImageData);
+      expect(img.width).toBe(320);
+      expect(img.height).toBe(240);
+      expect(img.data.length).toBe(307200);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("indexBufferToRgba writes PALETTE[i].rgb with alpha 255", () => {
+    const buf = new Uint8Array(CANVAS_WIDTH * CANVAS_HEIGHT);
+    buf[0] = 3;
+    const out = new Uint8ClampedArray(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
+    indexBufferToRgba(buf, out);
+    expect([out[0], out[1], out[2], out[3]]).toEqual([...PALETTE[3].rgb, 255]);
+  });
+
+  it("every alpha byte is 255 for any drawing", () => {
+    const rgba = strokesToRgba([dot(9, 9, 5, 4), dot(30, 30, 2, 0)]);
+    for (let i = 3; i < rgba.length; i += 4) expect(rgba[i]).toBe(255);
   });
 });

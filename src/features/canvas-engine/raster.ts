@@ -1,4 +1,4 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, PALETTE } from "./constants";
 import type { Stroke } from "./types";
 
 export type IndexBuffer = Uint8Array;
@@ -68,4 +68,46 @@ export function rasterizeStrokes(strokes: readonly Stroke[], into?: IndexBuffer)
   buf.fill(0);
   for (const stroke of strokes) rasterizeStroke(buf, stroke);
   return buf;
+}
+
+// Ink mask for the recognition input: 1 where any pen or eraser pixel is set, colour ignored.
+function strokesToPixels(strokes: readonly Stroke[]) {
+  const buf = rasterizeStrokes(strokes);
+  return { width: CANVAS_WIDTH, height: CANVAS_HEIGHT, ink: buf.map((v) => (v !== 0 ? 1 : 0)) };
+}
+
+// Black-on-white is not used: default is white ink on black, as the CNN input expects.
+// invert swaps the two.
+export function strokesToRgba(
+  strokes: readonly Stroke[],
+  opts: { invert?: boolean } = {},
+): Uint8ClampedArray {
+  const { ink } = strokesToPixels(strokes);
+  const out = new Uint8ClampedArray(ink.length * 4);
+  for (let i = 0; i < ink.length; i++) {
+    const v = (ink[i] === 1) !== Boolean(opts.invert) ? 255 : 0;
+    out[i * 4] = v;
+    out[i * 4 + 1] = v;
+    out[i * 4 + 2] = v;
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}
+
+export function strokesToImageData(
+  strokes: readonly Stroke[],
+  opts?: { invert?: boolean },
+): ImageData {
+  return new ImageData(strokesToRgba(strokes, opts), CANVAS_WIDTH, CANVAS_HEIGHT);
+}
+
+// Full-colour render of a palette-index buffer. out must hold 320 * 240 * 4 bytes.
+export function indexBufferToRgba(buf: IndexBuffer, out: Uint8ClampedArray): void {
+  for (let i = 0; i < buf.length; i++) {
+    const [r, g, b] = PALETTE[buf[i]].rgb;
+    out[i * 4] = r;
+    out[i * 4 + 1] = g;
+    out[i * 4 + 2] = b;
+    out[i * 4 + 3] = 255;
+  }
 }

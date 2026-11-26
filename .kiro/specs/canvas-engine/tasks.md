@@ -146,7 +146,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both files, then `git commit -m "feat(canvas-engine): bresenham and stroke rasteriser" -- <paths>`
   - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6_
 
-- [ ] 4. Pixel handoff for recognition and rendering
+- [x] 4. Pixel handoff for recognition and rendering
   - Files: modify `CE/raster.ts`; test `CE/raster.test.ts`
   - Consumes: `rasterizeStrokes`, `IndexBuffer` (task 3), `PALETTE` (task 1)
   - Produces: `strokesToPixels(strokes): { width: 320; height: 240; ink: Uint8Array }` (internal, not in the barrel); `strokesToRgba(strokes: readonly Stroke[], opts?: { invert?: boolean }): Uint8ClampedArray` (length 307200); `strokesToImageData(strokes, opts?): ImageData`; `indexBufferToRgba(buf: IndexBuffer, out: Uint8ClampedArray): void`
