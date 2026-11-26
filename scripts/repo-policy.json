@@ -6,6 +6,7 @@
       ".claude",
       ".gemini",
       ".github",
+      ".kiro",
       ".storybook",
       ".zap",
       "docs",
@@ -27,7 +28,14 @@
     ]
   },
   "docs": {
-    "exclude": ["docs/plans/**", "docs/specs/**", "docs/archive/**", ".agents/**", ".worktrees/**"],
+    "exclude": [
+      "docs/plans/**",
+      "docs/specs/**",
+      "docs/archive/**",
+      ".agents/**",
+      ".kiro/specs/**",
+      ".worktrees/**"
+    ],
     "externalPrefixes": [],
     "ignorePaths": [".next", ".env", "node_modules", "bun.lock", "next-env.d.ts"],
     "envExample": ".env.example",

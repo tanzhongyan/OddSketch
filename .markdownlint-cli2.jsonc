@@ -11,6 +11,7 @@
     "docs/plans/**",
     "docs/specs/**",
     "docs/archive/**",
+    ".kiro/specs/**",
     ".worktrees/**"
   ]
 }
