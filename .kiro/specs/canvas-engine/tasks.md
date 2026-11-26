@@ -263,7 +263,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - For any action sequence from `recorderActionArb` (up to 400 actions; clock steps of 0 to 700000 ms), after every action `validateDrawing(recorder.strokes).success` is true and `recorder.bytes === drawingByteSize(recorder.strokes)`. Property-based test in `CE/recorder.property.test.ts`; the random runs rarely reach 200 strokes or 2000 points, so add one deterministic example that drives the recorder to each limit and asserts `validateDrawing` stays true. Run `bun run test:unit src/features/canvas-engine/recorder.property.test.ts`. Commit `test(canvas-engine): P2 limits property, recorder half` with the file as the explicit path.
   - _Validates: 4.3, 5.6, 5.7_
 
-- [ ] 8. Replay timeline
+- [x] 8. Replay timeline
   - Files: create `CE/replay.ts`; test `CE/replay.test.ts`
   - Consumes: `REPLAY`, `Stroke`
   - Produces: `replayDurationMs(strokes): number`; `truncateAt(strokes, sourceT: number): Stroke[]`; `strokesAtReplayTime(strokes, elapsedMs: number): Stroke[]`; `shouldAnimateReplay(prefersReducedMotion: boolean, requested: boolean): boolean` (false only when reduced motion is preferred and the viewer has not pressed replay)
