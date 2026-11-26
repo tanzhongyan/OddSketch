@@ -196,7 +196,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 5: `git add` both, `git commit -m "feat(canvas-engine): pointer geometry" -- <paths>`
   - _Requirements: 1.1, 1.4, 1.6_
 
-- [ ] 6. Tool state
+- [x] 6. Tool state
   - Files: create `CE/tool-state.ts`; test `CE/tool-state.test.ts`
   - Consumes: `Tool`, `PenSize`, `PaletteIndex`, `PEN_SIZES` (task 1)
   - Produces: `type ToolState = { tool: Tool; color: PaletteIndex; size: PenSize }`; `initialToolState: ToolState`; `selectTool(s, tool): ToolState`; `selectColor(s, color): ToolState` (ignores 0 and non-integers; selecting a pen colour while the eraser is active switches to the pen); `selectSize(s, size): ToolState`; `strokeColor(s): PaletteIndex` (0 for the eraser, else `s.color`). design "Hooks and components" describes it; the hook only holds the state.
