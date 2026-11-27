@@ -1,8 +1,9 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import Stripe from "stripe";
 import { env } from "~/shared/config/env";
 import { PaymentProviderError } from "../errors";
 import type { NormalizedPaymentEvent, PaymentEventType, PaymentProvider } from "../types";
-import { buildCheckoutForm, buildPortalForm, stripePost } from "./stripe-api";
+import { getStripe, getWebhookVerifier, toPaymentError } from "./stripe-client";
+import { toCheckoutSessionParams, toPortalSessionParams } from "./stripe-params";
 
 const STRIPE_TOLERANCE_SECONDS = 300;
 
@@ -70,17 +71,20 @@ const normalizeStripeEvent = (parsed: {
   };
 };
 
-const requireSecretKey = (): string => {
-  const key = env.STRIPE_SECRET_KEY;
-  if (!key) {
-    throw new PaymentProviderError("not_configured", "STRIPE_SECRET_KEY is not configured");
+const hasFutureTimestampSkew = (header: string, nowSeconds: number): boolean => {
+  for (const part of header.split(",")) {
+    const idx = part.indexOf("=");
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === "t") {
+      const ts = Number(part.slice(idx + 1).trim());
+      return Number.isInteger(ts) && ts - nowSeconds > STRIPE_TOLERANCE_SECONDS;
+    }
   }
-  return key;
+  return false;
 };
 
 /**
- * Stripe PaymentProvider adapter. Verifies HMAC-SHA256 webhook signatures with
- * a 5-minute replay tolerance and multi-`v1` secret rotation support.
+ * Stripe PaymentProvider adapter backed by the official Stripe SDK.
  */
 export const stripeProvider: PaymentProvider = {
   name: "stripe",
@@ -88,36 +92,37 @@ export const stripeProvider: PaymentProvider = {
   isConfigured: () => Boolean(env.STRIPE_WEBHOOK_SECRET),
 
   async createCheckout(params) {
-    const secretKey = requireSecretKey();
-    const form = buildCheckoutForm(params);
-    const res = await stripePost<{ id?: unknown; url?: unknown }>("/v1/checkout/sessions", form, {
-      secretKey,
-      idempotencyKey: params.idempotencyKey,
-    });
-    if (
-      typeof res.id !== "string" ||
-      res.id.length === 0 ||
-      typeof res.url !== "string" ||
-      res.url.length === 0
-    ) {
-      throw new PaymentProviderError(
-        "provider_error",
-        "Stripe checkout response missing id or url",
+    const stripe = getStripe();
+    const body = toCheckoutSessionParams(params);
+    try {
+      const session = await stripe.checkout.sessions.create(
+        body,
+        params.idempotencyKey !== undefined ? { idempotencyKey: params.idempotencyKey } : undefined,
       );
+      if (!session.id || !session.url) {
+        throw new PaymentProviderError(
+          "provider_error",
+          "Stripe checkout response missing id or url",
+        );
+      }
+      return { checkoutUrl: session.url, sessionId: session.id };
+    } catch (error) {
+      throw toPaymentError(error);
     }
-    return { checkoutUrl: res.url, sessionId: res.id };
   },
 
   async createBillingPortal(params) {
-    const secretKey = requireSecretKey();
-    const form = buildPortalForm(params);
-    const res = await stripePost<{ url?: unknown }>("/v1/billing_portal/sessions", form, {
-      secretKey,
-    });
-    if (typeof res.url !== "string" || res.url.length === 0) {
-      throw new PaymentProviderError("provider_error", "Stripe portal response missing url");
+    const stripe = getStripe();
+    const body = toPortalSessionParams(params);
+    try {
+      const session = await stripe.billingPortal.sessions.create(body);
+      if (!session.url) {
+        throw new PaymentProviderError("provider_error", "Stripe portal response missing url");
+      }
+      return { portalUrl: session.url };
+    } catch (error) {
+      throw toPaymentError(error);
     }
-    return { portalUrl: res.url };
   },
 
   verifyWebhook(rawBody: string, headers: Headers, nowSeconds = Math.floor(Date.now() / 1000)) {
@@ -131,47 +136,34 @@ export const stripeProvider: PaymentProvider = {
       return { ok: false, status: 400, reason: "Missing signature" };
     }
 
-    let timestamp: string | undefined;
-    const signatures: string[] = [];
-    for (const part of header.split(",")) {
-      const idx = part.indexOf("=");
-      if (idx === -1) continue;
-      const key = part.slice(0, idx).trim();
-      const val = part.slice(idx + 1).trim();
-      if (key === "t" && val) timestamp = val;
-      if (key === "v1" && val) signatures.push(val);
-    }
-
-    if (!timestamp || signatures.length === 0) {
-      return { ok: false, status: 400, reason: "Malformed signature header" };
-    }
-
-    const tsNumber = Number(timestamp);
-    if (!Number.isInteger(tsNumber) || Math.abs(nowSeconds - tsNumber) > STRIPE_TOLERANCE_SECONDS) {
+    if (hasFutureTimestampSkew(header, nowSeconds)) {
       return { ok: false, status: 400, reason: "Signature timestamp outside tolerance" };
     }
 
-    const expected = createHmac("sha256", secret).update(`${timestamp}.${rawBody}`).digest("hex");
-    const expectedBuf = Buffer.from(expected);
-    const matches = signatures.some((sig) => {
-      const actualBuf = Buffer.from(sig);
-      return actualBuf.length === expectedBuf.length && timingSafeEqual(actualBuf, expectedBuf);
-    });
-    if (!matches) {
+    let event: Stripe.Event;
+    try {
+      event = getWebhookVerifier().constructEvent(
+        rawBody,
+        header,
+        secret,
+        STRIPE_TOLERANCE_SECONDS,
+        undefined,
+        nowSeconds * 1000,
+      );
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return { ok: false, status: 400, reason: "Invalid JSON payload" };
+      }
+      if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
+        return { ok: false, status: 400, reason: "Bad signature" };
+      }
       return { ok: false, status: 400, reason: "Bad signature" };
     }
 
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(rawBody);
-    } catch {
-      return { ok: false, status: 400, reason: "Invalid JSON payload" };
-    }
-
-    if (!isRecord(parsed) || typeof parsed.id !== "string" || typeof parsed.type !== "string") {
+    if (!isRecord(event) || typeof event.id !== "string" || typeof event.type !== "string") {
       return { ok: false, status: 400, reason: "Invalid event" };
     }
 
-    return normalizeStripeEvent({ id: parsed.id, type: parsed.type, data: parsed.data });
+    return normalizeStripeEvent({ id: event.id, type: event.type, data: event.data });
   },
 };

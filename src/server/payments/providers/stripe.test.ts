@@ -1,14 +1,17 @@
-import { createHmac } from "node:crypto";
+import Stripe from "stripe";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PaymentProviderError } from "../errors";
 import { stripeProvider } from "./stripe";
+import { getWebhookVerifier } from "./stripe-client";
 
 const SECRET = "whsec_test_secret";
 
-const signAt = (body: string, timestamp: number, secret = SECRET): string =>
-  createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+const signHeader = (payload: string, timestamp: number, secret = SECRET): string =>
+  getWebhookVerifier().generateTestHeaderString({ payload, secret, timestamp });
 
 describe("stripe payment provider", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -20,10 +23,9 @@ describe("stripe payment provider", () => {
       type: "checkout.session.completed",
       data: { object: { id: "cs_123", customer: "cus_123", amount_total: 1999, currency: "sgd" } },
     });
-    const header = `t=${now},v1=${signAt(body, now)}`;
     const result = stripeProvider.verifyWebhook(
       body,
-      new Headers({ "stripe-signature": header }),
+      new Headers({ "stripe-signature": signHeader(body, now) }),
       now,
     );
 
@@ -50,7 +52,8 @@ describe("stripe payment provider", () => {
       type: "customer.subscription.deleted",
       data: { object: { customer: "cus_rot" } },
     });
-    const header = `t=${now},v1=deadbeef,v1=${signAt(body, now)}`;
+    const validHeader = signHeader(body, now);
+    const header = validHeader.replace(",v1=", ",v1=deadbeef,v1=");
     const result = stripeProvider.verifyWebhook(
       body,
       new Headers({ "stripe-signature": header }),
@@ -72,7 +75,7 @@ describe("stripe payment provider", () => {
     });
     const refund = stripeProvider.verifyWebhook(
       refundBody,
-      new Headers({ "stripe-signature": `t=${now},v1=${signAt(refundBody, now)}` }),
+      new Headers({ "stripe-signature": signHeader(refundBody, now) }),
       now,
     );
     expect(refund.ok).toBe(true);
@@ -85,7 +88,7 @@ describe("stripe payment provider", () => {
     });
     const dispute = stripeProvider.verifyWebhook(
       disputeBody,
-      new Headers({ "stripe-signature": `t=${now},v1=${signAt(disputeBody, now)}` }),
+      new Headers({ "stripe-signature": signHeader(disputeBody, now) }),
       now,
     );
     expect(dispute.ok).toBe(true);
@@ -127,14 +130,14 @@ describe("stripe payment provider", () => {
       expect(
         stripeProvider.verifyWebhook(
           body,
-          new Headers({ "stripe-signature": `t=${now},v1=${signAt(body, now)}` }),
+          new Headers({ "stripe-signature": signHeader(body, now) }),
           now,
         ),
       ).toMatchObject({ ok: false, status: 400 });
     }
   });
 
-  it("rejects missing header, bad signature, and timestamps outside 5-minute tolerance", () => {
+  it("rejects missing header, bad signature, wrong secret, and timestamps outside 5-minute tolerance", () => {
     const now = 1_700_000_000;
     const body = JSON.stringify({ id: "evt_1", type: "checkout.session.completed", data: {} });
 
@@ -148,25 +151,32 @@ describe("stripe payment provider", () => {
         new Headers({ "stripe-signature": `t=${now},v1=00` }),
         now,
       ),
-    ).toMatchObject({ ok: false, status: 400 });
+    ).toMatchObject({ ok: false, status: 400, reason: "Bad signature" });
+    expect(
+      stripeProvider.verifyWebhook(
+        body,
+        new Headers({ "stripe-signature": signHeader(body, now, "whsec_wrong") }),
+        now,
+      ),
+    ).toMatchObject({ ok: false, status: 400, reason: "Bad signature" });
 
     const expiredTs = now - 301;
     expect(
       stripeProvider.verifyWebhook(
         body,
-        new Headers({ "stripe-signature": `t=${expiredTs},v1=${signAt(body, expiredTs)}` }),
+        new Headers({ "stripe-signature": signHeader(body, expiredTs) }),
         now,
       ),
-    ).toMatchObject({ ok: false, status: 400 });
+    ).toMatchObject({ ok: false, status: 400, reason: "Bad signature" });
 
     const futureTs = now + 301;
     expect(
       stripeProvider.verifyWebhook(
         body,
-        new Headers({ "stripe-signature": `t=${futureTs},v1=${signAt(body, futureTs)}` }),
+        new Headers({ "stripe-signature": signHeader(body, futureTs) }),
         now,
       ),
-    ).toMatchObject({ ok: false, status: 400 });
+    ).toMatchObject({ ok: false, status: 400, reason: "Signature timestamp outside tolerance" });
   });
 
   it("returns 400 on malformed JSON or invalid event shape even with a valid signature", () => {
@@ -175,7 +185,7 @@ describe("stripe payment provider", () => {
     expect(
       stripeProvider.verifyWebhook(
         badJson,
-        new Headers({ "stripe-signature": `t=${now},v1=${signAt(badJson, now)}` }),
+        new Headers({ "stripe-signature": signHeader(badJson, now) }),
         now,
       ),
     ).toMatchObject({ ok: false, status: 400 });
@@ -184,7 +194,7 @@ describe("stripe payment provider", () => {
     expect(
       stripeProvider.verifyWebhook(
         missingId,
-        new Headers({ "stripe-signature": `t=${now},v1=${signAt(missingId, now)}` }),
+        new Headers({ "stripe-signature": signHeader(missingId, now) }),
         now,
       ),
     ).toMatchObject({ ok: false, status: 400 });
@@ -218,7 +228,7 @@ describe("stripe payment provider", () => {
     });
     const withRef = stripeProvider.verifyWebhook(
       withRefBody,
-      new Headers({ "stripe-signature": `t=${now},v1=${signAt(withRefBody, now)}` }),
+      new Headers({ "stripe-signature": signHeader(withRefBody, now) }),
       now,
     );
     expect(withRef.ok).toBe(true);
@@ -233,7 +243,7 @@ describe("stripe payment provider", () => {
     });
     const withoutRef = stripeProvider.verifyWebhook(
       withoutRefBody,
-      new Headers({ "stripe-signature": `t=${now},v1=${signAt(withoutRefBody, now)}` }),
+      new Headers({ "stripe-signature": signHeader(withoutRefBody, now) }),
       now,
     );
     expect(withoutRef.ok).toBe(true);
@@ -269,22 +279,31 @@ describe("stripe payment provider", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("creates checkout and billing portal sessions via Stripe REST API", async () => {
-    vi.resetModules();
-    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_123");
-    const fetchMock = vi
+  it("creates checkout and billing portal sessions through the Stripe SDK", async () => {
+    const fakeFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ id: "cs_test_1", url: "https://checkout.stripe.com/c/1" }), {
           status: 200,
+          headers: { "content-type": "application/json" },
         }),
       )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ url: "https://billing.stripe.com/p/1" }), {
           status: 200,
+          headers: { "content-type": "application/json" },
         }),
       );
-    vi.stubGlobal("fetch", fetchMock);
+
+    vi.resetModules();
+    vi.doMock("./stripe-client", async () => {
+      const actual = await vi.importActual<typeof import("./stripe-client")>("./stripe-client");
+      return {
+        ...actual,
+        getStripe: () =>
+          actual.createStripeClient("sk_test_x", Stripe.createFetchHttpClient(fakeFetch)),
+      };
+    });
 
     const { stripeProvider: configured } = await import("./stripe");
 
@@ -295,6 +314,7 @@ describe("stripe payment provider", () => {
       idempotencyKey: "idem_checkout",
       successUrl: "https://app.test/s",
       cancelUrl: "https://app.test/c",
+      metadata: { pack: "pro" },
     });
     expect(checkout).toEqual({
       checkoutUrl: "https://checkout.stripe.com/c/1",
@@ -306,17 +326,53 @@ describe("stripe payment provider", () => {
       returnUrl: "https://app.test/account",
     });
     expect(portal).toEqual({ portalUrl: "https://billing.stripe.com/p/1" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    expect(fakeFetch).toHaveBeenCalledTimes(2);
+
+    const [checkoutUrl, checkoutInit] = fakeFetch.mock.calls[0] ?? [];
+    expect(new URL(String(checkoutUrl)).pathname).toBe("/v1/checkout/sessions");
+    expect(checkoutInit?.method).toBe("POST");
+    const checkoutHeaders = new Headers(checkoutInit?.headers);
+    expect(checkoutHeaders.get("idempotency-key")).toBe("idem_checkout");
+    const checkoutForm = new URLSearchParams(String(checkoutInit?.body));
+    expect(checkoutForm.get("line_items[0][price_data][unit_amount]")).toBe("2500");
+    expect(checkoutForm.get("client_reference_id")).toBe("player_99");
+    expect(checkoutForm.get("metadata[pack]")).toBe("pro");
+
+    const [portalUrl, portalInit] = fakeFetch.mock.calls[1] ?? [];
+    expect(new URL(String(portalUrl)).pathname).toBe("/v1/billing_portal/sessions");
+    expect(portalInit?.method).toBe("POST");
+    const portalForm = new URLSearchParams(String(portalInit?.body));
+    expect(portalForm.get("customer")).toBe("cus_99");
+
+    vi.doUnmock("./stripe-client");
   });
 
   it("throws provider_error when 2xx Stripe replies lack expected id or url", async () => {
-    vi.resetModules();
-    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_123");
-    const fetchMock = vi
+    const fakeFetch = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: "cs_only" }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "cs_only" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({}), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    vi.resetModules();
+    vi.doMock("./stripe-client", async () => {
+      const actual = await vi.importActual<typeof import("./stripe-client")>("./stripe-client");
+      return {
+        ...actual,
+        getStripe: () =>
+          actual.createStripeClient("rk_live_123", Stripe.createFetchHttpClient(fakeFetch)),
+      };
+    });
 
     const { stripeProvider: configured } = await import("./stripe");
 
@@ -336,6 +392,74 @@ describe("stripe payment provider", () => {
         returnUrl: "https://app.test/account",
       }),
     ).rejects.toMatchObject({ name: "PaymentProviderError", code: "provider_error" });
+
+    vi.doUnmock("./stripe-client");
+  });
+
+  it("maps 400, 500, and rejecting fetch responses to PaymentProviderError without leaking the key", async () => {
+    const secretKey = "sk_test_never_leak_key";
+    const fakeFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { type: "invalid_request_error", message: "bad" },
+          }),
+          { status: 400, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response("<html>Bad Gateway</html>", { status: 500 }))
+      .mockRejectedValueOnce(new Error("network down"));
+
+    vi.resetModules();
+    vi.doMock("./stripe-client", async () => {
+      const actual = await vi.importActual<typeof import("./stripe-client")>("./stripe-client");
+      return {
+        ...actual,
+        getStripe: () =>
+          new Stripe(secretKey, {
+            httpClient: Stripe.createFetchHttpClient(fakeFetch),
+            maxNetworkRetries: 0,
+          }),
+      };
+    });
+
+    const { stripeProvider: configured } = await import("./stripe");
+    const { PaymentProviderError: ResetPaymentProviderError } = await import("../errors");
+    const checkoutInput = {
+      customerId: "cus_1",
+      priceId: "price_1",
+      currency: "usd",
+      successUrl: "https://app.test/s",
+      cancelUrl: "https://app.test/c",
+    };
+
+    await expect(configured.createCheckout(checkoutInput)).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(ResetPaymentProviderError);
+      const e = err as PaymentProviderError;
+      expect(e.code).toBe("provider_error");
+      expect(e.details).toEqual({ status: 400, providerType: "invalid_request_error" });
+      expect(e.message).not.toContain(secretKey);
+      return true;
+    });
+
+    await expect(configured.createCheckout(checkoutInput)).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(ResetPaymentProviderError);
+      const e = err as PaymentProviderError;
+      expect(e.code).toBe("provider_error");
+      expect(e.message).not.toContain(secretKey);
+      return true;
+    });
+
+    await expect(configured.createCheckout(checkoutInput)).rejects.toSatisfy((err: unknown) => {
+      expect(err).toBeInstanceOf(ResetPaymentProviderError);
+      const e = err as PaymentProviderError;
+      expect(e.code).toBe("timeout");
+      expect(e.message).not.toContain(secretKey);
+      return true;
+    });
+
+    vi.doUnmock("./stripe-client");
   });
 
   it("validates STRIPE_SECRET_KEY format in env schema", async () => {

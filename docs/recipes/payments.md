@@ -2,6 +2,10 @@
 
 The template isolates payments behind the `PaymentProvider` interface in `src/server/payments/types.ts` and routes webhooks through one idempotent engine in `src/server/payments/webhook.ts`. Your product logic works against `NormalizedPaymentEvent` regardless of which global or regional processor you pick.
 
+## Stripe Provider
+
+The built-in Stripe provider (`src/server/payments/providers/stripe.ts`) uses the official `stripe` package with its default API version (`Stripe.API_VERSION`, `2026-11-18.endive` at the time of writing). When configuring Stripe, create the webhook endpoint with that same API version, and check it again whenever a dependency update moves `stripe` to a new major version.
+
 ## Adding or Swapping a Payment Provider
 
 1. Create `src/server/payments/providers/<name>.ts` implementing `PaymentProvider`:

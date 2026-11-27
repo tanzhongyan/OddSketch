@@ -1,5 +1,7 @@
 # Design: Stripe Payments Plumbing
 
+The `stripe-api.ts` client and "Why no SDK" are superseded by `.kiro/specs/payments-stripe-sdk/`.
+
 Requirements: `.kiro/specs/payments-stripe/requirements.md`.
 
 ## Why no SDK
