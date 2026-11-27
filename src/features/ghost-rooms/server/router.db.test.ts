@@ -604,8 +604,13 @@ describe("rooms router db tests", () => {
     await db.insert(players).values({ id: p2, handle: "WinnerP2" });
     const caller = callerAs(guest(p1), createRoomsRouter());
 
+    // Ledger rows take created_at from the database clock, so day 1 is the real UTC day
+    const today = new Date().toISOString().slice(0, 10);
+    const day1 = new Date(`${today}T23:59:00.000Z`);
+    const day2 = new Date(day1.getTime() + 2 * 60 * 1000);
+
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-26T23:59:00.000Z"));
+    vi.setSystemTime(day1);
 
     const matchId1 = randomUUID();
     trackedMatchIds.push(matchId1);
@@ -622,7 +627,7 @@ describe("rooms router db tests", () => {
     });
 
     // Advance to next UTC day
-    vi.setSystemTime(new Date("2026-11-27T00:01:00.000Z"));
+    vi.setSystemTime(day2);
 
     const matchId2 = randomUUID();
     trackedMatchIds.push(matchId2);
