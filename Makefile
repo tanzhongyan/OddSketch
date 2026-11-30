@@ -1,7 +1,7 @@
 .PHONY: setup dev test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
 	anti-slop knip dupes db-generate db-push db-migrate db-check tokens contrast brand-check \
 	licenses security restore-drill seed new-feature clean-examples doctor \
-	e2e crawl a11y lighthouse static-routes stories stories-build \
+	e2e crawl a11y lighthouse static-routes stories stories-build mock-rooms \
 	smoke-realtime smoke-rls
 
 BIN := node_modules/.bin
@@ -94,6 +94,10 @@ stories:
 
 stories-build:
 	bun run build-storybook
+
+# Local stand-in for the realtime Worker on ws://localhost:8787 (see DEVELOPMENT.md).
+mock-rooms:
+	bun scripts/mock-room-server.ts
 
 # Preview checks, run against PREVIEW_URL (or a local server).
 e2e:
