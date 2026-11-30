@@ -13,10 +13,16 @@ export default async function Campaign({ params }: Props) {
   const { campaign } = await params;
   return (
     <RequestScreen
-      title="Request"
-      line="What are we drawing?"
+      title="Doodle Requests"
+      line={
+        <>
+          <b className="text-foreground">Solo</b>
+          <span className="max-[699px]:hidden"> · someone asked for a drawing, everyone votes</span>
+        </>
+      }
       backHref="/board"
       backLabel="All Requests"
+      selectedId={campaign}
     >
       <CampaignView campaignId={campaign} />
     </RequestScreen>

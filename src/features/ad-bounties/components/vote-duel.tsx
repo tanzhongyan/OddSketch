@@ -39,14 +39,21 @@ export function VoteDuel({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="m-0 text-xl text-pretty wrap-break-word">{duel.brief}</p>
+    <StickerCard className="gap-3 px-5 py-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="m-0 font-heading text-3xl">Pick the better drawing</h2>
         <p role="status" className="m-0 font-bold">
           {voted} voted
         </p>
       </div>
-      <div className="flex flex-col gap-4 min-[640px]:flex-row">
+      <p className="m-0 text-sm text-muted-foreground">
+        Tap one. Your votes decide what goes up on the board.
+      </p>
+      <p className="m-0 text-xl text-pretty wrap-break-word">
+        {duel.brief}
+        <span className="block text-sm text-muted-foreground">Requested by {duel.brand}</span>
+      </p>
+      <div className="flex flex-col items-center gap-4 min-[640px]:flex-row min-[640px]:items-stretch">
         <DuelCard
           ad={duel.left}
           label="Left"
@@ -54,6 +61,9 @@ export function VoteDuel({
           onPick={() => onPick(duel.left.adId)}
           onReport={() => onReport(duel.left.adId)}
         />
+        <span aria-hidden="true" className="self-center font-heading text-2xl">
+          or
+        </span>
         <DuelCard
           ad={duel.right}
           label="Right"
@@ -71,6 +81,6 @@ export function VoteDuel({
       >
         Skip this pair
       </Button>
-    </div>
+    </StickerCard>
   );
 }

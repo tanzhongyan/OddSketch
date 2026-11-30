@@ -13,10 +13,16 @@ export default async function DrawCampaign({ params }: Props) {
   const { campaign } = await params;
   return (
     <RequestScreen
-      title="Draw"
-      line="30 seconds on the clock."
+      title="Doodle Requests"
+      line={
+        <>
+          <b className="text-foreground">Draw it</b>
+          <span className="max-[699px]:hidden"> · 30 seconds on the clock</span>
+        </>
+      }
       backHref={`/board/${campaign}`}
       backLabel="Back"
+      selectedId={campaign}
     >
       <DrawAdScreen campaignId={campaign} />
     </RequestScreen>

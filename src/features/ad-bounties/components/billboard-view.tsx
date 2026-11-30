@@ -1,11 +1,11 @@
 "use client";
 
+import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { useBillboard } from "../hooks/use-billboard";
 import { BillboardGrid, BillboardGridSkeleton } from "./billboard-grid";
-import { CampaignStrip } from "./campaign-strip";
 import { RequestNotice } from "./request-notice";
 
-/** The /board screen body: open Requests on top, pinned drawings below. */
+/** The /board screen body: the drawings pinned on the wall. The open Requests sit beside it. */
 export function BillboardView() {
   const { data, isLoading, error, refetch } = useBillboard();
 
@@ -20,19 +20,14 @@ export function BillboardView() {
     );
   }
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="open-requests" className="flex flex-col gap-2">
-        <h2 id="open-requests" className="m-0 font-heading text-2xl">
-          Open Requests
-        </h2>
-        <CampaignStrip campaigns={data.campaigns} />
-      </section>
-      <section aria-labelledby="pinned-wall" className="flex flex-col gap-2">
-        <h2 id="pinned-wall" className="m-0 font-heading text-2xl">
-          Pinned on the wall
-        </h2>
-        <BillboardGrid ads={data.ads} />
-      </section>
-    </div>
+    <StickerCard role="region" aria-labelledby="pinned-wall" className="gap-3 py-4">
+      <h2 id="pinned-wall" className="m-0 font-heading text-3xl">
+        Pinned on the wall
+      </h2>
+      <p className="m-0 text-sm text-muted-foreground">
+        The winning drawings of closed Requests. Hover or focus one to watch it being drawn.
+      </p>
+      <BillboardGrid ads={data.ads} />
+    </StickerCard>
   );
 }

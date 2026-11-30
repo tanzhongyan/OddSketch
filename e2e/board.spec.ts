@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test("the board lists open Requests and pinned drawings", async ({ page }) => {
   await page.goto("/board");
   await expect(page).toHaveTitle(/Draw/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Draw");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Doodle Requests");
   await expect(page.getByRole("heading", { name: "Open Requests" })).toBeVisible();
   await expect(page.getByRole("link", { name: /very large cup of cocoa/ })).toBeVisible();
   await expect(page.getByRole("figure").first()).toBeVisible();

@@ -13,10 +13,16 @@ export default async function VoteCampaign({ params }: Props) {
   const { campaign } = await params;
   return (
     <RequestScreen
-      title="Vote"
-      line="Pick the drawing you like more."
+      title="Doodle Requests"
+      line={
+        <>
+          <b className="text-foreground">Vote</b>
+          <span className="max-[699px]:hidden"> · pick the drawing you like more</span>
+        </>
+      }
       backHref={`/board/${campaign}`}
       backLabel="Back"
+      selectedId={campaign}
     >
       <VoteDuelView campaignId={campaign} />
     </RequestScreen>

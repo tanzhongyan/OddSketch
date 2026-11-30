@@ -10,10 +10,16 @@ export const metadata: Metadata = {
 export default function Board() {
   return (
     <RequestScreen
-      title="Draw"
-      line="Pick a Request, draw it, vote for the best."
+      title="Doodle Requests"
+      line={
+        <>
+          <b className="text-foreground">Solo</b>
+          <span className="max-[699px]:hidden"> · someone asked for a drawing, everyone votes</span>
+        </>
+      }
       backHref="/"
-      backLabel="Home"
+      backLabel="All modes"
+      aside="house"
     >
       <BillboardView />
     </RequestScreen>

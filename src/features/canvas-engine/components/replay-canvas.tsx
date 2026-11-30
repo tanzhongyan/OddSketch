@@ -28,8 +28,8 @@ export function ReplayCanvas({
 }) {
   const { frame, replay } = useReplay(strokes, { playing, onDone });
   return (
-    <div className="flex flex-col items-center gap-2">
-      <StaticCanvas strokes={frame} className={className} />
+    <div className="flex w-full flex-col items-center gap-2">
+      <StaticCanvas strokes={frame} fill className={className} />
       {showControl ? (
         <Button
           type="button"

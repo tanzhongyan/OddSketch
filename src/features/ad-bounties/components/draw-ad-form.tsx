@@ -66,16 +66,20 @@ export function DrawAdForm({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <StickerCard variant="panel" className="gap-1 py-3">
-        <h2 className="m-0 font-heading text-2xl text-pretty wrap-break-word">{description}</h2>
-        <RequesterLine name={requesterName} link={requesterLink} />
+    <div className="flex flex-col gap-3.5">
+      <StickerCard className="flex-row flex-wrap items-center gap-x-4 gap-y-2 py-3">
+        <div className="min-w-0 flex-[1_1_220px]">
+          <h2 className="m-0 font-heading text-2xl leading-tight text-pretty wrap-break-word">
+            {description}
+          </h2>
+          <RequesterLine name={requesterName} link={requesterLink} />
+        </div>
+        <TimerBar
+          secondsLeft={started ? Math.ceil(msLeft / 1000) : AD_ROUND_MS / 1000}
+          totalSeconds={AD_ROUND_MS / 1000}
+          variant="clock"
+        />
       </StickerCard>
-
-      <TimerBar
-        secondsLeft={started ? Math.ceil(msLeft / 1000) : AD_ROUND_MS / 1000}
-        totalSeconds={AD_ROUND_MS / 1000}
-      />
       <p role="status" className="m-0 text-sm font-bold">
         {!started
           ? "You get 30 seconds once you press Start."
@@ -84,7 +88,10 @@ export function DrawAdForm({
             : `${Math.ceil(msLeft / 1000)} seconds left`}
       </p>
 
-      <DrawingCanvas controller={controller} className="min-w-0" />
+      <DrawingCanvas
+        controller={controller}
+        className="min-w-0 min-[1180px]:aspect-auto min-[1180px]:h-[calc(100dvh-530px)] min-[1180px]:min-h-[300px]"
+      />
 
       <ToolDock controller={controller} />
 
@@ -95,7 +102,7 @@ export function DrawAdForm({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-3">
+      <StickerCard className="flex-row flex-wrap items-center justify-center gap-x-3 gap-y-2 py-3">
         {started ? (
           <CrayonButton tone="draw" size="lg" onClick={onSubmit} disabled={!canSubmit}>
             {isSubmitting ? "Sending..." : "Send it"}
@@ -105,12 +112,12 @@ export function DrawAdForm({
             Start
           </CrayonButton>
         )}
-        {started && controller.strokes.length === 0 && !isSubmitting ? (
-          <p className="m-0 self-center text-sm text-muted-foreground">
-            Draw something to send it.
-          </p>
-        ) : null}
-      </div>
+        <p className="m-0 text-sm text-muted-foreground">
+          {started && controller.strokes.length === 0 && !isSubmitting
+            ? "Draw something to send it."
+            : "We check drawings for safe content before they go up."}
+        </p>
+      </StickerCard>
     </div>
   );
 }
