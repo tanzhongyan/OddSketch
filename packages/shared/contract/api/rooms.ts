@@ -1,0 +1,48 @@
+import { z } from "zod";
+import { roomCodeSchema, timestampSchema, userIdSchema } from "../ids";
+import { roomSettingsSchema } from "../room-settings";
+
+/** Server-only route the Room object calls at match end. Not a tRPC procedure (decision K1). */
+export const MATCH_RESULT_PATH = "/api/internal/rooms/match-result";
+/** Header that carries `WORKER_SECRET` on server-to-server calls in both directions. */
+export const WORKER_SECRET_HEADER = "x-worker-secret";
+
+export const roomsCreateInputSchema = z.strictObject({ settings: roomSettingsSchema });
+export const roomsCreateOutputSchema = z.strictObject({ code: roomCodeSchema });
+
+export const roomsLookupInputSchema = z.strictObject({ code: roomCodeSchema });
+export const roomsLookupOutputSchema = z.strictObject({
+  code: roomCodeSchema,
+  visibility: z.enum(["public", "private"]),
+  phase: z.enum(["lobby", "playing", "ended"]),
+  players: z.number().int().min(0).max(8),
+  maxPlayers: z.number().int().min(2).max(8),
+});
+
+export const matchStandingBodySchema = z.strictObject({
+  playerId: userIdSchema,
+  handle: z.string().min(1).max(40),
+  /** False for a guest. The server stores results for linked players only. */
+  linked: z.boolean(),
+  points: z.number().int().min(0),
+  answers: z.number().int().min(0),
+  placement: z.number().int().min(1).max(8),
+});
+
+export const matchResultBodySchema = z.strictObject({
+  matchId: z.uuid(),
+  roomCode: roomCodeSchema,
+  endedAt: timestampSchema,
+  winnerId: userIdSchema,
+  standings: z.array(matchStandingBodySchema).min(2).max(8),
+});
+
+export const matchResultResponseSchema = z.strictObject({
+  /** Linked players whose result was stored. A repeat of a stored `matchId` returns the same list. */
+  credited: z.array(z.strictObject({ playerId: userIdSchema, points: z.number().int().min(0) })),
+});
+
+export type RoomsCreateInput = z.infer<typeof roomsCreateInputSchema>;
+export type RoomsLookupOutput = z.infer<typeof roomsLookupOutputSchema>;
+export type MatchResultBody = z.infer<typeof matchResultBodySchema>;
+export type MatchResultResponse = z.infer<typeof matchResultResponseSchema>;

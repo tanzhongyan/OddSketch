@@ -4,6 +4,12 @@ export const APP_ERROR_CODES = [
   "sold_out",
   "already_owned",
   "link_required",
+  "round_already_submitted",
+  "reference_image_invalid",
+  "moderation_flagged",
+  "moderation_unavailable",
+  "request_not_open",
+  "room_not_found",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -23,3 +29,71 @@ export const CLOSE_CODES = {
   unauthorized: 4401,
 } as const;
 export type CloseCodeName = keyof typeof CLOSE_CODES;
+
+/** tRPC error codes the app uses. Anything else is a bug. */
+export const TRPC_ERROR_CODES = [
+  "BAD_REQUEST",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "CONFLICT",
+  "TOO_MANY_REQUESTS",
+  "INTERNAL_SERVER_ERROR",
+] as const;
+export type TrpcErrorCode = (typeof TRPC_ERROR_CODES)[number];
+
+/** HTTP status each tRPC code answers with. */
+export const TRPC_HTTP_STATUS: Record<TrpcErrorCode, number> = {
+  BAD_REQUEST: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  TOO_MANY_REQUESTS: 429,
+  INTERNAL_SERVER_ERROR: 500,
+};
+
+/**
+ * One row per app code: the tRPC code it travels under and when the server raises it.
+ * The server puts the app code in `data.appCode`. The client branches on `appCode`, never on the message.
+ */
+export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: string }> = {
+  insufficient_points: {
+    trpc: "BAD_REQUEST",
+    when: "cosmetics.buy and the balance is below the price",
+  },
+  sold_out: { trpc: "CONFLICT", when: "cosmetics.buy and the stock is zero" },
+  already_owned: { trpc: "CONFLICT", when: "cosmetics.buy and an inventory row exists" },
+  link_required: { trpc: "FORBIDDEN", when: "a guest calls a linked procedure" },
+  round_already_submitted: {
+    trpc: "CONFLICT",
+    when: "daily.submit for a round that has a stored result with a different payload",
+  },
+  reference_image_invalid: {
+    trpc: "BAD_REQUEST",
+    when: "admin.seedCampaign picture is not PNG, JPEG or WebP, is over a limit or has no alt text",
+  },
+  moderation_flagged: {
+    trpc: "BAD_REQUEST",
+    when: "moderation flagged a Request picture or a drawing",
+  },
+  moderation_unavailable: {
+    trpc: "INTERNAL_SERVER_ERROR",
+    when: "the moderation call failed or timed out; nothing is stored",
+  },
+  request_not_open: {
+    trpc: "CONFLICT",
+    when: "ads.submit or votes.cast outside the draw or voting period",
+  },
+  room_not_found: { trpc: "NOT_FOUND", when: "rooms.lookup for a code with no live room" },
+};
+
+/** Codes without an app code: raised by the platform. `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`. */
+export const PLATFORM_ERROR_TABLE = {
+  UNAUTHORIZED: "no session on a protected procedure",
+  FORBIDDEN: "link_required carries the app code; other FORBIDDEN is a bug",
+  NOT_FOUND:
+    "unknown id, or any admin procedure for a caller who is not an admin at AAL2 (no hint, no message)",
+  TOO_MANY_REQUESTS: "a limit class is exhausted; data.retryAfterSeconds is set",
+  BAD_REQUEST: "input failed the contract schema",
+} as const;

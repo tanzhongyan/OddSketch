@@ -30,3 +30,7 @@ export type UserId = z.infer<typeof userIdSchema>;
 export type ThemeId = z.infer<typeof themeIdSchema>;
 export type Label = z.infer<typeof labelSchema>;
 export type CosmeticId = z.infer<typeof cosmeticIdSchema>;
+
+/** UTC instant as an ISO 8601 string. Every timestamp on the wire is one of these, never a Date. */
+export const timestampSchema = z.iso.datetime();
+export type Timestamp = z.infer<typeof timestampSchema>;

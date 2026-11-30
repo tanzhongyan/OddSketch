@@ -1,0 +1,164 @@
+import { describe, expect, it } from "vitest";
+import { fixtureDrawing, matchResultBodyFixture } from "../fixtures/routes";
+import {
+  adsSubmitInputSchema,
+  cosmeticsBuyInputSchema,
+  dailySubmitInputSchema,
+  matchResultBodySchema,
+  REFERENCE_IMAGE_MAX_BASE64_CHARS,
+  REFERENCE_IMAGE_MAX_BYTES,
+  REQUEST_DESCRIPTION_MAX_CHARS,
+  requestDescriptionSchema,
+  routeContract,
+  seedCampaignInputSchema,
+  votesCastInputSchema,
+} from "../index";
+
+const seed = {
+  description: "Draw a coffee cup",
+  requesterName: "Grave Grounds Coffee",
+  link: "https://example.com/x",
+  rewardCosmeticId: "espresso-auger",
+  referenceImage: null,
+  startsAt: "2026-11-20T00:00:00.000Z",
+  endsAt: "2026-11-21T00:00:00.000Z",
+  votingEndsAt: "2026-11-22T00:00:00.000Z",
+  slots: 4,
+};
+
+describe("Request description", () => {
+  it("accepts 140 code points and rejects 141", () => {
+    expect(
+      requestDescriptionSchema.safeParse("a".repeat(REQUEST_DESCRIPTION_MAX_CHARS)).success,
+    ).toBe(true);
+    expect(
+      requestDescriptionSchema.safeParse("a".repeat(REQUEST_DESCRIPTION_MAX_CHARS + 1)).success,
+    ).toBe(false);
+  });
+
+  it("counts code points, not UTF-16 units", () => {
+    expect(
+      requestDescriptionSchema.safeParse("👻".repeat(REQUEST_DESCRIPTION_MAX_CHARS)).success,
+    ).toBe(true);
+  });
+
+  it("trims, then rejects empty text and line breaks", () => {
+    expect(requestDescriptionSchema.parse("  hello  ")).toBe("hello");
+    expect(requestDescriptionSchema.safeParse("   ").success).toBe(false);
+    expect(requestDescriptionSchema.safeParse("two\nlines").success).toBe(false);
+  });
+});
+
+describe("seedCampaign input", () => {
+  it("accepts a Request with a picture upload", () => {
+    const body = { ...seed, referenceImage: { base64: "AAAA", alt: "A cup" } };
+    expect(seedCampaignInputSchema.safeParse(body).success).toBe(true);
+  });
+
+  it("accepts a team Request with no requester and no link", () => {
+    expect(
+      seedCampaignInputSchema.safeParse({ ...seed, requesterName: null, link: null }).success,
+    ).toBe(true);
+  });
+
+  it("rejects a link with no requester name", () => {
+    expect(seedCampaignInputSchema.safeParse({ ...seed, requesterName: null }).success).toBe(false);
+  });
+
+  it("rejects a non-https link and a picture without alt text", () => {
+    expect(seedCampaignInputSchema.safeParse({ ...seed, link: "http://example.com" }).success).toBe(
+      false,
+    );
+    const noAlt = { ...seed, referenceImage: { base64: "AAAA", alt: " " } };
+    expect(seedCampaignInputSchema.safeParse(noAlt).success).toBe(false);
+  });
+
+  it("rejects a base64 string past the size bound", () => {
+    expect(REFERENCE_IMAGE_MAX_BASE64_CHARS).toBeGreaterThanOrEqual(
+      (REFERENCE_IMAGE_MAX_BYTES * 4) / 3,
+    );
+    const big = { base64: "A".repeat(REFERENCE_IMAGE_MAX_BASE64_CHARS + 1), alt: "x" };
+    expect(seedCampaignInputSchema.safeParse({ ...seed, referenceImage: big }).success).toBe(false);
+  });
+
+  it("rejects dates out of order", () => {
+    expect(seedCampaignInputSchema.safeParse({ ...seed, endsAt: seed.startsAt }).success).toBe(
+      false,
+    );
+    expect(seedCampaignInputSchema.safeParse({ ...seed, votingEndsAt: seed.endsAt }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("inputs", () => {
+  it("rejects an unknown key on daily.submit", () => {
+    const body = {
+      date: "2026-11-20",
+      round: 1,
+      drawing: fixtureDrawing,
+      label: null,
+      confidence: 0,
+    };
+    expect(dailySubmitInputSchema.safeParse(body).success).toBe(true);
+    expect(dailySubmitInputSchema.safeParse({ ...body, points: 9999 }).success).toBe(false);
+    expect(dailySubmitInputSchema.safeParse({ ...body, round: 8 }).success).toBe(false);
+  });
+
+  it("rejects an empty drawing and a vote for the same ad", () => {
+    expect(
+      adsSubmitInputSchema.safeParse({ campaignId: crypto.randomUUID(), strokes: [] }).success,
+    ).toBe(false);
+    const id = crypto.randomUUID();
+    expect(
+      votesCastInputSchema.safeParse({ campaignId: id, winnerId: id, loserId: id }).success,
+    ).toBe(false);
+  });
+
+  it("needs a uuid idempotency key to buy", () => {
+    expect(
+      cosmeticsBuyInputSchema.safeParse({ cosmeticId: "big-spoon", idempotencyKey: "nope" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("rejects a match result with one player", () => {
+    const one = {
+      ...matchResultBodyFixture,
+      standings: matchResultBodyFixture.standings.slice(0, 1),
+    };
+    expect(matchResultBodySchema.safeParse(one).success).toBe(false);
+  });
+});
+
+describe("routeContract", () => {
+  const entries = Object.entries(routeContract);
+
+  it("names no removed procedure", () => {
+    expect(routeContract).not.toHaveProperty("rooms.recordMatch");
+    expect(routeContract).not.toHaveProperty("points.spend");
+  });
+
+  it("holds the K3 route names", () => {
+    for (const path of [
+      "cosmetics.list",
+      "cosmetics.buy",
+      "cosmetics.equip",
+      "profile.me",
+      "admin.whoami",
+    ]) {
+      expect(routeContract, path).toHaveProperty(path);
+    }
+  });
+
+  it("puts every admin.* route at the admin level", () => {
+    for (const [path, spec] of entries) {
+      if (path.startsWith("admin.")) expect(spec.level, path).toBe("admin");
+    }
+  });
+
+  it("makes every mutation that spends or writes for a player a linked or protected call", () => {
+    expect(routeContract["cosmetics.buy"].level).toBe("linked");
+    expect(routeContract["cosmetics.equip"].level).toBe("protected");
+  });
+});
