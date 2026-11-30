@@ -1,6 +1,6 @@
+import { drawingByteSize } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import { LIMITS } from "../constants";
-import { drawingByteSize } from "../schemas/drawing";
 import type { CanvasOp, Point } from "../types";
 import { applyOp, createRemoteState, type RemoteState } from "./receiver";
 

@@ -5,11 +5,6 @@ import * as api from "./index";
 describe("canvas-engine public barrel", () => {
   it("exports every name the design's Frontend contract lists for server-safe code", () => {
     const names = [
-      "drawingSchema",
-      "strokeSchema",
-      "canvasOpSchema",
-      "validateDrawing",
-      "drawingByteSize",
       "rasterizeStrokes",
       "rasterizeStroke",
       "strokesToImageData",

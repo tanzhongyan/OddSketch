@@ -1,7 +1,7 @@
+import { validateDrawing } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import { REPLAY } from "../constants";
 import { replayDurationMs } from "../replay";
-import { validateDrawing } from "../schemas/drawing";
 import { makeFakeDrawing } from "./fake-drawing";
 
 describe("makeFakeDrawing", () => {

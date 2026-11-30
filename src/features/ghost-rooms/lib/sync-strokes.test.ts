@@ -1,9 +1,9 @@
+import { drawingByteSize } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   type Drawing,
-  drawingByteSize,
   LIMITS,
   makeFakeDrawing,
 } from "~/features/canvas-engine";

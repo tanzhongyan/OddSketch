@@ -1,6 +1,21 @@
 import { z } from "zod";
-import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS } from "../constants";
-import type { PaletteIndex, PenSize, Point, Stroke } from "../types";
+
+export const CANVAS_WIDTH = 320;
+export const CANVAS_HEIGHT = 240;
+/** Drawing size limits. The server rejects a drawing past any of them. */
+export const LIMITS = {
+  maxPointsPerStroke: 2000,
+  maxStrokes: 200,
+  maxBytes: 131072,
+  maxT: 600000,
+  maxBatchPoints: 100,
+} as const;
+
+export type PaletteIndex = number;
+export type PenSize = 2 | 5;
+export type Point = readonly [x: number, y: number, t: number];
+export type Stroke = { color: PaletteIndex; size: PenSize; points: Point[] };
+export type Drawing = Stroke[];
 
 const pointSchema = z.tuple([
   z

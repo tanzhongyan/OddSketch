@@ -1,7 +1,7 @@
+import { drawingByteSize } from "@repo/shared/contract";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LIMITS } from "./constants";
 import { DrawingRecorder } from "./recorder";
-import { drawingByteSize } from "./schemas/drawing";
 import type { LimitHit } from "./types";
 
 let now = 1000;

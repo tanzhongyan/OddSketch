@@ -1,5 +1,5 @@
+import { validateDrawing } from "@repo/shared/contract";
 import type { Drawing } from "~/features/canvas-engine";
-import { validateDrawing } from "~/features/canvas-engine";
 
 export interface SyncStrokes {
   strokes: Drawing;

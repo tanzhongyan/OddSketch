@@ -1,9 +1,5 @@
-import {
-  applyOp,
-  createRemoteState,
-  type RemoteState,
-  validateDrawing,
-} from "~/features/canvas-engine";
+import { validateDrawing } from "@repo/shared/contract";
+import { applyOp, createRemoteState, type RemoteState } from "~/features/canvas-engine";
 import type {
   ChannelStatus,
   Player,

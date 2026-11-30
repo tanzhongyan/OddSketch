@@ -1,5 +1,10 @@
+import {
+  canvasOpSchema,
+  drawingByteSize,
+  pointBytes,
+  strokeBaseBytes,
+} from "@repo/shared/contract";
 import { LIMITS } from "../constants";
-import { canvasOpSchema, drawingByteSize, pointBytes, strokeBaseBytes } from "../schemas/drawing";
 import type { Drawing, Stroke } from "../types";
 
 export type RemoteState = { strokes: Stroke[]; open: boolean; nextSeq: number; bytes: number };

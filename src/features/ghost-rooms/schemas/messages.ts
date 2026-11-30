@@ -1,5 +1,5 @@
+import { canvasOpSchema } from "@repo/shared/contract";
 import { z } from "zod";
-import { canvasOpSchema } from "~/features/canvas-engine";
 import { type RoomSettings, roomSettingsSchema, type UserId } from "./settings";
 
 export const EVENT_NAMES = [

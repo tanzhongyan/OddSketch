@@ -59,6 +59,11 @@ describe("contract purity", () => {
       "SUBMIT_REJECT_REASONS",
       "CLOSE_CODES",
       "CONFIRM_CONFIDENCE_MIN",
+      "drawingSchema",
+      "strokeSchema",
+      "canvasOpSchema",
+      "validateDrawing",
+      "drawingByteSize",
     ]) {
       expect(contract, name).toHaveProperty(name);
     }

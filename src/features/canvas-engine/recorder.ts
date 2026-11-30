@@ -1,5 +1,5 @@
+import { drawingByteSize, pointBytes, strokeBaseBytes } from "@repo/shared/contract";
 import { LIMITS } from "./constants";
-import { drawingByteSize, pointBytes, strokeBaseBytes } from "./schemas/drawing";
 import type { LimitHit, PaletteIndex, PenSize, Point, Stroke } from "./types";
 
 export type BeginResult = { ok: true } | { ok: false; limit: LimitHit };

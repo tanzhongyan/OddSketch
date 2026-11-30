@@ -9,7 +9,6 @@ const pureModules = [
   "recorder.ts",
   "replay.ts",
   "shortcuts.ts",
-  "schemas/drawing.ts",
   "live/batcher.ts",
   "live/receiver.ts",
   "constants.ts",

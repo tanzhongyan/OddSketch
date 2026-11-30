@@ -1,13 +1,7 @@
-export const CANVAS_WIDTH = 320;
-export const CANVAS_HEIGHT = 240;
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS } from "@repo/shared/contract";
+
+export { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS };
 export const PEN_SIZES = { thin: 2, thick: 5 } as const;
-export const LIMITS = {
-  maxPointsPerStroke: 2000,
-  maxStrokes: 200,
-  maxBytes: 131072,
-  maxT: 600000,
-  maxBatchPoints: 100,
-} as const;
 export const REPLAY = { minMs: 2000, maxMs: 3000 } as const;
 
 // The palette is drawing data the stroke format depends on (design "Palette"), not brand chrome,

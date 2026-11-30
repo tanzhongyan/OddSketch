@@ -26,13 +26,6 @@ export {
 } from "./raster";
 export { DrawingRecorder } from "./recorder";
 export { replayDurationMs, shouldAnimateReplay, strokesAtReplayTime, truncateAt } from "./replay";
-export {
-  canvasOpSchema,
-  drawingByteSize,
-  drawingSchema,
-  strokeSchema,
-  validateDrawing,
-} from "./schemas/drawing";
 export { keyToAction, type ShortcutAction } from "./shortcuts";
 export { makeFakeDrawing } from "./testing/fake-drawing";
 export {

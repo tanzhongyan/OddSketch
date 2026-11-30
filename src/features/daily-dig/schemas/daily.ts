@@ -1,5 +1,5 @@
+import { drawingSchema } from "@repo/shared/contract";
 import { z } from "zod";
-import { drawingSchema } from "~/features/canvas-engine";
 import { isValidDateString } from "../schedule";
 
 export const stratumIdSchema = z.enum([

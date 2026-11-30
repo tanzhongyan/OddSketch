@@ -1,8 +1,8 @@
+import { drawingByteSize, validateDrawing } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { LIMITS } from "./constants";
 import { DrawingRecorder } from "./recorder";
-import { drawingByteSize, validateDrawing } from "./schemas/drawing";
 import { recorderActionArb, runRecorderActions } from "./testing/arbitraries";
 
 describe("P2 drawing limits, recorder half", () => {

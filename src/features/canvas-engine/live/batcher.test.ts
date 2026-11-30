@@ -1,5 +1,5 @@
+import { canvasOpSchema } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
-import { canvasOpSchema } from "../schemas/drawing";
 import type { CanvasOp, Point } from "../types";
 import { createOpBatcher } from "./batcher";
 

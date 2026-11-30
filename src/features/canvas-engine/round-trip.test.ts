@@ -1,9 +1,9 @@
+import { drawingSchema } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants";
 import { rasterizeStroke, rasterizeStrokes } from "./raster";
 import { replayDurationMs, strokesAtReplayTime } from "./replay";
-import { drawingSchema } from "./schemas/drawing";
 import { drawingArb } from "./testing/arbitraries";
 import type { Drawing, Stroke } from "./types";
 

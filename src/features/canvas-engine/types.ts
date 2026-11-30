@@ -1,8 +1,6 @@
-export type PaletteIndex = number;
-export type PenSize = 2 | 5;
-export type Point = readonly [x: number, y: number, t: number];
-export type Stroke = { color: PaletteIndex; size: PenSize; points: Point[] };
-export type Drawing = Stroke[];
+import type { Drawing, PaletteIndex, PenSize, Point, Stroke } from "@repo/shared/contract";
+
+export type { Drawing, PaletteIndex, PenSize, Point, Stroke };
 export type Tool = "pen" | "eraser";
 export type LimitHit = "points" | "strokes" | "size";
 

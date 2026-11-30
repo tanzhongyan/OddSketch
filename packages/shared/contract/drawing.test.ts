@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { LIMITS } from "../constants";
-import type { Drawing, Point } from "../types";
 import {
   canvasOpSchema,
+  type Drawing,
   drawingByteSize,
   drawingSchema,
+  LIMITS,
+  type Point,
   pointBytes,
   strokeBaseBytes,
   validateDrawing,

@@ -1,5 +1,5 @@
+import { type Drawing, drawingSchema } from "@repo/shared/contract";
 import { z } from "zod";
-import { type Drawing, drawingSchema } from "~/features/canvas-engine";
 import type { CampaignStatus } from "../lib/lifecycle";
 
 export const AD_ROUND_MS = 30_000;

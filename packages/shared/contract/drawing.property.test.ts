@@ -1,8 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { LIMITS } from "../constants";
-import type { Drawing, Point } from "../types";
-import { drawingByteSize, validateDrawing } from "./drawing";
+import { type Drawing, drawingByteSize, LIMITS, type Point, validateDrawing } from "./drawing";
 
 // Independent byte oracle: the UTF-8 length of the JSON, as the spec defines it.
 const oracleBytes = (d: Drawing) => new TextEncoder().encode(JSON.stringify(d)).length;
