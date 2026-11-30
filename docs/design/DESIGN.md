@@ -84,6 +84,15 @@ Each mode keeps one accent in both themes: the tape and icon chip on the home si
 
 The drawing palette is fixed in both themes and is not a token set: `#1B1B1B #7A7A7A #FFFFFF #E53935 #FB8C00 #FDD835 #9CCC65 #2E7D32 #00ACC1 #4FC3F7 #1E53C8 #9046FF #F48FB1 #795548 #D7B98E #A31545`. The canvas paper is `#FFFAF0` in both themes. Gold `#F5C542` is reserved for sponsor items.
 
+### Named extras
+
+| Token                     | Value (both themes) | Use                                    |
+| ------------------------- | ------------------- | -------------------------------------- |
+| `wood`                    | `#E9C48F`           | Room signpost planks                   |
+| `wood-ink`                | `#241D38`           | Text on `wood` (9.75:1)                |
+| `sponsor-gold`            | `#F5C542`           | Sponsor items only                     |
+| `brand-purple-foreground` | `#FFFFFF`           | White text on the purple chip (4.66:1) |
+
 ### Contrast, computed from the hex values above
 
 | Pair                                         | Light | Dark  | Need |

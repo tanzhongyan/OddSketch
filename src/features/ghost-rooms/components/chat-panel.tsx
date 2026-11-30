@@ -37,22 +37,24 @@ export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) 
 
   return (
     <section aria-label="Chat" className={cn("flex min-h-0 flex-col gap-2", className)}>
-      <ul
+      <div
         role="log"
         aria-live="polite"
-        className="m-0 flex max-h-40 min-h-16 list-none flex-col gap-1 overflow-y-auto rounded-xl border-2 border-border bg-card p-2 text-sm"
+        className="max-h-40 min-h-16 overflow-y-auto rounded-xl border-2 border-border bg-card p-2 text-sm"
       >
-        {lines.length === 0 ? <li className="text-muted-foreground">No messages yet.</li> : null}
-        {lines.map((line) => (
-          <li key={line.id} className="wrap-break-word">
-            <b className={line.from === selfId ? "text-brand-purple-ink" : undefined}>
-              {clampHandle(line.handle)}:
-            </b>{" "}
-            {line.text}
-          </li>
-        ))}
-        <li ref={endRef} aria-hidden="true" />
-      </ul>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {lines.length === 0 ? <li className="text-muted-foreground">No messages yet.</li> : null}
+          {lines.map((line) => (
+            <li key={line.id} className="wrap-break-word">
+              <b className={line.from === selfId ? "text-brand-purple-ink" : undefined}>
+                {clampHandle(line.handle)}:
+              </b>{" "}
+              {line.text}
+            </li>
+          ))}
+          <li ref={endRef} aria-hidden="true" />
+        </ul>
+      </div>
       <form
         className="flex gap-2"
         onSubmit={(event) => {

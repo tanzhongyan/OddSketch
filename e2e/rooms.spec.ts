@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -7,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test("the room list shows an open room and a full one", async ({ page }) => {
   await page.goto("/rooms");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Ghost Rooms");
-  await expect(page.getByRole("link", { name: /Join room ABCD/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /ABCD/ })).toBeVisible();
   await expect(page.getByText("Full", { exact: true })).toBeVisible();
   await expect(page).toHaveTitle(/Ghost Rooms/);
 });
@@ -34,6 +35,7 @@ test("two players join a room, the host starts, and the watcher sees the match",
 
   await guest.goto(`/rooms/${code}`);
   await expect(guest.getByRole("heading", { name: `Room ${code}` })).toBeVisible();
+  expect((await new AxeBuilder({ page: guest }).analyze()).violations).toEqual([]);
   await expect(host.getByRole("heading", { name: /Players 3 of 8/ })).toBeVisible();
 
   await guest.getByRole("button", { name: "Ready" }).click();

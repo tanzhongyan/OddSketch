@@ -42,7 +42,6 @@ export function RoomCard({ card, className }: RoomCardProps) {
       ) : (
         <Link
           href={`/rooms/${card.code}`}
-          aria-label={`Join room ${card.code}, host ${host}, ${card.playerCount} of ${card.maxPlayers} players`}
           className={cn("block rounded-[18px_24px_16px_22px]", focusOutline)}
         >
           {body}
