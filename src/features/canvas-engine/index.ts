@@ -1,6 +1,16 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
+
+// UI exports
+export { DrawingCanvas } from "./components/drawing-canvas";
+export { ReplayCanvas } from "./components/replay-canvas";
+export { StaticCanvas } from "./components/static-canvas";
+export { ToolDock } from "./components/tool-dock";
 export { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, PALETTE, PEN_SIZES, REPLAY } from "./constants";
 export { fitScale, pointToLogical } from "./geometry";
+export { type DrawingController, useDrawingCanvas } from "./hooks/use-drawing-canvas";
+export { useRemoteCanvas } from "./hooks/use-remote-canvas";
+export { useReplay } from "./hooks/use-replay";
+export { useShortcuts } from "./hooks/use-shortcuts";
 export { createOpBatcher, type OpBatcher } from "./live/batcher";
 export { type ApplyStatus, applyOp, createRemoteState, type RemoteState } from "./live/receiver";
 export {
@@ -39,5 +49,3 @@ export type {
   Stroke,
   Tool,
 } from "./types";
-
-// UI exports
