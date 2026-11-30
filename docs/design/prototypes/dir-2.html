@@ -382,13 +382,18 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 
 /* home: one crayon hill, three places to play */
 #home.on{display:flex;flex-direction:column}
-.world{position:relative;flex:1;display:flex;flex-direction:column;min-height:100%;overflow-x:clip;--lawn:var(--s1);--lawn-h:var(--h1);--hill:#b4e27c;--hill-h:#86c24a;--wood:#e9c48f;--pole:#a0612f;--cork:#dcae74;--dw:236px;--lift:clamp(28px,7vh,84px)}
-:root[data-mode=dark] .world{--hill:#3d6a2a;--hill-h:#2f5320;--cork:#7a5634}
+.world{position:relative;flex:1;display:flex;flex-direction:column;min-height:100%;overflow-x:clip;--front:#a6dc66;--front-h:#6fae35;--front-d:#f3ffd9;--back:#5a9e31;--back-h:#3f7a1f;--back-d:#cfeaa6;--far:#86c455;--far-h:#5f9e35;--river:#5cc8f5;--river-h:#e8f8ff;--crest:#2a1f3a;--rim:transparent;--lawn-h:var(--front-h);--wood:#e9c48f;--pole:#a0612f;--cork:#dcae74;--dw:236px;--lift:clamp(14px,3vh,44px)}
+:root[data-mode=dark] .world{--front:#4c7d31;--front-h:#33591f;--front-d:#cdb0ff;--back:#29501f;--back-h:#1b3a14;--back-d:#9a7cf0;--far:#2f2a6b;--far-h:#4c42a8;--river:#6a4ee0;--river-h:#cdb0ff;--crest:#07040f;--rim:#a58cf0;--cork:#7a5634}
 .land{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
-.land .crest{fill:none;stroke:var(--edge);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-.land .lawn{fill:var(--lawn)}.land .hillf{fill:var(--hill)}
-.land .road{fill:#d7b98e;stroke:#2a1f3a;stroke-width:2.4;stroke-linejoin:round}
-.land .tuft{fill:none;stroke:var(--lawn-h);stroke-width:2.4;stroke-linecap:round}
+.land .crest{fill:none;stroke:var(--crest);stroke-width:5.5;stroke-linejoin:round;stroke-linecap:round}
+.land .rim{fill:none;stroke:var(--rim);stroke-width:2.2;stroke-linecap:round}
+.land .front{fill:var(--front)}.land .back{fill:var(--back)}.land .far{fill:var(--far)}
+.land .road{fill:#d7b98e;stroke:#2a1f3a;stroke-width:3;stroke-linejoin:round}
+.land .rut{fill:none;stroke:#b08a5c;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:10 14}
+.land .rv-o{fill:none;stroke:var(--crest);stroke-width:32;stroke-linecap:round;stroke-linejoin:round}
+.land .rv{fill:none;stroke:var(--river);stroke-width:23;stroke-linecap:round;stroke-linejoin:round}
+.land .rv-w{fill:none;stroke:var(--river-h);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:14 34}
+.land .tuft{fill:none;stroke:var(--front-h);stroke-width:2.6;stroke-linecap:round}
 .w-deco{position:absolute;pointer-events:none;z-index:0}
 .w-sun{right:3%;top:10px;width:clamp(88px,8vw,140px);height:clamp(88px,8vw,140px)}
 .w-cloud{width:150px;height:56px}
@@ -399,10 +404,10 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 .w-intro h1{font-size:40px}
 .w-intro h1 u{text-decoration-color:var(--btn);text-decoration-thickness:7px;text-underline-offset:4px}
 .w-intro p{color:var(--muted);max-width:60ch}
-.w-cols{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:minmax(480px,1.2fr) minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:1fr minmax(auto,.75fr);column-gap:clamp(14px,1.4vw,40px);padding:0 clamp(14px,1.4vw,40px)}
+.w-cols{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:minmax(480px,1.2fr) minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:1fr auto;column-gap:clamp(14px,1.4vw,40px);padding:0 clamp(14px,1.4vw,40px)}
 .wz{display:grid;grid-row:1/3;grid-template-rows:subgrid;min-width:0}
 .wz-sky{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding-top:12px;min-width:0}
-.wz-ground{position:relative;z-index:1;padding:24px 0 28px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
+.wz-ground{position:relative;z-index:1;padding:18px 0 20px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0}
 /* one label style for mode signs, house tags and the dig tag */
 .sign,.htag,.ltag{background:var(--card);color:var(--ink);border:2.5px solid var(--edge);border-radius:6px 12px 6px 12px;box-shadow:2px 3px 0 var(--shadow)}
 .sign{position:relative;align-self:flex-start;max-width:min(100%,46ch);padding:10px 16px 12px;transform:rotate(-1deg);display:flex;flex-direction:column;gap:4px}
@@ -426,7 +431,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 /* daily: dig site set into the hill */
 .digtop{display:flex;align-items:flex-end;gap:8px;min-width:0}
 .digart{flex:none;width:var(--dw);line-height:0}
-.digart svg,.cut svg{display:block;width:100%;height:auto;overflow:visible}
+.digart svg{display:block;width:100%;height:auto;overflow:visible;margin-bottom:-9px}
 .stake{display:flex;flex-direction:column;align-items:center;min-width:0;transform:rotate(2deg);transform-origin:50% 100%}
 .stake::after{content:"";width:8px;height:34px;background:var(--pole);border:2.5px solid #2a1f3a;border-top:0;border-radius:0 0 3px 3px;margin-top:-2px}
 .dlog{width:188px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;font-size:15px}
@@ -438,31 +443,54 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 .dlog .val{font-family:var(--f-pix);font-size:22px;line-height:1}
 .dlog .cd-t{font-size:16px}
 .m-daily .wz-ground{padding-top:0}
-.digsite{display:flex;gap:16px;align-items:flex-start;min-width:0}
-.cut{flex:none;width:var(--dw);line-height:0}
-.digacts{padding-top:30px;flex-direction:column;align-items:flex-start}
+.digacts{padding:14px 0 0 clamp(0px,3vw,48px);flex-direction:column;align-items:flex-start}
 .digacts .btn.big{font-size:27px;padding:2px 20px}
 .digacts .btn{white-space:nowrap}
-/* ghost rooms: one house per public room */
-.street{display:flex;align-items:flex-end;gap:6px;margin-bottom:var(--lift);min-width:0}
-.rooms{flex:1;display:flex;align-items:flex-end;justify-content:space-around;gap:4px;margin:0;padding:0;list-style:none;min-width:0}
-.room{flex:1 1 0;min-width:108px;max-width:176px;display:flex;justify-content:center}
-.room a{display:flex;flex-direction:column;align-items:center;width:100%;color:var(--ink)}
+/* ghost rooms: a village of houses, one per live public room */
+.street{margin-bottom:var(--lift);min-width:0}
+.village{position:relative;width:100%;min-width:0;--tw:160px}
+.rooms{margin:0;padding:0;list-style:none}
+.room a{color:var(--ink)}
+.room a:focus-visible{outline:none}
+.hs{position:absolute;display:block;line-height:0;transition:transform .12s}
+.hs svg{display:block;width:100%;height:auto;overflow:visible}
+.room a:hover .hs,.room a:focus-visible .hs{transform:translateY(-3px)}
+.room a:focus-visible .hs{outline:3px dashed var(--purple-ink);outline-offset:3px;border-radius:6px}
+.village .htag{position:absolute;z-index:14;width:var(--tw);max-width:none;transform:rotate(-1.2deg)}
+.village .htag.ev{transform:rotate(1.2deg)}
+.village .htag.off,.village .htag.clash{display:none}
+.village .htag.hov{display:flex;z-index:15}
 .room a:hover .htag,.room a:focus-visible .htag{transform:translateY(-3px) rotate(-1deg)}
-.room a:focus-visible{outline:none}.room a:focus-visible .htag{outline:3px dashed var(--purple-ink);outline-offset:3px}
-.htag{display:flex;flex-direction:column;justify-content:center;min-height:48px;padding:4px 12px 5px;line-height:1.2;transition:transform .1s;width:max-content;max-width:180px;transform:rotate(-1.5deg)}
-.room:nth-child(even) .htag{transform:rotate(1.5deg)}
+.room a:focus-visible .htag{outline:3px dashed var(--purple-ink);outline-offset:3px}
+.htag{display:flex;flex-direction:column;justify-content:center;min-height:48px;padding:4px 12px 5px;line-height:1.2;transition:transform .1s}
 .htag b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .htag span{font-size:14px;color:var(--muted);white-space:nowrap}
 .htag span i{font-style:normal;font-weight:700;color:var(--purple-ink)}
-.room .str{width:2.5px;height:14px;background:var(--edge);flex:none}
-.room:nth-child(even) .str{height:62px}
-.room svg{display:block;width:100%;height:auto;overflow:visible;margin-top:-4px}
+.hflag{position:absolute;z-index:12;height:22px;min-width:30px;padding:0 6px;display:flex;align-items:center;font-size:12px;font-weight:700;line-height:1;background:var(--card);color:var(--ink);border:2px solid var(--edge);border-radius:1px 9px 8px 1px/1px 11px 11px 1px;box-shadow:1px 2px 0 var(--shadow)}
+.hflag.lf{border-radius:9px 1px 1px 8px/11px 1px 1px 11px}.hflag.lf::before{left:auto;right:-4.5px}
+.hflag::before{content:"";position:absolute;left:-4.5px;top:-3px;width:3px;height:30px;background:var(--edge);border-radius:2px}
+.vstr{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:11}
+.vstr path{fill:none;stroke:var(--edge);stroke-width:2.4;stroke-linecap:round}
+.plot{position:absolute;left:0;bottom:0;width:min(100%,360px);line-height:0}
+.plot svg{display:block;width:100%;height:auto;overflow:visible}
+.forsale{position:absolute;left:44%;bottom:56%;display:flex;flex-direction:column;align-items:flex-start;min-height:48px;padding:5px 14px 7px;font-family:var(--f-brush);font-size:22px;line-height:1.05;color:#241d38;background:var(--wood);border:2.5px solid #2a1f3a;border-radius:4px 16px 18px 5px/5px 20px 20px 4px;box-shadow:2px 3px 0 var(--shadow);transform:rotate(-3deg);transition:transform .1s;white-space:nowrap}
+.forsale b{font-size:28px;color:#241d38;text-decoration:underline;text-decoration-color:#e53935;text-decoration-thickness:3px;text-underline-offset:3px}
+.forsale::after{content:"";position:absolute;left:30px;top:100%;width:8px;height:44px;background:var(--pole);border:2.5px solid #2a1f3a;border-top:0;z-index:-1}
+.forsale:hover{transform:rotate(-1deg) translateY(-2px)}
+.forsale:focus-visible{outline:3px dashed var(--purple-ink);outline-offset:4px}
 .win{fill:#ffd84a}
 :root[data-mode=dark] .win{fill:#ffcf3d;filter:drop-shadow(0 0 5px #ffb020)}
+.roomacts{align-items:flex-end;gap:14px 18px}
+.roomacts .post2{flex-direction:row;flex-wrap:wrap;justify-content:center;width:auto;max-width:100%;padding-bottom:24px;gap:6px 8px}
+.roomacts .plank{width:auto;padding:2px 14px 4px}
+.roomacts .plank.pl3{flex-basis:100%}
+.village .seeall{width:auto;min-width:var(--tw);background:var(--m-multi);color:#fff;border-style:dashed}.village .seeall span{color:#fff}
+.village .seeall:focus-visible{outline:3px dashed var(--purple-ink);outline-offset:3px}
 .post2{position:relative;flex:none;width:150px;display:flex;flex-direction:column;align-items:center;gap:8px;padding-bottom:30px}
 .post2::before{content:"";position:absolute;left:50%;top:-8px;bottom:0;width:9px;margin-left:-4px;background:var(--pole);border:2.5px solid #2a1f3a;border-radius:3px 3px 1px 1px}
 .plank{position:relative;min-height:46px;width:100%;padding:2px 10px 4px;font-family:var(--f-brush);font-size:22px;line-height:1.05;color:#241d38;background:var(--wood);border:2.5px solid #2a1f3a;border-radius:4px 16px 18px 5px/5px 20px 20px 4px;box-shadow:2px 3px 0 var(--shadow);transform:rotate(-3deg);transition:transform .1s}
+.plank{display:flex;align-items:center;justify-content:center;text-align:center}
+.plank.pl3{transform:rotate(-1.5deg);border-radius:5px 18px 4px 16px/20px 4px 20px 5px}
 .plank.pl2{transform:rotate(2.5deg);border-radius:16px 4px 5px 18px/20px 5px 4px 20px}
 .plank:hover{transform:rotate(-1deg) translateY(-2px)}
 /* doodle requests: notice board on the hill */
@@ -496,6 +524,8 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 .demopanel{position:fixed;left:16px;bottom:68px;z-index:20;width:min(360px,calc(100vw - 32px));padding:12px;display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
 .demopanel[hidden]{display:none}
 .demopanel h3{font-size:20px}
+.rsteps h4{margin:4px 0 6px;font-size:16px;font-family:var(--f-body)}
+.rsteps .chip{min-width:44px;justify-content:center}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:30;padding:10px 18px;font-size:14px;font-weight:700}
 .toast[hidden]{display:none}
 .crumb{position:absolute;pointer-events:none}
@@ -564,14 +594,12 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
   .sign p{font-size:16px}
   .facts{font-size:16px}
   .digtop{gap:4px}
-  .digsite{flex-direction:column;gap:12px;width:100%}
   .digacts{padding-top:0;width:100%}
   .digacts .btn.big{width:100%}
-  .street{gap:2px}
-  .room{min-width:96px}
-  .htag{max-width:150px;padding:4px 8px}
+  .village{--tw:150px}
+  .htag{padding:4px 10px}
   .htag b{font-size:14px}
-  .post2{width:122px}
+  .post2{width:150px}
   .plank{font-size:20px}
   .cork{grid-template-columns:minmax(0,1fr) 112px;padding:8px;gap:8px}
   .req .ask{font-size:16px}
@@ -768,22 +796,18 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
         <div class="digtop bare" data-ground="dig"><div class="digart" id="artDaily"></div><div class="stake bare"><div class="ltag dlog" id="dprog"></div></div></div>
       </div>
       <div class="wz-ground bare">
-        <div class="digsite bare">
-          <div class="cut" id="cutDaily"></div>
-          <div class="acts digacts bare"><a class="btn big go" id="dailyCta" href="#daily">Continue round 3</a><a class="btn sec" href="#daily/summary" id="dailySub" hidden>Practice</a></div>
-        </div>
+        <div class="acts digacts bare"><a class="btn big go" id="dailyCta" href="#daily">Continue round 3</a><a class="btn sec" href="#daily/summary" id="dailySub" hidden>Practice</a></div>
       </div>
     </section>
     <section class="wz m-multi bare" aria-labelledby="zM">
       <div class="wz-sky bare">
         <div class="sign"><h2 id="zM"><svg aria-hidden="true"><use href="#i-multi"/></svg>Ghost Rooms</h2>
           <p>Every house is a live room. Pass the pumpkin and draw before it pops.</p>
-          <ul class="facts"><li class="live"><span class="dot" aria-hidden="true"></span><b>12 rooms live</b> · 47 players</li><li><svg aria-hidden="true"><use href="#i-multi"/></svg>2 to 8 players</li></ul></div>
-        <div class="street bare" data-ground="rooms"><ul class="rooms bare" id="artMulti" aria-label="Public rooms"></ul>
-          <div class="post2 bare"><button class="plank" id="createBtn" type="button">Create room</button><button class="plank pl2" id="codeBtn" type="button" aria-expanded="false" aria-controls="codeForm">Join by code</button></div></div>
+          <ul class="facts"><li class="live" id="liveFacts"><span class="dot" aria-hidden="true"></span><b>12 rooms live</b> · 47 players</li><li><svg aria-hidden="true"><use href="#i-multi"/></svg>2 to 8 players</li></ul></div>
+        <div class="street bare"><div class="village bare" id="village" data-ground="rooms"></div></div>
       </div>
       <div class="wz-ground bare">
-        <div class="acts bare"><a class="btn go" href="#multiplayer">Quick join</a></div>
+        <div class="acts roomacts bare"><div class="post2 bare"><a class="plank pl3" id="seeAll" href="#multiplayer" hidden>See all 20 rooms</a><button class="plank" id="createBtn" type="button">Create room</button><button class="plank pl2" id="codeBtn" type="button" aria-expanded="false" aria-controls="codeForm">Join by code</button></div><a class="btn go" href="#multiplayer">Quick join</a></div>
         <form class="codeform" id="codeForm" hidden><label class="sr" for="codeIn">Room code, 4 letters</label><input id="codeIn" maxlength="4" autocomplete="off" placeholder="GRVE" pattern="[A-Za-z]{4}"><button class="btn sec">Go</button></form>
       </div>
     </section>
@@ -1230,7 +1254,8 @@ addEventListener('hashchange',route);
 $('#demoBtn').addEventListener('click',()=>{const p=$('#demoPanel');p.hidden=!p.hidden;$('#demoBtn').setAttribute('aria-expanded',!p.hidden)});
 const DEMOS={};
 function buildDemo(t){const p=$('#demoPanel');const d=DEMOS[t]||[];p.innerHTML=`<h3>Prototype controls</h3><p class="small muted">Jump to a state. The real flow also works: draw, then submit the guess.</p><div class="chips"></div><p class="small muted">Tip: drag on the empty paper to scribble. Crayon fades after a few seconds.</p>`;
-  const c=$('.chips',p);d.forEach(([l,fn])=>{const b=el(`<button class="chip">${l}</button>`);b.onclick=()=>{fn();p.hidden=true;$('#demoBtn').setAttribute('aria-expanded','false')};c.append(b)})}
+  const c=$('.chips',p);d.forEach(([l,fn])=>{const b=el(`<button class="chip">${l}</button>`);b.onclick=()=>{fn();p.hidden=true;$('#demoBtn').setAttribute('aria-expanded','false')};c.append(b)});
+  if(t==='home'&&typeof Home!=='undefined')Home.demoRooms(p)}
 </script>
 <script>
 /* ---------- strata ---------- */
@@ -1852,25 +1877,66 @@ function untilReset(){const n=new Date(),r=Date.UTC(n.getUTCFullYear(),n.getUTCM
   return [d/3600|0,(d/60|0)%60,d%60].map(v=>String(v).padStart(2,'0')).join(':')}
 setInterval(()=>$$('.cd-t').forEach(e=>e.textContent=untilReset()),1000);
 const INK='stroke="#2a1f3a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
-const ROOMS=[['Wheels of Doom',5,'#fff','#e53935'],['Spooky Snacks',3,'#f48fb1','#1e53c8'],['Moon Pie Club',7,'#fff','#9046ff'],['Night Bus',2,'#fdd835','#fb8c00'],['Bone Zone',6,'#bde6f7','#2e7d32'],['Cozy Crypt',4,'#ffe0b2','#a31545']];
-const Home={day:'progress',
+const ROOMS=[['Wheels of Doom',5],['Spooky Snacks',3],['Moon Pie Club',7],['Night Bus',2],['Bone Zone',6],['Cozy Crypt',4],['Ghost Toast',3],['Inkwell Inn',5],['Broom Closet',2],['Batty Sketches',6],['Crayon Cave',3],['Haunted Easel',5],['Moonlit Mice',1],['Fog Fair',4],['Candle Cat',2],['Squiggle Square',3],['Tomb Tunes',6],['Lantern Lane',2],['Pickle Palace',4],['Owl Hour',3]];
+const HOUSE_COL=[['#fff','#e53935'],['#f48fb1','#1e53c8'],['#fff','#9046ff'],['#fdd835','#fb8c00'],['#bde6f7','#2e7d32'],['#ffe0b2','#a31545'],['#e0c8ff','#00acc1'],['#fff59d','#795548']];
+const ROOM_STEPS=[0,1,3,6,9,12,16,20];
+/* deterministic village layout: rooms 0..n-1 always land on the same spots for a given count and width */
+function roomLayout(n,W,phone){
+  const L={houses:[],tags:[],shown:0,more:false,rows:0,H:150,back:null,tw:phone?150:Math.min(160,Math.floor(W/3)-10),th:50};
+  if(!n)return L;
+  const shown=phone?Math.min(n,4):Math.min(n,20);L.shown=shown;L.more=phone?n>4:n>=13;
+  const rows=shown<=6||phone?[shown]:shown<=12?[Math.ceil(shown/2),Math.floor(shown/2)]:(()=>{const f=Math.ceil(shown/3),m=Math.ceil((shown-f)/2);return[f,m,shown-f-m]})();
+  L.rows=rows.length;
+  const sc=[1,.8,.66],c0=rows[0];
+  const w0=rows.length===1?Math.min(phone?80:112,W/Math.max(c0,phone?4:3)*.84):rows.length===2?Math.min(98,W/c0*.78):Math.min(82,W/c0*.8);
+  const ratio=124/110;let k=0,base=0;
+  rows.forEach((c,r)=>{const w=Math.max(46,w0*sc[r]),h=w*ratio;
+    if(r)base-=(rows.length>2?.5:.46)*w0*sc[r-1]*ratio;
+    for(let j=0;j<c;j++){const f=r===1?(j+1)/(c+1):(j+.5)/c;
+      const x=Math.max(w/2+2,Math.min(W-w/2-2,W*f)),apex=base-h+(28-(k%3)*6)*w/110;
+      L.houses.push({k,r,x,base:base+(j%2?2:-1)*(r?0:1),w,h,apex});k++}});
+  L.back=rows.length>1?L.houses.find(o=>o.r===1).base:-w0*ratio*.62;
+  /* tags: the busiest rooms first, two levels above the highest roof, never overlapping */
+  const cap=phone?4:shown<=6?shown:shown<=12?6:3,tw=L.tw,th=L.th,gap=8;
+  const roof=Math.min(...L.houses.map(o=>o.apex))-28,lv=[roof-6-th,roof-6-2*th-10];if(phone)lv.push(roof-6-3*th-20);
+  const order=L.houses.slice().sort((a,b)=>ROOMS[b.k][1]-ROOMS[a.k][1]||a.k-b.k);const placed=[];
+  const fits=R=>placed.every(p=>R.x+tw+gap<=p.x||p.x+tw+gap<=R.x||R.y+th+gap<=p.y||p.y+th+gap<=R.y);
+  L.houses.forEach(o=>o.hov={x:Math.max(0,Math.min(W-tw,o.x-tw/2)),y:lv[0]});
+  /* up to six on one street: tags alternate high and low, left to right */
+  if(!phone&&shown<=6)[0,1].forEach(par=>{const g=L.houses.filter((o,j)=>(shown-1-j)%2===par);
+    g.forEach((o,j)=>{const x=g.length>2?j*(W-tw)/(g.length-1):Math.max(0,Math.min(W-tw,o.x-tw/2)),R={x,y:lv[par]};if(fits(R)){placed.push({...R,k:o.k});o.tag=R}})});
+  order.forEach(o=>{if(o.tag||placed.length>=cap)return;
+    for(const off of [0,-30,30,-70,70,-110,110])for(const y of lv){const R={x:Math.max(0,Math.min(W-tw,o.x-tw/2+off)),y};if(fits(R)){placed.push({...R,k:o.k});o.tag=R;return}}});
+  if(L.more&&!phone){for(const off of [0,-60,-120,-180,-240])for(const y of lv){const R={x:Math.max(0,W-tw+off),y};if(fits(R)){placed.push({...R,k:-1});L.all=R;break}}}
+  L.tags=placed;
+  /* roof flags: pennant to the right, or mirrored to the left, and dropped if both would touch another flag */
+  const fl=[];L.houses.forEach(o=>{if(o.tag)return;for(const side of [1,-1]){const R={x:side>0?o.x+2:o.x-34,y:o.apex-25,w:32,h:22};if(fl.every(f=>R.x+R.w+3<=f.x||f.x+f.w+3<=R.x||R.y+R.h+3<=f.y||f.y+f.h+3<=R.y)){fl.push(R);o.flag={side,x:R.x,y:R.y};return}}});
+  const top=Math.min(roof,...placed.map(p=>p.y),...L.houses.map(o=>o.hov.y));L.H=Math.ceil(-top+4);
+  L.houses.forEach(o=>{o.base+=L.H;o.apex+=L.H;o.hov.y+=L.H;if(o.tag)o.tag.y+=L.H;if(o.flag)o.flag.y+=L.H});if(L.all)L.all.y+=L.H;L.back+=L.H;
+  return L}
+const Home={day:'progress',rooms:9,
   DAYS:{
     fresh:{round:1,res:[],cta:"Start today's dig",href:'#daily/restart'},
     progress:{round:3,res:[{m:4},{m:15}],cta:'Continue round 3',href:'#daily'},
     done:{round:8,res:[{m:28},{m:70},{m:15},{m:0,fail:1},{m:45},{m:70},{m:28}],cta:"See today's dig",href:'#daily/summary'}},
   init(){
-    $('#artMulti').innerHTML=ROOMS.map((r,i)=>`<li class="room"><a href="#multiplayer/spectator" aria-label="Join ${r[0]}, ${r[1]} of 8 players"><span class="htag"><b>${r[0]}</b><span>${r[1]} of 8 · <i>Join</i></span></span><span class="str" aria-hidden="true"></span>${this.house(r,i)}</a></li>`).join('');
     $('#artDraw').innerHTML=this.board();
     const b=BR[0];
     $('#rwdDraw').innerHTML=`<svg viewBox="0 0 64 64" aria-hidden="true"><use href="#t-${b.reward}" width="64" height="64" filter="url(#wob)"/></svg><span>The best drawing wins the <b>${TOOLS[b.reward].n}</b>, a digging tool.<br><span class="muted">Looks only, never score.</span></span>`;
     $('#createBtn').onclick=()=>{location.hash='#multiplayer'};
     $('#codeBtn').onclick=()=>{const f=$('#codeForm'),o=f.hidden;f.hidden=!o;$('#codeBtn').setAttribute('aria-expanded',o);if(o)$('#codeIn').focus();this.land()};
     $('#codeForm').onsubmit=e=>{e.preventDefault();const v=$('#codeIn').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(v)){toast('Room codes are 4 letters');return}location.hash='#multiplayer/spectator'};
+    const v=$('#village');
+    v.addEventListener('pointerover',e=>this.hover(e.target.closest('.room')));v.addEventListener('pointerleave',()=>this.hover(null));
+    v.addEventListener('focusin',e=>this.hover(e.target.closest('.room')));v.addEventListener('focusout',()=>this.hover(null));
     DEMOS.home=[['Daily not started',()=>this.paint('fresh')],['Daily in progress',()=>this.paint('progress')],['Daily done today',()=>this.paint('done')]];
     new ResizeObserver(()=>this.land()).observe($('#world'));
     document.fonts&&document.fonts.ready.then(()=>this.land());
   },
   enter(sub){PD.clear();this.paint(this.DAYS[sub]?sub:this.day)},
+  demoRooms(p){const g=el(`<div class="rsteps"><h4 id="roomStepsH">Rooms on the hill</h4><div class="chips" id="roomSteps" role="group" aria-labelledby="roomStepsH">${ROOM_STEPS.map(n=>`<button class="chip" data-n="${n}" aria-pressed="${n===this.rooms}">${n}</button>`).join('')}</div></div>`);
+    $$('button',g).forEach(b=>b.onclick=()=>this.setRooms(+b.dataset.n));p.insertBefore(g,p.lastElementChild)},
+  setRooms(n){this.rooms=clamp(n|0,0,20);this.vk='';this.land();$$('#roomSteps button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===this.rooms))},
   paint(k){this.day=k;const d=this.DAYS[k],depth=d.res.reduce((a,x)=>a+x.m,0),lay=LAY[layerIdx(depth)][0];
     const pips=Array.from({length:7},(_,i)=>{const r=d.res[i],cur=i===d.round-1;return `<span class="pip${cur?' now':''}${r&&r.fail?' fail':''}" style="${r&&!r.fail?`background:var(--t${tierOf(r.m)})`:''}">${cur?i+1:r&&r.fail?'x':''}</span>`}).join('');
     const st=k==='fresh'?'Not started yet':k==='done'?'All 7 rounds done':`Round ${d.round} of 7`;
@@ -1878,70 +1944,107 @@ const Home={day:'progress',
       <span class="val">${depth} m</span><span class="lab">${depth?lay:'still on the lawn'}</span>
       <span class="lab">New dig in</span><span class="cd-t">${untilReset()}</span>`;
     const c=$('#dailyCta');c.textContent=d.cta;c.href=d.href;$('#dailySub').hidden=k!=='done';
-    $('#artDaily').innerHTML=this.digTop(depth);
-    $('#cutDaily').innerHTML=this.cut(depth,d.res);this.fit();this.land()},
-  /* show only the houses that fit on one street */
-  fit(){const ul=$('#artMulti');if(!ul||!ul.offsetParent)return;const items=$$('.room',ul);items.forEach(li=>li.hidden=false);
-    const w=ul.clientWidth,min=parseFloat(getComputedStyle(items[0]).minWidth)||108,n=clamp(Math.floor((w+4)/(min+4)),1,items.length);items.forEach((li,i)=>li.hidden=i>=n)},
-  /* the hill: one continuous ground that runs under every place */
+    $('#artDaily').innerHTML=this.digTop(depth);this.land()},
+  /* the village: one house per live public room, laid out by roomLayout */
+  village(){const v=$('#village');if(!v||!v.offsetParent)return;const W=Math.round(v.clientWidth),phone=innerWidth<700,n=this.rooms,key=`${n}|${W}|${phone}`;
+    if(key===this.vk)return;this.vk=key;const L=roomLayout(n,W,phone);this.L=L;
+    v.style.setProperty('--tw',L.tw+'px');v.style.height=L.H+'px';v.dataset.back=Math.round(L.back);
+    const players=ROOMS.slice(0,n).reduce((a,r)=>a+r[1],0);
+    $('#liveFacts').innerHTML=`<span class="dot" aria-hidden="true"></span>`+(n?`<b>${n} room${n>1?'s':''} live</b> · ${players} player${players>1?'s':''}`:'<b>No rooms live yet</b>');
+    const sa=$('#seeAll');sa.hidden=!(L.more&&phone);sa.textContent=`See all ${n} rooms`;
+    if(!n){v.innerHTML=`<ul class="rooms bare" aria-label="Public rooms"></ul><div class="plot" aria-hidden="true">${this.plotArt()}</div><a class="forsale" href="#multiplayer" aria-label="For sale: build a room. Create a room">For sale<b>Build a room</b></a>`;return}
+    const items=L.houses.map(o=>{const [name,p]=ROOMS[o.k],t=o.tag||o.hov,z=10-o.r;
+      return `<li class="room" data-k="${o.k}"><a href="#multiplayer/spectator" aria-label="${name}, ${p} of 8 players. Join">`+
+        `<span class="hs" style="left:${(o.x-o.w/2).toFixed(1)}px;top:${(o.base-o.h).toFixed(1)}px;width:${o.w.toFixed(1)}px;z-index:${z}">${this.house(o.k)}</span>`+
+        `<span class="htag${o.tag?'':' off'}${o.k%2?' ev':''}" style="left:${t.x.toFixed(1)}px;top:${t.y.toFixed(1)}px"><b>${name}</b><span>${p} of 8 · <i>Join</i></span></span>`+
+        (o.flag?`<span class="hflag${o.flag.side<0?' lf':''}" aria-hidden="true" style="left:${o.flag.x.toFixed(1)}px;top:${o.flag.y.toFixed(1)}px">${p}/8</span>`:'')+`</a></li>`});
+    const front=[],rest=[];L.houses.forEach((o,i)=>(o.r?rest:front).push(items[i]));
+    v.innerHTML=`<ul class="rooms bare" aria-label="Public rooms">${front.join('')}${rest.join('')}</ul><svg class="vstr" aria-hidden="true"></svg>`+(L.all?`<a class="htag seeall" href="#multiplayer" style="left:${L.all.x.toFixed(1)}px;top:${L.all.y.toFixed(1)}px"><b>See all ${n} rooms</b><span>${n-L.tags.length+1} more with a flag</span></a>`:'');
+    this.strings()},
+  strings(hk){const L=this.L,svg=$('#village .vstr');if(!svg||!L)return;let d='';
+    L.houses.forEach(o=>{const t=o.k===hk&&!o.tag?o.hov:o.tag;if(!t)return;if(o.tag&&hk!=null&&this.clash&&this.clash.has(o.k))return;
+      const sx=Math.max(t.x+16,Math.min(t.x+L.tw-16,o.x)),sy=t.y+L.th-4,ey=o.apex+2;if(ey-sy<4)return;d+=`M${sx.toFixed(1)} ${sy.toFixed(1)}Q${((sx+o.x)/2+4).toFixed(1)} ${((sy+ey)/2).toFixed(1)} ${o.x.toFixed(1)} ${ey.toFixed(1)}`});
+    svg.innerHTML=d?`<path d="${d}"/>`:''},
+  /* a flagged house shows its tag on hover or focus; placed tags under it step aside */
+  hover(li){const L=this.L;if(!L)return;const k=li?+li.dataset.k:null;if(k===this.hk)return;this.hk=k;
+    $$('#village .htag').forEach(t=>t.classList.remove('hov','clash'));this.clash=new Set();
+    const o=k==null?null:L.houses.find(h=>h.k===k);
+    if(o&&!o.tag){li.querySelector('.htag').classList.add('hov');const R=o.hov;
+      L.houses.forEach(h=>{const p=h.tag;if(p&&!(R.x+L.tw+6<=p.x||p.x+L.tw+6<=R.x||R.y+L.th+6<=p.y||p.y+L.th+6<=R.y)){this.clash.add(h.k);$(`#village .room[data-k="${h.k}"] .htag`).classList.add('clash')}});
+      const p=L.all,sa=$('#village .seeall');if(p&&sa&&!(R.x+L.tw+6<=p.x||p.x+sa.offsetWidth+6<=R.x||R.y+L.th+6<=p.y||p.y+L.th+6<=R.y))sa.classList.add('clash')}
+    this.strings(o&&!o.tag?k:null)},
+  /* the hill: far, back and front hills with a river between, drawn under every place */
   land(){const w=$('#world'),svg=$('#land');if(!w||!w.offsetParent)return;cancelAnimationFrame(this.lr);this.lr=requestAnimationFrame(()=>{
-    this.fit();svg.style.height='0px';const W=w.clientWidth,H=Math.max(w.scrollHeight,w.clientHeight),wr=w.getBoundingClientRect();
+    this.village();svg.style.height='0px';const W=w.clientWidth,H=Math.max(w.scrollHeight,w.clientHeight),wr=w.getBoundingClientRect();
     svg.style.height=H+'px';svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-    const A=$$('[data-ground]',w).map(e=>{const r=e.getBoundingClientRect();return{x0:r.left-wr.left,x1:r.right-wr.left,y:Math.round(r.bottom-wr.top),k:e.dataset.ground}});
+    const A=$$('[data-ground]',w).map(e=>{const r=e.getBoundingClientRect();return{x0:r.left-wr.left,x1:r.right-wr.left,y:Math.round(r.bottom-wr.top),top:r.top-wr.top,k:e.dataset.ground,back:e.dataset.back}});
     if(!A.length)return;const stacked=getComputedStyle($('.w-cols')).display==='flex';const R=rng(11);
     const smooth=P=>{let d=`M${P[0][0]} ${P[0][1]}`;for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
       d+=`C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}return d};
-    const tufts=(P,x0,x1)=>{let t='';for(let x=x0+30;x<x1-20;x+=70+R()*60){let y=P[0][1];for(let i=0;i<P.length-1;i++)if(x>=P[i][0]&&x<=P[i+1][0]){const f=(x-P[i][0])/(P[i+1][0]-P[i][0]);y=P[i][1]+(P[i+1][1]-P[i][1])*f}
-      t+=`<path class="tuft" d="M${x} ${y+16}l-3 -8M${x+6} ${y+18}l1 -9M${x+12} ${y+16}l4 -7"/>`}return t};
-    let s=`<defs><pattern id="grassP" width="26" height="22" patternUnits="userSpaceOnUse"><path d="M4 14l2-6M14 20l1-6M20 9l3-5" style="stroke:var(--lawn-h);stroke-width:2;stroke-linecap:round;fill:none"/></pattern><pattern id="hillP" width="26" height="22" patternUnits="userSpaceOnUse"><path d="M4 14l2-6M14 20l1-6M20 9l3-5" style="stroke:var(--hill-h);stroke-width:2;stroke-linecap:round;fill:none"/></pattern></defs>`;
-    const band=(P,fill,pat)=>{const d=smooth(P);s+=`<path class="${fill}" d="${d}L${W+20} ${H+20}L-20 ${H+20}z"/><path d="${d}L${W+20} ${H+20}L-20 ${H+20}z" fill="url(#${pat})"/><path class="crest" filter="url(#wobS)" d="${d}"/>`};
+    const yAt=(P,x)=>{if(x<=P[0][0])return P[0][1];for(let i=0;i<P.length-1;i++)if(x>=P[i][0]&&x<=P[i+1][0]){const f=(x-P[i][0])/(P[i+1][0]-P[i][0]||1),e=(1-Math.cos(f*Math.PI))/2;return P[i][1]+(P[i+1][1]-P[i][1])*e}return P[P.length-1][1]};
+    const tufts=(P,x0,x1)=>{let t='';for(let x=x0+30;x<x1-20;x+=70+R()*60){const y=yAt(P,x);t+=`<path class="tuft" d="M${x.toFixed(0)} ${(y+16).toFixed(0)}l-3 -8M${(x+6).toFixed(0)} ${(y+18).toFixed(0)}l1 -9M${(x+12).toFixed(0)} ${(y+16).toFixed(0)}l4 -7"/>`}return t};
+    const spk=(id,h,d)=>`<pattern id="${id}" width="58" height="46" patternUnits="userSpaceOnUse"><path d="M6 14l2-6M30 34l1-6M44 12l3-5M18 40l-2-5" style="stroke:var(${h});stroke-width:2.2;stroke-linecap:round;fill:none"/><circle cx="22" cy="12" r="1.7" style="fill:var(${d})"/><circle cx="50" cy="30" r="1.4" style="fill:var(${d})"/><circle cx="8" cy="32" r="1.2" style="fill:var(${d})"/><circle cx="38" cy="22" r="1" style="fill:var(${d})"/></pattern>`;
+    let s=`<defs>${spk('spF','--front-h','--front-d')}${spk('spB','--back-h','--back-d')}${spk('spR','--far-h','--back-d')}</defs>`;
+    const band=(P,cls,pat)=>{const d=smooth(P),f=`${d}L${W+20} ${H+20}L-20 ${H+20}z`;s+=`<path class="${cls}" d="${f}"/><path d="${f}" fill="url(#${pat})"/><path class="crest" filter="url(#wobS)" d="${d}"/><path class="rim" filter="url(#wobS)" d="${d}" transform="translate(0 4)"/>`};
+    const river=(B,F,x0,x1)=>{const P=[];for(let x=x0;x<=x1;x+=(x1-x0)/14){const b=yAt(B,x),f=yAt(F,x);P.push([x,b+(f-b)*.58+10])}const d=smooth(P);
+      s+=`<g filter="url(#wobS)"><path class="rv-o" d="${d}"/><path class="rv" d="${d}"/><path class="rv-w" d="${d}" transform="translate(0 -3)"/></g>`};
+    const pumpkin=(x,y)=>`<g class="nt" transform="translate(${x.toFixed(0)} ${(y-14).toFixed(0)})" filter="url(#wob)"><ellipse cx="0" cy="8" rx="13" ry="10" fill="#ff9a2e" ${INK}/><path d="M-4 0q4 8 0 17M4 0q-4 8 0 17" fill="none" stroke="#2a1f3a" stroke-width="1.6"/><path d="M0 -1q1-5 5-6" fill="none" stroke="#2e7d32" stroke-width="3" stroke-linecap="round"/></g>`;
+    const flower=(x,y,c)=>`<g class="dy" transform="translate(${x.toFixed(0)} ${(y+14).toFixed(0)})"><path d="M0 0v8" stroke="#2e7d32" stroke-width="2.4"/><circle cx="0" cy="-2" r="4.5" fill="${c}" stroke="#2a1f3a" stroke-width="1.6"/><circle cx="0" cy="-2" r="1.5" fill="#fdd835"/></g>`;
     if(!stacked){
-      const rm=A.find(a=>a.k==='rooms')||A[0];
-      /* far hill behind the houses */
-      const fy=rm.y-Math.min(150,H*.16);band([[rm.x0-W*.25,A[0].y+10],[rm.x0+20,fy+30],[(rm.x0+rm.x1)/2,fy],[rm.x1+60,fy+26],[W+40,fy+70]],'hillf','hillP');
-      const P=[[-20,A[0].y+14]];A.forEach(a=>{P.push([a.x0-6,a.y+2],[(a.x0+a.x1)/2,a.y-3],[a.x1+6,a.y+2])});P.push([W+20,A[A.length-1].y+18]);
-      band(P,'lawn','grassP');s+=tufts(P,0,W);
-      /* dirt road from the houses down the hill */
-      const cx=(rm.x0+rm.x1)/2-40,y0=rm.y-2,ex=cx+W*.16;
-      s+=`<path class="road" filter="url(#wobS)" d="M${cx-10} ${y0}C${cx-60} ${y0+(H-y0)*.35} ${ex+80} ${y0+(H-y0)*.5} ${ex-30} ${H+4}H${ex+90}C${ex+200} ${y0+(H-y0)*.5} ${cx+10} ${y0+(H-y0)*.4} ${cx+12} ${y0}z"/>`;
+      const dg=A.find(a=>a.k==='dig')||A[0],rm=A.find(a=>a.k==='rooms')||A[1]||A[0],bd=A.find(a=>a.k==='board')||A[A.length-1];
+      const by=rm.top+(+rm.back||0),mid=(rm.x0+rm.x1)/2;
+      /* far hill: pale, highest, peeks over the back hill */
+      const sky=(+($('.w-intro').getBoundingClientRect().bottom-wr.top))||120,lvl=(y,f)=>sky+(y-sky)*f;
+      /* far hill: rises into the open sky above the places */
+      const FR=[[-20,lvl(dg.y,.5)],[W*.1,lvl(dg.y,.4)],[dg.x1*.85,lvl(dg.y,.52)],[mid,by-150],[bd.x0-20,lvl(bd.y,.42)],[W*.9,lvl(bd.y,.3)],[W+20,lvl(bd.y,.38)]];
+      band(FR,'far','spR');
+      /* back hill: darker, carries the back row of houses */
+      const BK=[[-20,lvl(dg.y,.8)],[dg.x1*.4,lvl(dg.y,.72)],[rm.x0+10,by+4],[mid,by-2],[rm.x1-10,by+4],[bd.x0+(bd.x1-bd.x0)*.4,lvl(bd.y,.62)],[W+20,lvl(bd.y,.7)]];
+      band(BK,'back','spB');
+      [[dg.x1*.3,1],[mid-W*.02,0],[W-60,1]].forEach(([x])=>s+=pumpkin(x,yAt(BK,x)+18));
+      const FT=[[-20,dg.y+18]];A.forEach(a=>{FT.push([a.x0-6,a.y+2],[(a.x0+a.x1)/2,a.y-3],[a.x1+6,a.y+2])});FT.push([W+20,A[A.length-1].y+20]);
+      river(BK,FT,-40,W+40);
+      band(FT,'front','spF');s+=tufts(FT,0,W);
+      /* dirt path from the village down the hill */
+      const cx=rm.x0+(rm.x1-rm.x0)*.1,y0=rm.y-2,ex=rm.x0-70;
+      s+=`<path class="road" filter="url(#wobS)" d="M${cx-12} ${y0}C${cx-30} ${y0+(H-y0)*.35} ${ex+40} ${y0+(H-y0)*.55} ${ex-50} ${H+4}H${ex+70}C${ex+120} ${y0+(H-y0)*.55} ${cx+30} ${y0+(H-y0)*.35} ${cx+14} ${y0}z"/><path class="rut" d="M${cx} ${y0+10}C${cx-10} ${y0+(H-y0)*.35} ${ex+70} ${y0+(H-y0)*.55} ${ex+8} ${H}"/>`;
+      [[dg.x1+20,'#f48fb1'],[bd.x0-30,'#fdd835'],[W-40,'#4fc3f7']].forEach(([x,c])=>{s+=flower(x,yAt(FT,x),c);s+=pumpkin(x,yAt(FT,x)+40)});
     }else{
-      A.forEach((a,i)=>{const P=[[-20,a.y+16],[W*.2,a.y+2],[W*.5,a.y-4],[W*.8,a.y+2],[W+20,a.y+12]];band(P,i%2?'hillf':'lawn',i%2?'hillP':'grassP');s+=tufts(P,0,W)})}
+      A.forEach((a,i)=>{const by=a.back!=null?a.top+(+a.back):a.y-58,mx=a.k==='rooms'?(a.x0+a.x1)/2:W*(i%2?.3:.7);
+        const BK=[[-20,a.y-24],[mx-W*.3,by+10],[mx,by],[mx+W*.3,by+12],[W+20,a.y-30]];band(BK,'back','spB');
+        const FT=[[-20,a.y+16],[W*.2,a.y+2],[W*.5,a.y-4],[W*.8,a.y+2],[W+20,a.y+12]];
+        if(a.k==='rooms')river(BK,FT,-40,W+40);
+        s+=pumpkin(W*(i%2?.88:.12),yAt(BK,W*(i%2?.88:.12))+18);
+        band(FT,'front','spF');s+=tufts(FT,0,W);s+=flower(W*(i%2?.12:.9),yAt(FT,W*(i%2?.12:.9)),['#f48fb1','#fdd835','#4fc3f7'][i%3])})}
     svg.innerHTML=s})},
-  /* above the ground: the ghost with its tool beside the hole and the dirt pile */
+  /* the dig site: ghost with its tool beside the hole and the dirt mound, nothing cut away */
   digTop(depth){const tool=S.eq.tool,ch=S.eq.char;
-    return `<svg viewBox="0 0 260 120" role="img" aria-label="Your ghost with the ${TOOLS[tool].n} beside the hole">
+    return `<svg viewBox="0 0 260 130" role="img" aria-label="Your ghost with the ${TOOLS[tool].n} beside the hole, ${depth} metres dug today">
       <g filter="url(#wob)">
-      <path d="M182 120q6-26 26-30t30 12 14 18z" fill="var(--s2)" ${INK}/><path d="M182 120q6-26 26-30t30 12 14 18z" fill="url(#h2)"/>
-      <path d="M200 98l3-3M222 102l4-2M212 92l2-3" stroke="#2a1f3a" stroke-width="2" stroke-linecap="round"/>
-      <path d="M114 120q6-8 20-9h42q16 1 20 9z" fill="var(--s2)" ${INK}/><ellipse cx="155" cy="119" rx="30" ry="6" fill="var(--hole)" ${INK}/>
+      <path d="M186 121q6-28 26-32t30 12 14 20z" fill="var(--s2)" ${INK}/><path d="M186 121q6-28 26-32t30 12 14 20z" fill="url(#h2)"/>
+      <path d="M204 99l3-3M226 103l4-2M216 93l2-3" stroke="#2a1f3a" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="155" cy="121" rx="44" ry="11" fill="var(--s2)" ${INK}/><ellipse cx="155" cy="121" rx="44" ry="11" fill="url(#h2)"/>
+      <ellipse cx="155" cy="121" rx="31" ry="6.5" fill="var(--hole)" ${INK}/>
+      <path d="M128 119q27 -7 54 0" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="3"/>
+      <path d="M112 124l5-1M196 125l5 1M176 129l4-1" stroke="#2a1f3a" stroke-width="2" stroke-linecap="round"/>
       </g>
       <g class="bob"><use href="#c-${ch}" x="20" y="22" width="98" height="98" filter="url(#wob)"/>
       <use href="#t-${tool}" x="86" y="30" width="72" height="72" transform="rotate(30 122 66)" filter="url(#wob)"/></g>
-      ${depth?'':`<path d="M142 100q14-10 28 0" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 4"/>`}
+      ${depth?'':`<path d="M140 104q15-10 30 0" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 4"/>`}
     </svg>`},
-  /* below the ground: a soft cut-through of the top layers with today's shaft */
-  cut(depth,res){const W=260,H=176,top=LAY[0][3]+LAY[1][3]+LAY[2][3],k=(H-6)/top,x0=134,x1=176;
-    const ys=[0];LAY.slice(0,3).forEach(l=>ys.push(ys[ys.length-1]+l[3]*k));
-    const blob='M2 0H258C262 30 252 66 236 98C216 140 178 172 130 174C82 176 44 148 22 108C6 76 -2 36 2 0Z';
-    let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Your shaft so far: ${depth} metres, ${LAY[layerIdx(depth)][0]}"><defs><clipPath id="cutClip"><path d="${blob}"/></clipPath></defs><g clip-path="url(#cutClip)">`;
-    for(let i=0;i<3;i++){const a=ys[i],h=ys[i+1]-a+2;s+=`<rect x="-4" y="${a}" width="${W+8}" height="${h}" fill="var(--s${i+1})"/><rect x="-4" y="${a}" width="${W+8}" height="${h}" fill="url(#h${i+1})"/>`;
-      if(i<2){let d=`M-4 ${ys[i+1]}`;for(let x=-4;x<W;x+=24)d+='q6 -5 12 0t12 0';s+=`<path d="${d}" fill="none" stroke="var(--h${i+2})" stroke-width="3"/>`}}
-    [['worm',30,40,28],['bottle',204,44,24],['root',40,110,30],['acorn',200,104,24],['snail',96,140,22]].forEach(([n,x,y,z])=>s+=`<use class="dec" href="#d-${n}" x="${x}" y="${y}" width="${z}" height="${z}"/>`);
-    const yd=Math.max(6,Math.min(H-14,(depth?yOf(depth,k):0)));
-    {const jr=rng(5);let L=`M${x0-6} -2`,Rr='';for(let y=8;y<yd;y+=10){L+=`L${(x0+(jr()-.5)*5).toFixed(1)} ${y}`;Rr=`L${(x1+(jr()-.5)*5).toFixed(1)} ${y}`+Rr}
-      s+=`<path d="${L}L${x0+2} ${yd}Q${(x0+x1)/2} ${yd+7} ${x1-2} ${yd}${Rr}L${x1+6} -2z" fill="var(--hole)" stroke="#2a1f3a" stroke-width="1.8" stroke-linejoin="round" opacity=".95"/>`}
-    if(depth)s+=`<path d="M${x0+8} ${yd-4}l4-4 4 3 5-5 5 4 4-3 4 4 5-3 3 3" fill="none" stroke="var(--h2)" stroke-width="2.6" stroke-linecap="round"/>`;
-    let acc=0;res.forEach((r,i)=>{acc+=r.m;if(!r.m)return;const py=Math.min(H-44,Math.max(8,yOf(acc,k)-14)),px=i%2?x0-56:x1+10;
-      s+=`<g transform="translate(${px} ${py}) rotate(${i%2?-5:4} 23 17)"><rect width="46" height="35" fill="#fffaf0" ${INK} rx="2"/><use href="#dd-${i}" x="2" y="2" width="42" height="31"/><circle cx="23" cy="0" r="3.2" fill="#e53935" stroke="#2a1f3a" stroke-width="1.6"/></g>`});
-    s+=`</g><path d="${blob.replace('M2 0H258','M258 0')}" fill="none" stroke="#2a1f3a" stroke-width="2.6" stroke-dasharray="18 5 30 4" stroke-linecap="round" filter="url(#wob)"/>`;
-    let t='';for(let x=8;x<W;x+=22)t+=`<path d="M${x} 4l-2 -9M${x+5} 5l1 -10M${x+10} 4l3 -8" />`;
-    s+=`<g fill="none" stroke="var(--lawn-h)" stroke-width="2.6" stroke-linecap="round">${t}</g>`;
-    return s+`</svg>`},
+  /* 0 rooms: an empty fenced plot waiting for a house */
+  plotArt(){return `<svg viewBox="0 0 360 120"><g filter="url(#wob)">
+      <path d="M40 118q10-22 60-26h150q56 4 70 26z" fill="var(--s2)" ${INK}/><path d="M40 118q10-22 60-26h150q56 4 70 26z" fill="url(#h2)"/>
+      <path d="M70 110h50M150 104h60M230 110h60" stroke="var(--h2)" stroke-width="3" stroke-linecap="round" fill="none"/>
+      ${[18,46,302,330].map(x=>`<path d="M${x} 118v-34l6-7 6 7v34z" fill="#fffaf0" ${INK}/>`).join('')}
+      <path d="M14 96h46M14 108h46M300 96h46M300 108h46" stroke="#2a1f3a" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M104 92l-6-16M246 92l6-16" stroke="#a0612f" stroke-width="4" stroke-linecap="round"/><path d="M98 78q74 -16 154 0" fill="none" stroke="#e53935" stroke-width="2" stroke-dasharray="6 5"/>
+    </g></svg>`},
   /* one doodle house per public room */
-  house(r,i){const [name,n,wall,roof]=r,x=14,w=82,h=60+(i%3)*6,b=120,t=b-h,cx=x+w/2,gh=Math.min(2,Math.ceil(n/3));
+  house(k){const [wall,roof]=HOUSE_COL[k%HOUSE_COL.length],n=ROOMS[k][1],x=14,w=82,h=60+(k%3)*6,b=120,t=b-h,cx=x+w/2,gh=Math.min(2,Math.ceil(n/3));
     let s=`<svg viewBox="0 0 110 124" aria-hidden="true"><g filter="url(#wob)">`;
     s+=`<rect x="${x+w*.68}" y="${t-30}" width="11" height="24" fill="#a0612f" ${INK}/>`;
-    s+=`<path class="smoke" d="M${x+w*.68+5} ${t-36}q-6-6 0-10t0-10" fill="none" stroke="var(--muted)" stroke-width="2.4" stroke-linecap="round" style="animation-delay:${i*.5}s"/>`;
+    s+=`<path class="smoke" d="M${x+w*.68+5} ${t-36}q-6-6 0-10t0-10" fill="none" stroke="var(--muted)" stroke-width="2.4" stroke-linecap="round" style="animation-delay:${(k%5)*.5}s"/>`;
     s+=`<rect x="${x}" y="${t}" width="${w}" height="${h}" fill="${wall}" ${INK}/>`;
     s+=`<path d="M${x-8} ${t+2}L${cx} ${t-32}L${x+w+8} ${t+2}z" fill="${roof}" ${INK}/>`;
     s+=`<rect class="win" x="${x+9}" y="${t+11}" width="20" height="18" ${INK}/><rect class="win" x="${x+w-29}" y="${t+11}" width="20" height="18" ${INK}/>`;

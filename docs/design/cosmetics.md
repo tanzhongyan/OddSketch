@@ -103,9 +103,9 @@ One-off payments. A linked account is required. Refunds revoke the item (S32). S
 
 ## 5. Request rewards
 
-Earned by winning a bounty for a fictional brand. They carry a small brand mark drawn as a crayon sticker.
+Earned by drawing the winning entry for a Request from a fictional requester. They carry a small requester mark drawn as a crayon sticker.
 
-| Brand                | Name           | Kind | Look                                                                    | Animation quirk                                                                                           |
+| Requester            | Name           | Kind | Look                                                                    | Animation quirk                                                                                           |
 | -------------------- | -------------- | ---- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | Grave Grounds Coffee | Espresso Auger | Tool | Brown drill bit shaped like a coffee bean, a paper cup lid for a handle | Foams soil with each hit. "Shhhhk-glug". At the end the bit cracks open and releases a little steam heart |
 | Bonebreak Bikes      | Spoke Pick     | Tool | Pickaxe whose head is a bike wheel with scribbled spokes and a bell     | Wheel spins on every hit. "Ting-ting". At the end the wheel pops off and wobbles away                     |
