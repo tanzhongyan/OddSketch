@@ -143,7 +143,12 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
           <TimerBar secondsLeft={view.secondsLeft} totalSeconds={ROUND_MS / 1000} />
           <div className="flex flex-col gap-3 min-[700px]:flex-row min-[700px]:items-start">
             <DrawingCanvas controller={view.controller} className="min-w-0 flex-1" />
-            <ToolDock controller={view.controller} orientation="column" />
+            <div className="min-[700px]:hidden">
+              <ToolDock controller={view.controller} orientation="row" />
+            </div>
+            <div className="hidden min-[700px]:block">
+              <ToolDock controller={view.controller} orientation="column" />
+            </div>
           </div>
           {phase === "submitting" ? (
             <p role="status" className="m-0 font-heading text-2xl">

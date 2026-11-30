@@ -12,7 +12,7 @@ import { RecognizerBridge } from "./recognizer-bridge";
 import { useDailyRound } from "./use-daily-round";
 
 /** The Doodle Requests board. */
-export const DRAW_HREF = "/board";
+const DRAW_HREF = "/board";
 
 /** The starter tool. The equipped tool replaces it once the cosmetics read exists. */
 const STARTER_TOOL = {

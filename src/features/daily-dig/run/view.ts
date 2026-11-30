@@ -9,7 +9,7 @@ import {
   type Tier,
 } from "./model";
 
-export const TIER_SQUARE: Record<Tier, string> = {
+const TIER_SQUARE: Record<Tier, string> = {
   crumb: "🟫",
   pebble: "⬜",
   nugget: "🟨",
@@ -17,7 +17,7 @@ export const TIER_SQUARE: Record<Tier, string> = {
   relic: "🟧",
   moonstone: "🟪",
 };
-export const FAIL_SQUARE = "⬛";
+const FAIL_SQUARE = "⬛";
 
 export interface ShareRound {
   round: number;
@@ -32,7 +32,7 @@ export function toShareRounds(
   return rounds.map(({ round, tier, metres }): ShareRound => ({ round, tier, metres }));
 }
 
-export function totalOf(rounds: readonly Pick<ShareRound, "metres">[]): number {
+function totalOf(rounds: readonly Pick<ShareRound, "metres">[]): number {
   return Math.min(
     MAX_TOTAL_METRES,
     rounds.reduce((sum, r) => sum + r.metres, 0),

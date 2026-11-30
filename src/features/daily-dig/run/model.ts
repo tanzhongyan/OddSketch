@@ -30,7 +30,7 @@ export const TIER_NAMES: Record<Tier, string> = {
 /** Largest possible total: seven Moonstones. */
 export const MAX_TOTAL_METRES = ROUNDS_PER_RUN * TIER_METRES.moonstone;
 
-export const LAYER_IDS = [
+const LAYER_IDS = [
   "sunny-lawn",
   "wormy-soil",
   "root-tangle",

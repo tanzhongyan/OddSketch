@@ -17,7 +17,7 @@ import { memoryStore } from "./pending-queue";
 import type { DailyRunPort } from "./port";
 import { seededRandom } from "./view";
 
-export const FIXTURE_STORE_KEY = "oddsketch.daily.fixture";
+const FIXTURE_STORE_KEY = "oddsketch.daily.fixture";
 
 /** Fixture themes: the next seven scheduled prompts, one per round. */
 export function fixtureToday(date: string, rounds: RunResult[] = []): RunToday {
@@ -32,7 +32,8 @@ export function fixtureToday(date: string, rounds: RunResult[] = []): RunToday {
   });
   return {
     date,
-    dayNumber: dayNumber(date),
+    // Before the launch date the schedule counts negative; show day 1.
+    dayNumber: Math.max(1, dayNumber(date)),
     themes,
     challenge: promptForDate(date).challenge,
     nextPromptAt: nextPromptAt(new Date(`${date}T00:00:00Z`)).toISOString(),
@@ -41,7 +42,7 @@ export function fixtureToday(date: string, rounds: RunResult[] = []): RunToday {
 }
 
 /** Stand-in for the fixed tier per class: spread a theme's classes over the six tiers. */
-export function fixtureTierOf(classes: readonly string[], label: string): Tier | null {
+function fixtureTierOf(classes: readonly string[], label: string): Tier | null {
   const index = classes.indexOf(label);
   return index < 0 ? null : (TIERS[index % TIERS.length] as Tier);
 }

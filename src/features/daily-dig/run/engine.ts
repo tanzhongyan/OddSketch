@@ -25,7 +25,7 @@ import { loadPendingRounds, removePendingRound, savePendingRound } from "./pendi
 import type { DailyRunPort } from "./port";
 
 /** How often the round clock is checked. The clock itself is monotonic, so this only sets how fresh the display is. */
-export const TICK_MS = 100;
+const TICK_MS = 100;
 
 export type RunPhase = RoundPhase | "dig" | "others" | "summary" | "practice-done";
 type Stage = "dig" | "others" | "summary" | "practice-done";

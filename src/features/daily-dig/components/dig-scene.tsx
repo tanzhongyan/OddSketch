@@ -14,6 +14,8 @@ import {
   DIG_HOLD_MS,
   DIG_SKIP_HOLD_MS,
   FAIL_SHAKE_PX,
+  FAIL_SHAKE_PX_PHONE,
+  LAYER_SWIPE_MS,
   RM_FADE_MS,
   RM_SHAFT_FADE_MS,
   SHAFT_PX_PER_METRE,
@@ -42,6 +44,10 @@ export interface DigSceneProps {
 }
 
 const VIEWPORT_PX = 288;
+
+function shakeAmplitude(): number {
+  return window.matchMedia("(max-width: 699px)").matches ? FAIL_SHAKE_PX_PHONE : FAIL_SHAKE_PX;
+}
 
 /** Block-by-block dig to the new total, the tier stamp, the core break and the fail beat. */
 export function DigScene({
@@ -87,7 +93,7 @@ export function DigScene({
   const failLine = FAIL_LINES[result.round % FAIL_LINES.length];
   const shakeX =
     !reduced && plan.kind === "fail" && !done
-      ? Math.sin(progress * 8 * Math.PI) * FAIL_SHAKE_PX * (1 - progress)
+      ? Math.sin(progress * 8 * Math.PI) * shakeAmplitude() * (1 - progress)
       : 0;
   const cameraY = VIEWPORT_PX * 0.4 - metres * SHAFT_PX_PER_METRE;
   const broken = done && plan.breaksTool;
@@ -178,7 +184,12 @@ export function DigScene({
             </div>
           ) : null}
           <p className="m-0 font-pixel text-5xl leading-none tabular-nums">{metres} m</p>
-          <LabelTag key={layer.id} tilt="right" className="font-heading text-xl">
+          <LabelTag
+            key={layer.id}
+            tilt="right"
+            className="animate-in fade-in slide-in-from-left-4 font-heading text-xl"
+            style={{ animationDuration: reduced ? undefined : `${LAYER_SWIPE_MS}ms` }}
+          >
             {layer.name}
           </LabelTag>
           {done && result.tier !== null ? (

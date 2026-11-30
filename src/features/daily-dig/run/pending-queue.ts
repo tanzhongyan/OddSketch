@@ -2,7 +2,7 @@ import type { KeyValueStore } from "../pending";
 import { isSubmittableDate } from "../schedule";
 import type { RunSubmitInput } from "./model";
 
-export const RUN_PENDING_KEY = "oddsketch.daily.run.pending";
+const RUN_PENDING_KEY = "oddsketch.daily.run.pending";
 
 function read(store: KeyValueStore): RunSubmitInput[] {
   try {
