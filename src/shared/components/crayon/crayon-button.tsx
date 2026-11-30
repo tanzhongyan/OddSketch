@@ -43,6 +43,7 @@ export function CrayonButton({
         "motion-reduce:transition-none motion-reduce:hover:translate-none motion-reduce:hover:rotate-none motion-reduce:active:not-aria-[haspopup]:translate-none",
         focusOutline,
         "disabled:border-dashed disabled:bg-secondary disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none",
+        "data-disabled:cursor-not-allowed data-disabled:border-dashed data-disabled:bg-secondary data-disabled:text-muted-foreground data-disabled:opacity-100 data-disabled:shadow-none data-disabled:hover:translate-none data-disabled:hover:rotate-none data-disabled:active:translate-none",
         "[&_svg:not([class*='size-'])]:size-6",
         toneClasses[tone],
         sizeClasses[size],

@@ -13,7 +13,11 @@ export interface SubmitButtonProps {
   className?: string;
 }
 
-/** Submits the guess on show, any time while drawing; disabled until the Ghost is sure enough. */
+/**
+ * Submits the guess on show, any time while drawing; inert until the Ghost is sure enough.
+ * One button serves every state and stays focusable when inert, so keyboard focus survives
+ * "Bury it: pizza" turning into "Keep drawing" while the player draws.
+ */
 export function SubmitButton({
   guess,
   canvasEmpty,
@@ -23,36 +27,36 @@ export function SubmitButton({
   className,
 }: SubmitButtonProps) {
   const state = submitState({ canvasEmpty, guess });
-  if (state.kind !== "ready") {
-    return (
-      <CrayonButton
-        disabled
-        size="lg"
-        tone={verbTone[verb]}
-        className={cn("max-w-full", className)}
-      >
-        {state.kind === "empty" ? "Draw something" : "Keep drawing"}
-      </CrayonButton>
-    );
-  }
+  const ready = state.kind === "ready";
   return (
     <CrayonButton
+      disabled={!ready}
+      focusableWhenDisabled
       size="lg"
       tone={verbTone[verb]}
-      onClick={() => onSubmit(state.guess)}
+      onClick={state.kind === "ready" ? () => onSubmit(state.guess) : undefined}
       className={cn(
-        "max-w-full min-w-0 flex-wrap gap-x-2 gap-y-0.5 py-1.5 whitespace-normal",
+        "max-w-full",
+        ready && "min-w-0 flex-wrap gap-x-2 gap-y-0.5 py-1.5 whitespace-normal",
         className,
       )}
     >
-      <span className="min-w-0 text-balance wrap-break-word">
-        {verb}: {guessText(state.guess.label)}
-      </span>
-      {offPrompt ? (
-        <span className="shrink-0 rounded-[6px_10px_6px_10px] border-2 border-dashed border-current px-1.5 font-sans text-sm leading-normal font-bold">
-          off prompt
-        </span>
-      ) : null}
+      {state.kind === "ready" ? (
+        <>
+          <span className="min-w-0 text-balance wrap-break-word">
+            {verb}: {guessText(state.guess.label)}
+          </span>
+          {offPrompt ? (
+            <span className="shrink-0 rounded-[6px_10px_6px_10px] border-2 border-dashed border-current px-1.5 font-sans text-sm leading-normal font-bold">
+              off prompt
+            </span>
+          ) : null}
+        </>
+      ) : state.kind === "empty" ? (
+        "Draw something"
+      ) : (
+        "Keep drawing"
+      )}
     </CrayonButton>
   );
 }

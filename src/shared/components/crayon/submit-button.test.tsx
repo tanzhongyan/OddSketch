@@ -15,7 +15,7 @@ describe("SubmitButton", () => {
     const html = renderToStaticMarkup(
       <SubmitButton canvasEmpty={canvasEmpty} guess={guess} verb="Bury it" onSubmit={noop} />,
     );
-    expect(html).toContain(' disabled=""');
+    expect(html).toContain('aria-disabled="true"');
     expect(html).toContain(`>${text}<`);
   });
 
@@ -28,7 +28,7 @@ describe("SubmitButton", () => {
         onSubmit={noop}
       />,
     );
-    expect(html).not.toContain(' disabled=""');
+    expect(html).not.toContain('aria-disabled="true"');
     expect(html).toContain(`${verb}: hot dog`);
     expect(html).not.toContain("off prompt");
   });
@@ -44,7 +44,15 @@ describe("SubmitButton", () => {
       />,
     );
     expect(html).toContain("off prompt");
-    expect(html).not.toContain(' disabled=""');
+    expect(html).not.toContain('aria-disabled="true"');
+  });
+
+  it("keeps one focusable button across states instead of swapping elements", () => {
+    const keep = renderToStaticMarkup(
+      <SubmitButton canvasEmpty={false} guess={null} verb="Bury it" onSubmit={noop} />,
+    );
+    expect(keep).not.toMatch(/<button[^>]*\sdisabled=""/);
+    expect(keep).toContain("<button");
   });
 
   it("submits the exact guess shown", () => {
@@ -58,8 +66,9 @@ describe("SubmitButton", () => {
 });
 
 describe("GuessBubble", () => {
-  it("is a hidden polite live region with no guess", () => {
+  it("is hidden with no guess and keeps an empty polite status region", () => {
     const html = renderToStaticMarkup(<GuessBubble guess={null} />);
+    expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain("hidden");
     expect(html).not.toContain("Ghost says");
@@ -72,5 +81,6 @@ describe("GuessBubble", () => {
     expect(html).toContain("Ghost says: <b");
     expect(html).toContain(">hot dog</b>");
     expect(html).not.toMatch(/<p[^>]*hidden/);
+    expect(html).not.toMatch(/<p[^>]*aria-live/);
   });
 });
