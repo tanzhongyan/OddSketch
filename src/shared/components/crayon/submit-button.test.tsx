@@ -1,3 +1,4 @@
+import { CONFIRM_CONFIDENCE_MIN } from "@repo/shared/contract";
 import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -82,5 +83,22 @@ describe("GuessBubble", () => {
     expect(html).toContain(">hot dog</b>");
     expect(html).not.toMatch(/<p[^>]*hidden/);
     expect(html).not.toMatch(/<p[^>]*aria-live/);
+  });
+
+  it("turns dashed and says Ghost thinks below the confirm confidence", () => {
+    const html = renderToStaticMarkup(
+      <GuessBubble guess={{ label: "pizza", confidence: CONFIRM_CONFIDENCE_MIN / 2 }} />,
+    );
+    expect(html).toContain('data-low="true"');
+    expect(html).toContain("Ghost thinks: <b");
+    expect(html).not.toContain("Ghost says");
+  });
+
+  it("stays solid at the confirm confidence", () => {
+    const html = renderToStaticMarkup(
+      <GuessBubble guess={{ label: "pizza", confidence: CONFIRM_CONFIDENCE_MIN }} />,
+    );
+    expect(html).not.toContain(`data-low="`);
+    expect(html).toContain("Ghost says: <b");
   });
 });
