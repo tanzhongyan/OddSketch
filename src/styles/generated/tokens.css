@@ -106,6 +106,11 @@
   --house-lilac: oklch(0.8706 0.0789 304.66);
   --house-lemon: oklch(0.9588 0.1093 102.63);
   --house-sky: oklch(0.9013 0.0486 224.97);
+  --rarity-common: oklch(0.8978 0.0346 84.59);
+  --rarity-rare: oklch(0.9013 0.0486 224.97);
+  --rarity-epic: oklch(0.8706 0.0789 304.66);
+  --rarity-legendary: oklch(0.9142 0.1109 90.28);
+  --rarity-ink: oklch(0.2531 0.0504 294.45);
 }
 
 .dark {
@@ -215,6 +220,11 @@
   --house-lilac: oklch(0.8706 0.0789 304.66);
   --house-lemon: oklch(0.9588 0.1093 102.63);
   --house-sky: oklch(0.9013 0.0486 224.97);
+  --rarity-common: oklch(0.8978 0.0346 84.59);
+  --rarity-rare: oklch(0.9013 0.0486 224.97);
+  --rarity-epic: oklch(0.8706 0.0789 304.66);
+  --rarity-legendary: oklch(0.9142 0.1109 90.28);
+  --rarity-ink: oklch(0.2531 0.0504 294.45);
 }
 
 @theme inline {
@@ -323,4 +333,9 @@
   --color-house-lilac: var(--house-lilac);
   --color-house-lemon: var(--house-lemon);
   --color-house-sky: var(--house-sky);
+  --color-rarity-common: var(--rarity-common);
+  --color-rarity-rare: var(--rarity-rare);
+  --color-rarity-epic: var(--rarity-epic);
+  --color-rarity-legendary: var(--rarity-legendary);
+  --color-rarity-ink: var(--rarity-ink);
 }

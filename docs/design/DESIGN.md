@@ -115,6 +115,18 @@ The home hill, river, road, notice board and houses. House colours come from the
 | House lemon, moon         | `house-lemon`      | `#FFF59D` | same      |
 | House sky                 | `house-sky`        | `#BDE6F7` | same      |
 
+### Rarity tags
+
+Rarity tags keep the same pastel fill and dark text in both themes.
+
+| Role                 | Token              | Light     | Dark |
+| -------------------- | ------------------ | --------- | ---- |
+| Common tag           | `rarity-common`    | `#E8DCC4` | same |
+| Rare tag             | `rarity-rare`      | `#BDE6F7` | same |
+| Epic tag             | `rarity-epic`      | `#E0C8FF` | same |
+| Legendary tag        | `rarity-legendary` | `#FFE08A` | same |
+| Text on a rarity tag | `rarity-ink`       | `#241D38` | same |
+
 ### Named extras
 
 | Token                     | Value (both themes) | Use                                    |

@@ -144,6 +144,14 @@ export const tokens = {
   "house-lilac": { light: "oklch(0.8706 0.0789 304.66)", dark: "oklch(0.8706 0.0789 304.66)" },
   "house-lemon": { light: "oklch(0.9588 0.1093 102.63)", dark: "oklch(0.9588 0.1093 102.63)" },
   "house-sky": { light: "oklch(0.9013 0.0486 224.97)", dark: "oklch(0.9013 0.0486 224.97)" },
+  "rarity-common": { light: "oklch(0.8978 0.0346 84.59)", dark: "oklch(0.8978 0.0346 84.59)" },
+  "rarity-rare": { light: "oklch(0.9013 0.0486 224.97)", dark: "oklch(0.9013 0.0486 224.97)" },
+  "rarity-epic": { light: "oklch(0.8706 0.0789 304.66)", dark: "oklch(0.8706 0.0789 304.66)" },
+  "rarity-legendary": {
+    light: "oklch(0.9142 0.1109 90.28)",
+    dark: "oklch(0.9142 0.1109 90.28)",
+  },
+  "rarity-ink": { light: "oklch(0.2531 0.0504 294.45)", dark: "oklch(0.2531 0.0504 294.45)" },
 } as const satisfies Record<string, ThemeValues>;
 
 export type TokenName = keyof typeof tokens;
@@ -187,6 +195,10 @@ const contrastPairs: ContrastPair[] = [
   { foreground: "pumpkin-ink", background: "card", minimum: 4.5 },
   { foreground: "wood-ink", background: "wood", minimum: 4.5 },
   { foreground: "border", background: "card", minimum: 3.0 },
+  { foreground: "rarity-ink", background: "rarity-common", minimum: 4.5 },
+  { foreground: "rarity-ink", background: "rarity-rare", minimum: 4.5 },
+  { foreground: "rarity-ink", background: "rarity-epic", minimum: 4.5 },
+  { foreground: "rarity-ink", background: "rarity-legendary", minimum: 4.5 },
 ];
 
 const oklchPattern = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/;
