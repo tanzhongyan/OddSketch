@@ -61,7 +61,7 @@
   - Proof: `make verify`
   - _Requirements: 2.3, 2.4, 2.6, 4.3_
 
-- [ ] 3. (FE) Self-hosted fonts
+- [x] 3. (FE) Self-hosted fonts
   - Files: create the planned fonts module in `src/styles/`; modify `src/app/layout.tsx` (replace the Geist loader with the fonts module), `src/styles/globals.css` (drop the Geist variables), `.storybook/preview.tsx`
   - Produces: Caveat Brush, Shantell Sans and Pixelify Sans through `next/font/google` with `display: "swap"`; Tailwind keys `font-sans`, `font-heading`, `font-pixel` with the fallbacks of the design; Storybook renders the same faces
   - Proof: `make build`

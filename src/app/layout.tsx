@@ -1,7 +1,6 @@
 import "~/styles/globals.css";
 
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import { FeedbackDialog } from "~/features/feedback";
 import { AnalyticsProvider } from "~/shared/components/analytics-provider";
 import { SiteFooter } from "~/shared/components/site-footer";
@@ -9,6 +8,7 @@ import { SiteHeader } from "~/shared/components/site-header";
 import { ThemeProvider } from "~/shared/components/theme-provider";
 import { Toaster } from "~/shared/components/ui/sonner";
 import { site } from "~/shared/config/site";
+import { fontVariables } from "~/styles/fonts";
 import { TRPCReactProvider } from "~/trpc/react";
 
 export const metadata: Metadata = {
@@ -25,14 +25,9 @@ export const metadata: Metadata = {
   },
 };
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
-});
-
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${geist.variable}`} suppressHydrationWarning>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
         <ThemeProvider>
           <TRPCReactProvider>

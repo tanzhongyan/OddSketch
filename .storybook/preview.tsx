@@ -1,6 +1,9 @@
 import type { Decorator, Preview } from "@storybook/react";
 import "../src/styles/globals.css";
+import { fontVariables } from "../src/styles/fonts";
 import { MockAppProviders } from "./mock-providers";
+
+document.documentElement.classList.add(...fontVariables.split(" "));
 
 const withProviders: Decorator = (Story, context) => (
   <MockAppProviders theme={String(context.globals.theme ?? "light")}>
