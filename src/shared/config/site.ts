@@ -39,6 +39,8 @@ export const site = {
       { label: "Daily", href: "/daily" },
       { label: "Multiplayer", href: "/rooms" },
       { label: "Draw", href: "/board" },
+      { label: "Shop", href: "/shop" },
+      { label: "Profile", href: "/profile" },
     ] satisfies NavLink[],
     footer: [
       { label: "Privacy", href: "/privacy" },
