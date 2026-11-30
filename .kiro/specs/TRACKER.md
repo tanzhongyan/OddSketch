@@ -71,6 +71,7 @@ A row counts as ready only if it is Agreed, or Parked with a default stated. T5 
 | admin-access              | T3, T3b, T21                                | Yes                                          | Drafted: `.kiro/specs/admin-access/`                                                                                                                               |
 | admin-console             | T21, T24                                    | Yes                                          | Drafted: `.kiro/specs/admin-console/`                                                                                                                              |
 | frontend-design-direction | none                                        | Yes                                          | Drafted: `.kiro/specs/frontend-design-direction/`                                                                                                                  |
+| shop-and-profile          | T24, T29, T31, T32                          | Yes                                          | Drafted: `.kiro/specs/shop-and-profile/` (frontend only; ports first, defaults P1 to P3)                                                                           |
 | platform-restructure      | none                                        | Index only                                   | Index of the restructure specs: `.kiro/specs/platform-restructure/`                                                                                                |
 
 ## Build order across plans
