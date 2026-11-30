@@ -188,7 +188,10 @@ async function captureBuilt(browser) {
         await page.goto(`${campaign}/draw`);
         await wait(1200);
         await shot(page, builtDir, "board-draw", size, theme);
-        await page.goto(`${campaign}/vote`);
+        await page.goto("/board");
+        await page.getByRole("link", { name: /haunted loaf/ }).click();
+        await page.waitForURL(/\/board\/[^/]+$/);
+        await page.goto(`${page.url()}/vote`);
         await wait(1200);
         await shot(page, builtDir, "board-vote", size, theme);
       });
