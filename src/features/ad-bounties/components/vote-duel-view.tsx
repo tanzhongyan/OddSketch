@@ -1,0 +1,60 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useDuel } from "../hooks/use-duel";
+import { useRequestsPort } from "../hooks/use-requests-port";
+import { errorCode, isLinkRequired } from "../lib/requests-port";
+import { BillboardGridSkeleton } from "./billboard-grid";
+import { LinkRequiredNotice } from "./link-required-notice";
+import { RequestNotice } from "./request-notice";
+import { VoteDuel } from "./vote-duel";
+
+/** The /board/[campaign]/vote body: fetches pairs, casts votes and reports drawings. */
+export function VoteDuelView({ campaignId }: { campaignId: string }) {
+  const port = useRequestsPort();
+  const { duel, isLoading, error, voted, isCasting, pick, skip, next, refetch } =
+    useDuel(campaignId);
+  const report = useMutation<{ ok: true }, Error, string>({
+    mutationFn: (adId) => port.report({ adId }),
+    onSuccess: () => {
+      toast.success("Thanks, we will take a look.");
+      next();
+    },
+    onError: (reportError) => {
+      // A drawing that is already gone counts as handled.
+      if (errorCode(reportError) === "NOT_FOUND") next();
+      else toast.error(reportError.message);
+    },
+  });
+
+  const back = { href: `/board/${campaignId}`, label: "Back to the Request" };
+  if (isLoading) return <BillboardGridSkeleton />;
+  if (isLinkRequired(error) && error) return <LinkRequiredNotice message={error.message} />;
+  if (errorCode(error) === "FORBIDDEN" && error) {
+    return (
+      <RequestNotice role="status" title="Voting is not open" message={error.message} back={back} />
+    );
+  }
+  if (error || !duel) {
+    return (
+      <RequestNotice
+        title="The pair did not load"
+        message="Check your connection, then try again."
+        onRetry={refetch}
+        back={back}
+      />
+    );
+  }
+  return (
+    <VoteDuel
+      duel={duel}
+      voted={voted}
+      isCasting={isCasting || report.isPending}
+      backHref={back.href}
+      onPick={pick}
+      onSkip={skip}
+      onReport={(adId) => report.mutate(adId)}
+    />
+  );
+}
