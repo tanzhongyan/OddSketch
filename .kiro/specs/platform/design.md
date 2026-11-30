@@ -18,10 +18,10 @@ Picked 1. Every interactive call is made from the browser, and the one thing opt
 
 ### Migration ownership
 
-| Option                                                                                   | Trade-off                                                                                                                                                               |
-| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option                                                                                               | Trade-off                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. Drizzle owns tables, triggers and `.enableRLS()`; `supabase/migrations/` holds no table statement | One ordering. `make db-check` catches a table with RLS forgotten only through the test in 7.4.                                                                          |
-| 2. Drizzle owns tables; `supabase/migrations/` owns RLS enables                          | `supabase start` applies its migrations on an empty database before Drizzle has made the tables, so it fails on a fresh machine. Drift is invisible to `make db-check`. |
+| 2. Drizzle owns tables; `supabase/migrations/` owns RLS enables                                      | `supabase start` applies its migrations on an empty database before Drizzle has made the tables, so it fails on a fresh machine. Drift is invisible to `make db-check`. |
 
 Picked 1.
 

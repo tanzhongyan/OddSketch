@@ -20,7 +20,7 @@
 | `daily_submissions.stratum` column                                                                                                                                                                                                                                   | platform task 4                                                | 14, 17                          |
 | `protectedProcedure`, `limits.read`, `limits.dailySubmit` (refusals carry `data.retryAfterSeconds`), the `dailyRouter` stub at `src/features/daily-dig/server/router.ts`, already registered in `root.ts`, and the `unbuilt` list in `src/server/api/routes.test.ts` | platform tasks 8, 9, 13                                        | 16                              |
 | `players.isSeed`, `scripts/unseed.ts`                                                                                                                                                                                                                                | platform task 18                                               | 17                              |
-| `CONFIRM_CONFIDENCE_MIN`, `RECENT_DAYS_NO_REPEAT`, `INFERENCE_INTERVAL_MS`, `FALLBACK_CLASSES`, the `Outcome` type from `packages/shared/contract`; tables `class_outcomes_daily`, `class_pool` | platform and fe-be-contract tasks | 3.2, 4, 10, 13, 14 |
+| `CONFIRM_CONFIDENCE_MIN`, `RECENT_DAYS_NO_REPEAT`, `INFERENCE_INTERVAL_MS`, `FALLBACK_CLASSES`, the `Outcome` type from `packages/shared/contract`; tables `class_outcomes_daily`, `class_pool`                                                                      | platform and fe-be-contract tasks                              | 3.2, 4, 10, 13, 14              |
 | `drawingSchema`, `Drawing`, `makeFakeDrawing` from `~/features/canvas-engine` (barrel)                                                                                                                                                                               | canvas-engine plan, task 13 (`drawingSchema` itself is task 2) | 10, 11, 12, 14, 17              |
 
 Tasks 1 to 9 need nothing from other plans except `fast-check` for the property sub-tasks. If `fast-check` is missing from `package.json` (`grep -n fast-check package.json`), platform task 1 has not landed: do the tasks, skip the `.1` sub-tasks, and do those after it lands. Never install it here.
@@ -556,57 +556,57 @@ Each line has its test in the task named.
 
 Backend tasks (B) and frontend tasks (F, in `tasks-frontend.md`). Every requirement number appears below.
 
-| Requirement                        | Task                                           |
-| ---------------------------------- | ---------------------------------------------- |
-| 1.1                                | B2                                             |
-| 1.2                                | B3, B3.1                                       |
-| 1.3, 1.4                           | B13, B15                                       |
-| 1.5                                | B18 (no code deletes or rewrites a prompt row) |
-| 1.6                                | B2                                             |
-| 2.1, 2.2                           | B1                                             |
-| 2.3, 2.4                           | B3                                             |
-| 2.5                                | B1                                             |
-| 2.6, 2.7                           | B3, B3.1                                       |
-| 2.8                                | B1                                             |
-| 2.9                                | B1 (`CREDIT_LINE`), F8 (renders it)            |
-| 2.10, 2.11, 2.12, 2.13             | B3.2, B13                                      |
-| 3.1, 3.2, 3.3, 3.4, 3.5, 3.6       | B8 (rules), F2 (clock and timers)              |
-| 3.7                                | F2, F4                                         |
-| 3.13, 3.14                         | B8 (`confirming`), F2, F4, F7                  |
-| 3.8, 3.9                           | B4 (`answerFromGuesses`), F2 (final run)       |
-| 3.10                               | F2                                             |
-| 3.11                               | F8                                             |
-| 3.12                               | B8 (`PRACTICE`), F2, F6                        |
-| 4.1                                | F2                                             |
-| 4.2, 4.5                           | B4                                             |
-| 4.3, 4.4                           | B14                                            |
-| 5.1                                | B4, B10, B16                                   |
-| 5.2                                | B2, B14, B16                                   |
-| 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12 | B14                                  |
-| 6.1                                | B14                                            |
-| 6.2, 6.3, 6.4, 6.5, 6.6            | B5, B5.1                                       |
-| 6.7, 6.8                           | B14, B15                                       |
-| 7.1, 7.2, 7.3, 7.4, 7.5, 7.6       | B10, B15, B16                                  |
-| 8.1, 8.2, 8.3                      | B6, B6.1                                       |
-| 8.4                                | B14                                            |
-| 9.1, 9.2, 9.3, 9.4                 | B14 (9.4 also B18)                             |
-| 10.1, 10.2, 10.3, 10.5, 10.6       | B7, B7.1                                       |
-| 10.4                               | F5                                             |
-| 11.1                               | B9, B11, F2                                    |
-| 11.2                               | B11                                            |
-| 11.3                               | B8 (`RECOVERED`), F2                           |
-| 11.4, 11.5                         | B9, B8, F2, F7                                 |
-| 12.1, 12.2, 12.3                   | B16 (12.3 also B9)                             |
-| 12.4                               | B15, B16                                       |
-| 12.5                               | B2, B14                                        |
-| 13.1                               | B18                                            |
-| 13.2                               | B14, B15                                       |
-| 14.1, 14.2                         | B10, B15, B16                                  |
-| 14.3                               | B16 (no scaling here, ghost-rooms owns it)     |
-| 15.1                               | B12, F8                                        |
-| 15.2                               | B12, B18                                       |
-| 15.3, 15.4, 15.5                   | F3 to F8                                       |
-| 16.1, 16.2, 16.3, 16.4, 16.5, 16.6 | B17                                            |
+| Requirement                                         | Task                                           |
+| --------------------------------------------------- | ---------------------------------------------- |
+| 1.1                                                 | B2                                             |
+| 1.2                                                 | B3, B3.1                                       |
+| 1.3, 1.4                                            | B13, B15                                       |
+| 1.5                                                 | B18 (no code deletes or rewrites a prompt row) |
+| 1.6                                                 | B2                                             |
+| 2.1, 2.2                                            | B1                                             |
+| 2.3, 2.4                                            | B3                                             |
+| 2.5                                                 | B1                                             |
+| 2.6, 2.7                                            | B3, B3.1                                       |
+| 2.8                                                 | B1                                             |
+| 2.9                                                 | B1 (`CREDIT_LINE`), F8 (renders it)            |
+| 2.10, 2.11, 2.12, 2.13                              | B3.2, B13                                      |
+| 3.1, 3.2, 3.3, 3.4, 3.5, 3.6                        | B8 (rules), F2 (clock and timers)              |
+| 3.7                                                 | F2, F4                                         |
+| 3.13, 3.14                                          | B8 (`confirming`), F2, F4, F7                  |
+| 3.8, 3.9                                            | B4 (`answerFromGuesses`), F2 (final run)       |
+| 3.10                                                | F2                                             |
+| 3.11                                                | F8                                             |
+| 3.12                                                | B8 (`PRACTICE`), F2, F6                        |
+| 4.1                                                 | F2                                             |
+| 4.2, 4.5                                            | B4                                             |
+| 4.3, 4.4                                            | B14                                            |
+| 5.1                                                 | B4, B10, B16                                   |
+| 5.2                                                 | B2, B14, B16                                   |
+| 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12 | B14                                            |
+| 6.1                                                 | B14                                            |
+| 6.2, 6.3, 6.4, 6.5, 6.6                             | B5, B5.1                                       |
+| 6.7, 6.8                                            | B14, B15                                       |
+| 7.1, 7.2, 7.3, 7.4, 7.5, 7.6                        | B10, B15, B16                                  |
+| 8.1, 8.2, 8.3                                       | B6, B6.1                                       |
+| 8.4                                                 | B14                                            |
+| 9.1, 9.2, 9.3, 9.4                                  | B14 (9.4 also B18)                             |
+| 10.1, 10.2, 10.3, 10.5, 10.6                        | B7, B7.1                                       |
+| 10.4                                                | F5                                             |
+| 11.1                                                | B9, B11, F2                                    |
+| 11.2                                                | B11                                            |
+| 11.3                                                | B8 (`RECOVERED`), F2                           |
+| 11.4, 11.5                                          | B9, B8, F2, F7                                 |
+| 12.1, 12.2, 12.3                                    | B16 (12.3 also B9)                             |
+| 12.4                                                | B15, B16                                       |
+| 12.5                                                | B2, B14                                        |
+| 13.1                                                | B18                                            |
+| 13.2                                                | B14, B15                                       |
+| 14.1, 14.2                                          | B10, B15, B16                                  |
+| 14.3                                                | B16 (no scaling here, ghost-rooms owns it)     |
+| 15.1                                                | B12, F8                                        |
+| 15.2                                                | B12, B18                                       |
+| 15.3, 15.4, 15.5                                    | F3 to F8                                       |
+| 16.1, 16.2, 16.3, 16.4, 16.5, 16.6                  | B17                                            |
 
 ## Self-review notes
 

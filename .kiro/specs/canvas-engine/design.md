@@ -26,7 +26,7 @@ All under `src/features/canvas-engine/`. Create the slice by hand; do not run `m
 | `tool-state.ts`                                     | `ToolState`, `initialToolState`, `selectTool`, `selectColor`, `selectSize`, `strokeColor` (R3.2, R3.3, R3.7)                      | no         |
 | `recorder.ts`                                       | `DrawingRecorder` (strokes, limits, undo, clear, clock)                                                                           | no         |
 | `replay.ts`                                         | `replayDurationMs`, `truncateAt`, `strokesAtReplayTime`, `shouldAnimateReplay` (R8.5)                                             | no         |
-| `live/batcher.ts`                                   | `createOpBatcher` (`STROKE_BATCH_MS` batches, end, undo, clear, `seq`)                                                                        | no         |
+| `live/batcher.ts`                                   | `createOpBatcher` (`STROKE_BATCH_MS` batches, end, undo, clear, `seq`)                                                            | no         |
 | `live/receiver.ts`                                  | `createRemoteState`, `applyOp`                                                                                                    | no         |
 | `shortcuts.ts`                                      | `keyToAction`: key to tool, undo or colour, with the text-field guard                                                             | no         |
 | `testing/fake-drawing.ts`, `testing/arbitraries.ts` | Sample drawing for the frontend; fast-check generators                                                                            | no         |

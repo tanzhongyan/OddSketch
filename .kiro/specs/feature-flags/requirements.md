@@ -61,15 +61,15 @@ The template has PostHog flag helpers (`getFeatureFlag` in `src/server/analytics
 
 Prices and limits are from [Vercel Global Config limits](https://vercel.com/docs/global-config/global-config-limits) and [PostHog Feature Flags pricing](https://posthog.com/feature-flags/pricing). Content was rephrased for compliance with licensing restrictions.
 
-| Aspect | Vercel Global Config (chosen) | Flags SDK with PostHog adapter |
-| --- | --- | --- |
-| Fit for a kill switch | One JSON, global on or off, read on the server | Per-user evaluation by distinct id, targeting and A/B tests |
-| Free allowance | Hobby: 100,000 reads a month; then $3 per million | 1 million flag requests a month |
-| Propagation | Up to 10 seconds | Seconds to a minute, depending on polling |
-| New dependency | `@vercel/edge-config` | None for server flags; `@flags-sdk/posthog` would be new |
-| Works without a third-party key | Yes, with the local override | The existing helper returns `false` when `POSTHOG_API_KEY` is unset |
-| Extra moving part | One Vercel store | A third-party service in the request path |
-| Targeting and experiments | None | Yes |
+| Aspect                          | Vercel Global Config (chosen)                     | Flags SDK with PostHog adapter                                      |
+| ------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
+| Fit for a kill switch           | One JSON, global on or off, read on the server    | Per-user evaluation by distinct id, targeting and A/B tests         |
+| Free allowance                  | Hobby: 100,000 reads a month; then $3 per million | 1 million flag requests a month                                     |
+| Propagation                     | Up to 10 seconds                                  | Seconds to a minute, depending on polling                           |
+| New dependency                  | `@vercel/edge-config`                             | None for server flags; `@flags-sdk/posthog` would be new            |
+| Works without a third-party key | Yes, with the local override                      | The existing helper returns `false` when `POSTHOG_API_KEY` is unset |
+| Extra moving part               | One Vercel store                                  | A third-party service in the request path                           |
+| Targeting and experiments       | None                                              | Yes                                                                 |
 
 Reasoning: both options fit the free allowance. A kill switch needs no targeting, and it must work even when analytics is unconfigured or down, so a store on the host platform is simpler. The existing PostHog helper stays for experiments. The 1 MB store limit and 100,000 free reads are enough with the 60-second cache. The recommendation stays the default unless the owner wants A/B tests on the shop, in which case PostHog replaces the store behind the Flag_Reader (Requirement 3.5).
 

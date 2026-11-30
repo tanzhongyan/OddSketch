@@ -68,15 +68,15 @@ The Stripe adapter is specified in [payments-stripe](../payments-stripe/requirem
 
 Order_Status transition table:
 
-| From                 | To                                                                    |
-| -------------------- | --------------------------------------------------------------------- |
-| `pending`            | `paid`, `failed`, `expired`                                           |
-| `paid`               | `refunded`, `partially_refunded`, `disputed`                          |
-| `partially_refunded` | `refunded`, `disputed`                                                |
-| `disputed`           | `paid` (dispute won), `refunded` (dispute lost)                       |
-| `failed`             | none                                                                  |
-| `expired`            | none                                                                  |
-| `refunded`           | none                                                                  |
+| From                 | To                                              |
+| -------------------- | ----------------------------------------------- |
+| `pending`            | `paid`, `failed`, `expired`                     |
+| `paid`               | `refunded`, `partially_refunded`, `disputed`    |
+| `partially_refunded` | `refunded`, `disputed`                          |
+| `disputed`           | `paid` (dispute won), `refunded` (dispute lost) |
+| `failed`             | none                                            |
+| `expired`            | none                                            |
+| `refunded`           | none                                            |
 
 ### Requirement 4: Order lifecycle, entitlements and revocation
 
@@ -126,21 +126,21 @@ Order_Status transition table:
 2. THE app SHALL cover each item in the table below in the design or tests.
 3. WHEN a webhook handler throws, THE app SHALL answer 500 so that the provider retries, and SHALL log the event id without the payload.
 
-| Aspect | Handling |
-| --- | --- |
-| Strong customer authentication | Hosted pages handle it |
-| Card data scope | Hosted checkout keeps OddSketch out of card data scope |
-| Currency | One display currency per Product; chosen by owner (open question 2) |
-| Minimum charge | Product prices stay above each provider's minimum |
-| Abandoned checkout | `checkout.expired` and the reconcile job close it |
-| Duplicate payment | Idempotency key and one open Order per user and product |
-| Out-of-order events | Forward-only status rule (Requirement 3.6) |
-| Secret rotation | Listed in `RUNBOOK.md`; webhook secrets rotate with an overlap window |
-| Fraud screening | Provider's own tools (Stripe Radar, Adyen Risk) |
-| Age | Players are 16 and over; terms of sale state it |
-| Chargeback fees | Owner bears them; the shop hides high-risk tiers if disputes spike |
-| Accounting | Provider reports and invoices are the record; OddSketch keeps Orders and audit rows only |
-| Data retention | Orders kept 7 years if the owner's tax rules require it (open question 3) |
+| Aspect                         | Handling                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| Strong customer authentication | Hosted pages handle it                                                                   |
+| Card data scope                | Hosted checkout keeps OddSketch out of card data scope                                   |
+| Currency                       | One display currency per Product; chosen by owner (open question 2)                      |
+| Minimum charge                 | Product prices stay above each provider's minimum                                        |
+| Abandoned checkout             | `checkout.expired` and the reconcile job close it                                        |
+| Duplicate payment              | Idempotency key and one open Order per user and product                                  |
+| Out-of-order events            | Forward-only status rule (Requirement 3.6)                                               |
+| Secret rotation                | Listed in `RUNBOOK.md`; webhook secrets rotate with an overlap window                    |
+| Fraud screening                | Provider's own tools (Stripe Radar, Adyen Risk)                                          |
+| Age                            | Players are 16 and over; terms of sale state it                                          |
+| Chargeback fees                | Owner bears them; the shop hides high-risk tiers if disputes spike                       |
+| Accounting                     | Provider reports and invoices are the record; OddSketch keeps Orders and audit rows only |
+| Data retention                 | Orders kept 7 years if the owner's tax rules require it (open question 3)                |
 
 ## Open questions
 

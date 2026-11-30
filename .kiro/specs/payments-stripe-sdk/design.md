@@ -16,14 +16,14 @@ Checked against the published `stripe@23.2.0` package:
 
 ## Files
 
-| File                                                                | Change                                                                                                                        |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `package.json`, `bun.lock`                                          | add `stripe` (`bun add stripe`, caret range)                                                                                  |
-| `src/server/payments/providers/stripe-client.ts` (new)              | `createStripeClient`, `getStripe`, `getWebhookVerifier`, `toPaymentError`                                                     |
-| `src/server/payments/providers/stripe-params.ts` (new)              | `toCheckoutSessionParams`, `toPortalSessionParams` (validation, returning library param types) |
-| `src/server/payments/providers/stripe.ts`                           | calls the library; HMAC code removed                                                                                          |
-| tests                                                               | `stripe-client.test.ts`, `stripe-params.test.ts`, `stripe.test.ts` rewritten for the library                                  |
-| `docs/recipes/payments.md`                                          | note the library and its API version                                                                                          |
+| File                                                   | Change                                                                                         |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `package.json`, `bun.lock`                             | add `stripe` (`bun add stripe`, caret range)                                                   |
+| `src/server/payments/providers/stripe-client.ts` (new) | `createStripeClient`, `getStripe`, `getWebhookVerifier`, `toPaymentError`                      |
+| `src/server/payments/providers/stripe-params.ts` (new) | `toCheckoutSessionParams`, `toPortalSessionParams` (validation, returning library param types) |
+| `src/server/payments/providers/stripe.ts`              | calls the library; HMAC code removed                                                           |
+| tests                                                  | `stripe-client.test.ts`, `stripe-params.test.ts`, `stripe.test.ts` rewritten for the library   |
+| `docs/recipes/payments.md`                             | note the library and its API version                                                           |
 
 `types.ts`, `errors.ts`, `webhook.ts`, `index.ts`, `env.js` and the routes do not change.
 

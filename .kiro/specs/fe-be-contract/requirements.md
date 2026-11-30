@@ -71,13 +71,13 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the prot
 3. THE branches SHALL be named `fe/<topic>` and `be/<topic>` and SHALL merge to `main` through pull requests.
 4. WHEN a ticket needs a contract change, THE contract change SHALL merge first as its own pull request.
 
-| Path | Owner |
-| --- | --- |
-| `packages/shared/contract/` | Both |
-| `src/server/**`, `src/features/*/server`, `src/server/db/schema.ts`, `drizzle/`, `supabase/`, `workers/` | Backend_Owner |
+| Path                                                                                                                                                            | Owner          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `packages/shared/contract/`                                                                                                                                     | Both           |
+| `src/server/**`, `src/features/*/server`, `src/server/db/schema.ts`, `drizzle/`, `supabase/`, `workers/`                                                        | Backend_Owner  |
 | `src/app/**`, `src/features/*/components`, `src/features/doodle-recognition/`, `src/features/canvas-engine/`, `src/shared/components/**`, `e2e/`, `.storybook/` | Frontend_Owner |
-| `.kiro/specs/<spec>/tasks.md` | Backend_Owner |
-| `.kiro/specs/<spec>/tasks-frontend.md` | Frontend_Owner |
+| `.kiro/specs/<spec>/tasks.md`                                                                                                                                   | Backend_Owner  |
+| `.kiro/specs/<spec>/tasks-frontend.md`                                                                                                                          | Frontend_Owner |
 
 ### Requirement 5: Ticket index and merge order
 
@@ -100,13 +100,13 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the prot
 1. WHEN both sides finish a checkpoint, THE team SHALL run the check listed for it in the table below and record the result in `.kiro/log.md`.
 2. IF a checkpoint check fails, THEN THE owner of the failing side SHALL fix it before new tickets start in that spec.
 
-| Checkpoint | Meaning | Check |
-| --- | --- | --- |
-| C1 Contract merged | Schemas and fixtures for a spec are on `main` | Fixture tests pass |
-| C2 Frontend on fakes | Screens run on the Fake_Backend | Storybook and `make e2e` on fakes |
-| C3 Backend on contract | Worker and routes pass contract tests | `make verify` in `workers/` and `src/server/` |
-| C4 Local end to end | Real Worker, local Supabase and the app together | One scripted match and one daily submission |
-| C5 Preview | Preview deployment on Vercel and a Worker preview | Preview checks workflow |
+| Checkpoint             | Meaning                                           | Check                                         |
+| ---------------------- | ------------------------------------------------- | --------------------------------------------- |
+| C1 Contract merged     | Schemas and fixtures for a spec are on `main`     | Fixture tests pass                            |
+| C2 Frontend on fakes   | Screens run on the Fake_Backend                   | Storybook and `make e2e` on fakes             |
+| C3 Backend on contract | Worker and routes pass contract tests             | `make verify` in `workers/` and `src/server/` |
+| C4 Local end to end    | Real Worker, local Supabase and the app together  | One scripted match and one daily submission   |
+| C5 Preview             | Preview deployment on Vercel and a Worker preview | Preview checks workflow                       |
 
 ## Open questions
 

@@ -44,9 +44,9 @@ Option B: leave the import and document in `AGENTS.md` that scripts may import f
 | 4   | `seed-daily-demo.db.test.ts` passes; `make anti-slop`, `make knip`                                                                    |
 | 5   | new case in `routers.db.test.ts`                                                                                                      |
 | 6   | `ads.db.test.ts` existing concurrency tests, plus one asserting no savepoint when called with a transaction (spy on `tx.transaction`) |
-| 7  | `campaigns.db.test.ts` updated calls                                                                                                  |
-| 8  | `rarity.test.ts` pins all seven names                                                                                                 |
-| 9  | `index.test.ts`, `make knip`                                                                                                          |
+| 7   | `campaigns.db.test.ts` updated calls                                                                                                  |
+| 8   | `rarity.test.ts` pins all seven names                                                                                                 |
+| 9   | `index.test.ts`, `make knip`                                                                                                          |
 | 10  | `unseed.db.test.ts` failure case                                                                                                      |
 
 Gate: `make check` green, then CI and Template self-test on `main`.

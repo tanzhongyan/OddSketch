@@ -80,8 +80,8 @@ Output of the grill sessions. Settled items are owner calls. Assumptions are rec
 
 ## Open questions
 
-| #  | Question                                                                       | Blocks                                     |
-| -- | ------------------------------------------------------------------------------ | ------------------------------------------ |
-| Q4 | Which pretrained model ships: DoodleNet or another pretrained QuickDraw model? | Daily and room specs; answered by spike S1 |
+| #   | Question                                                                       | Blocks                                     |
+| --- | ------------------------------------------------------------------------------ | ------------------------------------------ |
+| Q4  | Which pretrained model ships: DoodleNet or another pretrained QuickDraw model? | Daily and room specs; answered by spike S1 |
 
 Closed: Q1 (S20), Q2 (dissolved by S27), Q3 (A20), Q4 narrowed to the model choice (S26), Q5 (S35).

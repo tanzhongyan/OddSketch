@@ -6,20 +6,20 @@ This file is an index of the specs for the platform. Each topic has its own smal
 
 Owner key: BE is Weishen (`@weishenl`; backend, Worker, Durable Objects, schema, routers). FE is Zhong Yan (`@tanzhongyan`; screens, canvas, CNN worker, stories). The primary owner writes the spec's `tasks.md`; the other side writes `tasks-frontend.md` or reviews contract changes (see [fe-be-contract](../fe-be-contract/requirements.md)).
 
-| Spec | Primary owner | Other side | Scope |
-| --- | --- | --- | --- |
-| [repo-cleanup](../repo-cleanup/requirements.md) | BE | FE: README wording | Dev-only compose, product-only README, removal of `docs/dependencies.md`, no Docker production stack |
-| [fe-be-contract](../fe-be-contract/requirements.md) | Both | none | Shared contract package, CODEOWNERS, protocol versioning, checkpoints |
-| [room-settings-and-rules](../room-settings-and-rules/requirements.md) | BE | FE: settings form, fuse display | Host settings, hearts, fuse, match end |
-| [room-realtime-do](../room-realtime-do/requirements.md) | BE | FE: WebSocket `ChannelLike` client | Worker, Room and Lobby Durable Objects, message rates |
-| [recognition-and-confirm](../recognition-and-confirm/requirements.md) | FE | BE: server validity | In-browser CNN, top-1 live guess, confirm step, class pool and outcomes |
-| [payments-provider-port](../payments-provider-port/requirements.md) | BE | FE: checkout redirect screens | Provider-neutral payments, Stripe and Adyen adapters |
-| [feature-flags](../feature-flags/requirements.md) | BE | FE: reads flags from server props | Kill switches in Vercel Global Config |
-| [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) | BE | FE: shop and sponsor screens | Points, cosmetics shop, sponsor tiers |
-| [adblock-monetisation](../adblock-monetisation/requirements.md) | FE | BE: impression procedure | First-party billboard, house card, never gating play |
-| [admin-access](../admin-access/requirements.md) | BE | none | Allowlist, TOTP, plain 404 |
-| [admin-console](../admin-console/requirements.md) | FE | BE: admin routers | Staff screens, including Prompt classes |
-| [frontend-design-direction](../frontend-design-direction/requirements.md) | FE | BE: none | Visual direction and design rules for every screen |
+| Spec                                                                      | Primary owner | Other side                         | Scope                                                                                                |
+| ------------------------------------------------------------------------- | ------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [repo-cleanup](../repo-cleanup/requirements.md)                           | BE            | FE: README wording                 | Dev-only compose, product-only README, removal of `docs/dependencies.md`, no Docker production stack |
+| [fe-be-contract](../fe-be-contract/requirements.md)                       | Both          | none                               | Shared contract package, CODEOWNERS, protocol versioning, checkpoints                                |
+| [room-settings-and-rules](../room-settings-and-rules/requirements.md)     | BE            | FE: settings form, fuse display    | Host settings, hearts, fuse, match end                                                               |
+| [room-realtime-do](../room-realtime-do/requirements.md)                   | BE            | FE: WebSocket `ChannelLike` client | Worker, Room and Lobby Durable Objects, message rates                                                |
+| [recognition-and-confirm](../recognition-and-confirm/requirements.md)     | FE            | BE: server validity                | In-browser CNN, top-1 live guess, confirm step, class pool and outcomes                              |
+| [payments-provider-port](../payments-provider-port/requirements.md)       | BE            | FE: checkout redirect screens      | Provider-neutral payments, Stripe and Adyen adapters                                                 |
+| [feature-flags](../feature-flags/requirements.md)                         | BE            | FE: reads flags from server props  | Kill switches in Vercel Global Config                                                                |
+| [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)         | BE            | FE: shop and sponsor screens       | Points, cosmetics shop, sponsor tiers                                                                |
+| [adblock-monetisation](../adblock-monetisation/requirements.md)           | FE            | BE: impression procedure           | First-party billboard, house card, never gating play                                                 |
+| [admin-access](../admin-access/requirements.md)                           | BE            | none                               | Allowlist, TOTP, plain 404                                                                           |
+| [admin-console](../admin-console/requirements.md)                         | FE            | BE: admin routers                  | Staff screens, including Prompt classes                                                              |
+| [frontend-design-direction](../frontend-design-direction/requirements.md) | FE            | BE: none                           | Visual direction and design rules for every screen                                                   |
 
 Decisions are recorded as S rows in `docs/product/decisions.md`. Unresolved items live in the "Open questions" list of the spec they affect. The technical architecture is in `docs/product/tech-stack.md`. The build order is in `.kiro/specs/TRACKER.md`.
 

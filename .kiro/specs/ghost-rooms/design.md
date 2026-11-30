@@ -4,35 +4,35 @@ Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate const
 
 ## Approaches
 
-| Approach                                                                                                                                                   | Trades off                                                                                                                                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approach                                                                                                                                                     | Trades off                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **A. Cloudflare Worker and one Room Durable Object per room (chosen).** The Room_DO owns turn order, the fuse alarm, hearts, tombstones, standings and host. | One server clock, hibernating WebSockets, cost follows active rooms (`docs/product/tech-stack.md`). Adds a `workers/` deploy. The DO cannot read Postgres, so it receives its inputs at init. |
-| B. Host browser as authority over a pub/sub service.                                                                                                       | No server clock, a modified host can cheat, and a host leaving needs a hand-off. Rejected.                                                                                                    |
-| C. Database rows per turn with clients subscribed.                                                                                                         | Too slow and chatty for strokes and a 15-second fuse. Rejected.                                                                                                                               |
+| B. Host browser as authority over a pub/sub service.                                                                                                         | No server clock, a modified host can cheat, and a host leaving needs a hand-off. Rejected.                                                                                                    |
+| C. Database rows per turn with clients subscribed.                                                                                                           | Too slow and chatty for strokes and a 15-second fuse. Rejected.                                                                                                                               |
 
 ## Module layout
 
-| Path                                              | Owner     | Responsibility                                                                                                                                      |
-| ------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/shared/contract/room-settings.ts`       | Both      | `roomSettingsSchema`, ranges, defaults, `SETTING_LIMITS`.                                                                                           |
-| `packages/shared/contract/room-messages.ts`       | Both      | Client and server message unions, size caps, `PROTOCOL_VERSION`, `parseMessage`.                                                                    |
-| `packages/shared/contract/rates.ts`               | Both      | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN`, `CHAT_MIN_INTERVAL_MS`, `RECONNECT_GRACE_MS`, `TURN_PAUSE_MS`. |
-| `packages/shared/contract/match/fuse.ts`          | Backend   | `fuseMs(settings, lap)`.                                                                                                                            |
-| `packages/shared/contract/match/turn-order.ts`    | Backend   | `nextHolder(order, living, currentId)` with lap wrap.                                                                                               |
-| `packages/shared/contract/match/class-selector.ts`| Backend   | Weighted class and category selector over a pool snapshot (recognition-and-confirm "Class pool and outcomes").                                      |
-| `packages/shared/contract/match/answer.ts`        | Backend   | `decideAnswer(state, answer)`: class list, tombstone, confidence and turn checks.                                                                   |
-| `packages/shared/contract/match/hearts.ts`        | Backend   | `applyTurnResult(state, outcome)`: points, hearts, heals, outs.                                                                                     |
-| `packages/shared/contract/match/standings.ts`     | Backend   | `rankStandings`, `evaluateEnd`.                                                                                                                     |
-| `packages/shared/contract/match/host.ts`          | Backend   | `electHost(players)`.                                                                                                                               |
-| `packages/shared/contract/match/rarity-bonus.ts`  | Backend   | `rarityBonus(share)`.                                                                                                                               |
-| `packages/shared/contract/match/profanity.ts`     | Backend   | `filterText(text)`.                                                                                                                                 |
-| `workers/src/room-do.ts`                          | Backend   | Room_DO: sockets, alarms, SQLite persistence, calls the pure match functions.                                                                       |
-| `workers/src/lobby-do.ts`                         | Backend   | Lobby_DO: public room cards.                                                                                                                        |
-| `workers/src/index.ts`                            | Backend   | Realtime_Worker: token check, routing, init endpoint.                                                                                               |
-| `src/features/ghost-rooms/server/router.ts`       | Backend   | `rooms.create` and `rooms.lookup`.                                                                                                                  |
-| `src/app/api/internal/rooms/match-result/route.ts`| Backend   | Server-only result route (room-realtime-do Requirement 6).                                                                                          |
-| `src/features/ghost-rooms/realtime/`              | Frontend  | `ChannelLike` over WebSocket, reconnect, session store.                                                                                             |
-| `src/features/ghost-rooms/hooks/`, `components/`  | Frontend  | Hooks and screens.                                                                                                                                  |
+| Path                                               | Owner    | Responsibility                                                                                                                                                               |
+| -------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared/contract/room-settings.ts`        | Both     | `roomSettingsSchema`, ranges, defaults, `SETTING_LIMITS`.                                                                                                                    |
+| `packages/shared/contract/room-messages.ts`        | Both     | Client and server message unions, size caps, `PROTOCOL_VERSION`, `parseMessage`.                                                                                             |
+| `packages/shared/contract/rates.ts`                | Both     | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN`, `CHAT_MIN_INTERVAL_MS`, `RECONNECT_GRACE_MS`, `TURN_PAUSE_MS`. |
+| `packages/shared/contract/match/fuse.ts`           | Backend  | `fuseMs(settings, lap)`.                                                                                                                                                     |
+| `packages/shared/contract/match/turn-order.ts`     | Backend  | `nextHolder(order, living, currentId)` with lap wrap.                                                                                                                        |
+| `packages/shared/contract/match/class-selector.ts` | Backend  | Weighted class and category selector over a pool snapshot (recognition-and-confirm "Class pool and outcomes").                                                               |
+| `packages/shared/contract/match/answer.ts`         | Backend  | `decideAnswer(state, answer)`: class list, tombstone, confidence and turn checks.                                                                                            |
+| `packages/shared/contract/match/hearts.ts`         | Backend  | `applyTurnResult(state, outcome)`: points, hearts, heals, outs.                                                                                                              |
+| `packages/shared/contract/match/standings.ts`      | Backend  | `rankStandings`, `evaluateEnd`.                                                                                                                                              |
+| `packages/shared/contract/match/host.ts`           | Backend  | `electHost(players)`.                                                                                                                                                        |
+| `packages/shared/contract/match/rarity-bonus.ts`   | Backend  | `rarityBonus(share)`.                                                                                                                                                        |
+| `packages/shared/contract/match/profanity.ts`      | Backend  | `filterText(text)`.                                                                                                                                                          |
+| `workers/src/room-do.ts`                           | Backend  | Room_DO: sockets, alarms, SQLite persistence, calls the pure match functions.                                                                                                |
+| `workers/src/lobby-do.ts`                          | Backend  | Lobby_DO: public room cards.                                                                                                                                                 |
+| `workers/src/index.ts`                             | Backend  | Realtime_Worker: token check, routing, init endpoint.                                                                                                                        |
+| `src/features/ghost-rooms/server/router.ts`        | Backend  | `rooms.create` and `rooms.lookup`.                                                                                                                                           |
+| `src/app/api/internal/rooms/match-result/route.ts` | Backend  | Server-only result route (room-realtime-do Requirement 6).                                                                                                                   |
+| `src/features/ghost-rooms/realtime/`               | Frontend | `ChannelLike` over WebSocket, reconnect, session store.                                                                                                                      |
+| `src/features/ghost-rooms/hooks/`, `components/`   | Frontend | Hooks and screens.                                                                                                                                                           |
 
 `workers/` imports only from `packages/shared/contract`, never from `src/`. The match modules import no React, DOM, Cloudflare or Node API, so the Room_DO and Vitest run the same code. Imported, not defined here: canvas-engine for the stroke payload, receiver and `strokesToImageData`; daily-dig for the theme catalogue and `daily.labelRarity`; `~/features/points` for `earnPoints` and `pointsEarnedOn`.
 
@@ -47,30 +47,30 @@ Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate const
 
 The Contract_Package defines two Zod unions keyed on `type`. Every message passes `parseMessage` on the receiving side. The sender identity comes from the verified token, never from the body.
 
-| Client to server | Sender  | Rate                         | Notes                                                              |
-| ---------------- | ------- | ---------------------------- | ------------------------------------------------------------------ |
-| `ready`          | player  | on change                    | Lobby only.                                                        |
-| `settings`       | host    | on change                    | Lobby only.                                                        |
-| `start`          | host    | once                         | Needs 2 players and all non-hosts ready.                           |
-| `stroke`         | Holder  | every `STROKE_BATCH_MS`      | canvas-engine payload untouched.                                   |
-| `guess`          | Holder  | every `GUESS_BROADCAST_MS`   | `{ turnId, label, confidence }` or `{ turnId, cleared: true }`. Top-1 only. |
-| `answer`         | Holder  | once per turn                | `{ turnId, label, confidence }` or `{ turnId, label: null }` for "none of these". |
-| `chat`           | anyone  | `CHAT_MIN_INTERVAL_MS`       | Not stored.                                                        |
-| `sync_request`   | anyone  | on gap, once per 2 s         |                                                                    |
+| Client to server | Sender | Rate                       | Notes                                                                             |
+| ---------------- | ------ | -------------------------- | --------------------------------------------------------------------------------- |
+| `ready`          | player | on change                  | Lobby only.                                                                       |
+| `settings`       | host   | on change                  | Lobby only.                                                                       |
+| `start`          | host   | once                       | Needs 2 players and all non-hosts ready.                                          |
+| `stroke`         | Holder | every `STROKE_BATCH_MS`    | canvas-engine payload untouched.                                                  |
+| `guess`          | Holder | every `GUESS_BROADCAST_MS` | `{ turnId, label, confidence }` or `{ turnId, cleared: true }`. Top-1 only.       |
+| `answer`         | Holder | once per turn              | `{ turnId, label, confidence }` or `{ turnId, label: null }` for "none of these". |
+| `chat`           | anyone | `CHAT_MIN_INTERVAL_MS`     | Not stored.                                                                       |
+| `sync_request`   | anyone | on gap, once per 2 s       |                                                                                   |
 
-| Server to client | Notes                                                                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `hello`          | `PROTOCOL_VERSION`, player id, host id.                                                                       |
-| `snapshot`       | Settings, phase, players, tombstones, turn, remaining fuse ms, strokes, next stroke sequence.                 |
-| `presence`       | Players, hearts, ready flags, host id.                                                                        |
-| `settings`       | Validated settings broadcast.                                                                                 |
-| `turn_start`     | Turn id, Holder, category prompt, Class_List, lap, fuse ms, server sequence number.                           |
-| `stroke`, `guess`, `chat` | Relayed unchanged to the other connections.                                                          |
-| `pick_start`     | Pick phase began; carries `PICK_WINDOW_MS`.                                                                   |
-| `turn_result`    | Outcome, new tombstone, points, hearts, players out, standings.                                               |
-| `category_change`| New category prompt and Class_List, sent when the selector moves on (recognition-and-confirm).                |
-| `match_end`      | Final standings, winner, reason, then `credited` after the result route returns.                              |
-| `error`          | Code such as `room_full`, `not_host`, `settings_locked`.                                                      |
+| Server to client          | Notes                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------- |
+| `hello`                   | `PROTOCOL_VERSION`, player id, host id.                                                        |
+| `snapshot`                | Settings, phase, players, tombstones, turn, remaining fuse ms, strokes, next stroke sequence.  |
+| `presence`                | Players, hearts, ready flags, host id.                                                         |
+| `settings`                | Validated settings broadcast.                                                                  |
+| `turn_start`              | Turn id, Holder, category prompt, Class_List, lap, fuse ms, server sequence number.            |
+| `stroke`, `guess`, `chat` | Relayed unchanged to the other connections.                                                    |
+| `pick_start`              | Pick phase began; carries `PICK_WINDOW_MS`.                                                    |
+| `turn_result`             | Outcome, new tombstone, points, hearts, players out, standings.                                |
+| `category_change`         | New category prompt and Class_List, sent when the selector moves on (recognition-and-confirm). |
+| `match_end`               | Final standings, winner, reason, then `credited` after the result route returns.               |
+| `error`                   | Code such as `room_full`, `not_host`, `settings_locked`.                                       |
 
 The `guess` relayed to watchers is one `{ label, confidence }`, not a list. Watchers mark it as in the Class_List, a Tombstone or off prompt on the client.
 
@@ -106,15 +106,15 @@ rooms.lookup: input { code: RoomCode } -> { code; hostId; visibility; settings }
 
 ## Failure handling
 
-| Failure                              | Behaviour                                                                          |
-| ------------------------------------ | ---------------------------------------------------------------------------------- |
-| Token missing or expired             | Worker answers 401; client refreshes the session once and retries once.            |
-| Message fails schema or size cap     | Dropped and counted; an oversize message closes that connection.                   |
-| Stroke gap on a client               | `sync_request`, at most one per 2 s, answered with a `snapshot`.                   |
-| Holder disconnects                   | Fuse runs out under the normal rules; after the grace the Holder is out.           |
-| Result route fails                   | Alarm retry with backoff, result kept in storage up to 24 hours.                   |
-| Protocol version differs             | Client shows the "update the page" screen.                                         |
-| Class pool snapshot empty            | Selector uses `FALLBACK_CLASSES`.                                                  |
+| Failure                          | Behaviour                                                                |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| Token missing or expired         | Worker answers 401; client refreshes the session once and retries once.  |
+| Message fails schema or size cap | Dropped and counted; an oversize message closes that connection.         |
+| Stroke gap on a client           | `sync_request`, at most one per 2 s, answered with a `snapshot`.         |
+| Holder disconnects               | Fuse runs out under the normal rules; after the grace the Holder is out. |
+| Result route fails               | Alarm retry with backoff, result kept in storage up to 24 hours.         |
+| Protocol version differs         | Client shows the "update the page" screen.                               |
+| Class pool snapshot empty        | Selector uses `FALLBACK_CLASSES`.                                        |
 
 ## What is left to the builder
 

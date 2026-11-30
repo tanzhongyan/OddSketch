@@ -10,13 +10,13 @@
 
 ## Screens in this spec
 
-| Screen        | Route                                   | Task |
-| ------------- | --------------------------------------- | ---- |
-| Room list     | `/rooms`                                | F4   |
-| Room lobby    | `/rooms/[code]` while in the lobby      | F5   |
-| Room match    | `/rooms/[code]` while playing           | F6   |
-| Turn result   | overlay on the match for 3 s            | F7   |
-| Match end     | `/rooms/[code]` after `match_end`       | F7   |
+| Screen      | Route                              | Task |
+| ----------- | ---------------------------------- | ---- |
+| Room list   | `/rooms`                           | F4   |
+| Room lobby  | `/rooms/[code]` while in the lobby | F5   |
+| Room match  | `/rooms/[code]` while playing      | F6   |
+| Turn result | overlay on the match for 3 s       | F7   |
+| Match end   | `/rooms/[code]` after `match_end`  | F7   |
 
 `/rooms/[code]` is one page because one WebSocket stays open from lobby to results (R2.6). Each screen has ready, loading, empty and error states where they apply.
 
@@ -24,17 +24,17 @@
 
 Frontend code imports message types, constants and settings from `packages/shared/contract`, and `rooms.create` and `rooms.lookup` through `~/trpc/react`. It never imports `~/server/**` or `workers/`.
 
-| Name                                                                  | Where                           | Behaviour                                                                                  |
-| --------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------ |
-| Message unions, `PROTOCOL_VERSION`, `parseMessage`                    | `packages/shared/contract`      | typed WebSocket messages                                                                   |
-| `roomSettingsSchema`, `SETTING_LIMITS`                                | `packages/shared/contract`      | form bounds and defaults, no second copy                                                   |
-| Rate constants                                                        | `packages/shared/contract`      | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN` |
-| `fuseMs(settings, lap)`                                               | `packages/shared/contract`      | full fuse length for the fuse bar                                                          |
-| `rooms.create`, `rooms.lookup`                                        | tRPC                            | `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`                                       |
-| `ChannelLike` double and fixtures                                     | `packages/shared/contract`      | for Storybook and tests (fe-be-contract)                                                   |
-| `recognizeDoodle`, `preloadRecognizer`, confirm step                  | recognition-and-confirm         | top-1 guess and confirm controls                                                           |
-| `useRemoteCanvas`, `DrawingCanvas`, `StaticCanvas`, `ToolDock`        | `~/features/canvas-engine`      | strokes in and out                                                                         |
-| `getSupabaseBrowserClient`, `ensureGuestSession`                      | `~/features/auth`               | access token for the WebSocket                                                             |
+| Name                                                           | Where                      | Behaviour                                                                                                    |
+| -------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Message unions, `PROTOCOL_VERSION`, `parseMessage`             | `packages/shared/contract` | typed WebSocket messages                                                                                     |
+| `roomSettingsSchema`, `SETTING_LIMITS`                         | `packages/shared/contract` | form bounds and defaults, no second copy                                                                     |
+| Rate constants                                                 | `packages/shared/contract` | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN` |
+| `fuseMs(settings, lap)`                                        | `packages/shared/contract` | full fuse length for the fuse bar                                                                            |
+| `rooms.create`, `rooms.lookup`                                 | tRPC                       | `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`                                                         |
+| `ChannelLike` double and fixtures                              | `packages/shared/contract` | for Storybook and tests (fe-be-contract)                                                                     |
+| `recognizeDoodle`, `preloadRecognizer`, confirm step           | recognition-and-confirm    | top-1 guess and confirm controls                                                                             |
+| `useRemoteCanvas`, `DrawingCanvas`, `StaticCanvas`, `ToolDock` | `~/features/canvas-engine` | strokes in and out                                                                                           |
+| `getSupabaseBrowserClient`, `ensureGuestSession`               | `~/features/auth`          | access token for the WebSocket                                                                               |
 
 ## Global Constraints
 

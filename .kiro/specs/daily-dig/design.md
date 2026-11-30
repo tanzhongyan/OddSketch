@@ -58,12 +58,12 @@ Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16) and `src/app/dai
 
 ### Imports from other specs
 
-| From                                      | Import                                                                                                 | Used for          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------- |
-| `~/features/canvas-engine` (planned)      | `drawingSchema`, `Drawing`, `strokesToImageData`, the canvas and tool components                       | R5.1, R4.1, R15.3 |
-| `~/features/doodle-recognition` (planned) | `recognizeDoodle`, `preloadRecognizer`, the `Guess` type `{label: string; confidence: number}`         | R3.7, R3.8        |
+| From                                      | Import                                                                                                             | Used for             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| `~/features/canvas-engine` (planned)      | `drawingSchema`, `Drawing`, `strokesToImageData`, the canvas and tool components                                   | R5.1, R4.1, R15.3    |
+| `~/features/doodle-recognition` (planned) | `recognizeDoodle`, `preloadRecognizer`, the `Guess` type `{label: string; confidence: number}`                     | R3.7, R3.8           |
 | `packages/shared/contract`                | `CONFIRM_CONFIDENCE_MIN`, `INFERENCE_INTERVAL_MS`, `RECENT_DAYS_NO_REPEAT`, `FALLBACK_CLASSES`, the `Outcome` type | R2.10 to R2.12, R4.2 |
-| platform (planned)                        | `players`, `dailyPrompts`, `dailySubmissions` tables, the ledger append function, `protectedProcedure` | R1 to R9          |
+| platform (planned)                        | `players`, `dailyPrompts`, `dailySubmissions` tables, the ledger append function, `protectedProcedure`             | R1 to R9             |
 
 The exact export names of other specs are not final. If a name differs, change the import, not this spec.
 
@@ -97,13 +97,13 @@ Steps 5 to 9 run only for the winner of step 4, so a concurrent loser never reco
 
 All are guest-level procedures: a session is required, an anonymous user is enough. The router lives in `src/features/daily-dig/server/router.ts`, where the platform creates a stub; this spec replaces its body and adds no second router. Limits come from the platform's `limits.<class>` middleware in `src/server/api/rate-limit.ts`: every read uses `.use(limits.read)` (120 per minute) and `submit` uses `.use(limits.dailySubmit)` (10 per minute). This spec builds no limiter of its own.
 
-| Procedure            | Kind     | Input                                                        | Output                                                                                         |
-| -------------------- | -------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `daily.today`        | query    | none                                                         | `{date, dayNumber, themeId, prompt, classes, challenge, nextPromptAt, played: Result \| null}` |
+| Procedure            | Kind     | Input                                                                 | Output                                                                                         |
+| -------------------- | -------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `daily.today`        | query    | none                                                                  | `{date, dayNumber, themeId, prompt, classes, challenge, nextPromptAt, played: Result \| null}` |
 | `daily.submit`       | mutation | `{date, drawing, label: string \| null, confidence: number, outcome}` | `Result`                                                                                       |
-| `daily.distribution` | query    | `{date}`                                                     | `{date, total, top: {label, count}[], other}`                                                  |
-| `daily.history`      | query    | `{limit?: number}` (default 30, max 100)                     | `{date, label, depth, stratum}[]`                                                              |
-| `daily.labelRarity`  | query    | `{labels: string[]}` (1 to 8)                                | `{[label]: number                                                                              | null}` (0 to 1, null when the label has no stored valid submission) |
+| `daily.distribution` | query    | `{date}`                                                              | `{date, total, top: {label, count}[], other}`                                                  |
+| `daily.history`      | query    | `{limit?: number}` (default 30, max 100)                              | `{date, label, depth, stratum}[]`                                                              |
+| `daily.labelRarity`  | query    | `{labels: string[]}` (1 to 8)                                         | `{[label]: number                                                                              | null}` (0 to 1, null when the label has no stored valid submission) |
 
 `Result` is `{date, dayNumber, valid, label, depth, stratum, sharePercent, streak, points: {depth, streakBonus}}`. `stratum` is the id of a row of the strata table (`lawn`, `topsoil`, `grave-row`, `catacombs`, `fossil`, `core`, `fog`). `sharePercent` is `100 * count / total`, or 0 when invalid. A result returned for an already-submitted date is rebuilt from the stored row: depth and validity come from storage, and the share comes from the live count (the chart and the share percent are live, the depth is not, R6.7).
 

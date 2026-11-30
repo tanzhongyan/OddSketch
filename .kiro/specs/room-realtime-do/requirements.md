@@ -81,14 +81,14 @@ Rules for what a room contains are in [room-settings-and-rules](../room-settings
 4. THE client SHALL send no stroke message while the Holder is not drawing.
 5. WHEN the spike S2 run (Requirement 7) shows a median stroke latency above 150 ms, THE team SHALL lower `STROKE_BATCH_MS` toward its floor of 50 ms and record the cost change in `docs/product/tech-stack.md`.
 
-| Constant | Default | Reason |
-| --- | --- | --- |
-| `STROKE_BATCH_MS` | 100 (floor 50) | Smooth strokes at 10 incoming messages a second per drawer |
-| `GUESS_BROADCAST_MS` | 500 | Two top-1 updates a second are enough for watchers |
-| `INFERENCE_INTERVAL_MS` | 250 | CNN runs about 4 times a second, only when strokes changed (see recognition-and-confirm) |
-| `LOBBY_UPDATE_MS` | 2000 | One room-card update per room per 2 seconds |
-| `CHAT_MIN_INTERVAL_MS` | 1000 | One chat message per second per player |
-| `RECONNECT_GRACE_MS` | 20000 | Long enough for a phone to reconnect |
+| Constant                | Default        | Reason                                                                                   |
+| ----------------------- | -------------- | ---------------------------------------------------------------------------------------- |
+| `STROKE_BATCH_MS`       | 100 (floor 50) | Smooth strokes at 10 incoming messages a second per drawer                               |
+| `GUESS_BROADCAST_MS`    | 500            | Two top-1 updates a second are enough for watchers                                       |
+| `INFERENCE_INTERVAL_MS` | 250            | CNN runs about 4 times a second, only when strokes changed (see recognition-and-confirm) |
+| `LOBBY_UPDATE_MS`       | 2000           | One room-card update per room per 2 seconds                                              |
+| `CHAT_MIN_INTERVAL_MS`  | 1000           | One chat message per second per player                                                   |
+| `RECONNECT_GRACE_MS`    | 20000          | Long enough for a phone to reconnect                                                     |
 
 ### Requirement 5: Client transport
 
@@ -136,23 +136,23 @@ Prices come from the [Durable Objects pricing page](https://developers.cloudflar
 
 Worked estimate for one 10-minute match of 8 players, assuming the drawer is always sending:
 
-| Item | Calculation | Result |
-| --- | --- | --- |
-| Incoming messages | 600 s × (10 strokes + 2 guesses + about 1 other) a second | about 7,800 |
-| Billable requests | 7,800 ÷ 20, plus 8 connects and about 20 alarms | about 420 |
-| Duration | 600 s × 0.125 GB, no hibernation during play | 75 GB-s |
-| Matches a day on Free | 13,000 ÷ 75 | about 170 |
-| Matches a month included on Paid | 400,000 ÷ 75 | about 5,300 |
-| Cost of 1,000 matches beyond the allowance | 75,000 GB-s × $12.50 per million | about $0.94 |
+| Item                                       | Calculation                                               | Result      |
+| ------------------------------------------ | --------------------------------------------------------- | ----------- |
+| Incoming messages                          | 600 s × (10 strokes + 2 guesses + about 1 other) a second | about 7,800 |
+| Billable requests                          | 7,800 ÷ 20, plus 8 connects and about 20 alarms           | about 420   |
+| Duration                                   | 600 s × 0.125 GB, no hibernation during play              | 75 GB-s     |
+| Matches a day on Free                      | 13,000 ÷ 75                                               | about 170   |
+| Matches a month included on Paid           | 400,000 ÷ 75                                              | about 5,300 |
+| Cost of 1,000 matches beyond the allowance | 75,000 GB-s × $12.50 per million                          | about $0.94 |
 
 Duration, not messages, sets the bill, so batching strokes further saves little money; it lowers latency load only. Supabase Realtime counts every delivered message toward a quota of 2 million a month, about 100,000 per match, which allows roughly 20 matches a month on the free tier.
 
-| Option | Authority for timer | Cost shape | Verdict |
-| --- | --- | --- | --- |
-| Cloudflare Room_DO (chosen) | Server, with alarms | Duration of active rooms; messages near free | Fits: no server to run, one object per room, no race between players |
-| Supabase Realtime | Host browser | Messages delivered, 200 connection cap on free | Rejected: host can stall or cheat; quota binds quickly |
-| Ably or Pusher | Host browser | Per message and per connection | Rejected: still no server authority |
-| Node server on a VPS | Server | Always-on machine | Rejected: VPS dropped by the owner |
+| Option                      | Authority for timer | Cost shape                                     | Verdict                                                              |
+| --------------------------- | ------------------- | ---------------------------------------------- | -------------------------------------------------------------------- |
+| Cloudflare Room_DO (chosen) | Server, with alarms | Duration of active rooms; messages near free   | Fits: no server to run, one object per room, no race between players |
+| Supabase Realtime           | Host browser        | Messages delivered, 200 connection cap on free | Rejected: host can stall or cheat; quota binds quickly               |
+| Ably or Pusher              | Host browser        | Per message and per connection                 | Rejected: still no server authority                                  |
+| Node server on a VPS        | Server              | Always-on machine                              | Rejected: VPS dropped by the owner                                   |
 
 ## Open questions
 

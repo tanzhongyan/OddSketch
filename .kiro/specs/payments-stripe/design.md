@@ -12,7 +12,7 @@ Requirements: `.kiro/specs/payments-stripe/requirements.md`. The client, error m
 | `src/server/payments/providers/stripe.ts`                             | `createCheckout`, `createBillingPortal` call the client; `normalizeStripeEvent` reads `client_reference_id`                                                                        |
 | `src/shared/config/env.js`                                            | `STRIPE_SECRET_KEY`                                                                                                                                                                |
 | `.env.example`, `README.md`, `RUNBOOK.md`, `docs/recipes/payments.md` | document the key                                                                                                                                                                   |
-| tests                                                                 | `errors.test.ts`, `stripe-params.test.ts`, additions to `stripe.test.ts`                                                                                                              |
+| tests                                                                 | `errors.test.ts`, `stripe-params.test.ts`, additions to `stripe.test.ts`                                                                                                           |
 
 ## Error type
 
@@ -51,13 +51,13 @@ export class PaymentProviderError extends Error {
 
 ## Testing
 
-| Req      | Test                                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 1.1      | env schema accepts `sk_test_x`, `rk_live_x`, rejects `pk_x` (`env` test or a schema unit test)                                 |
-| 1.3      | `stripe.test.ts`: key unset → `not_configured`, no request                                                               |
+| Req      | Test                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.1      | env schema accepts `sk_test_x`, `rk_live_x`, rejects `pk_x` (`env` test or a schema unit test)                                                   |
+| 1.3      | `stripe.test.ts`: key unset → `not_configured`, no request                                                                                       |
 | 2.1–2.7  | `stripe-params.test.ts` and `stripe.test.ts`: fields for each path, customer vs client reference, metadata, idempotency key; validation failures |
-| 3.1, 3.2 | `stripe-params.test.ts` and `stripe.test.ts`                                                                                    |
-| 4.1–4.4  | `stripe.test.ts`: 400 with Stripe error body, 500 without body, connection failure, missing `url`; assert key absent from message |
-| 5.1, 5.2 | `stripe.test.ts`: event with and without `client_reference_id`; existing tests updated for the new field                       |
+| 3.1, 3.2 | `stripe-params.test.ts` and `stripe.test.ts`                                                                                                     |
+| 4.1–4.4  | `stripe.test.ts`: 400 with Stripe error body, 500 without body, connection failure, missing `url`; assert key absent from message                |
+| 5.1, 5.2 | `stripe.test.ts`: event with and without `client_reference_id`; existing tests updated for the new field                                         |
 
 Gate: `make check` green, then CI on `main`.

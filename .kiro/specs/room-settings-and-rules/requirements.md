@@ -34,18 +34,18 @@ Class selection, the class pool and outcomes are in [recognition-and-confirm](..
 4. THE frontend SHALL build its settings form from the schema bounds and defaults and hold no second copy of them.
 5. FOR ALL valid Room_Settings, parsing the JSON form then serialising then parsing SHALL return an equal object (round-trip property).
 
-| Field | Default | Range |
-| --- | --- | --- |
-| `visibility` | `public` | `public` or `private` |
-| `maxPlayers` | 8 | 2 to 8 |
-| `startingLives` | 2 | 1 to 5 |
-| `maxLives` | 3 | `startingLives` to 5 |
-| `fuseSeconds` | 15 | 8 to 30 |
-| `fuseShrinkSeconds` | 1 per Lap | 0 to 3, with a floor of 6 seconds for the fuse |
-| `healPoints` | 300 | `null` (off) or 100 to 1000 |
-| `maxPoints` | `null` (off) | `null` or 500 to 5000 |
-| `categoryPool` | all room-eligible categories | 1 or more category ids |
-| `chatEnabled` | `true` | boolean |
+| Field               | Default                      | Range                                          |
+| ------------------- | ---------------------------- | ---------------------------------------------- |
+| `visibility`        | `public`                     | `public` or `private`                          |
+| `maxPlayers`        | 8                            | 2 to 8                                         |
+| `startingLives`     | 2                            | 1 to 5                                         |
+| `maxLives`          | 3                            | `startingLives` to 5                           |
+| `fuseSeconds`       | 15                           | 8 to 30                                        |
+| `fuseShrinkSeconds` | 1 per Lap                    | 0 to 3, with a floor of 6 seconds for the fuse |
+| `healPoints`        | 300                          | `null` (off) or 100 to 1000                    |
+| `maxPoints`         | `null` (off)                 | `null` or 500 to 5000                          |
+| `categoryPool`      | all room-eligible categories | 1 or more category ids                         |
+| `chatEnabled`       | `true`                       | boolean                                        |
 
 ### Requirement 2: Configuring in the lobby
 
