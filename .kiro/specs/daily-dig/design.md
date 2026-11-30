@@ -39,7 +39,7 @@ Pure modules and server code under `src/features/daily-dig/` (planned). Pure mod
 | `packages/shared/contract/prompt-data.ts`  | Generated and committed: the themes with ranked, tiered classes, `DAILY_THEME_ORDER`, `SPOOKY_THEME_ORDER`, `WILDCARD_THEME_IDS`, and the pipeline header comment | R2.1, R2.3, R3.4, R3.5               |
 | `scripts/prompt-tiers/`                    | Offline pipeline (stages a to e), not in the app bundle; writes `prompt-data.ts`                                                                                  | R3.4, R3.6                           |
 | `schedule.ts`                              | `utcDate`, `dayNumber`, `promptForDate` (the day's 7 theme ids), `isSubmittableDate`                                                                              | R1.1, R1.2, R1.6, R2.4 to R2.7, R6.2 |
-| `validity.ts`                              | `isValidAnswer` (threshold `CONFIRM_CONFIDENCE_MIN` from the contract package), `answerFromGuesses`                                                               | R4.12, R5                            |
+| `validity.ts`                              | `isValidAnswer`, `outcomeOf`, `canSubmit` (threshold `CONFIRM_CONFIDENCE_MIN` from the contract package), `answerFromGuesses`                                     | R4.8, R4.12, R5                      |
 | `layers.ts`                                | `LAYERS`, `layerOf`, `roundDepth`, `totalDepth`, `MAX_TOTAL_DEPTH`                                                                                                | R7                                   |
 | `streak.ts`                                | `currentStreak`, `streakBonusFor`                                                                                                                                 | R9, R10.2                            |
 | `share.ts`                                 | `buildShareText`, `buildShareCard` (the data of the image, no pixels)                                                                                             | R11                                  |
@@ -75,9 +75,9 @@ The exact export names of other specs are not final. If a name differs, change t
 
 1. `/daily` calls `daily.today`. The server runs `ensurePrompt(date)`: it computes `promptForDate(date)`, inserts the row with do-nothing-on-conflict, then reads the row. It returns the 7 themes (prompt text and class labels, no tiers), the challenge flag and the caller's stored rounds.
 2. If all 7 rounds are stored, the page shows the end-of-day summary (`daily.summary`) with a countdown. Otherwise it resumes at the next unplayed round, shows the start screen and calls `preloadRecognizer()`.
-3. `roundReducer` moves `loading` to `ready` to `countdown` to `drawing` to `confirming` to `submitting` to `dig` to `others`, then back to `ready` for the next round, or to `summary` after round 7 (below).
+3. `roundReducer` moves `loading` to `ready` to `countdown` to `drawing` to `submitting` to `dig` to `others`, then back to `ready` for the next round, or to `summary` after round 7 (below).
 4. In `drawing`, every `INFERENCE_INTERVAL_MS` the hook runs `recognizeDoodle(strokesToImageData(strokes))` if the strokes changed and no run is pending, and shows only the top-1 guess. An empty canvas shows nothing and runs nothing (recognition-and-confirm Requirement 2).
-5. At the deadline, or on early submit, the hook runs the recogniser once more on the final strokes and shows the confirm step: one tap confirms the top-1, "not this?" shows the other two guesses at `CONFIRM_CONFIDENCE_MIN` or more, and "none of these" gives a null label. An empty drawing skips the step and gives `{label: null, confidence: 0}`. After the player's choice the hook writes the pending submission to local storage and calls `daily.submit` with `{date, round, drawing, label, confidence}`.
+5. The `Bury it: <top guess>` button submits the current top-1 guess at any moment (R4.6, R4.12). It is disabled on an empty canvas and shows "Keep drawing" while the confidence is below `CONFIRM_CONFIDENCE_MIN` (`canSubmit`, R4.8). The first tap locks the canvas and the hook writes the pending submission to local storage and calls `daily.submit` with `{date, round, drawing, label, confidence}` taken from the button. If the 20 seconds end with no submit, or the canvas is empty, the hook submits `{label: null, confidence: 0}`. No final inference runs, there is no confirm step and there is no list of alternatives.
 6. The server validates, runs one transaction (below) and returns the round result. The client clears the pending entry and plays the dig (or the fail beat) to the new total.
 7. The hook then loads `daily.distribution` for that date and round ("what others drew") and offers the next round. After round 7 it loads `daily.summary` and shows the end-of-day summary with the share button.
 8. The share button copies `buildShareText(...)` or shares the PNG painted from `buildShareCard(...)`.
@@ -138,6 +138,9 @@ export function promptForDate(date: string, launch?: string): ScheduledDay;
 // validity.ts
 // threshold: CONFIRM_CONFIDENCE_MIN (0.10), imported from packages/shared/contract, never redefined here
 export function isValidAnswer(answer: { label: string | null; confidence: number }, classes: readonly string[]): boolean;
+export type Outcome = "confirmed" | "timed_out" | "off_theme";
+export function outcomeOf(answer: { label: string | null; confidence: number }, classes: readonly string[]): Outcome;  // null label: timed_out; valid: confirmed; else off_theme
+export function canSubmit(guess: { label: string; confidence: number } | null): boolean;                         // false for null and below CONFIRM_CONFIDENCE_MIN
 
 // layers.ts
 export type LayerId = "sunny-lawn" | "wormy-soil" | "root-tangle" | "junk-drawer" | "clay-cellar" | "bone-attic" | "gem-pocket" | "gold-vein" | "candy-core";
@@ -161,27 +164,26 @@ export function buildShareCard(r: { dayNumber: number; date: string; rounds: rea
 
 ### Round reducer (R1.7, R4)
 
-States: `loading`, `ready`, `countdown`, `drawing`, `confirming`, `submitting`, `dig`, `others`, `summary`, `model-error`, `offline`, `rejected`. `RoundState` also holds `round` (1 to 7, the round being played), `practice` and the stored `results`.
+States: `loading`, `ready`, `countdown`, `drawing`, `submitting`, `dig`, `others`, `summary`, `model-error`, `offline`, `rejected`. `RoundState` also holds `round` (1 to 7, the round being played), `practice` and the stored `results`.
 
-| Event                      | From          | To                   | Notes                                                                                              |
-| -------------------------- | ------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
-| `MODEL_READY`              | `loading`     | `ready`              | If the player had already pressed start, go straight to `countdown` (R4.2).                        |
-| `MODEL_FAILED`             | `loading`     | `model-error`        | Round unused (R4.3).                                                                               |
-| `RETRY`                    | `model-error` | `loading`            |                                                                                                    |
-| `START`                    | `ready`       | `countdown`          | Records `startedAtMs`.                                                                             |
-| `START`                    | `loading`     | `loading`            | Remembers the press.                                                                               |
-| `TICK(nowMs)`              | `countdown`   | `drawing`            | When `nowMs - startedAtMs >= 3000`; records `drawStartMs`.                                         |
-| `TICK(nowMs)`              | `drawing`     | `confirming`         | When `nowMs - drawStartMs >= 20000` (R4.4, R4.5, A10).                                             |
-| `SUBMIT_EARLY`             | `drawing`     | `confirming`         | R4.6.                                                                                              |
-| `CONFIRMED`                | `confirming`  | `submitting`         | The player chose, or the drawing was empty (R4.9, R4.13).                                          |
-| `SUBMIT_OK(result)`        | `submitting`  | `dig`                | Stores the result (R4.14). In practice mode the result is null and the dig is skipped to `others`. |
-| `DIG_DONE`                 | `dig`         | `others`             | The dig or the fail beat ended or was skipped.                                                     |
-| `NEXT`                     | `others`      | `ready` or `summary` | `ready` with `round + 1`; `summary` when the stored round was 7.                                   |
-| `SUBMIT_OFFLINE`           | `submitting`  | `offline`            | Pending entry kept (R12.1).                                                                        |
-| `ONLINE`                   | `offline`     | `submitting`         |                                                                                                    |
-| `SUBMIT_REJECTED(message)` | `submitting`  | `rejected`           | `BAD_REQUEST` or `FORBIDDEN`; pending entry cleared (R12.5).                                       |
-| `RECOVERED(result)`        | any           | `dig`                | A pending entry sent at page load succeeded (R12.3).                                               |
-| `PRACTICE`                 | `summary`     | `ready`              | `practice` true, round 1, no stored results (R4.11).                                               |
+| Event                      | From          | To                   | Notes                                                                                                               |
+| -------------------------- | ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `MODEL_READY`              | `loading`     | `ready`              | If the player had already pressed start, go straight to `countdown` (R4.2).                                         |
+| `MODEL_FAILED`             | `loading`     | `model-error`        | Round unused (R4.3).                                                                                                |
+| `RETRY`                    | `model-error` | `loading`            |                                                                                                                     |
+| `START`                    | `ready`       | `countdown`          | Records `startedAtMs`.                                                                                              |
+| `START`                    | `loading`     | `loading`            | Remembers the press.                                                                                                |
+| `TICK(nowMs)`              | `countdown`   | `drawing`            | When `nowMs - startedAtMs >= 3000`; records `drawStartMs`.                                                          |
+| `TICK(nowMs)`              | `drawing`     | `submitting`         | When `nowMs - drawStartMs >= 20000`: the answer is `{label: null, confidence: 0}` (R4.4, R4.5, A10).                |
+| `SUBMIT(guess)`            | `drawing`     | `submitting`         | The tap on the enabled button; ignored when `canSubmit(guess)` is false and in any other phase (R4.6, R4.8, R4.12). |
+| `SUBMIT_OK(result)`        | `submitting`  | `dig`                | Stores the result (R4.14). In practice mode the result is null and the dig is skipped to `others`.                  |
+| `DIG_DONE`                 | `dig`         | `others`             | The dig or the fail beat ended or was skipped.                                                                      |
+| `NEXT`                     | `others`      | `ready` or `summary` | `ready` with `round + 1`; `summary` when the stored round was 7.                                                    |
+| `SUBMIT_OFFLINE`           | `submitting`  | `offline`            | Pending entry kept (R12.1).                                                                                         |
+| `ONLINE`                   | `offline`     | `submitting`         |                                                                                                                     |
+| `SUBMIT_REJECTED(message)` | `submitting`  | `rejected`           | `BAD_REQUEST` or `FORBIDDEN`; pending entry cleared (R12.5).                                                        |
+| `RECOVERED(result)`        | any           | `dig`                | A pending entry sent at page load succeeded (R12.3).                                                                |
+| `PRACTICE`                 | `summary`     | `ready`              | `practice` true, round 1, no stored results (R4.11).                                                                |
 
 `START` and `MODEL_READY` carry `nowMs` so the reducer records `startedAtMs` without reading a clock. `roundClock(state, nowMs)` derives the countdown step and seconds left for display. `initialRound({ nextRound })` starts at the next unplayed round after a reload (R1.7). Rate-limit waiting stays in the hook (phase stays `submitting`), following `planRetry` in `submit-outcome.ts`.
 

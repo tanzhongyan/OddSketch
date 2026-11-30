@@ -27,7 +27,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the prot
 
 1. THE Contract_Package SHALL hold the Zod schemas for room settings, strokes, room WebSocket messages, tRPC input and output shapes that cross the browser boundary, and the error code list.
 2. THE Contract_Package SHALL import only `zod` and other files inside `packages/shared/`.
-3. THE Contract_Package SHALL export every named rate constant that both sides read (stroke batch interval, guess broadcast interval, inference interval, pick window).
+3. THE Contract_Package SHALL export every named rate constant that both sides read (stroke batch interval, guess broadcast interval, inference interval).
 4. THE Contract_Package SHALL export the fixed prompt data module (themes, classes, tiers, `DAILY_THEME_ORDER`, `SPOOKY_THEME_ORDER` and `WILDCARD_THEME_IDS`), `TIER_METRES`, `TIER_ROOM_BONUS`, `ROOM_CATEGORY_MIN_UNUSED`, `CLASS_MIN_RECOGNISED_RATE`, `CONFIRM_CONFIDENCE_MIN` and the model label list (see [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4 and [daily-dig](../daily-dig/requirements.md) Requirement 2).
 5. THE Contract_Package SHALL export the pure theme selector (`tierOf`, `unusedClasses`, `pickNextTheme`), hearts, turn-order and rules functions that the Room Durable Object and the app both call, with no I/O, and the Room Durable Object SHALL import the prompt data from the Contract_Package and read no database for it.
 6. WHEN a browser or Worker module needs a shared shape, THE module SHALL import it from the Contract_Package and define no copy.
@@ -47,6 +47,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the prot
 4. WHEN a message shape changes in a way old clients cannot parse, THE author SHALL bump `PROTOCOL_VERSION` in the same pull request.
 5. FOR ALL valid messages, serialising to JSON then parsing with the Contract_Package schema SHALL produce an equal message (round-trip property).
 6. IF a message fails schema validation, THEN THE receiver SHALL drop the message and count it, and not throw.
+7. THE client-to-server union SHALL include `submit` (`{ turnId, label, confidence }`) and THE server-to-client union SHALL include `submit_rejected` (`{ turnId, reason: "off_theme" }`) and `turn_result` with an Outcome of `confirmed` or `timed_out`, and neither union SHALL hold a pick-phase, pick or "none of these" message (room-realtime-do Requirement 1.13).
 
 ### Requirement 3: Fake backend and fixtures
 

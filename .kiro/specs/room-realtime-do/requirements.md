@@ -33,12 +33,15 @@ Rules for what a room contains are in [room-settings-and-rules](../room-settings
 4. IF the Room_DO restarts during a turn, THEN THE Room_DO SHALL restart that turn with a full Fuse and a blank canvas.
 5. THE Room_DO SHALL own turn order, the Fuse, hearts, tombstones, standings and the host role.
 6. WHEN a turn starts, THE Room_DO SHALL set a Durable Object alarm for the Fuse end and send the Fuse duration in milliseconds with a server sequence number.
-7. WHEN the Fuse alarm fires with no accepted answer, THE Room_DO SHALL apply the heart rules of room-settings-and-rules and start the next turn.
+7. WHEN the Fuse alarm fires with no accepted `submit`, THE Room_DO SHALL lock the canvas, decide the turn with Outcome `timed_out`, apply the heart rules of room-settings-and-rules and start the next turn, with no pick phase and no extra time.
 8. WHEN the host leaves, THE Room_DO SHALL give the host role to the earliest-joined remaining player; THE host role SHALL carry settings and start rights only and no timing duty.
 9. WHEN a connection closes mid-match, THE Room_DO SHALL keep the player for 20 seconds and let the player resume with the same user id.
 10. THE client SHALL track the Fuse with `performance.now` from the received duration, show it as the inflating balloon of room-settings-and-rules Requirement 3 and SHALL treat the server result as final.
 11. THE match logic (class selector, hearts, turn order and rules) SHALL be pure functions in the Contract_Package, and the files under `workers/` SHALL import only from the Contract_Package and never from `src/`.
 12. WHEN a category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes left, THE Room_DO SHALL pick a new category from the room's category pool and send a `category_change` notice to every connection (see room-settings-and-rules Requirement 7).
+13. THE Contract_Package SHALL define the Holder's `submit` message as `{ type: "submit", turnId, label, confidence }`, where `label` is a string and `confidence` is a number from 0 to 1, and SHALL define no message for a pick phase, a pick or a "none of these".
+14. WHEN the Room_DO rejects a `submit` (label outside the turn's Class_List, a Tombstone, or confidence below `CONFIRM_CONFIDENCE_MIN`), THE Room_DO SHALL send the sender `{ type: "submit_rejected", turnId, reason: "off_theme" }`, keep the Fuse alarm and the turn unchanged, and accept further `submit` messages for that turn until one is accepted or the Fuse alarm fires.
+15. WHEN the Room_DO accepts a `submit`, THE Room_DO SHALL cancel the Fuse alarm and send `turn_result` with Outcome `confirmed`; WHEN the Fuse alarm fires first, THE Room_DO SHALL send `turn_result` with Outcome `timed_out` and SHALL ignore a `submit` that arrives afterwards for that turn.
 
 ### Requirement 2: Authentication and trust
 

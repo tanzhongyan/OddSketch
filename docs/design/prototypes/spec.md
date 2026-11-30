@@ -35,7 +35,7 @@ Nostalgic, tactile and a bit silly. Spooky stays charming, never gory.
 - The drawing canvas is 320×240 logical pixels, 4:3, scaled up with nearest-neighbour so strokes stay aliased. On the draw and room screens it is the largest 4:3 box that fits; toolbar, timer and confirm controls stay visible without scrolling at 375 px.
 - 16 fixed palette colours, two pen sizes, eraser, undo, clear. The palette is the same in both themes; only UI chrome changes.
 - While drawing, the AI shows only its top guess, for example "Ghost says: bicycle". When the canvas is empty, nothing is shown.
-- At time-up the player confirms: one big "Bury it: bicycle" button, a small "not this?" link that reveals two alternatives and "none of these".
+- Next to the live guess sits an always-available submit button with the top guess, "Bury it: bicycle" in the Daily and "Pass it: bicycle" in rooms. It is disabled as "Draw something" on an empty canvas and as "Keep drawing" while the guess confidence is below the minimum. There is no time-up confirm, no "not this?" link, no alternatives and no "none of these".
 - Cosmetics are visual only: tools, characters, pens and frames. There are no real-world prizes anywhere.
 - No ad-block messages. A billboard slot with no ad shows a house card: "The billboard keeps OddSketch free. Supporters get an exclusive cosmetic."
 
@@ -54,8 +54,7 @@ Nostalgic, tactile and a bit silly. Spooky stays charming, never gory.
 - Prompt "Draw something with wheels", a 20-second timer at 0:07 left.
 - A canvas with a half-drawn bicycle in 2 or 3 palette colours, drawn by code.
 - Toolbar: 16 colours, thin and thick pen, eraser, undo, clear.
-- Live guess: "Ghost says: bicycle".
-- Show the confirm state too (a toggle or a second state on the same screen): "Bury it: bicycle", "not this?" revealing "unicycle", "motorbike", "none of these".
+- Live guess: "Ghost says: bicycle", with the "Bury it: bicycle" button beside it.
 
 ### Room (`#room`, Wheels of Doom mid-match)
 

@@ -4,13 +4,13 @@
 
 Ghost Rooms is Pillar 2: two to eight players create or join a room by code or from the public list, then play a hearts-based drawing match. A ghost token passes between living players. The Holder draws something in the current category before the fuse burns out, and a valid unused answer passes the ghost on.
 
-One Cloudflare Durable Object runs each room and is the only authority for turn order, the fuse alarm, hearts, tombstones and standings. Browsers send intent (strokes, the top guess, a pick, chat) and render what the Room_DO sends back. Supabase stays for Auth and Postgres only.
+One Cloudflare Durable Object runs each room and is the only authority for turn order, the fuse alarm, hearts, tombstones and standings. Browsers send intent (strokes, the top guess, a submit, chat) and render what the Room_DO sends back. Supabase stays for Auth and Postgres only.
 
 This spec owns the room lifecycle seen by players: create, join, list, lobby, turns, answers, scoring, disconnects, host role, chat and the match result write. It links to the specs that own the details:
 
 - [room-settings-and-rules](../room-settings-and-rules/requirements.md): the settings schema, the fuse formula, hearts, tombstones, category exhaustion, winning and the chat setting.
 - [room-realtime-do](../room-realtime-do/requirements.md): the Worker, the Durable Objects, authentication, rate constants, the lobby list and the result route.
-- [recognition-and-confirm](../recognition-and-confirm/requirements.md): the inference throttle, the live top-1 guess, the confirm step, the Pick_Window and the fixed prompt data with its tiers.
+- [recognition-and-confirm](../recognition-and-confirm/requirements.md): the inference throttle, the live top-1 guess, the submit button and the fixed prompt data with its tiers.
 - [fe-be-contract](../fe-be-contract/requirements.md): the Contract_Package, message schemas and protocol version.
 - [canvas-engine](../canvas-engine/requirements.md): the stroke payload, batcher, receiver and `strokesToImageData`.
 
@@ -26,7 +26,8 @@ This spec does not own the stroke format, the database schema, auth, the points 
 - **Room_Settings**: The object validated by `roomSettingsSchema`.
 - **Holder**: The player whose turn it is.
 - **Fuse**: The countdown of a turn.
-- **Pick_Window**: The extra time after the Fuse for the Holder to confirm a guess (`PICK_WINDOW_MS`).
+- **Submit_Button**: The "Bury it: <top guess>" button that sends the Holder's current top-1 guess as a `submit` (recognition-and-confirm Requirement 6).
+- **Outcome**: `confirmed`, `timed_out` or `off_theme` (recognition-and-confirm Glossary).
 - **Class_List**: The fixed set of QuickDraw class labels a category accepts.
 - **Prompt_Data**: The committed module of themes, Class_Lists and tiers in the Contract_Package. The Room_DO imports it and never reads Postgres.
 - **Fuse_Balloon**: The crayon pumpkin balloon that shows the Fuse by inflating (room-settings-and-rules Requirement 3).
@@ -124,7 +125,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 6. WHEN a turn is decided, THE Room_DO SHALL send `turn_result` and wait `TURN_PAUSE_MS` (3000) before the next `turn_start`.
 7. THE client SHALL display the Fuse as the Fuse_Balloon of room-settings-and-rules Requirement 3 and SHALL show no seconds number unless the player prefers reduced motion.
 
-### Requirement 6: Drawing, live guess and confirming
+### Requirement 6: Drawing, live guess and submitting
 
 **User Story:** As a watcher, I want to see the Holder's strokes and the AI's current guess live, so that the room feels shared.
 
@@ -136,11 +137,10 @@ This spec does not own the stroke format, the database schema, auth, the points 
 4. WHILE the Holder is drawing, THE Holder's client SHALL run recognition as recognition-and-confirm describes and send the top-1 guess `{label, confidence}` in a `guess` message at most once per `GUESS_BROADCAST_MS`, only when the guess changed.
 5. WHEN the Holder clears the canvas, THE Holder's client SHALL send a cleared guess, and THE watchers SHALL show no guess.
 6. THE Room_DO SHALL relay the Holder's top-1 guess to watchers, and THE watchers' clients SHALL show it marked as in the Class_List, a Tombstone or off prompt.
-7. WHILE the Holder is drawing, THE Holder's client SHALL let the Holder tap the live top-1 guess to send an `answer` with that label and confidence.
-8. WHEN the Fuse alarm fires with no accepted answer, THE Room_DO SHALL lock the canvas, enter the pick phase and set an alarm `PICK_WINDOW_MS` later.
-9. WHEN the pick phase starts, THE Holder's client SHALL run the final inference, send the final top-1 guess and show the confirm step of recognition-and-confirm with a Pick_Window countdown labelled as extra time.
-10. WHEN the Holder picks a label or "none of these" in the pick phase, THE client SHALL send an `answer` with that label and confidence, or with a null label.
-11. WHEN the pick-phase alarm fires with no pick, THE Room_DO SHALL accept the Holder's latest top-1 guess if it meets Requirement 7.1, and otherwise SHALL burn the turn.
+7. WHILE the Holder is drawing, THE Holder's client SHALL show the Submit_Button of recognition-and-confirm Requirement 6, and a tap on the enabled button SHALL send a `submit` message with the label and the confidence the button shows.
+8. IF a `submit` is rejected, THEN THE Room_DO SHALL send the Holder `submit_rejected` with the reason `off_theme`, keep the Fuse running and the canvas open, and THE Holder SHALL be able to keep drawing and send another `submit` until a `submit` is accepted or the Fuse ends.
+9. WHEN the Fuse alarm fires with no accepted `submit`, THE Room_DO SHALL lock the canvas at once and burn the turn with Outcome `timed_out`, with no pick phase, no extra time and no auto-accept of the latest guess.
+10. THE room client SHALL show no "not this?" control, no alternatives list and no "none of these" control.
 
 ### Requirement 7: Scoring and turn results
 
@@ -148,16 +148,16 @@ This spec does not own the stroke format, the database schema, auth, the points 
 
 #### Acceptance Criteria
 
-1. THE Room_DO SHALL accept an `answer` only when it comes from the Holder for the current turn id, the turn is undecided, the label is in the turn's Class_List, its confidence is at least `CONFIRM_CONFIDENCE_MIN` and it is not a Tombstone.
-2. WHEN an answer is accepted before the Fuse ends or in the pick phase, THE Room_DO SHALL add its label to the Tombstones, award points and pass the turn on.
+1. THE Room_DO SHALL accept a `submit` only when it comes from the Holder for the current turn id, the turn is undecided, the label is in the turn's Class_List, its confidence is at least `CONFIRM_CONFIDENCE_MIN` and it is not a Tombstone.
+2. WHEN a `submit` is accepted before the Fuse ends, THE Room_DO SHALL decide the turn with Outcome `confirmed`, add its label to the Tombstones, award points and pass the turn on.
 3. THE Room_DO SHALL award 100 points plus a rarity bonus for an accepted answer.
 4. THE rarity bonus SHALL be `TIER_ROOM_BONUS` of the label's fixed tier in the turn's theme: Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200.
 5. THE Room_DO SHALL read the tier from the Prompt_Data with `tierOf` and SHALL call no route and no database for it.
-6. WHEN the Holder picks "none of these", THE Room_DO SHALL burn the turn at once.
+6. WHEN a `submit` is rejected, THE Room_DO SHALL leave the turn undecided and change no hearts and no points (Requirement 6.8).
 7. WHEN a turn is burnt, THE Room_DO SHALL apply the heart rules of room-settings-and-rules Requirement 4.
-8. THE Room_DO SHALL ignore an `answer` for a turn that is already decided.
+8. THE Room_DO SHALL ignore a `submit` for a turn that is already decided.
 9. THE Room_DO SHALL apply the no-repeat-answer rule and the category exhaustion rule of [room-settings-and-rules](../room-settings-and-rules/requirements.md).
-10. THE `turn_result` message SHALL carry the outcome, the new Tombstone if any, new points, new hearts, players newly out and the standings, so that a client holds the full match state.
+10. THE `turn_result` message SHALL carry the Outcome (`confirmed` or `timed_out`), the new Tombstone if any, new points, new hearts, players newly out and the standings, so that a client holds the full match state.
 
 ### Requirement 8: Match end
 
@@ -272,7 +272,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 
 1. THE Room_DO SHALL validate every incoming message with its Contract_Package schema and SHALL drop and count any that fail.
 2. THE Room_DO SHALL take the sender's identity from the verified token and ignore any identity in a message body.
-3. THE Room_DO SHALL accept `stroke`, `guess` and `answer` only from the current Holder for the current turn id.
+3. THE Room_DO SHALL accept `stroke`, `guess` and `submit` only from the current Holder for the current turn id.
 4. THE Room_DO SHALL accept settings changes and `start` only from the host.
 5. THE client SHALL ignore a server message whose turn id or match id is not the current one, except `turn_start` and `snapshot`.
 6. THE client SHALL never render received text as HTML and SHALL clamp displayed handles to the platform's handle rules.
@@ -284,7 +284,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 - **platform:** `earnPoints` and `pointsEarnedOn` exported from `~/features/points`, a `TOO_MANY_REQUESTS` error carrying `data.retryAfterSeconds`, and the `rooms` router stub exported as `roomsRouter`.
 - **room-realtime-do:** the server-only result route, authenticated with the Worker_Secret.
 - **canvas-engine:** the live stroke message types, the receiver with reset and `strokesToImageData(strokes)`.
-- **recognition-and-confirm:** `recognizeDoodle`, `preloadRecognizer`, the confirm step, `tierOf`, `unusedClasses` and `pickNextTheme`.
+- **recognition-and-confirm:** `recognizeDoodle`, `preloadRecognizer`, the Submit_Button, `tierOf`, `unusedClasses` and `pickNextTheme`.
 - **daily-dig:** the prompt data module in the Contract_Package (themes, Class_Lists and tiers), which the Room_DO imports.
 
 ## Not doing

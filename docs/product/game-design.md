@@ -4,15 +4,16 @@ Three pillars share one engine: a pixel canvas, a stroke recorder, and an in-bro
 
 ## Shared engine
 
-| Part         | Rule                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------- |
-| Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                          |
-| Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; pen trails are unlockable cosmetics                 |
-| Input        | Mouse, pen and touch through pointer events; no image upload, ever                                            |
-| Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds                 |
-| Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN             |
-| Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                     |
-| Valid answer | The confirmed label is in the theme's class list, with confidence at or above `CONFIRM_CONFIDENCE_MIN` (0.10) |
+| Part         | Rule                                                                                                                                                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                                                                                                                                                                            |
+| Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; pen trails are unlockable cosmetics                                                                                                                                                                   |
+| Input        | Mouse, pen and touch through pointer events; no image upload, ever                                                                                                                                                                                              |
+| Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds                                                                                                                                                                   |
+| Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN                                                                                                                                                               |
+| Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                                                                                                                                                                       |
+| Submit       | The button `Bury it: <top guess>` submits the current top guess at any moment. It is disabled on an empty canvas and shows "Keep drawing" while the top guess is below `CONFIRM_CONFIDENCE_MIN` (0.10). There is no list of alternatives and no "none of these" |
+| Valid answer | The submitted label is in the theme's class list, with confidence at or above `CONFIRM_CONFIDENCE_MIN` (0.10)                                                                                                                                                   |
 
 ## Pillar 1 — Daily Dig (solo)
 
@@ -21,14 +22,14 @@ A run is 7 rounds. Everyone gets the same 7 themes on the same UTC day, and the 
 ### Loop
 
 1. The player opens today's run and sees the first of 7 themes, for example "Down on the farm".
-2. A 3-2-1 countdown starts a 20-second round. The round ends at zero; the player may also submit early.
-3. While drawing, the AI shows its top guess. At time-up the player confirms it with one tap, picks another guess, or says "none of these".
-4. The dig animation breaks blocks with the equipped tool down to this round's depth (see `docs/design/motion-and-strata.md`). A confirmed label that is in the theme's class list at `CONFIRM_CONFIDENCE_MIN` or more digs its fixed tier. Anything else is a fail round.
+2. A 3-2-1 countdown starts a 20-second round. The round ends when the player submits or at zero.
+3. While drawing, the AI shows its top guess and the button `Bury it: <top guess>` submits it at any moment. The player never picks from a list. If the 20 seconds end with no submit, the round fails. Each round takes one submit.
+4. The dig animation breaks blocks with the equipped tool down to this round's depth (see `docs/design/motion-and-strata.md`). A submitted label that is in the theme's class list at `CONFIRM_CONFIDENCE_MIN` or more digs its fixed tier. Anything else is a fail round.
 5. "What others drew" shows how many players drew each label in this round's theme. It is social info and never changes a score.
 6. After round 7 the end-of-day summary shows the shaft with the 7 drawings at their depths, the total in metres, the layer reached and a share card. There is no separate Results screen.
 7. The player copies the share card, then may practise (unranked), draw an ad in Draw, or come back tomorrow. One ranked run a day; the server keeps one row per player, date and round.
 
-A fail round (timeout, "none of these", an off-theme label or a label below the confidence floor) scores 0 m. The client shakes the screen, scribbles a cross over the hole and shows "Nothing dug up". The round is stored with its label (null for a timeout or "none of these") and 0 m.
+A fail round scores 0 m. It has one of two causes: the timer ended with no submit (Outcome `timed_out`), or the player submitted a top guess that is not in the theme's class list (Outcome `off_theme`). A successful round has Outcome `confirmed`. The client shakes the screen, scribbles a cross over the hole and shows "Nothing dug up". The round is stored with its label (null for a timeout) and 0 m.
 
 ### Fixed rarity and depth
 
@@ -79,9 +80,9 @@ A streak counts consecutive UTC days with at least one ranked round submitted. A
 
 1. The host picks a category set and settings, then starts the match.
 2. A ghost token passes between living players in turn order.
-3. The holder draws something in the current category before their fuse burns out. The fuse shows as a crayon pumpkin balloon that inflates, wobbles, sweats red in the last third and pops on the holder; it shows no seconds number unless the player prefers reduced motion. Everyone else watches the strokes and the live guesses.
-4. A valid, unused answer passes the ghost on and earns points. Rarer answers earn more.
-5. A burnt fuse costs a life. Players at zero lives become spectators.
+3. The holder draws something in the current category and submits it with `Bury it: <top guess>` before their fuse burns out. A submit that is off prompt or a tombstone is rejected, the fuse keeps burning and the holder can keep drawing and submit again; unlike the daily round, which takes one submit, a room turn takes as many tries as the fuse allows. The fuse shows as a crayon pumpkin balloon that inflates, wobbles, sweats red in the last third and pops on the holder; it shows no seconds number unless the player prefers reduced motion. Everyone else watches the strokes and the live guesses.
+4. A valid, unused submit passes the ghost on and earns points. Rarer answers earn more.
+5. A fuse that burns out with no accepted submit costs a life, with no extra time to pick. Players at zero lives become spectators.
 6. Each accepted answer becomes a tombstone. Nobody may reuse it this match.
 7. The match ends when one or zero players hold hearts, or at max points if the host set one (decisions S35). Surviving a lap earns points that can heal a heart. Wins are tracked for linked players only.
 

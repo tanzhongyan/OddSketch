@@ -24,7 +24,7 @@
 
 ### F1 Daily dig
 
-Daily tab → Today's run → for each of 7 rounds: theme → countdown → draw 20 s → confirm → dig → what others drew → End-of-day summary after round 7 → Share, practise or go to Draw. There is no separate Results screen.
+Daily tab → Today's run → for each of 7 rounds: theme → countdown → draw up to 20 s → submit "Bury it" (or time out) → dig or fail beat → what others drew → End-of-day summary after round 7 → Share, practise or go to Draw. There is no separate Results screen.
 
 | Failure                 | Handling                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------- |

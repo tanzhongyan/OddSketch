@@ -16,7 +16,7 @@
 - Pure match modules in `packages/shared/contract/match/` import no React, DOM, Cloudflare or Node API and hold no clock. Time comes in as a parameter.
 - Messages: names, shapes and size caps come from `packages/shared/contract/room-messages.ts`. A shape change bumps `PROTOCOL_VERSION`. The Room_DO drops and counts any message that fails its schema.
 - Rates come only from the Rate_Constants of room-realtime-do Requirement 4. No second copy.
-- Numbers: answer 100 points plus `TIER_ROOM_BONUS` of the label's fixed tier (0, 40, 80, 120, 160, 200); an answer counts at confidence at least `CONFIRM_CONFIDENCE_MIN` (0.10); pause between turns 3000 ms; grace 20000 ms; win bonus 250; daily room-points cap 3000 per UTC day; chat 140 characters; room card update at most every 2 s; snapshot request at most every 2 s.
+- Numbers: answer 100 points plus `TIER_ROOM_BONUS` of the label's fixed tier (0, 40, 80, 120, 160, 200); a submit counts at confidence at least `CONFIRM_CONFIDENCE_MIN` (0.10); pause between turns 3000 ms; grace 20000 ms; win bonus 250; daily room-points cap 3000 per UTC day; chat 140 characters; room card update at most every 2 s; snapshot request at most every 2 s.
 - Standings order: points descending, answers descending, earliest join time, user id.
 - Rate limits come only from `limits.roomCreate`, `limits.read` and `limits.write`. This feature never builds its own limiter.
 - The Worker reads the Supabase verification key and the Worker_Secret only from bindings and never logs tokens.
@@ -25,7 +25,7 @@
 
 ## Review Focus
 
-- A late, forged or repeated `answer` (turn decided, tombstoned label, wrong holder, old turn id, label outside the Class_List) changes nothing (tasks 4, 8).
+- A late, forged or off-theme `submit` (turn decided, tombstoned label, wrong holder, old turn id, label outside the Class_List) changes nothing except that an undecided turn sends `submit_rejected` to the Holder and keeps the fuse running (tasks 4, 8).
 - A pool with no theme that has `ROOM_CATEGORY_MIN_UNUSED` unused classes ends the match and never throws (tasks 3, 8).
 - Everyone leaves or the last grace expires: the match ends `nobody_left`, the result route is not called, and no alarm keeps running (task 8).
 - The host leaves mid-turn or during the pause: the turn, fuse and canvas are untouched (task 8).
@@ -58,12 +58,12 @@
   - Step 3: commit `feat(contract): add room class selector`
   - _Requirements: 14.1, 14.3, 14.4, 14.5, 14.6_
 
-- [ ] 4. Answer decision and tombstones
+- [ ] 4. Submit decision and tombstones
   - Files: create `match/answer.ts` and test
-  - Produces: `decideAnswer(state, answer)`: accepts only from the Holder, for the current turn id, undecided, label in the Class_List, confidence at least `CONFIRM_CONFIDENCE_MIN`, not a Tombstone; `decideFinalGuess` for the pick-phase alarm
+  - Produces: `decideSubmit(state, submit)`: accepts only from the Holder, for the current turn id, undecided, label in the Class_List, confidence at least `CONFIRM_CONFIDENCE_MIN`, not a Tombstone; otherwise returns a rejection with the reason `off_theme`. There is no final-guess decision and no pick phase
   - Step 1: write failing tests and property P1
   - Step 2: implement; run `make verify`
-  - Step 3: commit `feat(contract): add answer decision`
+  - Step 3: commit `feat(contract): add submit decision`
   - _Requirements: 6.11, 7.1, 7.2, 7.8, 7.9_
 
 - [ ] 5. Standings, end check, host election, profanity filter
@@ -93,8 +93,8 @@
 - [ ] 8. Room Durable Object
   - Files: create `workers/src/room-do.ts`, `workers/src/storage.ts`, `workers/src/result-client.ts` and tests
   - Consumes: tasks 1 to 5; init payload with the settings only
-  - Produces: join and refusal (`room_full`), hello and snapshot, ready, settings and start rules, turn loop with the fuse alarm and the pick-phase alarm, `category_change`, answers and the pick auto-confirm, chat with rate gate and filter, grace and rejoin, host handover, tier lookup with `tierOf` for the room bonus, `match_end`, return to lobby, result call with alarm retry, SQLite persistence at turn boundaries, restart of a turn after a DO restart, 24-hour deletion of an unused room, Lobby_DO card updates at most every 2 s
-  - Step 1: write failing tests with a fake clock and fake sockets: a full 3-player match with the host leaving, the pick-phase auto-confirm, a "none of these" burn, a forged answer, a grace expiry, a result-route retry
+  - Produces: join and refusal (`room_full`), hello and snapshot, ready, settings and start rules, turn loop with the fuse alarm (a burn with no submit has Outcome `timed_out`), `category_change`, `submit` with `submit_rejected` and resubmits until the fuse ends, chat with rate gate and filter, grace and rejoin, host handover, tier lookup with `tierOf` for the room bonus, `match_end`, return to lobby, result call with alarm retry, SQLite persistence at turn boundaries, restart of a turn after a DO restart, 24-hour deletion of an unused room, Lobby_DO card updates at most every 2 s
+  - Step 1: write failing tests with a fake clock and fake sockets: a full 3-player match with the host leaving, a rejected submit followed by an accepted one, a fuse burn with no submit, a forged submit, a grace expiry, a result-route retry
   - Step 2: implement; run `make verify`
   - Step 3: commit `feat(workers): add room durable object`
   - _Requirements: 1.5, 1.6, 2.3, 2.4, 2.5, 4.4, 4.5, 5.1, 5.2, 5.4, 5.6, 6.1, 6.4, 6.8, 6.11, 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.10, 7.11, 8.2, 8.4, 8.5, 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.2, 10.4, 10.5, 10.6, 10.7, 11.1, 11.4, 12.1, 12.2, 12.3, 16.1, 16.2, 16.3, 16.4_

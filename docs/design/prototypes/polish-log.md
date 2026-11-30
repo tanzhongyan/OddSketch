@@ -47,3 +47,28 @@ The prototype now opens on `#home`, which the OddSketch logo also opens. Home ha
 3. Mode header at 375 px: "Live room" wrapped into two lines and crowded the "Leave room" link. On phone the header drops the secondary tape text and long copy and does not wrap. Room rows hide the hearts note, so room names no longer truncate.
 
 Also fixed: chips, theme toggle buttons, palette swatches and the logo link are now 44 px tall (they were 38 to 42 px).
+Round 4 (home world, submit any time, falling dig):
+
+Home is one drawn landscape again, in the spirit of the first Crayon World home: notebook-paper sky, sun or moon, cloud, kite and one lawn across the page. The modes are places in it, each marked by a flag on a signpost in its accent token. Daily Dig is the dig site with the shaft cut-through, the dig log and "Continue round 3". Ghost Rooms is the row of lit houses with two room tags, the live count and the join buttons. Ad Bounties is the roadside billboard with the live bounty and its reward. Under 1180 px the world runs top to bottom on one continuous ground.
+
+The time-up confirm panel, "not this?" and the list of other guesses are gone. A submit button sits next to the guess bubble the whole time ("Bury it: pizza", "Pass it: bicycle" for the room holder). The timer running out, or a guess outside the theme, fails the round. The pick window is removed from the fuse. The dig is now a canvas physics fall through crayon blocks with cracks, crumbs, shards, sparkles on special blocks, a view kick, zoom and a rolling counter, and the tool splits only at the core.
+
+1. Dig at 1440 px: the 340 px shaft column made the fall look tiny, and the camera showed the whole hole at once. The shaft column widens to 520 px during the dig and fail, and the view zooms to 170 of 300 units and follows the tool. A setup bug also replayed the simulation twice (sounds fired during the timing pass and the tunnel was dug before the fall); the timing pass now runs silently and resets block health.
+2. Off-theme submit dug 47 m in the demo: one pizza stroke already reached the full-drawing guess, so the decoy never showed. The guess threshold now needs most of the drawing, and the demo forces the decoy, which fails with "triangle is not in this theme".
+3. Ghost Rooms at 375 px: the house tags clipped "Join", and the holder's canvas and "Pass it" button sat below the fold. Phone tags drop the hearts note, the pumpkin and "Your turn!" stamp are smaller, and the round prompt hint uses the body font at 16 px instead of 14 px brush text.
+
+Also fixed: a "scribble here!" doodle fills the empty sky above the dig site, home links on the grass became buttons so purple link text never sits on green, and phone body copy that was 14 px (small text, chat, round lists, item descriptions) is 16 px.
+
+Round 5 (pumpkin pop, shop buy bar, phone room view):
+
+The pumpkin pop is rebuilt on a canvas layer driven by `requestAnimationFrame`. In the last third of the fuse the pumpkin swells past 1.6, wobbles faster and wider, goes from worried to panicked, boils its outline, flings sweat drops, twitches its stem and shows "tik" words that speed up. The pop runs 1.8 s: a 120 ms hit-stop with a white flash, a scribble burst, chunks and seeds that bounce off the screen edges, a "POP!" stamp with overshoot, a shake, doodle smoke, then soot, spiral eyes and a cracked heart on the holder card, and a fresh pumpkin floating in to the next player. Beats are in `docs/design/motion-and-strata.md` section 6. Frames: `dir-2-multiplayer-pop-f1..f3-desktop-light.png`.
+
+On desktop the pumpkin moved into a lane beside the canvas, so the holder's canvas grew from about 220 to 580 px wide. The shop keeps Buy or Equip in view: the desktop "Try it on" panel stays sticky, and phones get a fixed buy bar above the tab bar that also covers sponsor tiers. Room chat on phone sits behind a "Chat" button.
+
+1. The "Off-theme guess (pop)" demo never popped. One wheel stroke already reads as "bicycle", so the demo passed. It now draws a triangle and submits "triangle", which pops.
+2. Phone holder view overflowed. The tool row ended 8 px under the tab bar, "Leave room" clipped at the right, and the panicking pumpkin pushed the page to 378 px wide. The header and roster are tighter, the link reads "Leave" on phone, and the room grid clips sideways overflow. "Pass it" now ends at 576 px and the tool row at 742 px, above the tab bar at 744 px.
+3. The phone buy bar cut names and labels short ("The Golde...", "Sponsor gi..."). Names may take two lines, and sponsor items drop the price line because the button already says "Sponsor SGD 50". The guess bubble wraps instead of showing "triang...".
+
+Checks at 1440 by 900 and 375 by 812 in Light and Dark: zero console errors and no horizontal scroll. On the phone shop, scrolled to the bottom, the buy bar sits at 660 to 736 px, above the tab bar, and the last line of text clears it. With reduced motion the pop swaps to the popped doodle, the heart fades, and there is no shake or particles.
+
+Round 6: the submit button now shows a disabled "Keep drawing" while the guess confidence is below 0.10, so a first stroke or very little ink reads as a low-confidence guess in the Daily and the room holder view, with a "Low-confidence guess" demo control in both. dir-1.html and dir-3.html are unchosen drafts and still show the old confirm step.

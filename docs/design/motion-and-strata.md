@@ -51,66 +51,67 @@ Reduced motion: the badge appears with a 150 ms fade at final size. No bursts. M
 
 ## 3. Dig sequence per round
 
-Trigger: the player taps "Bury it". The drawing shrinks to a thumbnail on the right of the shaft, and the camera shows the tool above the hole.
+Trigger: the player taps the submit button ("Bury it: {guess}") at any point while drawing. The drawing shrinks to a thumbnail on the right of the shaft. The shaft column widens (250 ms) so the fall has room.
 
-Tools quirks (end beat at the core only):
+The dig is a small physics toy drawn on a canvas over the shaft, updated with `requestAnimationFrame` on a fixed step of 1/240 s. The equipped tool from `docs/design/cosmetics.md` drops into a column of crayon blocks, tumbles, bounces and breaks them one by one. Everything is drawn in the Crayon World style: wax fill, hatching in the layer's hatch colour, a 2.6 px dark outline that wobbles at 8 fps. Blocks use the colours of the layer they sit in (section 1). There are no pixel-block textures.
 
-| Tool             | Core break quirk                                    |
-| ---------------- | --------------------------------------------------- |
-| Shovel (default) | The blade pops off, the handle spins out of frame   |
-| Pickaxe          | The head splits in two halves that fall either side |
-| Drill            | Spirals apart like a spring and bounces             |
-| Pen (cosmetic)   | The tip snaps and ink splatters in crayon orange    |
+Constants live in the `motion` config: `DIG_STEP`, `DIG_MAX_MS` (2,500), `DIG_GRAVITY` (2,300 units/s², times 1 + 0.14 per tier), `DIG_BOUNCE` (15 units), `DIG_ZOOM` (170 of 300 units wide), `DIG_RM_SLIDE_MS` (320).
 
-A new tool follows the same pattern: define one quirk of 600 ms.
+### Blocks
 
-### Block count
+The blocks fill the hole from the old floor to the new floor. Rarer answers get more blocks and a faster, bigger fall.
 
-The tool crosses blocks. One block is one drop-crack-shatter cycle. The number of blocks scales with metres, so rare answers feel longer.
+| Tier      | Metres | Blocks | Drop height above the floor |
+| --------- | ------ | ------ | --------------------------- |
+| Crumb     | 4      | 2      | 104 units                   |
+| Pebble    | 8      | 3      | 118 units                   |
+| Nugget    | 15     | 4      | 132 units                   |
+| Crystal   | 28     | 5      | 146 units                   |
+| Relic     | 45     | 6      | 160 units                   |
+| Moonstone | 70     | 8      | 174 units                   |
 
-| Metres this round | Blocks |
-| ----------------- | ------ |
-| 1 to 8            | 1      |
-| 9 to 28           | 2      |
-| 29 to 45          | 3      |
-| 46 to 70          | 4      |
+Health per block: 1 hit in Sunny Lawn, 2 in layers 2 to 4, 3 in layers 5 to 9. A special block takes one more hit.
 
-Each time a layer boundary is crossed, one extra 120 ms "layer swipe" plays (see below). It is added into the nearest block, not on top of the budget.
+| Special block | Where                                                                          | Look                                     | Burst                                 |
+| ------------- | ------------------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------- |
+| Junk          | Junk Drawer (half the blocks), sometimes from layer 5 on                       | A small bottle or toy in the wall colour | Grey, red and sky sparkles            |
+| Gold vein     | Every block in Gold Vein, sometimes from layer 5 on, the last block of a Relic | Three gold nuggets                       | Gold, pale yellow and white sparkles  |
+| Gem           | Every block in Gem Pocket, the last block of a Moonstone                       | A teal crayon diamond                    | Teal, purple, pink and white sparkles |
 
-### Beat sheet (per round)
+### Physics beats
 
-| Beat          | Start (ms)       | Length                  | What happens                                                                                           |
-| ------------- | ---------------- | ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| Setup         | 0                | 200                     | Thumbnail flies to the shaft side (ease-out), the tool lifts 12 px and hangs                           |
-| Block drop    | 200              | 100                     | Tool drops onto the block (ease-in), squash 90% on impact, small camera nudge of 3 px                  |
-| Crack 1       | 300              | 50                      | Light crayon crack line, "tick"                                                                        |
-| Crack 2       | 350              | 50                      | Longer crack, the block shakes 1 px                                                                    |
-| Crack 3       | 400              | 50                      | Full web of cracks                                                                                     |
-| Shatter       | 450              | 90                      | The block bursts into crumbs in the layer colour, the tool falls through                               |
-| Next block    | 540              | 340                     | Same cycle shortened: drop 80, three cracks of 40 each, shatter 80, plus 60 recovery                   |
-| Camera follow | continuous       | block length            | Camera eases to keep the tool at 35% from the top (ease-out, 220 per block)                            |
-| Metre counter | continuous       | to end                  | The counter rolls from the old total to the new total in step with the blocks, digits tick every 40 ms |
-| Layer swipe   | when crossing    | 120                     | The new layer's name flashes in a crayon label at the left wall and slides out                         |
-| Settle        | last shatter + 0 | 200                     | The tool lands on the new floor and bounces once (6 px)                                                |
-| Ending beat   | settle           | tier reveal (section 2) | The tier badge stamps in, the counter locks, the shaft shows the thumbnail at its depth                |
-| Core break    | at 400 m or more | 600                     | The tool breaks by its quirk, then a new tool of the same kind fades back in on the next round         |
+| Beat          | What happens                                                                                                                                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Drop          | The tool starts above the hole, already falling and slowly spinning, and accelerates under gravity                                                                                                                                                                              |
+| Hit           | It lands on the top block: the block loses 1 health, shakes for 100 ms, shows the next crack stage and throws 8 crumbs. The view kicks 2.5 to 7 px                                                                                                                              |
+| Bounce        | The tool rebounds about 15 units with a random spin and a small sideways push. The hole walls bounce it back                                                                                                                                                                    |
+| Crack stages  | Each block shows up to 3 crack lines, one more each time it loses a third of its health                                                                                                                                                                                         |
+| Shatter       | At 0 health the block breaks into 6 shards and 12 crumbs, special blocks add 14 sparkles. The view kicks up to 9 px. The tool keeps half its speed and falls on                                                                                                                 |
+| Camera        | The view zooms in to 170 units wide and follows the tool, easing 18% a frame toward 40% from the top                                                                                                                                                                            |
+| Metre counter | Rolls with the lowest point the tool has reached, from the old total to the new one. A layer swipe plays when the counter crosses a layer                                                                                                                                       |
+| Land          | After the last block the tool hits the new floor, bounces at 32% until it rests, turns upright and centres. The view zooms back out (about 300 ms)                                                                                                                              |
+| Ending beat   | The tier badge stamps in (section 2) and the drawing pins to the wall                                                                                                                                                                                                           |
+| Core break    | Only when the total reaches 400 m: the tool splits into handle and head, which fly apart with gravity and fade over 900 ms, with a core-coloured burst. Each tool's own break look is in `docs/design/cosmetics.md`; the prototype uses the handle-and-head split for all tools |
 
-Budget: 1 block about 1,250 ms, 2 blocks about 1,600, 3 blocks about 1,950, 4 blocks about 2,300 (setup + blocks + settle + reveal). Moonstone reveal overlaps the last 400 ms of the dig. The hard cap is 3,000 ms, enforced by scaling block time down when the reveal is long.
+Crumbs are 3.5 to 6 unit squares in the block's fill and hatch colours with a dark outline, 0.45 to 0.6 s life. Shards are 7 to 14 unit crayon polygons, 0.6 s life. Sparkles are 8-point crayon stars, 0.8 s life.
 
-Skip: a tap anywhere during the dig jumps to the end state. The tool snaps to the final depth, crumbs fade in 120 ms, the badge shows at once and the counter shows the final number. The skip also plays a single "thunk" sound.
+Budget: the simulation is measured once before it plays. If the fall would take longer than `DIG_MAX_MS`, playback speeds up to fit. A Crumb dig takes about 1.2 s, a Moonstone dig about 2.5 s, plus about 0.5 s for the last crumbs and the zoom-out. The same seed gives the same fall every time.
+
+Skip: a tap anywhere on the dig panel, or "Skip dig", jumps to the end state: the hole is dug, the tool rests on the new floor, the counter shows the total and the badge appears.
 
 Reduced motion:
 
-- No camera movement, no shake, no crumbs.
-- The shaft cross-fades (200) to the new depth. The tool and the new floor appear together.
-- The counter steps straight to the new total.
-- The badge fades in (150). Total about 450.
+- No shake, no zoom, no crumbs, shards or sparkles, no tumbling.
+- The tool slides straight to the new floor in 320 ms while the hole grows with it.
+- The counter steps to the new total and the badge fades in (150).
+
+Fail (timeout, or a submitted guess that is not in the theme): the same canvas drops the tool from 100 units onto the unchanged floor, where it bounces in a grey dust puff. The fail beats in section 4 play on top.
 
 Sound: see section 8.
 
 ## 4. Fail feedback
 
-Triggers: timeout (20 s ended and no confirmed label), "none of these", or a confirmed label that fails the check (not in the prompt's class list or below `CONFIRM_CONFIDENCE_MIN`). Score for the round is 0 m.
+Triggers: the 20 s timer ends before the player submits, or the player submits a guess that fails the check (not in the theme's class list or below `CONFIRM_CONFIDENCE_MIN`). Score for the round is 0 m.
 
 | Beat     | Start | Length | What happens                                                                                        |
 | -------- | ----- | ------ | --------------------------------------------------------------------------------------------------- |
@@ -134,13 +135,7 @@ Copy:
 
 Sound word: "bonk" (the tool), "bwomp" (the sad trombone sting, short).
 
-"Not recognised" moment (the AI's guess is wrong, the player taps "not this?" and picks one of the other guesses, or the AI cannot match):
-
-- The live guess label wobbles for 240 (sideways, 3 px, 2 cycles) and its crayon underline turns grey.
-- A small question mark pops over the canvas for 600 (scale 0 to 1.1 to 1, ease-out).
-- The two alternate guesses slide up as paper tags (staggered 60 ms).
-- Copy: "Hmm, was that a {guess}?" on the tag. Picking a tag plays the dig as normal.
-- "none of these" goes to the fail beats above.
+There is no "not this?" step and no list of other guesses. The player only ever submits the live top-1 guess, so a wrong guess is handled by the fail beats above.
 
 Reduced motion: no shake, no bonk, no scribble animation. The X fades in (150), the tool sits on the grass, the label fades in. Total 300. The question mark appears static.
 
@@ -193,29 +188,48 @@ Recommendation: A, the pumpkin balloon. It does not confuse players with avatars
 
 ### Inflation
 
-Scale goes from 1.00 to 1.60 linearly over the fuse length (default 15,000). It follows the server clock (the Durable Object alarm), so late joiners see the correct size.
+Scale goes from 1.00 to 1.60 linearly over the fuse length (default 15,000), and the build-up adds up to 0.16 on top in the last third. It follows the server clock (the Durable Object alarm), so late joiners see the correct size.
 
-| State       | Fuse used            | Look                               | Motion                                                                                        |
-| ----------- | -------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Calm        | 0 to 40%             | Orange, smiling face               | Gentle breathing: ±2% scale, 1,400 loop, string sways                                         |
-| Wobbling    | 40 to 66%            | Orange, eyes wide                  | Wobble: ±4° rotation, 600 loop, stepped at 8 fps                                              |
-| Sweating    | 66 to 100%           | Orange shifts to red-orange, frown | Shake ±2 px at 80 loop, 3 sweat drops fall every 500, the face goes pinched, stem turns brown |
-| Pick window | after fuse 0 (3,000) | Max size, bright red               | Trembles (±3 px, 60 loop), a thin crayon outline "ring" shows around it, no pop yet           |
-| Pop         | on failure           | Burst                              | See below                                                                                     |
-| Pass        | on confirm           | Deflates                           | See below                                                                                     |
+| State    | Fuse used  | Look                                                           | Motion                                                |
+| -------- | ---------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+| Calm     | 0 to 40%   | Orange, smiling face                                           | Gentle breathing: ±2% scale, 1,400 loop, string sways |
+| Wobbling | 40 to 66%  | Orange, eyes wide                                              | Wobble: ±4° rotation, 600 loop, stepped at 8 fps      |
+| Worried  | 66 to 85%  | Orange shifts to red-orange, raised brows, frown               | Build-up starts (below)                               |
+| Panicked | 85 to 100% | Red-orange, huge eyes with tiny shaking pupils, wobbling mouth | Build-up peaks (below)                                |
+| Pop      | on failure | Burst                                                          | See below                                             |
+| Pass     | on submit  | Deflates                                                       | See below                                             |
 
-Pop on the holder (fuse burnt, no valid answer after the pick window):
+Build-up over the last third. One frame loop drives it, and `k` runs from 0 at 66% to 1 at 100%:
 
-| Beat  | Start | Length | What happens                                                                               |
-| ----- | ----- | ------ | ------------------------------------------------------------------------------------------ |
-| Pop   | 0     | 80     | The pumpkin vanishes in a crayon scribble burst of orange and red lines (radial, 12 lines) |
-| Splat | 0     | 400    | Orange crumbs and stem pieces fall on the holder's avatar                                  |
-| Shake | 0     | 250    | The screen shakes 8 px, 6 steps (4 px on phones)                                           |
-| Soot  | 80    | 600    | The holder's avatar gets a grey soot smudge and a dizzy swirl                              |
-| Heart | 200   | 700    | Heart loss (below)                                                                         |
-| Reset | 900   | 300    | A new small pumpkin pops in for the next holder                                            |
+| Cue          | Value at 66%                  | Value at 100%                   |
+| ------------ | ----------------------------- | ------------------------------- |
+| Extra swell  | 0                             | +0.16 scale, plus a ±3.5% pulse |
+| Wobble       | ±3° at 1.8 Hz                 | ±11° at 7.8 Hz                  |
+| Jitter       | ±1 px                         | ±4.5 px                         |
+| Outline boil | Re-seeds every 125, scale 3.2 | Re-seeds every 40, scale 9.2    |
+| Sweat drops  | 1 flung off every 520         | 2 flung off every 140           |
+| Stem         | Rare twitch, ±8°              | Frequent twitch, ±26°           |
+| Tick word    | "tik..." every 900, 22 px     | "tik." every 180, 28 px         |
 
-Pass (valid answer confirmed): the pumpkin deflates in 300 (scale to 1.0 with a wobble), a "pfft" is heard, then it hops to the next holder in 400 (arc, ease-in-out) and restarts the fuse at the (shrunk) length.
+Transforms update at 24 steps a second. Each tick word rises 18 px and fades in 560, with a short blip.
+
+Pop on the holder (the fuse ends before the holder submits, or the holder submits a guess outside the theme). Total 1,800. Everything is drawn on one canvas layer over the page, except the roster card.
+
+| Beat     | Start | Length | What happens                                                                                                                  |
+| -------- | ----- | ------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Hit-stop | 0     | 120    | The pumpkin freezes and turns white. The page flashes white and a white crayon star outlined in ink sits behind it            |
+| Burst    | 120   | 420    | 18 zigzag crayon rays in red-orange, orange and yellow shoot out to 240 px (150 on phones), then retract from the centre      |
+| Chunks   | 120   | 1,550  | 10 rind chunks, 26 seeds and the stem fly out with gravity and spin, bounce off the screen edges, then fade over the last 280 |
+| "POP!"   | 140   | 1,100  | Brush word 118 px (76 on phones), hatched yellow on pumpkin red, stamps from 2.6× to 0.86×, overshoots to 1.1×, settles at 1× |
+| Shake    | 120   | 300    | The page shakes 10 px (5 on phones), decaying, re-picked every 33                                                             |
+| Smoke    | 160   | 820    | 7 doodle puffs grow, drift up 50 px and fade                                                                                  |
+| Soot     | 330   | 1,470  | The holder's card gets a sooty smudge, the avatar gets spinning spiral eyes, and the card flashes red twice (2 × 100)         |
+| Heart    | 330   | 900    | The lost heart pops to 38 px over the card, cracks down the middle, and the two halves fall away with gravity and spin        |
+| Next     | 1,350 | 450    | A fresh small pumpkin floats in to the next player with hearts, with a slight overshoot                                       |
+
+Reduced motion: no shake, flash, particles, tick words or build-up loop. The pumpkin swaps to a static "popped" doodle (flat pumpkin, X eyes), the lost heart fades in 300, the soot appears without spinning, and the next holder takes over after 1,200 with no float.
+
+Pass (the holder submits a guess in the theme with "Pass it: {guess}"): the pumpkin deflates in 300 (scale to 1.0 with a wobble), a "pfft" is heard, then it hops to the next holder in 400 (arc, ease-in-out) and restarts the fuse at the (shrunk) length.
 
 ### "Your turn!"
 
@@ -233,7 +247,7 @@ For spectators:
 - The holder's avatar has a big crayon arrow and a pencil cursor above it, wobbling at 600 loop.
 - The holder's name is in a speech bubble above the canvas: "{name} is drawing".
 - All other avatars are dimmed 70%.
-- The pumpkin sits in the centre of the canvas area, on the holder's side; its string points to the holder's avatar.
+- The pumpkin sits beside the canvas on desktop and on the canvas's top-right corner on phones, so it never pushes the canvas down.
 - Spectators see the live top-1 guess in a label below the canvas.
 
 Reduced motion: the banner fades in and out (150, stays 900), the frame is static and thick (no pulse), the arrow does not wobble, no vibration unless the system allows it. A seconds number appears beside the pumpkin (large, 32 px, ticks down each second) and replaces nothing else. The pumpkin does not inflate smoothly; it steps size every 10% (instant).
@@ -304,15 +318,13 @@ One line per event. Short sounds, under 600 ms unless noted. All respect the mut
 | Core break                       | "sproing-crack"                            |
 | Skip tap                         | "thunk"                                    |
 | Fail                             | "bonk" and "bwomp"                         |
-| Not recognised                   | "hmm?" (a rising blip)                     |
-| Confirm button                   | "scribble-stamp"                           |
+| Submit button                    | "scribble-stamp"                           |
 | Drawing stroke (optional, quiet) | "scritch"                                  |
 | Summary card pop                 | "tick"                                     |
 | Summary total                    | "cha-ching" (soft)                         |
 | Fuse calm                        | silent                                     |
 | Fuse wobbling                    | "creak" every 1,200                        |
 | Fuse sweating                    | "tss-tss" (hiss), speeding up to every 400 |
-| Pick window                      | "tick-tick-tick" (once per second)         |
 | Pumpkin pop                      | "POP-splat"                                |
 | Pumpkin pass                     | "pfft" and "hop"                           |
 | Your turn                        | "ta-DA!"                                   |

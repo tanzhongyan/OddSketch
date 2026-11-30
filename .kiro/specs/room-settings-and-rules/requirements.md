@@ -4,7 +4,7 @@
 
 This spec defines what a host can configure for a Ghost Room and the match rules that follow from those settings. The rules are hot-potato turns with a visible fuse: a burnt fuse costs a heart, surviving earns points that win hearts back, and the last player with hearts wins. Settings live in one typed Zod schema with defaults and bounds, shared by frontend and backend.
 
-Transport, timing and cost are in [room-realtime-do](../room-realtime-do/requirements.md). The CNN pick window is in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The shared package is in [fe-be-contract](../fe-be-contract/requirements.md).
+Transport, timing and cost are in [room-realtime-do](../room-realtime-do/requirements.md). The submit button and the Outcome values are in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The shared package is in [fe-be-contract](../fe-be-contract/requirements.md).
 
 The fixed prompt data, tiers and theme selection are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
 
@@ -13,7 +13,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 - **Room_Settings**: The object validated by `roomSettingsSchema` in the Contract_Package.
 - **Room_DO**: The Durable Object that runs one room (see room-realtime-do).
 - **Heart**: One life. The `lives` count of a player.
-- **Fuse**: The countdown on a turn. When it ends with no accepted answer, the holder loses a Heart.
+- **Fuse**: The countdown on a turn. When it ends with no accepted submit, the holder loses a Heart. There is no extra time after it.
 - **Holder**: The player whose turn it is.
 - **Category_Pool**: The list of category ids the match draws prompts from. Each id is a theme of the fixed prompt data module in the Contract_Package (a named group of QuickDraw classes with fixed tiers).
 - **Fuse_Balloon**: The crayon pumpkin balloon at the centre of the room screen that shows the Fuse by inflating (see `docs/design/motion-and-strata.md` section 6).
@@ -74,10 +74,11 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 4. WHILE the Fuse is below 40% used, THE Fuse_Balloon SHALL breathe gently; WHILE it is between 40% and 66% used, THE Fuse_Balloon SHALL wobble; WHILE it is above 66% used, THE Fuse_Balloon SHALL turn red-orange, shake and show sweat drops.
 5. THE client SHALL show no seconds number and no countdown text during a turn, except under reduced motion.
 6. WHERE the user prefers reduced motion, THE client SHALL show the remaining time as a whole-second number and a bar that steps once per second, and SHALL step the Fuse_Balloon size every 10% instead of inflating it smoothly.
-7. WHEN the Fuse alarm fires with no accepted answer, THE client SHALL hold the Fuse_Balloon at full size during the pick window and SHALL pop it on the Holder when the turn is burnt.
-8. WHEN the Holder's answer is accepted before the Fuse ends, THE Room_DO SHALL pass the turn to the next living player and THE client SHALL deflate the Fuse_Balloon and hop it to the next Holder.
+7. WHEN the Fuse alarm fires with no accepted submit, THE client SHALL pop the Fuse_Balloon on the Holder at once, because the turn is burnt with Outcome `timed_out` and no pick window follows.
+8. WHEN the Holder's submit is accepted before the Fuse ends, THE Room_DO SHALL pass the turn to the next living player and THE client SHALL deflate the Fuse_Balloon and hop it to the next Holder.
 9. THE client SHALL derive the balloon size from the server clock (the received Fuse duration and the server sequence number), so that a player who joins mid-turn sees the correct size.
 10. THE Room_DO SHALL remain the only owner of the Fuse timer; the Fuse_Balloon SHALL be a display of that timer and SHALL never decide a turn.
+11. WHEN a `submit` is rejected because its label is off prompt, a Tombstone or below `CONFIRM_CONFIDENCE_MIN`, THE Room_DO SHALL keep the Fuse running, leave the turn undecided and change no Heart, so that the Holder can keep drawing and submit again until the Fuse ends.
 
 ### Requirement 4: Hearts
 
@@ -85,7 +86,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 
 #### Acceptance Criteria
 
-1. WHEN the fuse ends with no accepted answer, THE Room_DO SHALL remove one Heart from the Holder and pass the turn on.
+1. WHEN the fuse ends with no accepted submit, THE Room_DO SHALL remove one Heart from the Holder and pass the turn on.
 2. WHEN a player's Hearts reach zero, THE Room_DO SHALL mark that player out and make that player a spectator for the rest of the match.
 3. WHEN a player completes a Lap with at least one Heart, THE Room_DO SHALL add survival points to that player; the survival value is the constant `SURVIVAL_POINTS_PER_LAP`, default 50.
 4. WHEN a valid answer is accepted, THE Room_DO SHALL add 100 points plus the rarity bonus `TIER_ROOM_BONUS` of the confirmed class's fixed tier in the turn's theme (Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200).
