@@ -66,11 +66,12 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 1.1, 1.2, 1.3, 1.6_
 
-- [ ] 2. (Both) Move drawing schemas into the contract
+- [x] 2. (Both) Move drawing schemas into the contract
   - Files: create `packages/shared/contract/drawing.ts` from `src/features/canvas-engine/schemas/drawing.ts`, and move `drawing.test.ts` and `drawing.property.test.ts` next to it; delete the canvas-engine `schemas/drawing.ts`; rewrite the drawing import in canvas-engine `index.ts`, `recorder.ts`, `live/receiver.ts` and the tests named in the Global Constraints
   - Produces: `strokeSchema`, `drawingSchema`, `canvasOpSchema`, `validateDrawing` and the size helpers at `@repo/shared/contract`; canvas-engine imports them and keeps no copy
   - Proof: `make verify`
   - _Requirements: 1.1, 1.6_
+  - Done: `drawing.ts` and its two tests moved into the contract with `CANVAS_WIDTH`, `CANVAS_HEIGHT` and `LIMITS`; canvas-engine re-exports the constants and types from the contract and its callers import the schemas from `@repo/shared/contract`.
 
 - [ ] 3. (Both) Room settings and room state
   - Files: create `packages/shared/contract/room-settings.ts` from `src/features/ghost-rooms/schemas/settings.ts` with its test, and create `room-state.ts` with a test; delete the ghost-rooms `schemas/settings.ts` and `schemas/settings.test.ts`
@@ -78,6 +79,7 @@
   - Produces: `roomCodeSchema`, `SETTING_LIMITS`, `roomSettingsSchema`, `defaultSettings`, `playerSchema`, `turnSchema`, `standingSchema`, `roomSnapshotSchema`, `lobbyCardSchema`, `roomPhaseSchema`
   - Proof: `make verify`
   - _Requirements: 1.1, 1.6_
+  - Partly done: `room-settings.ts` is in the contract and `src/features/ghost-rooms/schemas/settings.ts` is now a one-file re-export of it, so the 40 existing imports stay untouched until task 14. `room-state.ts` is not written.
 
 - [ ] 4. (Both) WebSocket unions, versioning and ChannelLike
   - Files: create `packages/shared/contract/room-messages.ts`, `room-messages.protocol.json`, `channel.ts`, `room-messages.test.ts`, `room-messages.property.test.ts`. New files only; no ghost-rooms file changes here (task 14 removes the old ones)
@@ -98,12 +100,14 @@
   - Produces: the schemas of the design tables for `daily`, `rooms`, `ads`, `votes`, `points`, `admin` and `feedback`, and `routeContract` with one key per browser-facing procedure (the `example.*` procedures are excluded); cosmetics and profile route names follow the K3 answer
   - Proof: `make verify`
   - _Requirements: 1.1, 1.6, 1.7_
+  - Contract half done: `api/{daily,rooms,requests,points,cosmetics,profile,admin,feedback,common,routes}.ts` with `routeContract` (28 routes, each with kind, level and limit class), the error tables, tests in `api/api.test.ts` and `errors.test.ts`. K1 to K3 default answers are applied. Not done: moving the feature `schemas/` files and switching the routers; that is task 11 (BE), listed in `tasks-backend.md`.
 
 - [ ] 7. (Both) Fixtures, scripted match and fake channel
   - Files: create `packages/shared/contract/fixtures/routes.ts`, `fixtures/messages.ts`, `fixtures/scripted-match.ts`, `fixtures/fixtures.test.ts`, `testing/fake-channel.ts`, `testing/fake-channel.test.ts`
   - Produces: one fixture per route output (admin and feedback included) and message type, the Request variants of R3.6, `scriptedMatch`, `createFakeChannel(script, clock)`; property P3
   - Proof: `bun run test:unit packages/shared/contract/fixtures packages/shared/contract/testing`
   - _Requirements: 3.1, 3.2, 3.4, 3.6_
+  - Partly done: `fixtures/routes.ts` (one output fixture per route, the Request variants, the match-result body) and `fixtures/fixtures.test.ts`. Message fixtures, `scriptedMatch` and the fake channel wait for task 4.
 
 - [ ] 8. (Both) Ownership and policy
   - Files: modify `.github/CODEOWNERS` (the block of the design, including the `frontend-design-direction/tasks.md` line of D6), `.github/rulesets/main.json` (`require_code_owner_review: true`, `required_approving_review_count: 1`), `scripts/repo-policy.json` (allow `workers`); create `scripts/ownership.test.ts`
@@ -157,3 +161,15 @@
   - Produces: all twelve functions at `@repo/shared/contract`; `index.test.ts` imports the barrel and fails when any public name of the design's layout table is missing or a `match/` name is not a function
   - Proof: `bun run test:unit packages/shared/contract/index.test.ts`
   - _Requirements: 1.5, 1.6_
+
+- [x] 16. (BE) Backend handoff checklist
+  - Files: `.kiro/specs/fe-be-contract/tasks-backend.md` (authoritative ordered list for Weishen), `.kiro/specs/sponsor-and-cosmetics/tasks-backend.md`, `.kiro/specs/ad-bounties/tasks-backend.md`, `.kiro/specs/platform/tasks-backend.md`
+  - Produces: every server, Worker and database item the frontend now depends on, with files and proof commands
+  - Proof: Weishen reads the file at C1 and confirms or amends K1 to K3 and K11 to K14
+  - Done in the contract handoff commit; the owner confirms.
+
+- [ ] 17. (FE) Swap the three ports to tRPC and the Worker
+  - Files: see `port-swap.md`: `src/features/daily-dig/run/`, `src/features/ad-bounties/hooks/use-requests-port.ts`, `src/features/ghost-rooms/realtime/room-directory.ts`
+  - Produces: a tRPC-backed `DailyRunPort`, `RequestsPort` and `RoomDirectory`, behind the same interfaces
+  - Needs: the matching BE tasks of `tasks-backend.md` (B4, B5, B6) merged
+  - Proof: `make verify`, then C4
