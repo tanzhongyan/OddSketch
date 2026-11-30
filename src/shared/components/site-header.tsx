@@ -15,7 +15,7 @@ export function SiteHeader() {
   return (
     <header className="border-b">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
-        <Link href="/" className="text-base font-bold tracking-tight">
+        <Link href="/" className="font-heading text-2xl leading-none tracking-tight">
           {site.name}
         </Link>
         <div className="hidden items-center gap-2 md:flex">

@@ -16,20 +16,22 @@ export interface LegalSection {
 
 export const site = {
   // TEMPLATE-BRAND(name): replace with your product name.
-  name: "Example",
+  name: "OddSketch",
   // TEMPLATE-BRAND(tagline): one line under the name on the landing page.
-  tagline: "Ship a typed product in days, not weeks.",
+  tagline: "Doodle it. An AI names your drawing. The rarer the answer, the deeper you dig.",
   // TEMPLATE-BRAND(description): the meta description for every public page.
-  description: "Example is a typed starter for products: Next.js, tRPC, Drizzle and shadcn/ui.",
+  description:
+    "OddSketch is a doodle game: a daily dig, ghost rooms with friends and Doodle Requests.",
   // TEMPLATE-BRAND(url): the canonical production URL, without a trailing slash.
   url: "https://example.com",
   locale: "en_SG",
   /** Next.js metadata title template; page titles pass through this. */
-  titleTemplate: "%s · Example",
+  titleTemplate: "%s · OddSketch",
   nav: {
     primary: [
-      { label: "Examples", href: "/examples" },
-      { label: "Pricing", href: "/#pricing" },
+      { label: "Daily", href: "/daily" },
+      { label: "Multiplayer", href: "/rooms" },
+      { label: "Draw", href: "/board" },
     ] satisfies NavLink[],
     footer: [
       { label: "Examples", href: "/examples" },

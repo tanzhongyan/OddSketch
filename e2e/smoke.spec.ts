@@ -3,15 +3,17 @@ import { expect, test } from "@playwright/test";
 /** Smoke: landing, legal, health, 404, and no scaffold defaults. */
 test("landing renders the brand", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle(/Example/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Example");
+  await expect(page).toHaveTitle(/OddSketch/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("OddSketch");
   await expect(page.getByText("Create T3 App")).toHaveCount(0);
 });
 
-test("landing links to the example page", async ({ page }) => {
+test("landing links to the three modes", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "See the example" }).click();
-  await expect(page).toHaveURL(/\/examples/);
+  await expect(page.getByRole("link", { name: "Find a room" })).toHaveAttribute("href", "/rooms");
+  await expect(page.getByRole("link", { name: "See Requests" })).toHaveAttribute("href", "/board");
+  await page.getByRole("link", { name: "Dig today" }).click();
+  await expect(page).toHaveURL(/\/daily/);
 });
 
 test("privacy page renders from the site config", async ({ page }) => {

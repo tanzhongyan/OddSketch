@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { buttonVariants } from "~/shared/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "~/shared/components/ui/card";
+import { ModeCard } from "~/shared/components/crayon/mode-card";
 import { site } from "~/shared/config/site";
 
 export const metadata: Metadata = {
@@ -10,43 +8,35 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const highlights = [
-  {
-    title: "Typed end to end",
-    body: "Drizzle schemas flow through tRPC into React without a hand-written client.",
-  },
-  {
-    title: "Gated by default",
-    body: "Typecheck, lint, tests, dead code, duplication and policy run on every push.",
-  },
-  {
-    title: "Branded in one place",
-    body: "Titles, navigation, legal pages and colors all read the site config.",
-  },
-];
-
 export default function Home() {
   return (
-    <main className="mx-auto flex max-w-5xl flex-col items-center gap-16 px-4 py-16">
-      <section className="flex max-w-2xl flex-col items-center gap-6 text-center">
-        <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">{site.name}</h1>
-        <p className="text-lg text-muted-foreground">{site.tagline}</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link href="/examples" className={buttonVariants({ variant: "default" })}>
-            See the example
-          </Link>
-        </div>
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-10 min-[700px]:px-6">
+      <section className="flex max-w-2xl flex-col gap-3">
+        <h1 className="m-0 font-heading text-5xl text-balance min-[700px]:text-6xl">{site.name}</h1>
+        <p className="m-0 text-xl text-pretty text-muted-foreground">{site.tagline}</p>
       </section>
-
-      <section aria-label="Highlights" className="grid w-full gap-4 sm:grid-cols-3">
-        {highlights.map((item) => (
-          <Card key={item.title}>
-            <CardHeader>
-              <CardTitle>{item.title}</CardTitle>
-              <CardDescription>{item.body}</CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
+      <section aria-label="Ways to play" className="grid gap-5 min-[700px]:grid-cols-3">
+        <ModeCard
+          mode="daily"
+          title="Daily Dig"
+          line="Seven 20-second doodles a day. The rarer the answer, the deeper you dig."
+          href="/daily"
+          action="Dig today"
+        />
+        <ModeCard
+          mode="multiplayer"
+          title="Ghost Rooms"
+          line="Draw fast with friends and pass the pumpkin before the fuse burns out."
+          href="/rooms"
+          action="Find a room"
+        />
+        <ModeCard
+          mode="draw"
+          title="Draw"
+          line="Answer a Doodle Request, then vote for the drawings you like most."
+          href="/board"
+          action="See Requests"
+        />
       </section>
     </main>
   );
