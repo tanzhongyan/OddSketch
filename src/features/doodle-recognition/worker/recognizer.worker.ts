@@ -1,0 +1,44 @@
+/// <reference lib="webworker" />
+import { MODEL_URL, TOP_GUESS_COUNT } from "../constants";
+import { MODEL_LABELS } from "../model-labels";
+import { topGuesses } from "../top-guesses";
+import { createModelSession, type ModelSession } from "./model-session";
+import type { WorkerReply, WorkerRequest } from "./protocol";
+
+const scope = self as unknown as DedicatedWorkerGlobalScope;
+
+let session: Promise<ModelSession> | null = null;
+const loadSession = (): Promise<ModelSession> => {
+  session ??= createModelSession(new URL(MODEL_URL, scope.location.href).href).catch(
+    (error: unknown) => {
+      session = null;
+      throw error;
+    },
+  );
+  return session;
+};
+
+const reply = (message: WorkerReply): void => scope.postMessage(message);
+
+scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
+  const request = event.data;
+  try {
+    const loaded = await loadSession();
+    if (request.type === "load") {
+      reply({ type: "ready", id: request.id });
+      return;
+    }
+    const probabilities = await loaded.predict(request.input);
+    reply({
+      type: "result",
+      id: request.id,
+      guesses: topGuesses(probabilities, MODEL_LABELS, TOP_GUESS_COUNT),
+    });
+  } catch (error) {
+    reply({
+      type: "error",
+      id: request.id,
+      message: error instanceof Error ? error.message : "Recognizer failed",
+    });
+  }
+};

@@ -4,11 +4,11 @@ Requirements: `.kiro/specs/recognition-and-confirm/requirements.md`. Numbers lik
 
 ## Approaches considered
 
-| Approach                                                                                                                       | Trade-off                                                                                                                                                                  | Verdict  |
-| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| A. `@tensorflow/tfjs` umbrella package on the main thread                                                                      | One import, but about 1.5 MB of script on the page that draws, and every inference run competes with pointer events (breaks R2.1).                                         | Rejected |
-| B. Worker running `tfjs-core`, `tfjs-layers` and the CPU and WebGL backends, loaded behind a dynamic import inside the worker  | Model code never reaches the initial bundle (R1.8). Canvas stays smooth (R2.1). The worker is a separate chunk that Next and Storybook both bundle from `new URL(...)`.    | Chosen   |
-| C. ONNX Runtime Web with a converted model                                                                                     | Needs a model conversion step and a WASM asset, and the DoodleNet TF.js export already exists. Kept as the fallback of R1.6 if spike S1 fails the 50 ms or 80% pass bars. | Fallback |
+| Approach                                                                                                                      | Trade-off                                                                                                                                                                 | Verdict  |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| A. `@tensorflow/tfjs` umbrella package on the main thread                                                                     | One import, but about 1.5 MB of script on the page that draws, and every inference run competes with pointer events (breaks R2.1).                                        | Rejected |
+| B. Worker running `tfjs-core`, `tfjs-layers` and the CPU and WebGL backends, loaded behind a dynamic import inside the worker | Model code never reaches the initial bundle (R1.8). Canvas stays smooth (R2.1). The worker is a separate chunk that Next and Storybook both bundle from `new URL(...)`.   | Chosen   |
+| C. ONNX Runtime Web with a converted model                                                                                    | Needs a model conversion step and a WASM asset, and the DoodleNet TF.js export already exists. Kept as the fallback of R1.6 if spike S1 fails the 50 ms or 80% pass bars. | Fallback |
 
 Choice: B. DoodleNet from `ml5js/ml5-data-and-models` (MIT, 2.2 MB, 28x28x1 input, 345 classes) is vendored under `public/models/doodlenet/` with its notice (TRACKER T1). Spike S1 still decides whether the team keeps it (R1.4); swapping it changes `constants.ts` and the worker only.
 
@@ -16,23 +16,23 @@ Choice: B. DoodleNet from `ml5js/ml5-data-and-models` (MIT, 2.2 MB, 28x28x1 inpu
 
 All under `src/features/doodle-recognition/` (`DR/`). The slice is created by hand: `make new-feature` adds a router, a page and a `root.ts` edit that this feature does not have.
 
-| File                                    | Responsibility                                                                                                                      | React/DOM? |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| `constants.ts`                          | `MODEL_URL`, `MODEL_INPUT_SIZE` (28), `TOP_GUESS_COUNT` (3), `POLL_MS`                                                              | no         |
-| `types.ts`                              | `Guess`, `Recognizer`, `RecognizerStatus`                                                                                           | no         |
-| `preprocess.ts`                         | `preprocessDoodle(pixels)`: bounding box, square pad, white on black, 28x28 `Float32Array`, or `null` for a blank canvas            | no         |
-| `top-guesses.ts`                        | `topGuesses(probabilities, labels, k)`: the k best labels, best first                                                               | no         |
-| `model-labels.ts`                       | `MODEL_LABELS`: the 345 DoodleNet class names in model order                                                                        | no         |
-| `inference-throttle.ts`                 | `createInferenceThrottle(intervalMs)`: decides when a run may start (R2.2 to R2.4, R2.11)                                           | no         |
-| `recognition-loop.ts`                   | `createRecognitionLoop(...)`: ticks, asks the throttle, runs the Recognizer, drops stale results (R2.5 to R2.10)                    | no         |
-| `worker/protocol.ts`                    | Message types between the page and the worker                                                                                       | no         |
-| `worker/recognizer.worker.ts`           | Dynamic-imports TF.js, loads the model once, answers `predict` messages                                                             | worker     |
-| `recognizer.ts`                         | `createWorkerRecognizer()`, `recognizeDoodle`, `preloadRecognizer`: lazy worker, request ids, preprocessing on the page             | DOM        |
-| `testing/fake-recognizer.ts`            | `createFakeRecognizer(script)`: same interface, scripted answers, no worker                                                         | no         |
-| `recognizer-context.tsx`                | `RecognizerProvider`, `useRecognizerPort`: lets Storybook and tests inject the fake                                                 | yes        |
-| `hooks/use-recognizer.ts`               | `useRecognizer(source, options)`: starts the loop, exposes `guess`, `status`                                                        | yes        |
-| `components/recognition-controls.tsx`   | `GuessBubble`, `SubmitButton` and the loading state, from plain props                                                               | yes        |
-| `index.ts`                              | Public barrel, with a `// UI exports` comment below the pure exports                                                                | mixed      |
+| File                                  | Responsibility                                                                                                           | React/DOM? |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| `constants.ts`                        | `MODEL_URL`, `MODEL_INPUT_SIZE` (28), `TOP_GUESS_COUNT` (3), `POLL_MS`                                                   | no         |
+| `types.ts`                            | `Guess`, `Recognizer`, `RecognizerStatus`                                                                                | no         |
+| `preprocess.ts`                       | `preprocessDoodle(pixels)`: bounding box, square pad, white on black, 28x28 `Float32Array`, or `null` for a blank canvas | no         |
+| `top-guesses.ts`                      | `topGuesses(probabilities, labels, k)`: the k best labels, best first                                                    | no         |
+| `model-labels.ts`                     | `MODEL_LABELS`: the 345 DoodleNet class names in model order                                                             | no         |
+| `inference-throttle.ts`               | `createInferenceThrottle(intervalMs)`: decides when a run may start (R2.2 to R2.4, R2.11)                                | no         |
+| `recognition-loop.ts`                 | `createRecognitionLoop(...)`: ticks, asks the throttle, runs the Recognizer, drops stale results (R2.5 to R2.10)         | no         |
+| `worker/protocol.ts`                  | Message types between the page and the worker                                                                            | no         |
+| `worker/recognizer.worker.ts`         | Dynamic-imports TF.js, loads the model once, answers `predict` messages                                                  | worker     |
+| `recognizer.ts`                       | `createWorkerRecognizer()`, `recognizeDoodle`, `preloadRecognizer`: lazy worker, request ids, preprocessing on the page  | DOM        |
+| `testing/fake-recognizer.ts`          | `createFakeRecognizer(script)`: same interface, scripted answers, no worker                                              | no         |
+| `recognizer-context.tsx`              | `RecognizerProvider`, `useRecognizerPort`: lets Storybook and tests inject the fake                                      | yes        |
+| `hooks/use-recognizer.ts`             | `useRecognizer(source, options)`: starts the loop, exposes `guess`, `status`                                             | yes        |
+| `components/recognition-controls.tsx` | `GuessBubble`, `SubmitButton` and the loading state, from plain props                                                    | yes        |
+| `index.ts`                            | Public barrel, with a `// UI exports` comment below the pure exports                                                     | mixed      |
 
 Each pure file has its test next to it. The unit project has no DOM, so hooks are thin wiring over `recognition-loop.ts`, which takes its timers and clock as arguments and is tested with fake timers.
 
@@ -50,8 +50,8 @@ Input is the 320x240 RGBA canvas image. Ink is any pixel that differs from the p
 
 1. Find the bounding box of ink. No ink: return `null` and the Recognizer returns no guess (R2.7).
 2. Take the larger side of the box, add a margin of 10% of it (at least 1 px) on each side, and centre the box in that square.
-3. Downsample the square to 28x28 by area averaging: each output cell is the share of its source pixels that are ink, in 0 to 1, so strokes become grey rather than vanishing. Source pixels outside the canvas count as paper.
-4. Output white on black: `0` is background, `1` is ink, row-major, one channel, matching the DoodleNet training data.
+3. Downsample the square to 28x28 by area averaging: each output cell is the share of its source pixels that are ink, in 0 to 1. Source pixels outside the canvas count as paper.
+4. Scale the strongest cell to 1 and take the square root of every cell. A pixel stroke covers only a share of a cell, and without the lift the model reads lines as "rain" or "stitches". With it, drawn squares, triangles, lines, circles and houses all rank first or near first (checked against the vendored model in `model.test.ts`). Output is white on black: `0` is background, `1` is ink, row-major, one channel.
 
 The result depends only on the shape of the ink, so a translated doodle gives the same 784 floats (R1.7, R2.12) as long as the box shifts by a whole number of source pixels. The display size never enters (R7.7).
 
