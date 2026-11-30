@@ -71,6 +71,40 @@ function designValues(): DesignValue[] {
   return values;
 }
 
+/** Template tokens with no DESIGN.md row; each takes the value of the named token. */
+const aliases: Partial<Record<TokenName, TokenName>> = {
+  popover: "card",
+  "popover-foreground": "card-foreground",
+  "secondary-foreground": "foreground",
+  muted: "secondary",
+  "accent-foreground": "foreground",
+  "destructive-foreground": "card",
+  input: "border",
+  info: "brand-purple-ink",
+  warning: "pumpkin-ink",
+  "chart-1": "mode-daily",
+  "chart-2": "mode-multiplayer",
+  "chart-3": "mode-draw",
+  "chart-4": "pumpkin",
+  "chart-5": "tier-4",
+  sidebar: "card",
+  "sidebar-foreground": "foreground",
+  "sidebar-primary": "primary",
+  "sidebar-primary-foreground": "primary-foreground",
+  "sidebar-accent": "secondary",
+  "sidebar-accent-foreground": "foreground",
+  "sidebar-border": "border",
+  "sidebar-ring": "ring",
+};
+
+/** Tokens DESIGN.md describes in prose but does not name yet. */
+const proposedExtras: readonly TokenName[] = [
+  "brand-purple-foreground",
+  "wood",
+  "wood-ink",
+  "sponsor-gold",
+];
+
 function hexChannels(hex: string): number[] {
   const n = Number.parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -93,11 +127,29 @@ describe("brand tokens", () => {
     expect(failures).toEqual([]);
   });
 
-  it("reads token values from every table of DESIGN.md section 2", () => {
-    const found = new Set(designValues().map((v) => v.token));
-    for (const name of ["background", "accent", "mode-draw-ink", "stratum-hatch-9", "tier-6"]) {
-      expect(found).toContain(name);
+  it("reads a Light and a Dark value from DESIGN.md for every token it owns", () => {
+    const values = designValues();
+    const missing: string[] = [];
+    for (const name of Object.keys(tokens) as TokenName[]) {
+      if (name in aliases || proposedExtras.includes(name)) continue;
+      for (const theme of ["light", "dark"] as const) {
+        if (!values.some((v) => v.token === name && v.theme === theme)) {
+          missing.push(`${name} (${theme})`);
+        }
+      }
     }
+    expect(missing).toEqual([]);
+  });
+
+  it("gives every alias token the value of the token it copies", () => {
+    const drift = Object.entries(aliases)
+      .filter(([alias, source]) => {
+        const a = tokens[alias as TokenName];
+        const s = tokens[source];
+        return a.light !== s.light || a.dark !== s.dark;
+      })
+      .map(([alias, source]) => `${alias} differs from ${source}`);
+    expect(drift).toEqual([]);
   });
 
   it("matches every DESIGN.md section 2 value within 1 per sRGB channel", () => {

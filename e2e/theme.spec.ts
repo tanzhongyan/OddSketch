@@ -26,6 +26,19 @@ test("a chosen theme survives a reload", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
+test("arrow keys move the theme choice", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("radio", { name: "Light" }).click();
+  await expect(html(page)).not.toHaveClass(/\bdark\b/);
+  await page.getByRole("radio", { checked: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();
+  await expect(html(page)).toHaveClass(/\bdark\b/);
+});
+
 test("the stored theme applies before hydration", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.addInitScript(() => localStorage.setItem("oddsketch-theme", "dark"));
