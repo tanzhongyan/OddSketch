@@ -6,7 +6,8 @@
  *   node scripts/visual-capture.mjs [proto|built|all] [outDir]
  *
  * Needs `next dev` on :3000 and `make mock-rooms` on :8787 for the built half.
- * Output defaults to .agents/tasks/task-fe-prototype-parity/shots/{proto,before}.
+ * Output defaults to .agents/tasks/task-fe-prototype-parity/shots/{proto,before}; set SHOTS_BUILT=after
+ * to write the built half to shots/after.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -17,6 +18,7 @@ const which = process.argv[2] ?? "all";
 const root = resolve(import.meta.dirname, "..");
 const shotsDir = process.argv[3] ?? resolve(root, ".agents/tasks/task-fe-prototype-parity/shots");
 const base = process.env.BASE_URL ?? "http://localhost:3000";
+const builtDir = process.env.SHOTS_BUILT ?? "before";
 const sizes = [
   { w: 375, h: 812 },
   { w: 1440, h: 900 },
@@ -126,7 +128,7 @@ async function captureBuilt(browser) {
           await page.goto(path, { waitUntil: "domcontentloaded" });
           await wait(1500);
           if (extra) await extra();
-          await shot(page, "before", name, size, theme);
+          await shot(page, builtDir, name, size, theme);
         });
       };
       await go("home", "/");
@@ -136,13 +138,13 @@ async function captureBuilt(browser) {
         await page.getByRole("button", { name: "Dig" }).click();
         await page.locator("canvas").first().waitFor({ state: "visible", timeout: 60_000 });
         await wait(500);
-        await shot(page, "before", "daily-draw", size, theme);
+        await shot(page, builtDir, "daily-draw", size, theme);
         await scribble(page);
         await wait(1500);
-        await shot(page, "before", "daily-draw-guess", size, theme);
+        await shot(page, builtDir, "daily-draw-guess", size, theme);
         await page.getByRole("button", { name: /^(Bury it|Pass it)/ }).click({ timeout: 15_000 });
         await wait(2500);
-        await shot(page, "before", "daily-result", size, theme);
+        await shot(page, builtDir, "daily-result", size, theme);
       });
       await go("rooms", "/rooms");
       await go("rooms-lobby", "/rooms/ABCD");
@@ -152,7 +154,7 @@ async function captureBuilt(browser) {
         await page.getByRole("button", { name: "Create room", exact: true }).click();
         await page.waitForURL(/\/rooms\/[A-Z]{4}$/);
         await wait(1000);
-        await shot(page, "before", "rooms-created", size, theme);
+        await shot(page, builtDir, "rooms-created", size, theme);
         const code = page.url().split("/").pop();
         const guest = await (
           await browser.newContext({
@@ -165,8 +167,8 @@ async function captureBuilt(browser) {
         await guest.getByRole("button", { name: "Ready" }).click();
         await page.getByRole("button", { name: "Start match" }).click();
         await wait(2500);
-        await shot(page, "before", "rooms-holder", size, theme);
-        await shot(guest, "before", "rooms-watcher", size, theme);
+        await shot(page, builtDir, "rooms-holder", size, theme);
+        await shot(guest, builtDir, "rooms-watcher", size, theme);
         await guest.context().close();
       });
       await go("board", "/board");
@@ -176,13 +178,13 @@ async function captureBuilt(browser) {
         await link.click();
         await wait(1200);
         const campaign = page.url();
-        await shot(page, "before", "board-campaign", size, theme);
+        await shot(page, builtDir, "board-campaign", size, theme);
         await page.goto(`${campaign}/draw`);
         await wait(1200);
-        await shot(page, "before", "board-draw", size, theme);
+        await shot(page, builtDir, "board-draw", size, theme);
         await page.goto(`${campaign}/vote`);
         await wait(1200);
-        await shot(page, "before", "board-vote", size, theme);
+        await shot(page, builtDir, "board-vote", size, theme);
       });
       await go("shop", "/shop");
       await go("profile", "/profile");
