@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { type Drawing, StaticCanvas } from "~/features/canvas-engine";
+import { StaticCanvas, type Stroke } from "~/features/canvas-engine";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { Button } from "~/shared/components/ui/button";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
@@ -31,7 +31,7 @@ export interface DigTool {
 export interface DigSceneProps {
   result: RunResult;
   previousTotal: number;
-  drawing: Drawing | null;
+  drawing: readonly Stroke[] | null;
   tool: DigTool;
   /** The date, so the shaft decorations match the summary. */
   seed: string;

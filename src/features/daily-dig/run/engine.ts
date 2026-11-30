@@ -75,12 +75,17 @@ export interface RunEngine {
   start(): void;
   submit(): void;
   digDone(): void;
+  retryDistribution(): void;
   next(): void;
   retryModel(): void;
   practise(): void;
+  /** Ends practice and returns to the summary, or to the next ranked round. */
+  exitPractice(): void;
   online(): void;
   /** Checks the clock now; the page calls it when the tab becomes visible again. */
   tick(): void;
+  /** Sends rounds saved by an earlier page load, in round order. Call once after mount. */
+  recover(): Promise<void>;
   refetchToday(): Promise<void>;
   dispose(): void;
 }
@@ -107,7 +112,6 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
   let signInRetried = false;
   let sending = false;
   let timer: ReturnType<typeof setInterval> | null = null;
-  let disposed = false;
   let previousTotal = 0;
   let lastResult: RunResult | null = null;
   let snapshot: RunSnapshot;
@@ -154,7 +158,7 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
   };
   const syncTimer = () => {
     const running = rs.phase === "countdown" || rs.phase === "drawing";
-    if (running && timer === null && !disposed) timer = setInterval(() => engine.tick(), TICK_MS);
+    if (running && timer === null) timer = setInterval(() => engine.tick(), TICK_MS);
     if (!running) stopTimer();
   };
 
@@ -210,7 +214,7 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
   const failMessage = "That dig could not be saved. Go back to today and play the next round.";
 
   const send = (input: RunSubmitInput) => {
-    if (sending || disposed) return;
+    if (sending) return;
     sending = true;
     port.submit(input).then(
       (result) => {
@@ -269,10 +273,9 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
     emit();
   };
 
-  const recoverPending = async () => {
+  const recover = async () => {
     const entries = loadPendingRounds(store, clock());
     for (const entry of entries) {
-      if (disposed) return;
       try {
         record(await port.submit(entry));
         removePendingRound(store, entry.date, entry.round);
@@ -284,7 +287,7 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
         }
       }
     }
-    if (entries.length > 0 && !disposed) {
+    if (entries.length > 0) {
       if (complete() && stage !== "summary" && rs.phase !== "submitting") showSummary();
       emit();
     }
@@ -323,6 +326,8 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
       apply({ type: "SUBMIT_EARLY" });
     },
 
+    recover,
+
     tick() {
       if (rs.phase !== "countdown" && rs.phase !== "drawing") return;
       // Only a timeout reaches here in `drawing`: an early submit leaves the phase first.
@@ -335,6 +340,13 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
       stage = "others";
       if (lastResult) loadDistribution(lastResult.date, lastResult.round);
       emit();
+    },
+
+    retryDistribution() {
+      if (stage === "others" && lastResult) {
+        loadDistribution(lastResult.date, lastResult.round);
+        emit();
+      }
     },
 
     next() {
@@ -363,6 +375,15 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
       emit();
     },
 
+    exitPractice() {
+      if (!practice) return;
+      practice = false;
+      if (complete()) showSummary();
+      else reset(false);
+      syncTimer();
+      emit();
+    },
+
     online() {
       if (rs.phase !== "offline") return;
       apply({ type: "ONLINE" });
@@ -372,11 +393,17 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
 
     async refetchToday() {
       try {
-        today = await port.today();
-        results = [...today.rounds];
-        message = null;
-        if (complete()) showSummary();
-        else reset(false);
+        const fresh = await port.today();
+        const changed = fresh.rounds.length !== results.length;
+        today = fresh;
+        results = [...fresh.rounds];
+        if (changed || rs.phase === "rejected") {
+          message = null;
+          if (complete()) showSummary();
+          else reset(false);
+        }
+      } catch {
+        // Keep what is on screen; the caller can try again.
       } finally {
         syncTimer();
         emit();
@@ -384,14 +411,11 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
     },
 
     dispose() {
-      disposed = true;
       stopTimer();
-      listeners.clear();
     },
   };
 
   if (complete()) showSummary();
   snapshot = build();
-  void recoverPending();
   return engine;
 }

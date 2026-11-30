@@ -1,5 +1,9 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
 
+// UI exports
+export { DailyPage } from "./components/daily-page";
+export { Shaft } from "./components/shaft";
+export { ShareButton } from "./components/share-button";
 export {
   clearPending,
   type KeyValueStore,
@@ -26,6 +30,7 @@ export {
   roundClock,
   roundReducer,
 } from "./round";
+export { fixtureToday } from "./run/fixture-port";
 export {
   addDays,
   dayNumber,
@@ -65,7 +70,6 @@ export {
   type Today,
   todaySchema,
 } from "./schemas/daily";
-
 export {
   buildShareText,
   SHARE_URL,
@@ -75,7 +79,6 @@ export {
   STREAK_BONUS,
   streakBonusFor,
 } from "./streak";
-
 export {
   classifySubmitError,
   planRetry,
@@ -101,5 +104,3 @@ export {
   isValidAnswer,
   VALID_CONFIDENCE_MIN,
 } from "./validity";
-
-// UI exports
