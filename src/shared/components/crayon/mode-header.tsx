@@ -26,7 +26,7 @@ export function ModeHeader({ mode, title, line, backHref, backLabel, className }
       <h1 className="m-0 shrink-0">
         <ModeTape mode={mode}>{title}</ModeTape>
       </h1>
-      <p className="order-last m-0 min-w-0 basis-full truncate text-base text-muted-foreground min-[700px]:order-none min-[700px]:flex-1 min-[700px]:basis-auto">
+      <p className="order-last m-0 min-w-0 basis-full text-base text-pretty wrap-break-word text-muted-foreground min-[700px]:order-none min-[700px]:truncate min-[700px]:flex-1 min-[700px]:basis-auto">
         {line}
       </p>
       <Link

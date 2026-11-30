@@ -51,3 +51,18 @@ export const Draw: Story = {
     backLabel: "All modes",
   },
 };
+
+export const LongLine: Story = {
+  args: {
+    mode: "draw",
+    title: "Doodle Requests",
+    line: (
+      <>
+        <b className="text-foreground">Solo</b> · a haunted bakery asked for a cupcake wearing a
+        tiny witch hat, voting closes Friday
+      </>
+    ),
+    backHref: "/",
+    backLabel: "All modes",
+  },
+};
