@@ -2,7 +2,7 @@
 
 ## Intent
 
-Pillar 3 of OddSketch: a sponsor campaign sets a brief, linked players draw a 30-second ad for it, other linked players pick winners in 1v1 duels, Elo ranks the pool, and the top drawings are pinned on a public billboard that replays the drawing and links to the sponsor, and each pinned artist receives the campaign's cosmetic. This spec writes the route bodies and rules for `ads`, `votes` and the ad-related `admin` routes, plus the campaign lifecycle and the Elo maths. It does not own the stroke format, the schema, auth, the points ledger or the cosmetics catalogue.
+Pillar 3 of OddSketch, shown under the Draw tab of the app (decisions S52): a sponsor campaign sets a brief, linked players draw a 30-second ad for it, other linked players pick winners in 1v1 duels, Elo ranks the pool, and the top drawings are pinned on a public billboard that replays the drawing and links to the sponsor, and each pinned artist receives the campaign's cosmetic. This spec writes the route bodies and rules for `ads`, `votes` and the ad-related `admin` routes, plus the campaign lifecycle and the Elo maths. It does not own the stroke format, the schema, auth, the points ledger or the cosmetics catalogue.
 
 Source rows: T2, T2b, T3, T3c, T4, T6, T10, T11 in `.kiro/specs/TRACKER.md`. Product sources: `docs/product/game-design.md` (Pillar 3, Points economy), `docs/product/experience.md` (F3, F4, data map), `docs/product/ui-brief.md` (screens 10 to 13 and 17), `docs/product/tech-stack.md`, `docs/product/decisions.md` (S16, S17, S18, S27, A4, A5, A7).
 
@@ -164,7 +164,7 @@ _As the team, I want every ad screened before it reaches voting, so that unsafe 
 
 _As a sponsor, I want winners to receive an exclusive cosmetic, so that nothing ships and nothing is paid out._
 
-9.1 THE SYSTEM SHALL store on each campaign the id of one cosmetic from the catalogue of [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) and SHALL reject a seeded campaign whose cosmetic id is not in the catalogue.
+9.1 THE SYSTEM SHALL store on each campaign the id of one cosmetic from the catalogue of [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) and SHALL reject a seeded campaign whose cosmetic id is not in the catalogue. The seeded fictional campaigns reward Espresso Auger (Grave Grounds Coffee), Spoke Pick (Bonebreak Bikes) and Suds Scoop (Mothball Laundromat), which are tools in `docs/design/cosmetics.md`.
 9.2 THE SYSTEM SHALL NOT implement a claim route, claim form, shipping data, fulfilment queue or winner contact.
 9.3 THE SYSTEM SHALL NOT let points buy or unlock the campaign cosmetic.
 9.4 WHEN the pin step runs again for a campaign, THE SYSTEM SHALL add no second inventory row for the same artist and cosmetic.

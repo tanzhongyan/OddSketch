@@ -1,6 +1,6 @@
 # Design: ghost-rooms
 
-Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate constants, the Worker and the Durable Objects are specified in [room-realtime-do](../room-realtime-do/requirements.md). Settings and hearts are in [room-settings-and-rules](../room-settings-and-rules/requirements.md). Recognition and the class pool are in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The message schemas live in `packages/shared/contract` ([fe-be-contract](../fe-be-contract/requirements.md)).
+Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate constants, the Worker and the Durable Objects are specified in [room-realtime-do](../room-realtime-do/requirements.md). Settings and hearts are in [room-settings-and-rules](../room-settings-and-rules/requirements.md). Recognition and the fixed prompt data are in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The message schemas live in `packages/shared/contract` ([fe-be-contract](../fe-be-contract/requirements.md)).
 
 ## Approaches
 
@@ -19,12 +19,12 @@ Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate const
 | `packages/shared/contract/rates.ts`                | Both     | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN`, `CHAT_MIN_INTERVAL_MS`, `RECONNECT_GRACE_MS`, `TURN_PAUSE_MS`. |
 | `packages/shared/contract/match/fuse.ts`           | Backend  | `fuseMs(settings, lap)`.                                                                                                                                                     |
 | `packages/shared/contract/match/turn-order.ts`     | Backend  | `nextHolder(order, living, currentId)` with lap wrap.                                                                                                                        |
-| `packages/shared/contract/match/class-selector.ts` | Backend  | Weighted class and category selector over a pool snapshot (recognition-and-confirm "Class pool and outcomes").                                                               |
+| `packages/shared/contract/match/category.ts`       | Backend  | `nextCategory(state, pool, random)`: the turn's theme and Class_List from `unusedClasses` and `pickNextTheme` over the prompt data (recognition-and-confirm Requirement 4).  |
 | `packages/shared/contract/match/answer.ts`         | Backend  | `decideAnswer(state, answer)`: class list, tombstone, confidence and turn checks.                                                                                            |
-| `packages/shared/contract/match/hearts.ts`         | Backend  | `applyTurnResult(state, outcome)`: points, hearts, heals, outs.                                                                                                              |
+| `packages/shared/contract/match/hearts.ts`         | Backend  | `applyTurnResult(state, result)`: points, hearts, heals, outs.                                                                                                               |
 | `packages/shared/contract/match/standings.ts`      | Backend  | `rankStandings`, `evaluateEnd`.                                                                                                                                              |
 | `packages/shared/contract/match/host.ts`           | Backend  | `electHost(players)`.                                                                                                                                                        |
-| `packages/shared/contract/match/rarity-bonus.ts`   | Backend  | `rarityBonus(share)`.                                                                                                                                                        |
+| `packages/shared/contract/match/room-bonus.ts`     | Backend  | `roomBonus(tier)`: `TIER_ROOM_BONUS` of a fixed tier.                                                                                                                        |
 | `packages/shared/contract/match/profanity.ts`      | Backend  | `filterText(text)`.                                                                                                                                                          |
 | `workers/src/room-do.ts`                           | Backend  | Room_DO: sockets, alarms, SQLite persistence, calls the pure match functions.                                                                                                |
 | `workers/src/lobby-do.ts`                          | Backend  | Lobby_DO: public room cards.                                                                                                                                                 |
@@ -34,13 +34,13 @@ Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate const
 | `src/features/ghost-rooms/realtime/`               | Frontend | `ChannelLike` over WebSocket, reconnect, session store.                                                                                                                      |
 | `src/features/ghost-rooms/hooks/`, `components/`   | Frontend | Hooks and screens.                                                                                                                                                           |
 
-`workers/` imports only from `packages/shared/contract`, never from `src/`. The match modules import no React, DOM, Cloudflare or Node API, so the Room_DO and Vitest run the same code. Imported, not defined here: canvas-engine for the stroke payload, receiver and `strokesToImageData`; daily-dig for the theme catalogue and `daily.labelRarity`; `~/features/points` for `earnPoints` and `pointsEarnedOn`.
+`workers/` imports only from `packages/shared/contract`, never from `src/`. The match modules import no React, DOM, Cloudflare or Node API, so the Room_DO and Vitest run the same code. Imported, not defined here: canvas-engine for the stroke payload, receiver and `strokesToImageData`; the contract prompt data module (themes, Class_Lists, tiers, `tierOf`, `unusedClasses`, `pickNextTheme`); `~/features/points` for `earnPoints` and `pointsEarnedOn`.
 
 ## Room lifecycle and init
 
-1. The browser calls `rooms.create`. The router validates the settings, picks a code, reads `class_pool` and builds a class-pool snapshot.
-2. The router calls the Worker init endpoint with the Worker_Secret and `{ code, hostId, settings, classPool }`. `classPool` lists each class with its category, status and weight. A code already in use returns `409` and the router retries.
-3. The Room_DO stores the init data. It never reads Postgres. If the snapshot is empty or has fewer than 8 selectable classes for a category, the selector uses `FALLBACK_CLASSES`.
+1. The browser calls `rooms.create`. The router validates the settings and picks a code.
+2. The router calls the Worker init endpoint with the Worker_Secret and `{ code, hostId, settings }`. No class data travels. A code already in use returns `409` and the router retries.
+3. The Room_DO stores the init data. It never reads Postgres. It imports the prompt data module from the Contract_Package and reads themes, Class_Lists and tiers from it.
 4. The browser opens `wss://<worker>/rooms/<CODE>?token=<access token>`. The Worker verifies the token and forwards the socket to the Room_DO.
 
 ## Protocol
@@ -67,7 +67,7 @@ The Contract_Package defines two Zod unions keyed on `type`. Every message passe
 | `turn_start`              | Turn id, Holder, category prompt, Class_List, lap, fuse ms, server sequence number.            |
 | `stroke`, `guess`, `chat` | Relayed unchanged to the other connections.                                                    |
 | `pick_start`              | Pick phase began; carries `PICK_WINDOW_MS`.                                                    |
-| `turn_result`             | Outcome, new tombstone, points, hearts, players out, standings.                                |
+| `turn_result`             | Accepted or burnt, new tombstone, points, hearts, players out, standings.                      |
 | `category_change`         | New category prompt and Class_List, sent when the selector moves on (recognition-and-confirm). |
 | `match_end`               | Final standings, winner, reason, then `credited` after the result route returns.               |
 | `error`                   | Code such as `room_full`, `not_host`, `settings_locked`.                                       |
@@ -76,18 +76,20 @@ The `guess` relayed to watchers is one `{ label, confidence }`, not a list. Watc
 
 ## Turn flow in the Room_DO
 
-1. `turn_start`: pick the next living Holder with `nextHolder`, draw a class from the snapshot with the selector, set the alarm at `fuseMs(settings, lap)`. When the category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes, pick a new category and send `category_change` first.
+1. `turn_start`: pick the next living Holder with `nextHolder`, take the theme and Class_List from `nextCategory`, set the alarm at `fuseMs(settings, lap)`. When the category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes, `nextCategory` picks another theme from the pool with `pickNextTheme` and the Room_DO sends `category_change` first. When no theme in the pool qualifies, the match ends.
 2. While undecided, accept `answer` only through `decideAnswer`. An accepted answer adds the tombstone, computes points and passes the turn after `TURN_PAUSE_MS`.
 3. Fuse alarm with no accepted answer: lock the canvas, send `pick_start`, set an alarm `PICK_WINDOW_MS` later.
-4. During the pick phase an `answer` is judged like any other. "None of these" burns the turn at once with outcome `rejected`.
-5. Pick alarm with no answer: accept the latest `guess` if it is in the Class_List, not a tombstone and at least `CONFIRM_CONFIDENCE_MIN`. Otherwise burn the turn with outcome `timed_out`.
+4. During the pick phase an `answer` is judged like any other. "None of these" burns the turn at once.
+5. Pick alarm with no answer: accept the latest `guess` if it is in the Class_List, not a tombstone and at least `CONFIRM_CONFIDENCE_MIN`. Otherwise burn the turn.
 6. A burnt turn removes one heart. `evaluateEnd` runs after every `turn_result` and every out. On the end, the Room_DO sends `match_end`, calls the result route and returns to the lobby phase.
 
-Rarity: on an accepted answer the Room_DO asks a server-only app route for the label's share with the Worker_Secret and a 1-second timeout. A failure gives a null share and a bonus of 0.
+Bonus: on an accepted answer the Room_DO reads the label's fixed tier with `tierOf(themeId, label)` and adds `TIER_ROOM_BONUS` of that tier to the 100 base points. It calls no route and no database.
+
+Fuse display: the client draws the Fuse_Balloon from the `turn_start` fuse milliseconds and server sequence number, so a late joiner sees the right size from the snapshot. The balloon never decides a turn; the Room_DO alarm does (room-settings-and-rules Requirement 3).
 
 ## Persistence, disconnects, host
 
-- SQLite storage holds settings, the class-pool snapshot, players, hearts, points, tombstones, standings and the pending result. It is written at turn boundaries. The drawing stays in memory.
+- SQLite storage holds settings, players, hearts, points, tombstones, standings and the pending result. It is written at turn boundaries. The drawing stays in memory.
 - A closed socket starts a `RECONNECT_GRACE_MS` timer per player. A return inside it restores the player. After it the player is out. A second socket for one user id closes the older one.
 - The host role is settings and start rights only. When the host leaves, `electHost` picks the earliest-joined remaining player and the Room_DO broadcasts the new host id and updates the Lobby_DO card. The running turn is untouched.
 - After a DO restart mid-turn, the turn restarts with a full fuse and a blank canvas.
@@ -101,7 +103,7 @@ rooms.lookup: input { code: RoomCode } -> { code; hostId; visibility; settings }
 ```
 
 - `create` uses `.use(limits.roomCreate)`, `lookup` uses `limits.read`. No browser procedure records a match.
-- Result route: body `{ matchId, code, standings (Linked_Players only), outcomes }`, parsed with `parseJsonBody`, secret checked in constant time. In one transaction it locks the standing players' rows in id order, reads `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` with `earnPoints`, writes `match_results`, and upserts the outcome counters of recognition-and-confirm Requirement 4.8. It returns `{ recorded, credited }`; a repeat match id returns `recorded: false` and `credited: {}`.
+- Result route: body `{ matchId, code, standings (Linked_Players only) }`, parsed with `parseJsonBody`, secret checked in constant time. In one transaction it locks the standing players' rows in id order, reads `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` with `earnPoints`, writes `match_results`. It returns `{ recorded, credited }`; a repeat match id returns `recorded: false` and `credited: {}`.
 - Standing handles come from the player's row on the server, `Player` when missing.
 
 ## Failure handling
@@ -114,7 +116,7 @@ rooms.lookup: input { code: RoomCode } -> { code; hostId; visibility; settings }
 | Holder disconnects               | Fuse runs out under the normal rules; after the grace the Holder is out. |
 | Result route fails               | Alarm retry with backoff, result kept in storage up to 24 hours.         |
 | Protocol version differs         | Client shows the "update the page" screen.                               |
-| Class pool snapshot empty        | Selector uses `FALLBACK_CLASSES`.                                        |
+| No theme has enough unused class | `nextCategory` reports exhaustion and the match ends.                    |
 
 ## What is left to the builder
 
@@ -132,8 +134,8 @@ Property-based tests in `packages/shared/contract` (Vitest and `fast-check`).
 - **P4. Host election agrees.** Any permutation of the player list elects the member with the minimum `(joinedAt, userId)`. Validates: 10.2.
 - **P5. End condition.** `evaluateEnd` reports an end exactly when at most one player holds hearts, `maxPoints` is reached or the pool is exhausted, with the winner of room-settings-and-rules Requirement 5. Validates: 8.1, 8.3.
 - **P6. Grace.** A player is restored if the return is under `RECONNECT_GRACE_MS` after the leave and out otherwise, with hearts and points unchanged. Validates: 9.2, 9.3.
-- **P7. Selector.** The selected class is never `retired`, never already used in the match, and drawn only from the snapshot; with fewer than 8 selectable classes the fallback pool is used. Validates: 14.6.
-- **P8. Points.** An accepted answer awards 100 plus an integer bonus from 0 to 200, and `rarityBonus` never rises with share. Validates: 7.3, 7.4.
+- **P7. Category selection.** `nextCategory` returns a theme from the pool with at least `ROOM_CATEGORY_MIN_UNUSED` unused classes and never a tombstoned class, or reports exhaustion when none qualifies. Validates: 14.6.
+- **P8. Points.** An accepted answer awards 100 plus a bonus from `TIER_ROOM_BONUS` (0, 40, 80, 120, 160 or 200) that never falls as the tier rises. Validates: 7.3, 7.4.
 - **P9. Daily cap.** For any sequence of result calls for one player in one UTC day, credited room points total at most 3000 and each call still stores its `match_results` row. Validates: 15.5, 15.6.
 - **P10. Hearts bounds.** Under any event sequence a player's hearts stay between 0 and `maxLives` (room-settings-and-rules Requirement 4).
 

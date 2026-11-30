@@ -2,11 +2,11 @@
 
 ## Introduction
 
-This spec defines how OddSketch reads a doodle, which prompts the game draws and how the player confirms the result. A pretrained QuickDraw model (DoodleNet first) runs in the browser on a throttle. While the player draws, the screen shows the model's top guess. Because the model only predicts, the player confirms the label to submit: the top guess with one tap, an alternative, or "none of these". The same confirm step works in the Daily Dig and in Ghost Rooms, where it runs against the fuse. The spec also fixes the inference and broadcast rates, the adaptive pool of prompt classes and how the canvas uses the screen.
+This spec defines how OddSketch reads a doodle, which prompts the game draws and how the player confirms the result. A pretrained QuickDraw model (DoodleNet first) runs in the browser on a throttle. While the player draws, the screen shows the model's top guess. Because the model only predicts, the player confirms the label to submit: the top guess with one tap, an alternative, or "none of these". The same confirm step works in the Daily Dig and in Ghost Rooms, where it runs against the fuse. The spec also fixes the inference and broadcast rates, the fixed prompt data with its tiers and how the canvas uses the screen.
 
 There is no custom model training. Spike S1 chooses between pretrained models (decisions S26).
 
-Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate constants, message billing and the guess message), [room-settings-and-rules](../room-settings-and-rules/requirements.md) (fuse and match rules), [daily-dig](../daily-dig/requirements.md) (daily prompt and scoring), [canvas-engine](../canvas-engine/requirements.md) (stroke format), [admin-console](../admin-console/requirements.md) (Prompt classes view), [fe-be-contract](../fe-be-contract/requirements.md) (contract).
+Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate constants, message billing and the guess message), [room-settings-and-rules](../room-settings-and-rules/requirements.md) (fuse and match rules), [daily-dig](../daily-dig/requirements.md) (daily prompt and scoring), [canvas-engine](../canvas-engine/requirements.md) (stroke format), [admin-console](../admin-console/requirements.md) (Theme fail rates view), [fe-be-contract](../fe-be-contract/requirements.md) (contract).
 
 ## Glossary
 
@@ -22,12 +22,10 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 - **Holder**: The player whose turn it is in a room.
 - **Room_DO**: The Durable Object that runs one room (see room-realtime-do).
 - **Class**: One QuickDraw label that the pretrained model contains. The model has 345 Classes.
-- **Category**: A named group of Classes.
+- **Category**: A named group of Classes. The same thing as a theme in the daily-dig prompt data.
 - **Class_List**: The fixed list of Classes that a prompt accepts.
-- **Outcome**: One of `confirmed`, `timed_out` or `rejected`, recorded per attempt (Requirement 4).
-- **Class_Pool**: The `class_pool` table with a status per Class.
-- **Active_Pool**: The Classes whose status is not `retired`, grouped by Category.
-- **Fallback_Pool**: The fixed list `FALLBACK_CLASSES` in code.
+- **Tier**: One of six fixed levels (Crumb, Pebble, Nugget, Crystal, Relic, Moonstone) that a Class has in a theme.
+- **Prompt_Data**: The committed module of themes, Class_Lists and Tiers in the Contract_Package (Requirement 4).
 
 ## Requirements
 
@@ -39,7 +37,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 
 1. THE Recognizer SHALL use a pretrained QuickDraw classifier and SHALL include no model training code or training data in the repository.
 2. THE Recognizer SHALL keep the contract `recognizeDoodle(pixels: ImageData): Promise<{label, confidence}[]>` returning the three highest Guesses, best first, and `preloadRecognizer()` (TRACKER T1).
-3. EACH prompt and Category SHALL map to a Class_List of 5 to 12 Classes that exist in the model's label set.
+3. EACH theme SHALL map to a Class_List of 5 to 12 Classes that exist in the model's label set.
 4. WHEN spike S1 reports, THE team SHALL record the chosen model, its size and its accuracy in TRACKER T1b and decisions Q4, and no code SHALL pick a model before then.
 5. THE spike S1 pass bars SHALL be top-3 at least 80% on 200 team doodles from the real canvas, model under 10 MB, and inference under 50 ms on a mid-range phone.
 6. IF DoodleNet misses a pass bar, THEN THE team SHALL try the next pretrained model in this order: another QuickDraw model converted to ONNX, then a smaller Class_List per prompt.
@@ -78,42 +76,27 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 5. THE Contract_Package SHALL export `INFERENCE_INTERVAL_MS`, `GUESS_BROADCAST_MS`, `STROKE_BATCH_MS`, `PICK_WINDOW_MS` and `CONFIRM_CONFIDENCE_MIN`, with the cost reason in a comment (see room-realtime-do Requirement 4).
 6. THE stroke batch interval SHALL be between 50 and 100 ms with a default of 100 ms.
 
-### Requirement 4: Class pool and outcomes
+### Requirement 4: Fixed prompt data and tiers
 
-**User Story:** As the team, I want prompts to rotate and to drop classes that players cannot get recognised, so that rounds stay fair and varied without hand tuning.
+**User Story:** As the team, I want every theme, class and tier fixed in committed data, so that rounds are fair and predictable and nothing is tuned at runtime.
 
 #### Acceptance Criteria
 
-1. THE Contract_Package SHALL export `RECENT_DAYS_NO_REPEAT` (14), `ROOM_CATEGORY_MIN_UNUSED` (3), `CLASS_MIN_SAMPLE` (30), `CLASS_DEMOTE_BELOW` (0.25), `CLASS_RETIRE_BELOW` (0.10), `CLASS_PROMOTE_ABOVE` (0.60) and the list `FALLBACK_CLASSES`.
-2. THE selector SHALL give a Class a weight of 1 when its status is `active`, 2 when `promoted`, 0.25 when `demoted` and 0 when `retired`.
-3. WHEN the daily prompt is chosen, THE selector SHALL pick a Category not used in the last 3 days where the pool allows it, and a Category SHALL be eligible only when at least 5 of its Classes are selectable and unused in the last `RECENT_DAYS_NO_REPEAT` days.
-4. THE daily Class_List SHALL be the chosen Category's selectable Classes that were not used in the last `RECENT_DAYS_NO_REPEAT` days.
-5. IF no Category is eligible, THEN THE selector SHALL choose from the Fallback_Pool.
-6. WHEN a room needs a new prompt, THE selector SHALL pick only a Class from the class-pool snapshot that is not `retired` and was not used in the match (see room-settings-and-rules Requirement 7).
-7. WHEN `rooms.create` initialises a room, THE app server SHALL pass a snapshot of `class_pool` statuses to the Room_DO, and the Room_DO SHALL select Classes from that snapshot and never read Postgres.
-8. THE selector, weights and status rules SHALL be pure functions in `packages/shared/contract`, and code under `workers/` SHALL import them from there and not from `src/`.
-9. THE client SHALL report an Outcome with each submission: `confirmed` when the player confirmed a label in the prompt's Class_List at a confidence of at least `CONFIRM_CONFIDENCE_MIN`, `timed_out` when the fuse or the 20-second round ended with no confirmation, and `rejected` when the player chose "none of these" or confirmed a label outside the Class_List, and the Outcome SHALL belong to the prompt Class.
-10. THE server SHALL store the reported Outcome unchecked against the image (decisions S8), and the daily and rooms routers SHALL be the only writers.
-11. THE platform schema SHALL hold `class_outcomes_daily(label text, day date, confirmed int, timed_out int, rejected int, primary key(label, day))`.
-12. THE platform schema SHALL hold `class_pool(label text primary key, status enum active|promoted|demoted|retired, pinned boolean, override_by uuid null, override_reason text null, updated_at)`.
-13. WHEN an Outcome is recorded, THE server SHALL increment the matching counter for the Class and the UTC day in one atomic upsert and SHALL store no user id with it; WHEN a daily submission has a null label, THE server SHALL write no counter row.
-14. WHEN a room match ends, THE Room_DO SHALL include the Outcome of every turn in the match-result call, so that the counts cover Guests and Linked_Players alike (see room-realtime-do Requirement 6).
-15. THE nightly cron job SHALL delete `class_outcomes_daily` rows older than 90 days.
-16. THE nightly cron job SHALL recompute each Class status from the sum of the last 30 days of `class_outcomes_daily`, with success rate equal to `confirmed` divided by attempts and attempts equal to the sum of the three counters.
-17. WHEN attempts are below `CLASS_MIN_SAMPLE`, THE cron job SHALL keep the current status.
-18. WHEN attempts are at least `CLASS_MIN_SAMPLE` and the success rate is below `CLASS_DEMOTE_BELOW`, THE cron job SHALL set the status `demoted`.
-19. WHEN attempts are at least 100 and the success rate is below `CLASS_RETIRE_BELOW`, THE cron job SHALL set the status `retired`.
-20. WHEN attempts are at least `CLASS_MIN_SAMPLE` and the success rate is above `CLASS_PROMOTE_ABOVE`, THE cron job SHALL set the status `promoted`.
-21. WHEN attempts are at least `CLASS_MIN_SAMPLE` and the success rate is between the demote and promote bounds, THE cron job SHALL set the status `active`.
-22. THE cron job SHALL skip every row with `pinned = true` and SHALL never set `retired` on a Class in `FALLBACK_CLASSES`; such a Class becomes `demoted` instead.
-23. THE `FALLBACK_CLASSES` list SHALL hold at least 40 easy Classes in code and SHALL not depend on the database.
-24. WHEN a Category has fewer than 8 selectable Classes in the Active_Pool, or `class_pool` is empty or unreadable, THE selector SHALL choose from the Fallback_Pool.
-25. THE admin console SHALL show a "Prompt classes" view with per-Class counts, success rate and status, and staff SHALL be able to pin, retire, restore or reset a Class (see admin-console).
-26. WHEN staff pin, retire, restore or reset a Class, THE server SHALL set the status, `pinned`, `override_by` and `override_reason` accordingly, and SHALL write one `admin_audit` row; "reset" SHALL set `active`, clear `pinned` and delete that Class's outcome rows.
-27. WHEN staff add a Class to a Category, THE server SHALL accept it only if the label is in the model's label list.
-28. THE Contract_Package SHALL export the model's label list, and a unit test SHALL fail when any Class in a Category or in `FALLBACK_CLASSES` is missing from it.
-29. FOR ALL selections, THE selected Class SHALL not be `retired` (invariant).
-30. FOR ALL daily selections over a sequence of days with a pool larger than `RECENT_DAYS_NO_REPEAT`, THE selector SHALL not repeat a Class within `RECENT_DAYS_NO_REPEAT` days (invariant).
+1. THE Contract_Package SHALL export `ROOM_CATEGORY_MIN_UNUSED` (3), `CLASS_MIN_RECOGNISED_RATE` (0.8), `TIER_METRES` (Crumb 4, Pebble 8, Nugget 15, Crystal 28, Relic 45, Moonstone 70) and `TIER_ROOM_BONUS` (Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200).
+2. THE Contract_Package SHALL export the prompt data module that [daily-dig](../daily-dig/requirements.md) Requirement 2 defines: the themes, each with its Class_List and a fixed tier for every Class, `DAILY_THEME_ORDER`, `SPOOKY_THEME_ORDER` and `WILDCARD_THEME_IDS`.
+3. THE prompt data module SHALL be committed output of the offline pipeline in `.kiro/specs/daily-dig/prompt-themes.md` section 4, and THE app, the Worker and the browser SHALL never compute, change or fetch a tier or a Class_List at runtime.
+4. THE Contract_Package SHALL export pure functions `tierOf(themeId, label)` (the tier of a Class in a theme, or null when the label is not in the theme), `unusedClasses(theme, tombstones)` and `pickNextTheme(pool, usedThemeIds, tombstones)`, and code under `workers/` SHALL import them from there and not from `src/`.
+5. THE Contract_Package SHALL export the model's label list, and a unit test SHALL fail when any Class in a theme is missing from it.
+6. THE client SHALL report a label and a confidence with each submission and SHALL report no other outcome, because the server derives validity, tier and depth from the label, the confidence and the fixed data.
+7. THE server SHALL store the reported label and confidence unchecked against the image (decisions S8), and the daily router SHALL be the only writer of daily rounds.
+8. THE platform schema SHALL hold no class-pool table, no per-class counter table and no promote, demote or retire state.
+9. THE Recognizer SHALL treat the pretrained model's 345 Classes as the only label source, and a theme SHALL list only Classes that stay after the recognition filter of the pipeline.
+10. WHEN a room needs a new theme, THE Room_DO SHALL call `pickNextTheme` with the room's theme pool, the themes used so far in the match and the tombstones, and SHALL pick only a theme that has at least `ROOM_CATEGORY_MIN_UNUSED` unused Classes.
+11. WHEN no theme in the pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused Classes, THE Room_DO SHALL end the match (see room-settings-and-rules Requirement 5.4).
+12. THE live "% of players drew this" figure SHALL be a read of stored daily rounds, shown as social information, and SHALL never feed a tier, a depth or a score.
+13. FOR ALL themes, the tier of a Class SHALL not fall as its rank rises, rank 1 SHALL be a Crumb and the last rank SHALL be a Moonstone (invariant).
+14. FOR ALL selections by `pickNextTheme`, THE chosen theme SHALL belong to the pool and SHALL have at least `ROOM_CATEGORY_MIN_UNUSED` unused Classes (invariant).
+15. FOR ALL labels, `tierOf` SHALL return a tier from 1 to 6 for a label in the theme and null otherwise, and SHALL give the same answer on every call (determinism).
 
 ### Requirement 5: Confirming in the Daily Dig
 
@@ -124,14 +107,14 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 1. WHEN the 20-second round ends, THE daily screen SHALL run the final inference and show the Top_Guess as one large "confirm" button.
 2. WHEN the player taps "not this?", THE daily screen SHALL show the Alternatives and a "none of these" button.
 3. THE daily screen SHALL show "none of these" in the first view too if no Alternatives exist.
-4. THE daily screen SHALL mark a Guess whose label is outside the day's Class_List as "off prompt" and still allow the player to confirm it.
-5. WHEN the player confirms a Guess, THE client SHALL submit that label, that Guess's confidence and the Outcome.
-6. WHEN the player picks "none of these", THE client SHALL submit a null label and the Outcome `rejected`, and the submission SHALL count as invalid with depth 0 and keep the streak (daily-dig Requirement 5.9).
+4. THE daily screen SHALL mark a Guess whose label is outside the round theme's Class_List as "off prompt" and still allow the player to confirm it.
+5. WHEN the player confirms a Guess, THE client SHALL submit that label and that Guess's confidence.
+6. WHEN the player picks "none of these", THE client SHALL submit a null label, and the round SHALL count as invalid with depth 0 and keep the streak (daily-dig Requirement 6.9).
 7. THE daily screen SHALL not time the Confirm and SHALL hold the drawing until the player confirms or leaves.
-8. IF the player leaves before confirming, THEN THE client SHALL record nothing and the try SHALL stay unused (daily-dig Requirement 3.10).
-9. THE server SHALL treat a submission as valid only when the label is in the day's Class_List and the confidence is at least `CONFIRM_CONFIDENCE_MIN`, and SHALL ignore any validity flag from the client.
+8. IF the player leaves before confirming, THEN THE client SHALL record nothing and the round SHALL stay unused (daily-dig Requirement 4.10).
+9. THE server SHALL treat a round as valid only when the label is in the round theme's Class_List and the confidence is at least `CONFIRM_CONFIDENCE_MIN`, and SHALL ignore any validity flag from the client.
 10. THE server SHALL store the label and the confidence unchecked against the image (decisions S8).
-11. IF the canvas is empty at time-up, THEN THE daily screen SHALL skip the Confirm, submit a null label with the Outcome `timed_out` and count the submission as invalid with depth 0.
+11. IF the canvas is empty at time-up, THEN THE daily screen SHALL skip the Confirm, submit a null label and count the round as invalid with depth 0.
 
 ### Requirement 6: Confirming in a room, against the fuse
 
@@ -140,13 +123,13 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 #### Acceptance Criteria
 
 1. WHILE the Holder is drawing, THE room client SHALL show the live Top_Guess as a button, and a tap SHALL send an `answer` message with that label and confidence.
-2. WHEN the fuse reaches zero, THE Room_DO SHALL lock the canvas, enter the pick phase and set an alarm `PICK_WINDOW_MS` later.
+2. WHEN the fuse reaches zero, THE Room_DO SHALL lock the canvas, enter the pick phase and set an alarm `PICK_WINDOW_MS` later. The balloon of the fuse stays at its full size, trembling, during the pick phase (docs/design/motion-and-strata.md section 6).
 3. WHEN the pick phase starts, THE Holder's client SHALL run the final inference, send the final Top_Guess to the Room_DO at once without waiting for `GUESS_BROADCAST_MS`, and show the Top_Guess as a one-tap button with a countdown of the Pick_Window.
 4. WHEN the Holder taps "not this?", THE room client SHALL show the Alternatives and a "none of these" button.
 5. WHEN the Room_DO receives an `answer` during the drawing phase or the pick phase, THE Room_DO SHALL accept it only if the label is in the turn's Class_List, is not a tombstone and has a confidence of at least `CONFIRM_CONFIDENCE_MIN`.
 6. IF the pick-phase alarm fires with no `answer` and the final Top_Guess is in the turn's Class_List, is not a tombstone and has a confidence of at least `CONFIRM_CONFIDENCE_MIN`, THEN THE Room_DO SHALL accept the final Top_Guess as the answer.
-7. IF the pick-phase alarm fires with no accepted answer and no valid final Top_Guess, THEN THE Room_DO SHALL burn the turn, record the Outcome `timed_out` and remove one heart from the Holder.
-8. WHEN the Holder picks "none of these", THE Room_DO SHALL record the Outcome `rejected`, burn the turn and remove one heart from the Holder.
+7. IF the pick-phase alarm fires with no accepted answer and no valid final Top_Guess, THEN THE Room_DO SHALL burn the turn and remove one heart from the Holder.
+8. WHEN the Holder picks "none of these", THE Room_DO SHALL burn the turn and remove one heart from the Holder.
 9. THE client SHALL label the Pick_Window as extra time after the fuse so that the fuse display stays honest.
 10. WHEN the answer is accepted in the pick phase, THE Room_DO SHALL treat it the same as an accepted answer before the fuse ended.
 11. THE Room_DO SHALL record the label and confidence without checking the image (decisions S8).

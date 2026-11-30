@@ -2,11 +2,11 @@
 
 ## Introduction
 
-The admin console is a small set of read-mostly screens for approved staff. Staff read and analyse feedback, player behaviour, ad and sponsor revenue, ad requests, the cosmetics catalogue and prompt classes. The few write actions are moderation of ads, campaign steps and prompt class overrides. The console has no screen that creates admins, edits the catalogue, or issues refunds.
+The admin console is a small set of read-mostly screens for approved staff. Staff read and analyse feedback, player behaviour, ad and sponsor revenue, ad requests, the cosmetics catalogue and theme fail rates. The few write actions are moderation of ads and campaign steps. The console has no screen that creates admins, edits the catalogue, or issues refunds.
 
 Who may enter, and how the area stays hidden, is in [admin-access](../admin-access/requirements.md). Every procedure here uses the `adminProcedure` or `superAdminProcedure` defined there.
 
-Related specs: [recognition-and-confirm](../recognition-and-confirm/requirements.md) (Class pool and outcomes), [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) (catalogue data), [payments-provider-port](../payments-provider-port/requirements.md) (Orders and reconciliation), [feature-flags](../feature-flags/requirements.md) (flag view), [ad-bounties](../ad-bounties/requirements.md) (campaigns and ads), [fe-be-contract](../fe-be-contract/requirements.md) (ownership: Weishen builds the routers, Zhong Yan builds the screens).
+Related specs: [daily-dig](../daily-dig/requirements.md) (stored rounds and the fail-rate query), [recognition-and-confirm](../recognition-and-confirm/requirements.md) (fixed prompt data), [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) (catalogue data), [payments-provider-port](../payments-provider-port/requirements.md) (Orders and reconciliation), [feature-flags](../feature-flags/requirements.md) (flag view), [ad-bounties](../ad-bounties/requirements.md) (campaigns and ads), [fe-be-contract](../fe-be-contract/requirements.md) (ownership: Weishen builds the routers, Zhong Yan builds the screens).
 
 ## Glossary
 
@@ -15,7 +15,7 @@ Related specs: [recognition-and-confirm](../recognition-and-confirm/requirements
 - **Super_Admin**: A user with the `super_admin` role.
 - **Date_Range**: A start and end date, at most 90 days apart, defaulting to the last 30 days.
 - **Page**: One result page of at most 50 rows, read with a cursor.
-- **Class_Pool**: The `class_pool` table and the `class_outcomes_daily` counts, as defined in recognition-and-confirm.
+- **Fail_Round**: A stored daily round with a depth of 0 m, whether its label is null (timeout or "none of these") or set but not valid.
 
 ## Requirements
 
@@ -50,11 +50,11 @@ Related specs: [recognition-and-confirm](../recognition-and-confirm/requirements
 
 #### Acceptance Criteria
 
-1. THE Behaviour view SHALL show per day: daily diggers (unique players with a ranked daily submission), room matches started, and ad votes cast.
-2. THE Behaviour view SHALL show the share rate: share-card copies divided by daily submissions, per day.
+1. THE Behaviour view SHALL show per day: daily diggers (unique players with a ranked daily round), room matches started, and ad votes cast.
+2. THE Behaviour view SHALL show the share rate: share-card copies divided by daily diggers, per day.
 3. THE Behaviour view SHALL show the activation rate: first-time players who reach their first dig result divided by first-time players.
 4. THE Behaviour view SHALL compute its numbers from database counts and the analytics taxonomy events stored by the app, and SHALL show a "no data" state for a series with no rows.
-5. THE Behaviour view SHALL show the top 20 daily labels by count for a chosen date.
+5. THE Behaviour view SHALL show the top 20 daily labels by count for a chosen date and round.
 6. THE Behaviour view SHALL be read-only.
 
 ### Requirement 4: Revenue
@@ -103,19 +103,19 @@ Related specs: [recognition-and-confirm](../recognition-and-confirm/requirements
 4. THE Allowlist view SHALL list the admin user ids and roles read-only, and SHALL state that changes go through the Allowlist_CLI.
 5. THE server SHALL restrict these four views to a Super_Admin with `superAdminProcedure`.
 
-### Requirement 8: Prompt classes
+### Requirement 8: Theme fail rates
 
-**User Story:** As staff, I want to see how each prompt class performs and override it, so that unfair or broken classes leave the pool.
+**User Story:** As staff, I want to see how often each theme and class ends in a fail round, so that I can spot a theme that feels unfair and ask the team to rework it in the next tier pipeline run.
 
 #### Acceptance Criteria
 
-1. THE Prompt classes view SHALL list every class with its attempts, confirmed, timed-out and rejected counts, success rate and status (`active`, `promoted`, `demoted` or `retired`) for the last 30 days.
-2. THE Prompt classes view SHALL show whether a class is pinned and, when set, the override reason and the staff member who set it.
-3. WHEN staff pin, retire, restore or reset a class, THE server SHALL update `class_pool`, set `pinned`, `override_by` and `override_reason` as the action requires, and write an Admin_Audit row in the same transaction.
-4. THE `pin` action SHALL keep the class at its current status and exclude it from the nightly recompute; `retire` SHALL set status `retired` and pin it; `restore` SHALL set status `active` and pin it; `reset` SHALL clear the pin and let the nightly job recompute the status.
-5. WHEN staff add a class, THE server SHALL accept it only if its label is in the pretrained model's label list, and SHALL reject any other label.
-6. THE server SHALL never let a staff action retire a class in `FALLBACK_CLASSES`.
-7. THE Prompt classes view SHALL filter by status and category and SHALL be usable by Staff and Super_Admin.
+1. THE Theme fail rates view SHALL list every theme that appears in stored daily rounds of the Date_Range with its rounds played, Fail_Rounds, fail rate, and the share of rounds with a null label.
+2. THE Theme fail rates view SHALL expand a theme into its classes with the rounds that confirmed each class, using a count query over the stored round rows.
+3. THE Theme fail rates view SHALL compute its numbers from the stored daily round rows with the fail-rate query of daily-dig Requirement 8.8, and SHALL use no counter table.
+4. THE Theme fail rates view SHALL filter by Date_Range and by mood and SHALL sort by fail rate.
+5. THE Theme fail rates view SHALL be read-only: it SHALL hold no pin, retire, restore, reset or add action, because the themes, classes and tiers are fixed data changed only by a pull request.
+6. THE Theme fail rates view SHALL show a "no data" state for a theme with fewer than 30 rounds in the Date_Range, and SHALL not show a rate for it.
+7. THE view SHALL be usable by Staff and Super_Admin.
 
 ## Open questions
 

@@ -2,15 +2,16 @@
 
 ## Introduction
 
-Points buy cosmetics and nothing else. Nothing in the app pays out money, gift cards or physical goods. This spec defines the cosmetics catalogue (shovels, character cosmetics, pens and profile upgrades), the points shop, the first-party ways to earn points, and a sponsor page where people support the project and receive an exclusive cosmetic. Both the shop and the sponsor page sit behind feature flags.
+Points buy cosmetics and nothing else. Nothing in the app pays out money, gift cards or physical goods. This spec defines the cosmetics catalogue (tools, characters, pens and frames), the points shop, the first-party ways to earn points, and a sponsor page where people support the project and receive an exclusive cosmetic. Both the shop and the sponsor page sit behind feature flags.
 
 Related specs: [payments-provider-port](../payments-provider-port/requirements.md) (checkout, refunds, entitlement hooks), [feature-flags](../feature-flags/requirements.md) (switches), [adblock-monetisation](../adblock-monetisation/requirements.md) (house card that links here), [admin-console](../admin-console/requirements.md) (read-only analytics).
 
-The ledger reasons and `inventory` columns this spec uses are in [platform](../platform/requirements.md). Campaign rewards are described in [ad-bounties](../ad-bounties/requirements.md).
+The ledger reasons and `inventory` columns this spec uses are in [platform](../platform/requirements.md). Campaign rewards are described in [ad-bounties](../ad-bounties/requirements.md). Item names, looks, prices and sprite sizes are in `docs/design/cosmetics.md`; this spec links that document and does not copy it. The dig animation that uses the equipped tool is in `docs/design/motion-and-strata.md` section 3.
 
 ## Glossary
 
-- **Cosmetic**: A purely visual item with a kind of `shovel`, `character`, `pen` or `profile`.
+- **Cosmetic**: A purely visual item with a kind of `tool`, `character`, `pen` or `frame`. A tool is a digging implement such as a spade, pickaxe, jackhammer, drill or spoon.
+- **Starter_Set**: The four free Cosmetics that every player owns and has equipped from the first visit: Wobble Spade (tool), Blobby (character), Plain Crayon (pen) and Doodle Box (frame).
 - **Catalogue**: The `cosmetics` table with id, kind, name, image path, point price, optional sponsor tier and optional stock.
 - **Inventory_Row**: A row that links a player to an owned Cosmetic with its source and a revoked time.
 - **Point_Source**: An entry in the earn registry with a name, an amount, a daily cap and an on or off state.
@@ -28,10 +29,14 @@ The ledger reasons and `inventory` columns this spec uses are in [platform](../p
 #### Acceptance Criteria
 
 1. THE Catalogue SHALL hold, for each Cosmetic, an id, a kind, a name, an image path under `public/cosmetics/`, a price in integer points or a Sponsor_Tier, and a stock that is a count or null for unlimited.
-2. THE Cosmetic SHALL change only how a player's pen, shovel, character or profile looks and SHALL give no gameplay or scoring advantage.
+2. THE Cosmetic SHALL change only how a player's tool, character, pen or frame looks and sounds, and SHALL give no gameplay or scoring advantage and SHALL change no depth, tier or score.
 3. THE Catalogue rows SHALL be written by a seed script and migrations, run from the command line, and no player or admin route SHALL write them.
 4. THE Catalogue SHALL use only original artwork and fictional names, and SHALL avoid the names and look-alikes listed in decisions A13.
 5. THE `public/cosmetics/` images SHALL be committed assets and no player SHALL upload an image.
+6. THE Catalogue seed SHALL hold the items of `docs/design/cosmetics.md` by their names there: the Starter_Set, the points shop items (6 tools, 6 characters, 4 pens and 4 frames) at the prices and rarities listed there, the three sponsor exclusives, the three ad-bounty rewards and the three seasonal Halloween items.
+7. THE Catalogue SHALL contain only items named in `docs/design/cosmetics.md`.
+8. THE server SHALL give every player an Inventory_Row with source `starter` for each Starter_Set item and SHALL equip it, so that a new player has one tool, one character, one pen and one frame equipped.
+9. WHILE the date is from October through early November, THE shop SHALL list the seasonal Halloween items, and THE server SHALL keep an owned seasonal item in the inventory after the season ends.
 
 ### Requirement 2: Buying with points
 
@@ -56,7 +61,7 @@ The ledger reasons and `inventory` columns this spec uses are in [platform](../p
 #### Acceptance Criteria
 
 1. THE server SHALL let a player equip one Cosmetic per kind and slot, and only a Cosmetic with an Inventory_Row that is not revoked.
-2. THE room and the daily result screens SHALL show the equipped character, pen and shovel, and the profile SHALL show the equipped profile upgrade.
+2. THE room screens SHALL show the equipped character and pen, THE daily dig SHALL use the equipped tool for every block it breaks and for its break-apart beat at the core, and THE profile SHALL show the equipped frame.
 3. WHEN an Inventory_Row is revoked, THE server SHALL unequip that Cosmetic in the same transaction.
 4. WHILE `cosmetics_shop` is off, THE player SHALL keep equipping owned Cosmetics (see [feature-flags](../feature-flags/requirements.md)).
 
@@ -80,17 +85,18 @@ The ledger reasons and `inventory` columns this spec uses are in [platform](../p
 
 #### Acceptance Criteria
 
-1. WHILE `sponsor_page` is on, THE sponsor page at `/sponsor` SHALL show each Sponsor_Tier with its price, its exclusive Cosmetic image and a start button.
-2. THE Sponsor_Tier list SHALL hold three one-off tiers, each priced in integer minor units in the Product catalogue of payments-provider-port, with defaults of 500, 1500 and 5000 minor units in the owner's currency.
-3. WHEN a Linked_Player presses start, THE server SHALL create a checkout through the Payment_Port and send the player to the hosted page.
-4. IF the caller is a Guest, THEN THE server SHALL ask the player to link an account first and create no Order.
-5. WHEN the Order is paid, THE Entitlement_Hook SHALL create an Inventory_Row with source `sponsor` for the tier's exclusive Cosmetic.
-6. WHEN the Order is refunded or a dispute is lost, THE Entitlement_Hook SHALL revoke that Inventory_Row.
-7. WHEN a dispute opens, THE Entitlement_Hook SHALL mark the Inventory_Row suspended and hide the Cosmetic from public views until the dispute closes.
-8. THE exclusive Cosmetic of a Sponsor_Tier SHALL be unavailable for points.
-9. THE server SHALL allow one Inventory_Row per tier per account.
-10. THE sponsor page SHALL state that sponsoring grants a cosmetic only and carries no gameplay advantage.
-11. THE page SHALL pass the axe check at 375 px and 1280 px and use the brand tokens and shared primitives.
+1. WHILE `sponsor_page` is on, THE sponsor page at `/sponsor` SHALL show each Sponsor_Tier with its price, the name and kind of its exclusive Cosmetic, its image and a one-line description of what it does, and a start button.
+2. THE Sponsor_Tier list SHALL hold three one-off tiers, each priced in integer minor units in the Product catalogue of payments-provider-port, with defaults of SGD 5, SGD 15 and SGD 50 (500, 1500 and 5000 minor units).
+3. THE three tiers SHALL grant these exclusive Cosmetics: SGD 5 gives Gold Sticker Pack (frame), SGD 15 gives Goldie (character) and SGD 50 gives The Golden Spoon (tool).
+4. WHEN a Linked_Player presses start, THE server SHALL create a checkout through the Payment_Port and send the player to the hosted page.
+5. IF the caller is a Guest, THEN THE server SHALL ask the player to link an account first and create no Order.
+6. WHEN the Order is paid, THE Entitlement_Hook SHALL create an Inventory_Row with source `sponsor` for the tier's exclusive Cosmetic.
+7. WHEN the Order is refunded or a dispute is lost, THE Entitlement_Hook SHALL revoke that Inventory_Row.
+8. WHEN a dispute opens, THE Entitlement_Hook SHALL mark the Inventory_Row suspended and hide the Cosmetic from public views until the dispute closes.
+9. THE exclusive Cosmetic of a Sponsor_Tier SHALL be unavailable for points.
+10. THE server SHALL allow one Inventory_Row per tier per account.
+11. THE sponsor page SHALL state that sponsoring grants a cosmetic only and carries no gameplay advantage.
+12. THE page SHALL pass the axe check at 375 px and 1280 px and use the brand tokens and shared primitives.
 
 ### Requirement 6: Campaign rewards
 
@@ -98,7 +104,7 @@ The ledger reasons and `inventory` columns this spec uses are in [platform](../p
 
 #### Acceptance Criteria
 
-1. THE ad-bounties campaign reward line SHALL name a Cosmetic from the Catalogue.
+1. THE ad-bounties campaign reward line SHALL name a Cosmetic from the Catalogue. The seeded fictional brands reward Grave Grounds Coffee with Espresso Auger (tool), Bonebreak Bikes with Spoke Pick (tool) and Mothball Laundromat with Suds Scoop (tool).
 2. WHEN a campaign closes, THE server SHALL create an Inventory_Row with source `campaign` for each winner, with no ledger charge.
 3. THE app SHALL hold no claim form, shipping address field or fulfilment queue.
 
@@ -114,7 +120,7 @@ The ledger reasons and `inventory` columns this spec uses are in [platform](../p
 
 ## Open questions
 
-1. Is a points price list wanted now? Recommended default: seed 12 cosmetics at 300 to 3000 points, with 3 exclusive sponsor cosmetics, tuned after playtests.
-2. What are the sponsor tier prices and currency? Recommended default: SGD 5, 15 and 50 as one-off tiers.
+1. Are the points prices of `docs/design/cosmetics.md` right? Recommended default: seed them as written (300 to 3000 points by rarity), with the 3 sponsor exclusives and the 3 bounty rewards, and tune after playtests.
+2. Are the sponsor tiers right? Recommended default: SGD 5, 15 and 50 as one-off tiers, as in `docs/design/cosmetics.md` section 4.
 3. Is `DAILY_POINTS_CAP` of 5000 right? Recommended default: 5000, which is above the 3000 room cap plus the daily dig.
 4. May staff edit the Catalogue in the console? Recommended default: no, seed script only, so the console stays read-only.

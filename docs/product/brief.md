@@ -12,7 +12,7 @@
 
 ## Hypothesis
 
-If we build a 20-second daily drawing game where an in-browser AI judges the doodle and rarity sets the score, then casual players will return daily and share their dig depth.
+If we build a daily run of seven 20-second rounds where an in-browser AI judges each doodle and a fixed rarity tier sets the depth, then casual players will return daily and share their dig depth.
 
 If we let those players draw ads for brands and vote on them, then brands get ads people actually look at.
 
@@ -22,16 +22,16 @@ If we let those players draw ads for brands and vote on them, then brands get ad
 
 ## North-star and inputs
 
-| Metric     | Definition                                                      |
-| ---------- | --------------------------------------------------------------- |
-| North-star | Daily diggers: unique players who submit a ranked daily drawing |
-| Input 1    | Share rate: share-card copies divided by daily submissions      |
-| Input 2    | Room matches started per day                                    |
-| Input 3    | Ad votes cast per day                                           |
+| Metric     | Definition                                                    |
+| ---------- | ------------------------------------------------------------- |
+| North-star | Daily diggers: unique players who submit a ranked daily round |
+| Input 1    | Share rate: share-card copies divided by daily diggers        |
+| Input 2    | Room matches started per day                                  |
+| Input 3    | Ad votes cast per day                                         |
 
 ## Activation event
 
-The player sees their first dig result: the AI named their drawing, and the graveyard shows how deep it went.
+The player sees their first dig result: the AI named their drawing, and the shaft shows how deep it went.
 
 ## Kill criteria
 

@@ -18,7 +18,7 @@ Production is Vercel (app), hosted Supabase (Auth and Postgres only) and Cloudfl
 | Moderation  | OpenAI omni-moderation endpoint, called from the server on ad submit                                   | Free; screens images for sexual, violent and self-harm content            |
 | Payments    | `PaymentProvider` port with Stripe and Adyen adapters, chosen by `PAYMENT_PROVIDER`                    | Hosted checkout; the provider issues receipts and handles tax             |
 | Flags       | Vercel Global Config for kill switches                                                                 | Server-read, no third-party key; PostHog stays for experiments            |
-| Share image | Client-side GIF or PNG encoder (gifenc or canvas export)                                               | No server rendering                                                       |
+| Share image | Client-side PNG export of a 1080×1350 card (canvas), plus a plain-text strip                           | No server rendering                                                       |
 | Audio       | Short Web Audio SFX generated with a retro sound tool; mute stored locally                             | Tiny assets, no licensing issues                                          |
 | Hosting     | Vercel (Singapore region in the template), hosted Supabase, Cloudflare                                 | All have free tiers; Cloudflare Paid is $5 a month                        |
 
@@ -61,9 +61,23 @@ Spec: `.kiro/specs/recognition-and-confirm/requirements.md`.
 3. Run the pretrained model in a Web Worker so the canvas never stutters, at most every 250 ms and only when strokes changed.
 4. Return the top 3 labels with confidences. The screen shows only the top-1 while drawing, and nothing while the canvas is empty.
 5. At time-up one tap confirms the top-1 label. "Not this?" shows the other two guesses and "none of these". In a room, a 3-second pick window follows the fuse.
-6. The prompt layer maps each prompt to a fixed list of QuickDraw classes. A confirmed label counts when it is in that list and has a `CONFIRM_CONFIDENCE_MIN` (0.10) confidence or more. Class choice, rotation and demotion are in the recognition-and-confirm spec.
+6. Each theme has a fixed list of QuickDraw classes and each class has a fixed tier (below). A confirmed label counts when it is in the theme's list and has a `CONFIRM_CONFIDENCE_MIN` (0.10) confidence or more. The tier of the label sets the depth. Nothing is chosen, demoted or promoted at runtime.
 
 The model loads lazily and the browser caches it after first use. No model is trained by the team.
+
+## Prompt data and tier pipeline
+
+Spec: `.kiro/specs/daily-dig/prompt-themes.md`. Prompt data is a committed TypeScript module in the shared contract package. The app, the Worker and tests all import it, and the game never recomputes a tier.
+
+The module comes from a one-off offline pipeline that the team runs and reviews before committing. The scripts live under a planned tier script, are not part of the app bundle and are not a runtime dependency.
+
+1. Word-frequency prior: score each class word with the `wordfreq` word list, so that common words rank as more obvious.
+2. Language-model pass: one prompt per theme asks which class most people would draw first, and returns a ranking.
+3. Team review: the team reads the ranking per theme and may swap neighbours. The reviewed ranking is final.
+4. Recognition filter: drop any class whose share of drawings with the QuickDraw `recognized` flag set is below `CLASS_MIN_RECOGNISED_RATE` (default 0.8). A theme left with fewer than 5 classes is reviewed by hand.
+5. Tier assignment: a fixed rule turns each class's rank within its theme into one of six tiers (Crumb 4 m, Pebble 8 m, Nugget 15 m, Crystal 28 m, Relic 45 m, Moonstone 70 m).
+
+The live "% of players drew this" in the daily screens is a count query over stored rounds and is shown as social info only.
 
 ## Moderation pipeline
 

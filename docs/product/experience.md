@@ -24,19 +24,20 @@
 
 ### F1 Daily dig
 
-Home → Today's prompt → Countdown → Draw 20 s → Result dig → Share or practise or enter bounty.
+Daily tab → Today's run → for each of 7 rounds: theme → countdown → draw 20 s → confirm → dig → what others drew → End-of-day summary after round 7 → Share, practise or go to Draw. There is no separate Results screen.
 
-| Failure                 | Handling                                                           |
-| ----------------------- | ------------------------------------------------------------------ |
-| CNN model still loading | The countdown waits; the canvas shows a digging progress bar       |
-| Model fails to load     | Error state with retry; the daily try stays unused                 |
-| Offline at submit       | Keep the drawing locally, retry on reconnect, then show the result |
-| Already played today    | Show today's result and a countdown to the next prompt             |
-| Unrecognised drawing    | "Lost in the fog", 0 m, share card still works                     |
+| Failure                 | Handling                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------- |
+| CNN model still loading | The countdown waits; the canvas shows a digging progress bar                                  |
+| Model fails to load     | Error state with retry; the daily try stays unused                                            |
+| Offline at submit       | Keep the drawing locally, retry on reconnect, then show the result                            |
+| Already played today    | Show today's end-of-day summary and a countdown to the next day                               |
+| Fail round              | Screen shake, a scribble over the hole, "Nothing dug up", 0 m for that round; the run goes on |
+| Leaves mid-run          | Rounds already submitted stay; the run resumes at the next round the same UTC day             |
 
 ### F2 Ghost room
 
-Home → Rooms → Public list or code → Room lobby → Host starts → Turns → Results → Rematch.
+Multiplayer tab → Public list or code → Room lobby → Host starts → Turns → Results → Rematch.
 
 | Failure            | Handling                                                       |
 | ------------------ | -------------------------------------------------------------- |
@@ -47,7 +48,7 @@ Home → Rooms → Public list or code → Room lobby → Host starts → Turns 
 
 ### F3 Ad bounty
 
-Billboard → Campaign → Link account (if guest) → Draw 30 s → Pending → Approved → Voting → Pinned.
+Draw tab → Billboard → Campaign → Link account (if guest) → Draw 30 s → Pending → Approved → Voting → Pinned.
 
 | Failure                      | Handling                                                          |
 | ---------------------------- | ----------------------------------------------------------------- |
@@ -57,7 +58,7 @@ Billboard → Campaign → Link account (if guest) → Draw 30 s → Pending →
 
 ### F4 Vote
 
-Billboard → Vote → Left or right → Next pair, until the pool runs out.
+Draw tab → Billboard → Vote → Left or right → Next pair, until the pool runs out.
 
 ### F5 Link account
 
@@ -65,58 +66,58 @@ Any gated action → "Save your bones" modal → Google or Discord → Back to t
 
 ## Sitemap
 
-| Route             | Screen                                                     | Nav                 |
-| ----------------- | ---------------------------------------------------------- | ------------------- |
-| /                 | Home hub: today's prompt, streak, rooms, billboard preview | Primary             |
-| /daily            | Daily round and result                                     | From home           |
-| /rooms            | Public room list, create, join by code                     | Primary             |
-| /rooms/[code]     | Room lobby and match                                       | From rooms          |
-| /board            | Billboard and live campaigns                               | Primary             |
-| /board/[campaign] | Campaign brief, draw ad, vote                              | From board          |
-| /crypt            | Profile: points, streak, history, cosmetics, shop          | Primary (user menu) |
-| /admin            | Moderation queue, campaign seeding                         | Admin only          |
+| Route             | Screen                                                  | Tab                 |
+| ----------------- | ------------------------------------------------------- | ------------------- |
+| /                 | Home hub: today's run, streak, rooms, billboard preview | Daily (entry point) |
+| /daily            | Daily run: rounds, dig, end-of-day summary              | Daily               |
+| /rooms            | Public room list, create, join by code                  | Multiplayer         |
+| /rooms/[code]     | Room lobby and match                                    | Multiplayer         |
+| /board            | Billboard and live campaigns (Ad Bounties)              | Draw                |
+| /board/[campaign] | Campaign brief, draw ad, vote                           | Draw                |
+| /shop             | Cosmetics shop (behind the `cosmetics_shop` flag)       | Shop                |
+| /profile          | Profile: points, streak, history, cosmetics             | Profile             |
+| /admin            | Moderation queue, campaign seeding                      | Admin only, no tab  |
 
-Primary nav: Today, Rooms, Board, Crypt. The active tab stays highlighted. Settings (sound, theme, Haunted skin) sit in a top-bar menu.
+Navigation tabs: Daily, Draw, Multiplayer, Shop, Profile. The active tab stays highlighted. The Draw tab is Ad Bounties: draw ads for fictional brands, vote and see the billboard. Settings (sound, theme with Light, Dark and Auto) sit in a top-bar menu.
 
 ## Cross-cutting UX
 
 - One toast system for joins, errors and unlocks
-- Loading: a pixel shovel-dig animation; never a blank screen
-- Empty states: an empty graveyard with a call to action
-- Errors: plain message plus retry; 404 is "This grave is empty", 500 is "Something rose from the dead"
+- Loading: a crayon dig animation; never a blank screen
+- Empty states: an empty page of lined paper with a call to action
+- Errors: plain message plus retry; 404 is "Nothing dug up here", 500 is "The shovel broke"
 - Keyboard shortcuts on desktop: B pen, E eraser, Z undo, 1–9 and 0 colours, Enter submit
 - Every control is reachable by keyboard and has an accessible name; the canvas offers no text alternative beyond the AI guess
 
 ## Baseline decisions
 
-| Row                                              | State                                       |
-| ------------------------------------------------ | ------------------------------------------- |
-| Accounts (anonymous plus Google or Discord link) | In                                          |
-| Email and password login                         | Out                                         |
-| Global chat                                      | Out                                         |
-| Room chat                                        | In                                          |
-| Friends list                                     | Later                                       |
-| Push notifications                               | Out                                         |
-| Analytics events                                 | In (minimal: play, share, room start, vote) |
-| i18n                                             | Out (English only)                          |
-| Dark mode                                        | In (Haunted skin doubles as dark)           |
+| Row                                              | State                                          |
+| ------------------------------------------------ | ---------------------------------------------- |
+| Accounts (anonymous plus Google or Discord link) | In                                             |
+| Email and password login                         | Out                                            |
+| Global chat                                      | Out                                            |
+| Room chat                                        | In                                             |
+| Friends list                                     | Later                                          |
+| Push notifications                               | Out                                            |
+| Analytics events                                 | In (minimal: play, share, room start, vote)    |
+| i18n                                             | Out (English only)                             |
+| Themes                                           | In (Light, Dark and Auto; Auto is the default) |
 
 ## Data map
 
-| Entity           | Key fields                                       | Retention                                |
-| ---------------- | ------------------------------------------------ | ---------------------------------------- |
-| Player           | id, handle, character, linked provider           | Until account deletion                   |
-| Daily prompt     | date, category, class list                       | Forever                                  |
-| Daily submission | player, date, label, confidence, depth, strokes  | Strokes 30 days; label and depth forever |
-| Label tally      | date, label, count                               | Forever                                  |
-| Room             | code, host, settings, visibility                 | 24 hours after last activity             |
-| Match result     | room, players, points                            | 30 days                                  |
-| Chat message     | Not stored; realtime broadcast only              | None                                     |
-| Campaign         | brand, brief, link, reward, dates, slots         | Forever                                  |
-| Ad entry         | campaign, player, strokes, moderation state, Elo | Forever if pinned, else 90 days          |
-| Vote             | voter, pair, choice                              | Until the campaign closes plus 30 days   |
-| Points ledger    | player, delta, reason                            | Forever                                  |
-| Inventory        | player, item                                     | Forever                                  |
+| Entity        | Key fields                                             | Retention                                |
+| ------------- | ------------------------------------------------------ | ---------------------------------------- |
+| Player        | id, handle, character, linked provider                 | Until account deletion                   |
+| Daily prompt  | date, 7 theme ids with their fixed class lists         | Forever                                  |
+| Daily round   | player, date, round, label, confidence, depth, strokes | Strokes 30 days; label and depth forever |
+| Room          | code, host, settings, visibility                       | 24 hours after last activity             |
+| Match result  | room, players, points                                  | 30 days                                  |
+| Chat message  | Not stored; realtime broadcast only                    | None                                     |
+| Campaign      | brand, brief, link, reward, dates, slots               | Forever                                  |
+| Ad entry      | campaign, player, strokes, moderation state, Elo       | Forever if pinned, else 90 days          |
+| Vote          | voter, pair, choice                                    | Until the campaign closes plus 30 days   |
+| Points ledger | player, delta, reason                                  | Forever                                  |
+| Inventory     | player, item                                           | Forever                                  |
 
 ## Responsive differences
 
@@ -128,7 +129,7 @@ Primary nav: Today, Rooms, Board, Crypt. The active tab stays highlighted. Setti
 
 The hackathon build is done when:
 
-1. A new visitor plays a daily round, sees a dig result and copies a share card, all on a phone.
+1. A new visitor plays a daily run of 7 rounds, sees the end-of-day summary and copies a share card, all on a phone.
 2. Two browsers join one public room, play a full match with lives, tombstones and chat, and see live strokes and guesses.
 3. A linked player submits an ad. It passes moderation and gets voted on, and the billboard shows it pinned with replay and sponsor link.
 4. Points accrue from all three pillars, and a player buys one cosmetic.

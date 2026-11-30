@@ -45,7 +45,7 @@ flowchart LR
   P --> L[rateLimit class]
   L --> H[route body<br/>pillar specs]
   H --> D[(Postgres via Drizzle<br/>RLS on, no policies)]
-  C[GET /api/cron/retention<br/>GET /api/cron/class-status] --> D
+  C[GET /api/cron/retention] --> D
 ```
 
 ## Auth
@@ -126,11 +126,13 @@ Each router file exports its router built with `createTRPCRouter`, at the paths 
 today: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig")),
 ```
 
-`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. The table in requirements 4.2 is the contract (21 routes). `daily.labelRarity`'s stub is typed to return `number | null`. `points.balance` (protected) and `points.spend` (linked) are real (below). The template's `_example` and `feedback` routers stay registered.
+`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. The table in requirements 4.2 is the contract (22 routes, 20 of them stubs). The stubs of `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` is a stub in `adminRouter` whose body belongs to admin-console. `points.balance` (protected) and `points.spend` (linked) are real (below). The template's `_example` and `feedback` routers stay registered.
 
 ## Schema and RLS
 
-Tables live in `src/server/db/schema.ts` using the existing `pgTable((d) => ...)` style and are enabled for RLS with `.enableRLS()`, including the template tables `webhook_events`, `feedback` and `examples`. Types: `players.id` and every `player_id`, `voter_id`, `host_id` are `uuid`; `campaigns.id` and `ad_entries.id` are `uuid().defaultRandom().primaryKey()` (ad-bounties uses them as string pair keys and in routes, and checks `ad_low_id < ad_high_id` on them); other surrogate keys use `generatedByDefaultAsIdentity()` like the template; `points_ledger.id` is `bigint`. `daily_submissions.stratum` is `text not null` and holds the daily-dig band name, so daily-dig never rebuilds a band from `depth`. Checks use Drizzle's `check()` helper. `rooms.code` is `char(4)`. The tables and extra columns are exactly those of the table in requirement 6, including the columns the three pillar specs asked for: `daily_prompts.theme_id/prompt/challenge/classes`, `daily_submissions.valid` with two partial indexes, `match_results.match_id/ended_at/winner_id`, `campaigns.status/voting_ends_at`, `ad_entries.pin_rank` with unique `(campaign_id, player_id)`, and `ad_reports`. `class_outcomes_daily` has primary key `(label, day)` with three non-negative integer counters defaulting to 0, so the daily and rooms routers record an outcome with one `insert ... on conflict do update set <counter> = <counter> + 1`. `class_pool.status` is a Postgres enum (`active`, `promoted`, `demoted`, `retired`) because the set is fixed by [recognition-and-confirm](../recognition-and-confirm/requirements.md), with `pinned` default false and `status` default `active`. `campaigns.status` and `ad_entries.moderation_state` are `varchar` with a `check` listing the allowed values, not Postgres enums, so a later value is a one-line migration.
+Tables live in `src/server/db/schema.ts` using the existing `pgTable((d) => ...)` style and are enabled for RLS with `.enableRLS()`, including the template tables `webhook_events`, `feedback` and `examples`. Types: `players.id` and every `player_id`, `voter_id`, `host_id` are `uuid`; `campaigns.id` and `ad_entries.id` are `uuid().defaultRandom().primaryKey()` (ad-bounties uses them as string pair keys and in routes, and checks `ad_low_id < ad_high_id` on them); other surrogate keys use `generatedByDefaultAsIdentity()` like the template; `points_ledger.id` is `bigint`. `daily_submissions` holds one row per player, date and round: `round` is a `smallint` with a check between 1 and 7, `tier` is a nullable `smallint` with a check between 1 and 6, and `depth` is whole metres (0 for a fail round). There is no `stratum` column: the layer is a function of the day's total depth, computed by daily-dig. `daily_prompts.theme_ids` is a `text[]` of 7 theme ids in round order, with a check that its length is 7. Checks use Drizzle's `check()` helper. `rooms.code` is `char(4)`. The tables and extra columns are exactly those of the table in requirement 6, including the columns the three pillar specs asked for: `daily_prompts.theme_ids/challenge`, `daily_submissions.round/tier/valid` with unique `(player_id, date, round)` and the indexes `(date, round, label)` where `valid` and `(date, round)`, `match_results.match_id/ended_at/winner_id`, `campaigns.status/voting_ends_at`, `ad_entries.pin_rank` with unique `(campaign_id, player_id)`, and `ad_reports`. `campaigns.status` and `ad_entries.moderation_state` are `varchar` with a `check` listing the allowed values, not Postgres enums, so a later value is a one-line migration.
+
+The daily tables are reshaped by one migration, `drizzle/0004_daily_rounds.sql` (generated with `drizzle-kit generate --name daily_rounds`): it alters the existing `daily_prompts` and `daily_submissions` tables to the shape above. It drops `daily_prompts.theme_id`, `prompt` and `classes`, adds `theme_ids`; it drops `daily_submissions.stratum` and the unique `(player_id, date)`, adds `round`, `tier`, unique `(player_id, date, round)`, the round and tier checks and the two indexes.
 
 Custom SQL migration (generated with `drizzle-kit generate --custom`, file `drizzle/<n>_points_ledger_append_only.sql`): a `before update or delete` trigger on `points_ledger` raising an exception. A trigger cannot be expressed in `schema.ts`; `make db-check` keeps passing because the check compares the table snapshot only.
 
@@ -181,23 +183,12 @@ export interface RetentionReport {
   matchResultsDeleted: number;
   adsDeleted: number;
   votesDeleted: number;
-  classOutcomesDeleted: number;
   errors: Record<string, string>; // rule name -> message; empty on success (8.5)
 }
 export async function runRetention(db: Db, now: Date): Promise<RetentionReport>;
 ```
 
-Six statements, each independent (each in its own `try/catch`, a failure goes into `errors` and the route answers 500) and each taking `now` as a parameter so tests control time. The same file exports `releaseExpiredRoomCode(tx: Tx | Db, code: string, now: Date): Promise<boolean>`, which deletes the `rooms` row with that code only when `last_activity_at < now - 24 h` and returns whether it deleted (6.9); ghost-rooms calls it before inserting a room. Cut-offs are strict: a row exactly 30 days old stays. `votes` uses a join on `campaigns.voting_ends_at < now - 30 days`; `match_results` uses `ended_at`; `class_outcomes_daily` uses `day < (now - 90 days)::date`. Deleting an `ad_entries` row cascades to the `votes` and `ad_reports` that reference it (foreign keys `on delete cascade`). The route `src/app/api/cron/retention/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls `runRetention(db, new Date())`, and returns the report as JSON. `Db` is `typeof db` from `src/server/db`.
-
-## Class pool job
-
-`src/server/class-pool.ts` (planned):
-
-```ts
-export async function recomputeClassStatuses(db: Db, now: Date): Promise<{ changed: number }>;
-```
-
-One query sums `confirmed`, `timed_out` and `rejected` per label over `day >= (now - 30 days)::date`. For each `class_pool` row with `pinned = false`, the function calls the pure `nextClassStatus({ attempts, confirmed, current, isFallback })` from `packages/shared/contract` and updates the row only when the status differs. The thresholds (`CLASS_MIN_SAMPLE`, `CLASS_DEMOTE_BELOW`, `CLASS_RETIRE_BELOW`, `CLASS_PROMOTE_ABOVE`) and `FALLBACK_CLASSES` live in that package, so the job holds no rule of its own. The route `src/app/api/cron/class-status/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls the function and returns `{ changed }`. `vercel.json` lists both cron routes once a day (8.6).
+Five statements, each independent (each in its own `try/catch`, a failure goes into `errors` and the route answers 500) and each taking `now` as a parameter so tests control time. The same file exports `releaseExpiredRoomCode(tx: Tx | Db, code: string, now: Date): Promise<boolean>`, which deletes the `rooms` row with that code only when `last_activity_at < now - 24 h` and returns whether it deleted (6.9); ghost-rooms calls it before inserting a room. Cut-offs are strict: a row exactly 30 days old stays. `votes` uses a join on `campaigns.voting_ends_at < now - 30 days`; `match_results` uses `ended_at`. Deleting an `ad_entries` row cascades to the `votes` and `ad_reports` that reference it (foreign keys `on delete cascade`). The route `src/app/api/cron/retention/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls `runRetention(db, new Date())`, and returns the report as JSON. `Db` is `typeof db` from `src/server/db`. `vercel.json` lists the route once a day (8.6).
 
 ## Points
 
@@ -221,7 +212,7 @@ export async function spendPoints(
 - `points.balance` (protected, so guests can read it) returns `{ balance }`. `points.spend` takes `{ item: z.string() }`, looks up `catalog[item]` (unknown: `BAD_REQUEST`), runs one transaction calling `spendPoints` then inserting `inventory`; unique violation maps to `CONFLICT` (9.8, 9.9); insufficient balance maps to `BAD_REQUEST` with message `Not enough points`.
 - `LEDGER_REASONS` is a `const` tuple exported from `ledger.ts` and is exactly `daily`, `daily_streak`, `ad_pinned`, `ad_approved`, `room_answer`, `room_win`, `shop_purchase` (9.11); `points.spend` uses `shop_purchase`. `earnPoints` and `spendPoints` throw on a reason outside it.
 - `pointsEarnedOn(tx: Tx | Db, playerId, reasons: readonly LedgerReason[], utcDate: string): Promise<number>` is exported beside `earnPoints`: `select coalesce(sum(delta), 0)` from `points_ledger` where `player_id` matches, `reason` is in `reasons` and `created_at >= utcDate 00:00Z and < next day 00:00Z`. Read-only, no lock (9.12). Ghost-rooms caps room points at 3000 per player per UTC day with it.
-- `catalog.ts` is `Record<string, { price: number }>` with two placeholder entries (Q4): `ghost-hat-classic` at 100 and `pen-neon` at 150.
+- `catalog.ts` is `Record<string, { price: number }>` with two placeholder entries (Q4) named from `docs/design/cosmetics.md`: `lil-cloud` (character) at 300 and `crumbs` (pen) at 350.
 - `src/features/points/index.ts` (planned) is the feature barrel: it re-exports `earnPoints`, `spendPoints`, `balanceOf`, `pointsEarnedOn`, `LEDGER_REASONS`, `type Tx` and `type LedgerReason` from `server/ledger.ts` (9.13). Pillar code under `src/features/**` imports `~/features/points`; `src/server/**` and `scripts/` may import the ledger module directly.
 
 ## Seed-player marker (13)

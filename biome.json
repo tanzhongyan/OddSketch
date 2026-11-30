@@ -16,7 +16,7 @@
       "!**/coverage",
       "!drizzle/meta",
       "!scripts/repo-policy.mjs",
-      "!docs/product/design/demos",
+      "!docs/design/prototypes",
       "!.kiro/steering",
       "!.kiro/skills"
     ]

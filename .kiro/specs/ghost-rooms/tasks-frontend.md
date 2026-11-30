@@ -29,7 +29,7 @@ Frontend code imports message types, constants and settings from `packages/share
 | Message unions, `PROTOCOL_VERSION`, `parseMessage`             | `packages/shared/contract` | typed WebSocket messages                                                                                     |
 | `roomSettingsSchema`, `SETTING_LIMITS`                         | `packages/shared/contract` | form bounds and defaults, no second copy                                                                     |
 | Rate constants                                                 | `packages/shared/contract` | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN` |
-| `fuseMs(settings, lap)`                                        | `packages/shared/contract` | full fuse length for the fuse bar                                                                            |
+| `fuseMs(settings, lap)`                                        | `packages/shared/contract` | full fuse length for the Fuse_Balloon                                                                        |
 | `rooms.create`, `rooms.lookup`                                 | tRPC                       | `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`                                                         |
 | `ChannelLike` double and fixtures                              | `packages/shared/contract` | for Storybook and tests (fe-be-contract)                                                                     |
 | `recognizeDoodle`, `preloadRecognizer`, confirm step           | recognition-and-confirm    | top-1 guess and confirm controls                                                                             |
@@ -43,7 +43,7 @@ Frontend code imports message types, constants and settings from `packages/share
 - Use tokens from `packages/shared/tokens.ts` and primitives from `src/shared/components/ui/`.
 - Render every received string (handles, chat, labels, prompts) as React text, never as HTML. Clamp handles for display.
 - Copy fixed by the spec: "Room full or gone" with a link to `/rooms` (R2.2); "create a room and copy the invite link" for an empty list (R3.4); a toast naming the new host (R10.3).
-- Colour is never the only carrier of a state. The chat send control is disabled while the chat interval applies.
+- Colour is never the only carrier of a state: the balloon also changes shape and motion, and shows no seconds number outside reduced motion. The chat send control is disabled while the chat interval applies.
 - Dependency rationale goes in the pull request description and ADR 0003.
 - Commits: Conventional Commits, explicit paths.
 
@@ -54,7 +54,8 @@ Frontend code imports message types, constants and settings from `packages/share
 - A spectator sees the match, the top-1 guess and chat, and has no canvas controls (F6).
 - A 40-character or emoji-only handle does not break the player ring or the podium (F6, F7).
 - The host leaves and the toast shows once (F6).
-- The pick window shows as extra time after the fuse, and one tap confirms the top-1 guess (F6).
+- The pick window shows as extra time after the fuse with the balloon held at full size and trembling, and one tap confirms the top-1 guess (F6).
+- The balloon size comes from the received fuse duration, so a late joiner sees the right size, and under reduced motion it steps every 10% beside a whole-second number (F6).
 
 ## Tasks
 
@@ -94,15 +95,15 @@ Frontend code imports message types, constants and settings from `packages/share
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.6_
 
 - [ ] F6. Match screen
-  - Files: create `components/match-screen.tsx`, `fuse-bar.tsx`, `player-ring.tsx`, `heart-pips.tsx`, `guess-chip.tsx`, `confirm-controls.tsx`, `tombstone-list.tsx`, `chat-panel.tsx` and stories
-  - Produces: Holder canvas and tool dock, static canvas for watchers, category prompt, fuse bar with reduced-motion step display, player ring with hearts, the live top-1 guess marked in class list, tombstone or off prompt, one-tap confirm with "not this?" and "none of these" and the Pick_Window countdown labelled extra time, tombstones, chat, toast for a host change
-  - Step 1: write components and stories (`Holder`, `Watcher`, `Spectator`, `Phone`, `PickWindow`, `HostChanged`, `LongHandle`); run the frontend gates
+  - Files: create `components/match-screen.tsx`, `fuse-balloon.tsx`, `player-ring.tsx`, `heart-pips.tsx`, `guess-chip.tsx`, `confirm-controls.tsx`, `tombstone-list.tsx`, `chat-panel.tsx` and stories
+  - Produces: Holder canvas and tool dock, static canvas for watchers, category prompt, Fuse_Balloon at the centre of the ring (crayon pumpkin, 100% to 160% of its size with the share of the fuse used, breathing below 40%, wobble from 40% to 66%, red-orange shake with sweat drops above 66%, held at full size and trembling in the pick window, pop on the Holder when the turn is burnt, deflate and hop to the next Holder on an accepted answer, size derived from the received fuse duration and server sequence number), reduced-motion display with a whole-second number, a bar that steps per second and a balloon that steps every 10%, player ring with hearts, the live top-1 guess marked in class list, tombstone or off prompt, one-tap confirm with "not this?" and "none of these" and the Pick_Window countdown labelled extra time, tombstones, chat, toast for a host change
+  - Step 1: write components and stories (`Holder`, `Watcher`, `Spectator`, `Phone`, `BalloonCalm`, `BalloonWobble`, `BalloonSweating`, `PickWindow`, `Pop`, `PassHop`, `ReducedMotion`, `HostChanged`, `LongHandle`); run the frontend gates
   - Step 2: commit `feat(ghost-rooms): add match screen`
-  - _Requirements: 5.3, 5.5, 6.4, 6.6, 6.7, 6.9, 6.10, 9.5, 10.3, 12.1, 12.4, 16.6_
+  - _Requirements: 5.3, 5.5, 5.7, 6.4, 6.6, 6.7, 6.9, 6.10, 9.5, 10.3, 12.1, 12.4, 16.6_
 
 - [ ] F7. Turn result and match end screens
   - Files: create `components/turn-result.tsx`, `match-end.tsx`, `podium.tsx` and stories
-  - Produces: accepted or burnt result with points, hearts and players out; podium with placement and reason; points earned from the `credited` map of the server, a saving state while it is pending, a prompt for a Guest to link an account
+  - Produces: accepted or burnt result with points (the 100 base and the tier bonus), hearts and players out, the burnt result tied to the balloon pop; podium with placement and reason; points earned from the `credited` map of the server, a saving state while it is pending, a prompt for a Guest to link an account
   - Step 1: write components and stories (`Accepted`, `Burnt`, `Winner`, `NobodyLeft`, `CappedCredit`, `Saving`, `Tie`); run the frontend gates
   - Step 2: commit `feat(ghost-rooms): add result screens`
   - _Requirements: 7.10, 8.2, 8.3, 15.9_

@@ -1,6 +1,6 @@
 # Prompt themes for the Daily Dig
 
-Content that feeds `requirements.md` and `design.md` of this spec (TRACKER T13: many small themed prompts of 5 to 12 DoodleNet classes, rotated daily; shapes and risky classes allowed, only abstract or vague classes excluded). The shipped data module is `src/features/daily-dig/themes.ts` (planned); this file is the source it is generated from and the tests in `tasks.md` check it against.
+Content that feeds `requirements.md` and `design.md` of this spec (TRACKER T13: many small themed prompts of 5 to 12 DoodleNet classes; shapes and risky classes allowed, only abstract or vague classes excluded). A daily run uses 7 themes (decisions S49). This file holds the fixed list of themes and classes (section 1), the schedule rules (section 2), the tier rule (section 3) and the offline pipeline that produces the tiers (section 4). The shipped data module is committed in `packages/shared/contract` (decisions S39, S50) and is generated from the pipeline output; the tests in `tasks.md` check it against this file. The game never recomputes a tier at runtime.
 
 Quick, Draw! data CC BY 4.0. Class labels come from the DoodleNet `class_names.txt` (345 raw labels). Credit line to show in the app footer and the submission: "Quick, Draw! data CC BY 4.0" (Google Creative Lab, https://github.com/googlecreativelab/quickdraw-dataset).
 
@@ -34,7 +34,7 @@ Note: the 17 are still CNN outputs. If the CNN answers one of them, it is off-ca
 
 ## 1. Themes (65)
 
-Columns: `Use` D = daily prompt only, DG = daily prompt and also good for a Ghost Room turn (section 3). Difficulty is for a 20 s sketch. `n` = class count.
+Columns: `Use` D = daily prompt only, DG = daily prompt and also good for a Ghost Room turn (section 5). Difficulty is for a 20 s sketch. `n` = class count.
 
 | #   | id            | mood   | Prompt shown to player          | Classes (raw labels)                                                                                     | n   | Diff   | Use | Note                                                                                                       |
 | --- | ------------- | ------ | ------------------------------- | -------------------------------------------------------------------------------------------------------- | --- | ------ | --- | ---------------------------------------------------------------------------------------------------------- |
@@ -108,58 +108,71 @@ Mix: moods spooky 12, cosy 17, silly 14, trivia 20, shapes 2; difficulty easy 17
 
 Wording rule used: the prompt names a situation or theme, never one answer. Check a few in playtest: 'Funny face' and 'Draw a shape' come close to naming the set.
 
-## 2. 30-day rotation
+## 2. Daily schedule
+
+A date gets 7 themes, one per round, from fixed ordered lists in the data module. The functions are pure and take the date only (requirements Requirement 2).
+
+Pools, before the recognition filter of section 4:
+
+- Normal daily themes: the 49 themes that are not spooky and not wildcard. They are listed in `DAILY_THEME_ORDER`.
+- Spooky themes: rows 1 to 12 (spk-*). They are listed in `SPOOKY_THEME_ORDER` and are used only in the spooky week.
+- Wildcard themes: bdy-limbs, shp-shapes, shp-wiggle and veh-jam, unfair by design. They are listed in `WILDCARD_THEME_IDS` and never sit in `DAILY_THEME_ORDER`.
 
 Rules:
 
-- Daily draw comes from non-spooky themes (the timeless core, S3). 30 days use 30 different themes; no theme repeats inside 30 days, and the same theme returns at the earliest on day 31+ (plenty of spare: 23 non-spooky themes unused in this window).
-- Weekly difficulty rhythm (Mon to Sun): easy, medium, medium, hard, easy, medium, easy. Mon is a gentle restart, Thu is the one hard day, Fri and Sun are the fun/cosy days.
-- Greedy pick: never the same mood two days running, never the same family prefix (ani, fud, veh...) less than 3 days apart.
-- Four themes are held back from the daily core because they are unfair by design: bdy-limbs, shp-shapes, shp-wiggle, veh-jam. Use them as an occasional wildcard (suggest at most once a month, labelled as a challenge) or in private rooms.
-- Day 1 is a Monday. Picks are in the table; the order within each difficulty pool is mine and can be reshuffled.
+- With `d` the number of days since the launch date and `N` the length of the list in use, round `i` (0 to 6) is `order[(7 * d + i) mod N]`. The 7 themes of a day are distinct because `N` is at least 7.
+- The order of each list is built once by the pipeline (section 4) and committed. The build checks every date of one full cycle: no two adjacent rounds of the same mood, at most 3 hard themes in a date, and a theme returns no sooner than `floor(N / 7)` days after its last use.
+- The spooky week is 25 to 31 October (UTC). Those dates use `SPOOKY_THEME_ORDER` with its own length. Default (conductor, changeable): one week around 31 October.
+- On the third Thursday of a month (UTC weekday 4, day of month 15 to 21) outside the spooky week, round 7 is replaced by a wildcard theme chosen by month from `WILDCARD_THEME_IDS`, and the day is a challenge. Wildcards appear at most once a month.
+- A date before the launch date still gets themes, because the index uses a positive modulo.
+- Round order inside a date is the order of the list. Nothing sorts by difficulty.
+- Ghost Rooms use the same themes as a pool (section 5) and import the same module, so rooms never read a database for prompts.
 
-| Day | Wd  | Diff   | Theme id      | Mood   | Prompt                         | Haunted-week override (days 22 to 28)             |
-| --- | --- | ------ | ------------- | ------ | ------------------------------ | ------------------------------------------------- |
-| 1   | Mon | easy   | ani-barn      | cosy   | Down on the farm               |                                                   |
-| 2   | Tue | medium | fud-cheers    | silly  | Raise a glass                  |                                                   |
-| 3   | Wed | medium | veh-water     | trivia | On the water                   |                                                   |
-| 4   | Thu | hard   | wea-wash      | silly  | Laundry day                    |                                                   |
-| 5   | Fri | easy   | ani-cuddly    | cosy   | Something to cuddle            |                                                   |
-| 6   | Sat | medium | veh-air       | silly  | Up, up and away                |                                                   |
-| 7   | Sun | easy   | fud-sweet     | cosy   | Sweet tooth                    |                                                   |
-| 8   | Mon | easy   | ani-safari    | silly  | Safari snapshot                |                                                   |
-| 9   | Tue | medium | tls-box       | trivia | Toolbox                        |                                                   |
-| 10  | Wed | medium | fud-fruit     | cosy   | Fruit bowl                     |                                                   |
-| 11  | Thu | hard   | ani-bird      | trivia | Birds of a feather             |                                                   |
-| 12  | Fri | easy   | tls-shed      | cosy   | In the garden shed             |                                                   |
-| 13  | Sat | medium | veh-roll      | silly  | Things that roll               |                                                   |
-| 14  | Sun | easy   | nat-weather   | trivia | Weather report                 |                                                   |
-| 15  | Mon | easy   | ani-pets      | silly  | Furry friends                  |                                                   |
-| 16  | Tue | medium | fud-veg       | cosy   | From the veg patch             |                                                   |
-| 17  | Wed | medium | mus-loud      | silly  | Turn it up                     |                                                   |
-| 18  | Thu | hard   | tec-screen    | trivia | Screen time                    |                                                   |
-| 19  | Fri | easy   | fud-fast      | silly  | Lunch run                      |                                                   |
-| 20  | Sat | medium | ani-sea       | trivia | Splash! Something from the sea |                                                   |
-| 21  | Sun | easy   | nat-wild      | cosy   | Out in the wild                |                                                   |
-| 22  | Mon | easy   | tec-time      | trivia | Tick tock                      | spk-storm (easy): Stormy night out there          |
-| 23  | Tue | medium | fud-breakfast | cosy   | Breakfast table                | spk-wings (medium): Something that moves at night |
-| 24  | Wed | medium | bdy-face      | silly  | Funny face                     | spk-bones (medium): Something bony or squishy     |
-| 25  | Thu | hard   | mus-brass     | trivia | Blow your own horn             | spk-crawl (hard): Creepy-crawlies                 |
-| 26  | Fri | easy   | plc-cosy      | cosy   | A cosy night in                | spk-witch (easy): What's in the witch's cupboard? |
-| 27  | Sat | medium | bdy-doc       | trivia | Check-up                       | spk-place (medium): Somewhere you would not sleep |
-| 28  | Sun | easy   | ani-hop       | silly  | Hoppers, humpers and bumpers   | spk-trick (easy): Trick or treat haul             |
-| 29  | Mon | easy   | nat-backyard  | cosy   | Out the back door              |                                                   |
-| 30  | Tue | medium | bdy-bath      | silly  | In the bathroom                |                                                   |
+## 3. Tier rule
 
-Haunted slotting (S3):
+Every class has a rank inside its theme: rank 1 is the class most people would draw first, rank `n` the least likely. A tier follows from the rank and the class count `n` of the theme (at least 5, so `m = n - 1` is at least 4). With `r = rank - 1`:
 
-- Spooky themes live in their own pool and never appear in the normal rotation. A seasonal flag swaps in a whole Mon to Sun week; the last column shows days 22 to 28 as the example (map it onto the real calendar so the week ends on 31 Oct).
-- The override keeps the weekday difficulty rhythm: Mon easy, Tue medium, Wed medium, Thu hard, Fri easy, Sat medium, Sun easy (Sun uses spk-trick, easy).
-- Replaced base themes are not dropped: slide them to the first free days after the window, or let them return next cycle.
-- Spare spooky themes for a longer window (up to 12 days of Haunted): spk-light (hard), spk-myth, spk-dressup, spk-grave, spk-bump (hard). Do not put two hard spooky themes back to back.
-- Ghost Rooms in season: let the host pick the spooky pool; spk-storm, spk-witch and spk-trick are the fast ones.
+| Condition (integers only)    | Tier | Name      | Metres |
+| ---------------------------- | ---- | --------- | ------ |
+| `5 * r < m`                  | 1    | Crumb     | 4      |
+| `m <= 5 * r < 2 * m`         | 2    | Pebble    | 8      |
+| `2 * m <= 5 * r < 3 * m`     | 3    | Nugget    | 15     |
+| `3 * m <= 5 * r < 4 * m`     | 4    | Crystal   | 28     |
+| `4 * m <= 5 * r` and `r < m` | 5    | Relic     | 45     |
+| `r = m`                      | 6    | Moonstone | 70     |
 
-## 3. Daily vs Ghost Room
+Worked examples (an illustration of the rule, not pipeline output):
+
+| Theme size | Tiers from rank 1 to rank n                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------- |
+| 5 classes  | Crumb, Pebble, Nugget, Crystal, Moonstone                                                      |
+| 8 classes  | Crumb, Crumb, Pebble, Nugget, Nugget, Crystal, Relic, Moonstone                                |
+| 12 classes | Crumb, Crumb, Crumb, Pebble, Pebble, Nugget, Nugget, Crystal, Crystal, Relic, Relic, Moonstone |
+
+Properties the data tests check: rank 1 is always Crumb, rank `n` is always Moonstone, and tier never falls as rank rises. A class may sit at a different rank, and so a different tier, in another theme. Room bonuses use the same tier (`TIER_ROOM_BONUS`: Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200).
+
+## 4. Offline tier pipeline
+
+The pipeline runs once, offline, by the team. It is not part of the app, the Worker or the tests, and its output is committed. Scripts live under `scripts/prompt-tiers/`. Re-running it is a pull request that changes the data module.
+
+| Stage | Name                | Input                                                    | Output                                                                                        |
+| ----- | ------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| a     | Frequency prior     | The `wordfreq` word list and each class label as a word  | A commonness score per class. Used to break ties and to seed the language-model prompt        |
+| b     | Language-model pass | One prompt per theme listing its classes                 | A ranking per theme of "what most people would draw first for this theme"                     |
+| c     | Team review         | The ranking per theme                                    | The final ranking. The team may swap neighbours; nothing else changes                         |
+| d     | Recognition filter  | The QuickDraw `recognized` flag of each class's drawings | Classes whose recognised share is below `CLASS_MIN_RECOGNISED_RATE` (default 0.8) are dropped |
+| e     | Tier assignment     | The final ranking after the filter                       | Tiers by the rule in section 3, theme lists, the three orders and the committed module        |
+
+Rules:
+
+- The final rank of a class is its language-model rank, with ties broken by the frequency prior (higher commonness first) and then by the review.
+- Stage d runs before the tiers are assigned, so the ranks used in section 3 count only the classes that stay.
+- A theme left with fewer than 5 classes is reviewed by hand. If it cannot be repaired it leaves the module.
+- The recognised share is measured on a fixed sample of each class's drawings from the QuickDraw dataset, with the sample size as a named constant in the pipeline.
+- The output records its inputs: the model name, the date, the sample size and the `wordfreq` version, in a comment at the top of the module.
+- The pipeline prints a report: classes dropped with their rate, themes under 5 classes, and the count of normal daily themes left. The count must stay at 35 or more (requirements O3).
+
+## 5. Daily vs Ghost Room
 
 Game rule that matters (game-design.md, Pillar 2): an accepted answer becomes a tombstone and cannot be reused in that match, and fuses run 8 to 30 s (default 15 s). So a Ghost theme needs many drawable, clearly different classes. Rule used: Ghost-good = easy or a fast medium, 8 or more classes, no unfair confusable group.
 
@@ -191,21 +204,22 @@ Ghost-possible but short (under 8 classes, tombstones run out fast; fine for a 2
 
 Daily only (hard, 20 s rewards care, unfair across several turns): spk-wings, spk-crawl, spk-light, spk-place, spk-myth, spk-bones, spk-dressup, spk-grave, spk-bump, ani-sea, ani-bird, fud-fruit, fud-veg, fud-breakfast, fud-appl, fud-cheers, veh-jam, veh-emerg, veh-water, tls-box, tls-sharp, nat-green, nat-water, mus-strings, mus-brass, tec-screen, tec-sticks, tec-desk, bdy-limbs, bdy-doc, bdy-pool, wea-wash, plc-skyline, plc-street, plc-living, spt-ball, shp-shapes, shp-wiggle.
 
-## 4. Defaults applied by this spec
+## 6. Defaults applied by this spec
 
 Items 1 to 4 are marked "Default (conductor, changeable)" in `requirements.md` and answers a question the research left open.
 
 1. Wildcard themes (the four unfair ones: bdy-limbs, shp-shapes, shp-wiggle, veh-jam) appear at most once a month, labelled as a challenge. Default (conductor, changeable).
-2. Haunted: one week around 31 October (25 to 31 Oct UTC) uses the spooky pool for the daily prompt. The Ghost Room spooky pool (the spooky themes marked DG: spk-storm, spk-witch, spk-trick) stays available all month. Default (conductor, changeable).
-3. Rarity is counted per label across all themes, not per theme. Default (conductor, changeable).
+2. Spooky week: one week around 31 October (25 to 31 Oct UTC) uses the spooky pool for the 7 daily themes. The Ghost Room spooky pool (the spooky themes marked DG: spk-storm, spk-witch, spk-trick) stays available all month. Default (conductor, changeable).
+3. Rarity is a fixed tier per class and theme (section 3), not a count across themes or days. A class can be Crumb in one theme and Relic in another.
 4. Theme sets with fewer than 8 classes stay out of rooms with 3 or more players. Default (conductor, changeable).
-5. A theme is a category. The rotation picks the day's category; the day's class list is its classes not used in the last 14 days and not retired, and the category needs at least 5 such classes or the next rotation entry is tried (`requirements.md` 2.10 to 2.12; constants in [recognition-and-confirm](../recognition-and-confirm/requirements.md)).
+5. A theme is a category with a fixed class list. The day's 7 themes come from the fixed orders of section 2, and `requirements.md` Requirement 2 holds the rules. Constants are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
 
-## 5. Unverified
+## 7. Unverified
 
 - All difficulty tags and confusable groups (see above).
 - Whether the CNN reads 16-colour 320x240 pixel doodles as well as Quick, Draw! bitmaps (likely worse). Spike S1.
 - No pumpkin, ghost, witch or coffin class exists. A ghost drawing scores as whatever the CNN sees; per S6 that is a shareable 0. Test in spike S1.
 - Same-word clashes: bat (animal) vs baseball_bat, mouse (animal) vs computer mouse, pool (swimming) vs billiards.
 - Alcohol (fud-cheers) and weapon or firearm themes (tls-sharp, plc-west) are allowed by the owner. App-store or hackathon age-rating impact is not checked.
-- Rotation picks are deterministic greedy output, not tested with players.
+- The orders of section 2 and the tiers of section 3 are built by the pipeline and are not tested with players. The first playtest may swap neighbours in the review stage.
+- The recognition filter at 0.8 may drop more classes than expected. The pipeline report says so before anything is committed.

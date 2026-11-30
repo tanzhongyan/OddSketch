@@ -4,7 +4,7 @@
 
 This spec defines Ghost Room traffic on Cloudflare Workers and Durable Objects. One Durable Object runs each room and is the authority for turn order, the fuse timer, hearts and standings. A Lobby Durable Object holds the public room list. Supabase stays for Auth and Postgres only. The reference project is [doodleflare](https://github.com/fayazara/doodleflare), which uses the same shape: one Durable Object per room, hibernating WebSockets, alarms for phase timers and a second Durable Object for the public directory.
 
-Rules for what a room contains are in [room-settings-and-rules](../room-settings-and-rules/requirements.md). The shared protocol package is in [fe-be-contract](../fe-be-contract/requirements.md). CNN inference rates, the live guess, class pool and outcomes are in [recognition-and-confirm](../recognition-and-confirm/requirements.md).
+Rules for what a room contains are in [room-settings-and-rules](../room-settings-and-rules/requirements.md). The shared protocol package is in [fe-be-contract](../fe-be-contract/requirements.md). CNN inference rates, the live guess and the fixed prompt data are in [recognition-and-confirm](../recognition-and-confirm/requirements.md).
 
 ## Glossary
 
@@ -15,8 +15,7 @@ Rules for what a room contains are in [room-settings-and-rules](../room-settings
 - **Billable_Request**: A Cloudflare Durable Object billing unit. Twenty incoming WebSocket messages count as one.
 - **Rate_Constants**: The named constants in the Contract_Package listed in Requirement 4.
 - **Fuse**: The turn countdown defined in room-settings-and-rules.
-- **Class_Pool_Snapshot**: The class statuses and selection weights that `rooms.create` reads from Postgres and passes to the Room_DO at init.
-- **Outcome**: One of `confirmed`, `timed_out` or `rejected`, as defined in recognition-and-confirm Requirement 4.
+- **Prompt_Data**: The committed module of themes, classes and tiers in the Contract_Package (see recognition-and-confirm Requirement 4). The Room_DO imports it and never reads Postgres.
 - **Contract_Package**: The folder `packages/shared/contract/` (see fe-be-contract).
 - **Worker_Secret**: The shared secret that authenticates calls between the app and the Realtime_Worker.
 
@@ -37,9 +36,9 @@ Rules for what a room contains are in [room-settings-and-rules](../room-settings
 7. WHEN the Fuse alarm fires with no accepted answer, THE Room_DO SHALL apply the heart rules of room-settings-and-rules and start the next turn.
 8. WHEN the host leaves, THE Room_DO SHALL give the host role to the earliest-joined remaining player; THE host role SHALL carry settings and start rights only and no timing duty.
 9. WHEN a connection closes mid-match, THE Room_DO SHALL keep the player for 20 seconds and let the player resume with the same user id.
-10. THE client SHALL count the Fuse down with `performance.now` from the received duration and SHALL treat the server result as final.
+10. THE client SHALL track the Fuse with `performance.now` from the received duration, show it as the inflating balloon of room-settings-and-rules Requirement 3 and SHALL treat the server result as final.
 11. THE match logic (class selector, hearts, turn order and rules) SHALL be pure functions in the Contract_Package, and the files under `workers/` SHALL import only from the Contract_Package and never from `src/`.
-12. WHEN a category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes left, THE Room_DO SHALL pick a new category from the active pool and send a `category_change` notice to every connection (see room-settings-and-rules Requirement 7).
+12. WHEN a category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes left, THE Room_DO SHALL pick a new category from the room's category pool and send a `category_change` notice to every connection (see room-settings-and-rules Requirement 7).
 
 ### Requirement 2: Authentication and trust
 
@@ -50,9 +49,9 @@ Rules for what a room contains are in [room-settings-and-rules](../room-settings
 1. WHEN a WebSocket upgrade arrives, THE Realtime_Worker SHALL verify the Supabase access token and refuse the upgrade with status 401 when the token is missing, expired or invalid.
 2. THE Realtime_Worker SHALL read the user id and the Guest or Linked_Player state from the verified token and ignore any identity in query strings or message bodies.
 3. THE Realtime_Worker SHALL read the verification key and the Worker_Secret only from environment bindings and SHALL never log tokens.
-4. WHEN the app creates a room, THE `rooms.create` procedure SHALL call the Realtime_Worker with the Worker_Secret to initialise the Room_DO with the host id and the validated Room_Settings and a Class_Pool_Snapshot.
+4. WHEN the app creates a room, THE `rooms.create` procedure SHALL call the Realtime_Worker with the Worker_Secret to initialise the Room_DO with the host id and the validated Room_Settings.
 5. IF a call to the Realtime_Worker lacks a valid Worker_Secret, THEN THE Realtime_Worker SHALL answer 401 and change nothing.
-6. THE Room_DO SHALL select every prompt class from the Class_Pool_Snapshot and SHALL never read Postgres.
+6. THE Room_DO SHALL select every prompt theme and class from the Prompt_Data and SHALL never read Postgres.
 7. IF a message fails schema validation, THEN THE Room_DO SHALL drop it and increment a per-room counter.
 8. IF a message exceeds the size cap for its type, THEN THE Room_DO SHALL close that connection with an error code and keep the room running.
 9. IF a connection sends more than 30 messages per second, THEN THE Room_DO SHALL close that connection.
@@ -108,10 +107,10 @@ Rules for what a room contains are in [room-settings-and-rules](../room-settings
 
 #### Acceptance Criteria
 
-1. WHEN a match ends with a winner, THE Room_DO SHALL call a server-only app route with the Worker_Secret, carrying the match id, room code, the standings of Linked_Players and the Outcome of every turn, so that class counts cover Guests and Linked_Players alike.
+1. WHEN a match ends with a winner, THE Room_DO SHALL call a server-only app route with the Worker_Secret, carrying the match id, room code and the standings of Linked_Players.
 2. THE app route SHALL parse the body with `parseJsonBody`, verify the Worker_Secret in constant time, and be idempotent on the match id.
 3. IF the call fails, THEN THE Room_DO SHALL retry from an alarm with exponential backoff and keep the result in storage until a call succeeds or 24 hours pass.
-4. THE app route SHALL apply the points caps and Guest exclusion of room-settings-and-rules Requirement 5 and SHALL write the Outcomes as defined in recognition-and-confirm Requirement 4.
+4. THE app route SHALL apply the points caps and Guest exclusion of room-settings-and-rules Requirement 5.
 
 ### Requirement 7: One realtime path and verifying the design
 

@@ -40,7 +40,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 1. THE SYSTEM SHALL define exactly 16 palette entries, indexed 0 to 15, in one constant used by every renderer.
 2. THE SYSTEM SHALL use index 0 as paper and indexes 1 to 15 as pens (TRACKER T2b).
-3. THE SYSTEM SHALL render the same 16 colours in the Daylight and Haunted themes.
+3. THE SYSTEM SHALL render the same 16 colours in the Light and Dark themes.
 
 ### Requirement 3: Tools
 
@@ -166,7 +166,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 Each has a recommended default that the design uses until answered.
 
-- **Q1. Which 16 colours?** No document lists them; the mockups in `docs/product/design/demos/` show scene colours only. Default: the palette in `design.md` (index 0 paper `#f4ead2` and ink `#1d1b2e` from the `dir-1.html` doodle, the rest chosen so that every pen 1 to 15 has at least 3:1 WCAG contrast against paper; no near-invisible pens). Held in one constant so a change touches one line. Changing it later recolours old drawings but breaks none (stored as indices).
+- **Q1. Which 16 colours?** No document lists them; the prototypes in `docs/design/prototypes/` show scene colours only. Default: the palette in `design.md` (index 0 paper `#f4ead2` and ink `#1d1b2e` from the `dir-1.html` doodle, the rest chosen so that every pen 1 to 15 has at least 3:1 WCAG contrast against paper; no near-invisible pens). Held in one constant so a change touches one line. Changing it later recolours old drawings but breaks none (stored as indices).
 - **Q2. What are the two pen widths?** Decided in the cross-spec review: thin = 2 logical px, thick = 5 logical px, stored in `size` as the pixel width (2 or 5). Spike S1 may tune the widths; they are held in one constant (`PEN_SIZES`) and the schema literal, so a change touches those two places.
 - **Q3. Keys for pens 11 to 15?** `docs/product/experience.md` gives 1 to 9 and 0, which is 10 keys for 15 pens. Default: 1 to 9 select pens 1 to 9, 0 selects pen 10, and pens 11 to 15 are reached by clicking or by arrow keys inside the swatch group.
 - **Q4. (resolved) Handoff to doodle-recognition.** Decided in the cross-spec review: canvas-engine exports `strokesToImageData(strokes): ImageData` (R10), default white ink on black, final say to doodle-recognition after spike S1. Callers do `recognizeDoodle(strokesToImageData(strokes))`.

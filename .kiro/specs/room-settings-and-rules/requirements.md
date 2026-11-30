@@ -6,7 +6,7 @@ This spec defines what a host can configure for a Ghost Room and the match rules
 
 Transport, timing and cost are in [room-realtime-do](../room-realtime-do/requirements.md). The CNN pick window is in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The shared package is in [fe-be-contract](../fe-be-contract/requirements.md).
 
-Class selection, the class pool and outcomes are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
+The fixed prompt data, tiers and theme selection are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
 
 ## Glossary
 
@@ -15,7 +15,8 @@ Class selection, the class pool and outcomes are in [recognition-and-confirm](..
 - **Heart**: One life. The `lives` count of a player.
 - **Fuse**: The countdown on a turn. When it ends with no accepted answer, the holder loses a Heart.
 - **Holder**: The player whose turn it is.
-- **Category_Pool**: The list of category ids the match draws prompts from, taken from the daily-dig category catalogue. A category is a named group of QuickDraw classes.
+- **Category_Pool**: The list of category ids the match draws prompts from. Each id is a theme of the fixed prompt data module in the Contract_Package (a named group of QuickDraw classes with fixed tiers).
+- **Fuse_Balloon**: The crayon pumpkin balloon at the centre of the room screen that shows the Fuse by inflating (see `docs/design/motion-and-strata.md` section 6).
 - **Lap**: One full pass of the turn order over living players.
 - **Linked_Player**: A player with a linked Google or Discord account.
 - **Guest**: A Supabase anonymous user.
@@ -59,20 +60,24 @@ Class selection, the class pool and outcomes are in [recognition-and-confirm](..
 4. IF a settings change arrives while the match is running or from a non-host, THEN THE Room_DO SHALL ignore it and answer with an `error` message with the code `settings_locked` or `not_host`.
 5. WHEN the match ends and the room returns to the lobby, THE Room_DO SHALL unlock the Room_Settings and keep the last values.
 6. WHEN `maxPlayers` is set below the number of players present, THE Room_DO SHALL reject the change.
-7. WHILE no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` selectable classes and 3 or more players are present, THE Room_DO SHALL refuse to start and name the reason in the error message.
+7. WHILE no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, or the Category_Pool holds only categories with fewer than 8 classes and 3 or more players are present, THE Room_DO SHALL refuse to start and name the reason in the error message.
 
 ### Requirement 3: Hot-potato turns and the visible fuse
 
-**User Story:** As a player, I want to see when the fuse will end, so that I can plan my drawing.
+**User Story:** As a player, I want to feel the fuse burning down, so that I can plan my drawing without reading a clock.
 
 #### Acceptance Criteria
 
 1. WHEN a turn starts, THE Room_DO SHALL pick the next living player in turn order as the Holder.
 2. THE Room_DO SHALL set the fuse for Lap L to `max(6, fuseSeconds - fuseShrinkSeconds * L)` seconds, where L counts completed Laps.
-3. WHEN a turn starts, THE client SHALL show a fuse bar and a whole-second countdown to the Holder and to every spectator, with the bar colour changing in the last third of the fuse.
-4. WHERE the user prefers reduced motion, THE client SHALL show the fuse as the countdown number and a bar that steps once per second.
-5. THE fuse display SHALL not need to look like a potato or a bomb; the theme may use a ghost, a candle or any other shape that shows the remaining time.
-6. WHEN the Holder's answer is accepted before the fuse ends, THE Room_DO SHALL pass the turn to the next living player.
+3. WHEN a turn starts, THE client SHALL show the Fuse_Balloon to the Holder and to every spectator, and SHALL inflate it from 100% to 160% of its size in proportion to the share of the Fuse that has passed.
+4. WHILE the Fuse is below 40% used, THE Fuse_Balloon SHALL breathe gently; WHILE it is between 40% and 66% used, THE Fuse_Balloon SHALL wobble; WHILE it is above 66% used, THE Fuse_Balloon SHALL turn red-orange, shake and show sweat drops.
+5. THE client SHALL show no seconds number and no countdown text during a turn, except under reduced motion.
+6. WHERE the user prefers reduced motion, THE client SHALL show the remaining time as a whole-second number and a bar that steps once per second, and SHALL step the Fuse_Balloon size every 10% instead of inflating it smoothly.
+7. WHEN the Fuse alarm fires with no accepted answer, THE client SHALL hold the Fuse_Balloon at full size during the pick window and SHALL pop it on the Holder when the turn is burnt.
+8. WHEN the Holder's answer is accepted before the Fuse ends, THE Room_DO SHALL pass the turn to the next living player and THE client SHALL deflate the Fuse_Balloon and hop it to the next Holder.
+9. THE client SHALL derive the balloon size from the server clock (the received Fuse duration and the server sequence number), so that a player who joins mid-turn sees the correct size.
+10. THE Room_DO SHALL remain the only owner of the Fuse timer; the Fuse_Balloon SHALL be a display of that timer and SHALL never decide a turn.
 
 ### Requirement 4: Hearts
 
@@ -83,7 +88,7 @@ Class selection, the class pool and outcomes are in [recognition-and-confirm](..
 1. WHEN the fuse ends with no accepted answer, THE Room_DO SHALL remove one Heart from the Holder and pass the turn on.
 2. WHEN a player's Hearts reach zero, THE Room_DO SHALL mark that player out and make that player a spectator for the rest of the match.
 3. WHEN a player completes a Lap with at least one Heart, THE Room_DO SHALL add survival points to that player; the survival value is the constant `SURVIVAL_POINTS_PER_LAP`, default 50.
-4. WHEN a valid answer is accepted, THE Room_DO SHALL add 100 points plus a rarity bonus of 0 to 200, taken from the confirmed class's rarity.
+4. WHEN a valid answer is accepted, THE Room_DO SHALL add 100 points plus the rarity bonus `TIER_ROOM_BONUS` of the confirmed class's fixed tier in the turn's theme (Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200).
 5. WHERE `healPoints` is not `null`, WHEN a player's points cross another multiple of `healPoints`, THE Room_DO SHALL add one Heart, up to `maxLives`.
 6. WHERE `healPoints` is `null`, THE Room_DO SHALL give no Hearts for points.
 7. WHEN a heal would pass `maxLives`, THE Room_DO SHALL keep the heal counter progress and add no Heart.
@@ -120,12 +125,12 @@ Class selection, the class pool and outcomes are in [recognition-and-confirm](..
 
 #### Acceptance Criteria
 
-1. THE Room_DO SHALL pick each prompt class only from the class-pool snapshot it received at init and only from a class not yet used in the match, following [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
-2. WHEN the current category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes left, THE Room_DO SHALL pick a new category from the Category_Pool and send a `category_change` notice to every connection.
-3. WHEN a class is used in a match, THE Room_DO SHALL record it as a tombstone and SHALL never select it again in that match.
+1. THE Room_DO SHALL pick each prompt theme only from the fixed prompt data module of the Contract_Package, from the themes in the Category_Pool, and SHALL read no database.
+2. WHEN the current category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes left, THE Room_DO SHALL pick another theme from the Category_Pool with at least that many unused classes and send a `category_change` notice to every connection.
+3. WHEN a class is used in a match, THE Room_DO SHALL record it as a tombstone and SHALL never accept it again in that match, in any theme.
 4. WHEN no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, THE Room_DO SHALL end the match as in Requirement 5.4.
 5. THE client SHALL show the new category name for the first turn after a `category_change` notice.
-6. THE Contract_Package SHALL export `ROOM_CATEGORY_MIN_UNUSED` (3) and the pure selector the Room_DO calls.
+6. THE Contract_Package SHALL export `ROOM_CATEGORY_MIN_UNUSED` (3) and the pure `pickNextTheme` and `unusedClasses` functions the Room_DO calls.
 
 ## Open questions
 

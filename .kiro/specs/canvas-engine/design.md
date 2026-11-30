@@ -343,7 +343,7 @@ function useRemoteCanvas(): {
 };
 ```
 
-Usage: daily screen calls `useDrawingCanvas()`, renders `DrawingCanvas` and `ToolDock`, and on submit sends `snapshot()` to `daily.submit` (`src/features/daily-dig/server/router.ts`), whose input uses `drawingSchema`; ad drawings go to `ads.submit` (`src/features/ad-bounties/server/ads-router.ts`) the same way. A room viewer renders `StaticCanvas strokes={remote.strokes}`. The billboard renders `ReplayCanvas`. Doodle-recognition callers do `recognizeDoodle(strokesToImageData(snapshot()))`; no other spec writes an adapter. For the frontend developer's early work there is `makeFakeDrawing(seed)` in `src/features/canvas-engine/testing/fake-drawing.ts` (planned), which returns a valid sample drawing and is also used by tests.
+Usage: daily screen calls `useDrawingCanvas()`, renders `DrawingCanvas` and `ToolDock`, and at the end of each of the 7 daily rounds sends `snapshot()` with the round number to `daily.submit` (`src/features/daily-dig/server/router.ts`), whose input uses `drawingSchema`; ad drawings go to `ads.submit` (`src/features/ad-bounties/server/ads-router.ts`) the same way. A room viewer renders `StaticCanvas strokes={remote.strokes}`. The billboard renders `ReplayCanvas`. Doodle-recognition callers do `recognizeDoodle(strokesToImageData(snapshot()))`; no other spec writes an adapter. For the frontend developer's early work there is `makeFakeDrawing(seed)` in `src/features/canvas-engine/testing/fake-drawing.ts` (planned), which returns a valid sample drawing and is also used by tests.
 
 ## Correctness properties
 

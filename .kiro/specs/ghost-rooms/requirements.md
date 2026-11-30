@@ -10,7 +10,7 @@ This spec owns the room lifecycle seen by players: create, join, list, lobby, tu
 
 - [room-settings-and-rules](../room-settings-and-rules/requirements.md): the settings schema, the fuse formula, hearts, tombstones, category exhaustion, winning and the chat setting.
 - [room-realtime-do](../room-realtime-do/requirements.md): the Worker, the Durable Objects, authentication, rate constants, the lobby list and the result route.
-- [recognition-and-confirm](../recognition-and-confirm/requirements.md): the inference throttle, the live top-1 guess, the confirm step, the Pick_Window and the class pool.
+- [recognition-and-confirm](../recognition-and-confirm/requirements.md): the inference throttle, the live top-1 guess, the confirm step, the Pick_Window and the fixed prompt data with its tiers.
 - [fe-be-contract](../fe-be-contract/requirements.md): the Contract_Package, message schemas and protocol version.
 - [canvas-engine](../canvas-engine/requirements.md): the stroke payload, batcher, receiver and `strokesToImageData`.
 
@@ -28,6 +28,8 @@ This spec does not own the stroke format, the database schema, auth, the points 
 - **Fuse**: The countdown of a turn.
 - **Pick_Window**: The extra time after the Fuse for the Holder to confirm a guess (`PICK_WINDOW_MS`).
 - **Class_List**: The fixed set of QuickDraw class labels a category accepts.
+- **Prompt_Data**: The committed module of themes, Class_Lists and tiers in the Contract_Package. The Room_DO imports it and never reads Postgres.
+- **Fuse_Balloon**: The crayon pumpkin balloon that shows the Fuse by inflating (room-settings-and-rules Requirement 3).
 - **Tombstone**: An answer label already accepted in the current match.
 - **Spectator**: A person in the room who is not playing the current match.
 - **Linked_Player**: A player with a linked Google or Discord account.
@@ -63,7 +65,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 
 #### Acceptance Criteria
 
-1. WHEN a signed-in player calls `rooms.create` with valid Room_Settings, THE app SHALL initialise a Room_DO through the Realtime_Worker with the Worker_Secret, passing the Room_Settings and a class-pool snapshot of statuses and weights, and return the 4-letter code and the stored settings.
+1. WHEN a signed-in player calls `rooms.create` with valid Room_Settings, THE app SHALL initialise a Room_DO through the Realtime_Worker with the Worker_Secret, passing the validated Room_Settings, and return the 4-letter code and the stored settings.
 2. THE `rooms.create` procedure SHALL validate its input with `roomSettingsSchema` and SHALL create nothing when validation fails.
 3. THE app SHALL choose a code that no live room uses and SHALL retry a bounded number of times when the Room_DO reports the code as taken.
 4. IF a player makes an 11th create call within 10 minutes, THEN THE app SHALL reject it with a rate-limit error that says when to retry.
@@ -120,7 +122,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 4. THE Room_DO SHALL count a lap each time the turn order wraps past its first living player.
 5. WHEN a turn starts, THE client SHALL clear its canvas and reset its stroke receiver to sequence 0.
 6. WHEN a turn is decided, THE Room_DO SHALL send `turn_result` and wait `TURN_PAUSE_MS` (3000) before the next `turn_start`.
-7. THE client SHALL display the Fuse as room-settings-and-rules Requirement 3 describes.
+7. THE client SHALL display the Fuse as the Fuse_Balloon of room-settings-and-rules Requirement 3 and SHALL show no seconds number unless the player prefers reduced motion.
 
 ### Requirement 6: Drawing, live guess and confirming
 
@@ -148,15 +150,14 @@ This spec does not own the stroke format, the database schema, auth, the points 
 
 1. THE Room_DO SHALL accept an `answer` only when it comes from the Holder for the current turn id, the turn is undecided, the label is in the turn's Class_List, its confidence is at least `CONFIRM_CONFIDENCE_MIN` and it is not a Tombstone.
 2. WHEN an answer is accepted before the Fuse ends or in the pick phase, THE Room_DO SHALL add its label to the Tombstones, award points and pass the turn on.
-3. THE Room_DO SHALL award 100 points plus a rarity bonus of 0 to 200 for an accepted answer.
-4. THE rarity bonus SHALL be `round(200 * (1 - share))`, where `share` is the all-time share of the label from `daily.labelRarity`, and SHALL be 0 when the share is null.
-5. THE Room_DO SHALL read the share through a server-only app route authenticated with the Worker_Secret and SHALL treat a failed call or one slower than 1 second as a null share.
+3. THE Room_DO SHALL award 100 points plus a rarity bonus for an accepted answer.
+4. THE rarity bonus SHALL be `TIER_ROOM_BONUS` of the label's fixed tier in the turn's theme: Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200.
+5. THE Room_DO SHALL read the tier from the Prompt_Data with `tierOf` and SHALL call no route and no database for it.
 6. WHEN the Holder picks "none of these", THE Room_DO SHALL burn the turn at once.
 7. WHEN a turn is burnt, THE Room_DO SHALL apply the heart rules of room-settings-and-rules Requirement 4.
 8. THE Room_DO SHALL ignore an `answer` for a turn that is already decided.
 9. THE Room_DO SHALL apply the no-repeat-answer rule and the category exhaustion rule of [room-settings-and-rules](../room-settings-and-rules/requirements.md).
 10. THE `turn_result` message SHALL carry the outcome, the new Tombstone if any, new points, new hearts, players newly out and the standings, so that a client holds the full match state.
-11. THE Room_DO SHALL record each turn's outcome as `confirmed`, `timed_out` or `rejected`, as defined in recognition-and-confirm "Class pool and outcomes".
 
 ### Requirement 8: Match end
 
@@ -239,11 +240,11 @@ This spec does not own the stroke format, the database schema, auth, the points 
 #### Acceptance Criteria
 
 1. THE Room_DO SHALL draw each turn's category from the `categoryPool` of the Room_Settings.
-2. THE category catalogue SHALL be the daily-dig theme catalogue, each theme being an id, a prompt line and a Class_List of 5 to 12 labels (see recognition-and-confirm Requirement 1).
+2. THE category catalogue SHALL be the daily-dig theme list in the Prompt_Data, each theme being an id, a prompt line and a Class_List of 5 to 12 labels with fixed tiers (see recognition-and-confirm Requirements 1 and 4).
 3. WHERE the pool has more than one theme, THE Room_DO SHALL not pick the same theme twice in a row.
 4. WHERE the pool is one theme, THE Room_DO SHALL use it until room-settings-and-rules exhaustion rules apply.
 5. WHEN the Room_DO changes category during a match, THE client SHALL show the `category_change` notice of [room-settings-and-rules](../room-settings-and-rules/requirements.md).
-6. THE Room_DO SHALL select classes from the class-pool snapshot it received at init, with the selector of recognition-and-confirm "Class pool and outcomes", never read Postgres and never pick a class already used in the match.
+6. WHEN the current theme has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes, THE Room_DO SHALL pick another theme from the pool with `pickNextTheme` of recognition-and-confirm Requirement 4, read only the Prompt_Data, never read Postgres and never accept a class already used in the match.
 
 ### Requirement 15: Saving the result
 
@@ -251,7 +252,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 
 #### Acceptance Criteria
 
-1. WHEN a match ends with a winner, THE Room_DO SHALL call the server-only app route of room-realtime-do Requirement 6 with the match id, room code, the standings of Linked_Players and the turn outcomes.
+1. WHEN a match ends with a winner, THE Room_DO SHALL call the server-only app route of room-realtime-do Requirement 6 with the match id, room code and the standings of Linked_Players.
 2. THE route SHALL be idempotent on the match id: a repeat creates nothing new and credits nothing twice.
 3. WHEN the route succeeds, THE app SHALL store a `match_results` row kept 30 days and credit each Linked_Player's room points to the points ledger, with +250 to the winner.
 4. THE app SHALL credit nothing for a Guest and nothing for a match with fewer than 3 players on distinct user ids.
@@ -281,10 +282,10 @@ This spec does not own the stroke format, the database schema, auth, the points 
 - **platform:** a `match_results` table with a unique match id, room code, ended time, a non-null winner user id and standings (player id, handle, points, answers, placement), kept 30 days and cleaned by `src/server/cron.ts`.
 - **platform:** a points ledger credit that is idempotent per match id and player (`match:<matchId>:<playerId>`), written in the same transaction as the match result, and a read helper `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`.
 - **platform:** `earnPoints` and `pointsEarnedOn` exported from `~/features/points`, a `TOO_MANY_REQUESTS` error carrying `data.retryAfterSeconds`, and the `rooms` router stub exported as `roomsRouter`.
-- **room-realtime-do:** the server-only result route and the server-only rarity route, both authenticated with the Worker_Secret.
+- **room-realtime-do:** the server-only result route, authenticated with the Worker_Secret.
 - **canvas-engine:** the live stroke message types, the receiver with reset and `strokesToImageData(strokes)`.
-- **recognition-and-confirm:** `recognizeDoodle`, `preloadRecognizer`, the confirm step, the class pool and the outcome definitions.
-- **daily-dig:** the theme catalogue and the `daily.labelRarity` read, which returns the all-time share of a label or `null` when the label has no data.
+- **recognition-and-confirm:** `recognizeDoodle`, `preloadRecognizer`, the confirm step, `tierOf`, `unusedClasses` and `pickNextTheme`.
+- **daily-dig:** the prompt data module in the Contract_Package (themes, Class_Lists and tiers), which the Room_DO imports.
 
 ## Not doing
 
@@ -296,5 +297,5 @@ This spec does not own the stroke format, the database schema, auth, the points 
 
 ## Open questions
 
-1. Is the rarity bonus formula right? Recommended default: `round(200 * (1 - share))` with a null share giving 0, tuned after the first playtest.
+1. Is the rarity bonus table right? Recommended default: `TIER_ROOM_BONUS` of 0, 40, 80, 120, 160 and 200 for Crumb to Moonstone, tuned after the first playtest.
 2. Which profanity filter does the Room_DO use? Recommended default: a small in-repo word list and masking function, with no dependency.

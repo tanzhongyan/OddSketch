@@ -4,56 +4,74 @@ Three pillars share one engine: a pixel canvas, a stroke recorder, and an in-bro
 
 ## Shared engine
 
-| Part         | Rule                                                                                                        |
-| ------------ | ----------------------------------------------------------------------------------------------------------- |
-| Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                        |
-| Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; Rainbow Pen is an unlockable cosmetic             |
-| Input        | Mouse, pen and touch through pointer events; no image upload, ever                                          |
-| Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds               |
-| Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN           |
-| Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                   |
-| Valid answer | Top-1 guess sits inside the prompt's category, with confidence at or above a tuned threshold (start at 0.5) |
+| Part         | Rule                                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                          |
+| Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; pen trails are unlockable cosmetics                 |
+| Input        | Mouse, pen and touch through pointer events; no image upload, ever                                            |
+| Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds                 |
+| Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN             |
+| Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                     |
+| Valid answer | The confirmed label is in the theme's class list, with confidence at or above `CONFIRM_CONFIDENCE_MIN` (0.10) |
 
 ## Pillar 1 — Daily Dig (solo)
 
+A run is 7 rounds. Everyone gets the same 7 themes on the same UTC day, and the day resets at 00:00 UTC. A run digs one shaft: each round adds metres, and the core waits at 400 m.
+
 ### Loop
 
-1. The player opens today's prompt, for example "Draw something with wheels".
-2. A 3-2-1 countdown starts a 20-second round. The round auto-submits at zero; the player may also submit early.
-3. The CNN names the drawing. An off-category or unrecognised drawing scores 0 with no retry.
-4. The server stores the client-reported label and confidence unchecked and returns live rarity for today's prompt. Rarity is best-effort.
-5. The result screen digs the drawing into the graveyard. Depth comes from rarity.
-6. The player copies a spoiler-free share card, then may practise (unranked) or enter today's ad bounty.
+1. The player opens today's run and sees the first of 7 themes, for example "Down on the farm".
+2. A 3-2-1 countdown starts a 20-second round. The round ends at zero; the player may also submit early.
+3. While drawing, the AI shows its top guess. At time-up the player confirms it with one tap, picks another guess, or says "none of these".
+4. The dig animation breaks blocks with the equipped tool down to this round's depth (see `docs/design/motion-and-strata.md`). A confirmed label that is in the theme's class list at `CONFIRM_CONFIDENCE_MIN` or more digs its fixed tier. Anything else is a fail round.
+5. "What others drew" shows how many players drew each label in this round's theme. It is social info and never changes a score.
+6. After round 7 the end-of-day summary shows the shaft with the 7 drawings at their depths, the total in metres, the layer reached and a share card. There is no separate Results screen.
+7. The player copies the share card, then may practise (unranked), draw an ad in Draw, or come back tomorrow. One ranked run a day; the server keeps one row per player, date and round.
 
-### Rarity and depth
+A fail round (timeout, "none of these", an off-theme label or a label below the confidence floor) scores 0 m. The client shakes the screen, scribbles a cross over the hole and shows "Nothing dug up". The round is stored with its label (null for a timeout or "none of these") and 0 m.
 
-Rarity is the share of today's valid submissions that carry the same label. Lower share means deeper burial.
+### Fixed rarity and depth
 
-| Share of today's answers | Stratum                              | Depth band |
-| ------------------------ | ------------------------------------ | ---------- |
-| Above 30%                | Lawn                                 | 0–10 m     |
-| 15–30%                   | Topsoil                              | 10–50 m    |
-| 5–15%                    | Grave row                            | 50–150 m   |
-| 2–5%                     | Catacombs                            | 150–400 m  |
-| 0.5–2%                   | Fossil layer (buried dead tech)      | 400–900 m  |
-| Below 0.5%               | Molten core                          | 900 m+     |
-| Unrecognised             | Lost in the fog (stays above ground) | 0 m        |
+Rarity is fixed in advance. Each theme lists its classes, and each class has one tier in that theme. A class can have a different tier in another theme. Tiers come from an offline pipeline described in `.kiro/specs/daily-dig/prompt-themes.md`, and the game never recomputes them. Points equal metres.
 
-Depth in metres interpolates inside each band, so players compare exact numbers. Depth also equals daily points.
+| Tier | Name      | Metres | Meaning inside a theme         |
+| ---- | --------- | ------ | ------------------------------ |
+| 1    | Crumb     | 4      | What most people draw first    |
+| 2    | Pebble    | 8      | Common                         |
+| 3    | Nugget    | 15     | Uncommon                       |
+| 4    | Crystal   | 28     | Rare                           |
+| 5    | Relic     | 45     | Very rare                      |
+| 6    | Moonstone | 70     | The answer almost nobody draws |
+
+Depth adds up over the 7 rounds and is read against nine layers. The core is a jackpot: seven Moonstones give 490 m and the core starts at 400 m.
+
+| Layer       | Depth (m)  |
+| ----------- | ---------- |
+| Sunny Lawn  | 0 to 10    |
+| Wormy Soil  | 10 to 40   |
+| Root Tangle | 40 to 80   |
+| Junk Drawer | 80 to 130  |
+| Clay Cellar | 130 to 190 |
+| Bone Attic  | 190 to 250 |
+| Gem Pocket  | 250 to 310 |
+| Gold Vein   | 310 to 400 |
+| Candy Core  | 400 and up |
+
+A total on a boundary belongs to the deeper layer. The art, decorations and animation of each layer are in `docs/design/motion-and-strata.md`.
 
 ### Share card
 
-Text first, image optional. It never names the label.
+A 1080×1350 image plus a plain-text strip. Both show the day number, total metres, the layer reached, the shaft with 7 drawing thumbnails at depth and one tier-coloured square per round. They never show a label, a theme or a prompt.
 
 ```text
-OddSketch #12 ⛏️ 412 m — Fossil layer
-🟩🟫🟫⬛🦴
-oddsketch.app (placeholder domain)
+OddSketch Daily Dig #14 · 187 m · 🟫🟫⬜🟦🟨🟫⬜
 ```
+
+Squares: Crumb 🟫, Pebble ⬜, Nugget 🟨, Crystal 🟦, Relic 🟧, Moonstone 🟪, fail ⬛.
 
 ### Streaks
 
-A streak counts consecutive days with a ranked submission. A 0-point fail still keeps the streak.
+A streak counts consecutive UTC days with at least one ranked round submitted. A day of 0 m still keeps the streak.
 
 ## Pillar 2 — Ghost Rooms (multiplayer)
 
@@ -61,7 +79,7 @@ A streak counts consecutive days with a ranked submission. A 0-point fail still 
 
 1. The host picks a category set and settings, then starts the match.
 2. A ghost token passes between living players in turn order.
-3. The holder draws something in the current category before their fuse burns out. Everyone else watches the strokes and the live guesses.
+3. The holder draws something in the current category before their fuse burns out. The fuse shows as a crayon pumpkin balloon that inflates, wobbles, sweats red in the last third and pops on the holder; it shows no seconds number unless the player prefers reduced motion. Everyone else watches the strokes and the live guesses.
 4. A valid, unused answer passes the ghost on and earns points. Rarer answers earn more.
 5. A burnt fuse costs a life. Players at zero lives become spectators.
 6. Each accepted answer becomes a tombstone. Nobody may reuse it this match.
@@ -86,13 +104,15 @@ The typed schema with bounds is in `.kiro/specs/room-settings-and-rules/requirem
 
 ### Room points
 
-A valid answer earns 100 points, plus a rarity bonus. The bonus uses the answer's all-time rarity across daily data, scaled 0–200.
+A valid answer earns 100 points, plus a rarity bonus from the fixed tier of the answer in the room's current theme: Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200.
 
 ### Chat
 
 Text chat runs throughout the match. Messages are rate-limited to one per second and pass a profanity filter. Answer labels in chat are not hidden, since spectators see the guesses anyway.
 
-## Pillar 3 — Ad Bounties and Billboard
+## Pillar 3 — Ad Bounties and Billboard (the Draw tab)
+
+The Draw tab holds Ad Bounties: players draw ads for fictional brands, vote in duels and see the billboard.
 
 ### Campaign lifecycle
 
@@ -117,17 +137,18 @@ A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the ad,
 
 | Source                 | Points               |
 | ---------------------- | -------------------- |
-| Daily dig              | Depth in metres      |
+| Daily dig              | Metres of each round |
 | Daily streak bonus     | +50 per 7-day streak |
 | Room answer            | 100 + rarity bonus   |
 | Room win               | +250                 |
 | Ad entry approved      | +50                  |
 | Ad pinned to billboard | +500                 |
 
-| Sink       | Item                                                                                          |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| Characters | Ghost avatars shown in rooms and on the billboard credit (skeleton, pumpkin, wisp, mummy cat) |
-| Pens       | Rainbow Pen, Glow Pen, Bone Pen                                                               |
-| Frames     | Share-card and profile frames                                                                 |
+| Sink       | Item                                                                                |
+| ---------- | ----------------------------------------------------------------------------------- |
+| Tools      | Spade, spoon, pickaxe, drill and jackhammer styles that break the blocks in the dig |
+| Characters | Ghost and critter avatars shown in rooms and on the profile                         |
+| Pens       | Trail effects for the pen                                                           |
+| Frames     | Profile frames                                                                      |
 
-Points buy cosmetics only. There are no real-life prizes and no points-to-money rate.
+Catalogue names, prices and rarities are in `docs/design/cosmetics.md`. Points buy cosmetics only. There are no real-life prizes and no points-to-money rate.

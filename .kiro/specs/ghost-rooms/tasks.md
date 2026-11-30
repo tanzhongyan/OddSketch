@@ -2,7 +2,7 @@
 
 **Goal:** Build everything in Ghost Rooms that is not a React component: the pure match logic in the Contract_Package, the Cloudflare Worker and the Room and Lobby Durable Objects, the `rooms` router and the server-only result route.
 
-**Architecture:** One Room_DO per room is the only authority for turn order, the fuse alarm, hearts, tombstones and standings. The Room_DO calls pure functions from `packages/shared/contract`. `workers/` imports only from that package, never from `src/`. `rooms.create` sends a class-pool snapshot (statuses and weights) to the Room_DO at init, and the Room_DO selects classes from it and never reads Postgres.
+**Architecture:** One Room_DO per room is the only authority for turn order, the fuse alarm, hearts, tombstones and standings. The Room_DO calls pure functions from `packages/shared/contract`. `workers/` imports only from that package, never from `src/`. `rooms.create` passes only the settings to the Room_DO at init, and the Room_DO reads themes, Class_Lists and tiers from the committed prompt data module in the Contract_Package and never reads Postgres.
 
 **Tech Stack:** TypeScript strict, zod 4, tRPC 11, Drizzle, Cloudflare Workers and Durable Objects (SQLite storage, hibernating WebSockets), Vitest, `fast-check`.
 
@@ -16,7 +16,7 @@
 - Pure match modules in `packages/shared/contract/match/` import no React, DOM, Cloudflare or Node API and hold no clock. Time comes in as a parameter.
 - Messages: names, shapes and size caps come from `packages/shared/contract/room-messages.ts`. A shape change bumps `PROTOCOL_VERSION`. The Room_DO drops and counts any message that fails its schema.
 - Rates come only from the Rate_Constants of room-realtime-do Requirement 4. No second copy.
-- Numbers: answer 100 points plus rarity bonus `round(200 * (1 - share))`, null share gives 0; an answer counts at confidence at least `CONFIRM_CONFIDENCE_MIN` (0.10); pause between turns 3000 ms; grace 20000 ms; win bonus 250; daily room-points cap 3000 per UTC day; chat 140 characters; room card update at most every 2 s; snapshot request at most every 2 s.
+- Numbers: answer 100 points plus `TIER_ROOM_BONUS` of the label's fixed tier (0, 40, 80, 120, 160, 200); an answer counts at confidence at least `CONFIRM_CONFIDENCE_MIN` (0.10); pause between turns 3000 ms; grace 20000 ms; win bonus 250; daily room-points cap 3000 per UTC day; chat 140 characters; room card update at most every 2 s; snapshot request at most every 2 s.
 - Standings order: points descending, answers descending, earliest join time, user id.
 - Rate limits come only from `limits.roomCreate`, `limits.read` and `limits.write`. This feature never builds its own limiter.
 - The Worker reads the Supabase verification key and the Worker_Secret only from bindings and never logs tokens.
@@ -26,7 +26,7 @@
 ## Review Focus
 
 - A late, forged or repeated `answer` (turn decided, tombstoned label, wrong holder, old turn id, label outside the Class_List) changes nothing (tasks 4, 8).
-- An empty or unreadable class-pool snapshot falls back to `FALLBACK_CLASSES` and never throws (task 3).
+- A pool with no theme that has `ROOM_CATEGORY_MIN_UNUSED` unused classes ends the match and never throws (tasks 3, 8).
 - Everyone leaves or the last grace expires: the match ends `nobody_left`, the result route is not called, and no alarm keeps running (task 8).
 - The host leaves mid-turn or during the pause: the turn, fuse and canvas are untouched (task 8).
 - Payloads that are `null`, arrays, strings, carry extra fields, or sit exactly at the size cap and one byte over (task 1).
@@ -41,18 +41,18 @@
   - Step 3: commit `feat(contract): add room settings and message schemas`
   - _Requirements: 1.2, 13.1, 13.2, 16.1_
 
-- [ ] 2. Fuse, turn order, rarity bonus, hearts
-  - Files: create `match/fuse.ts`, `match/turn-order.ts`, `match/rarity-bonus.ts`, `match/hearts.ts` and tests under `packages/shared/contract/`
-  - Produces: `fuseMs`, `nextHolder`, `rarityBonus`, `applyTurnResult` (points, hearts, heals up to `maxLives`, outs)
+- [ ] 2. Fuse, turn order, room bonus, hearts
+  - Files: create `match/fuse.ts`, `match/turn-order.ts`, `match/room-bonus.ts`, `match/hearts.ts` and tests under `packages/shared/contract/`
+  - Produces: `fuseMs`, `nextHolder`, `roomBonus(tier)` (reads `TIER_ROOM_BONUS`), `applyTurnResult` (points, hearts, heals up to `maxLives`, outs)
   - Step 1: write failing tests and the property tests P2, P3, P8, P10
   - Step 2: implement; run `make verify`
   - Step 3: commit `feat(contract): add fuse, turn order, bonus and hearts logic`
   - _Requirements: 5.2, 5.4, 7.3, 7.4, 7.7_
 
-- [ ] 3. Class selector over a pool snapshot
-  - Files: create `match/class-selector.ts` and test
-  - Consumes: `class-pool` constants and `FALLBACK_CLASSES` from recognition-and-confirm Requirement 4
-  - Produces: `selectClass(snapshot, state, random)` and `selectCategory(snapshot, state, random)`: weights from status, never a class already used in the match, a new category when fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes remain, fallback pool when a category has fewer than 8 selectable classes or the snapshot is empty
+- [ ] 3. Category selection over the prompt data
+  - Files: create `match/category.ts` and test
+  - Consumes: the prompt data module and `tierOf` (daily-dig task 1) and `ROOM_CATEGORY_MIN_UNUSED`; implements recognition-and-confirm Requirement 4.4 and 4.10
+  - Produces: `unusedClasses(theme, tombstones)`, `pickNextTheme(pool, usedThemeIds, tombstones, random)` and `nextCategory(state, pool, random)`: keeps the current theme while it has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, otherwise returns another theme from the pool through `pickNextTheme` with a `category_change` flag, never offers a tombstoned class, and reports exhaustion when no theme qualifies
   - Step 1: write failing tests and property P7
   - Step 2: implement; run `make verify`
   - Step 3: commit `feat(contract): add room class selector`
@@ -92,24 +92,24 @@
 
 - [ ] 8. Room Durable Object
   - Files: create `workers/src/room-do.ts`, `workers/src/storage.ts`, `workers/src/result-client.ts` and tests
-  - Consumes: tasks 1 to 5; init payload with settings and class-pool snapshot
-  - Produces: join and refusal (`room_full`), hello and snapshot, ready, settings and start rules, turn loop with the fuse alarm and the pick-phase alarm, `category_change`, answers and the pick auto-confirm, chat with rate gate and filter, grace and rejoin, host handover, rarity read with a 1-second timeout, `match_end`, return to lobby, result call with alarm retry, SQLite persistence at turn boundaries, restart of a turn after a DO restart, 24-hour deletion of an unused room, Lobby_DO card updates at most every 2 s
+  - Consumes: tasks 1 to 5; init payload with the settings only
+  - Produces: join and refusal (`room_full`), hello and snapshot, ready, settings and start rules, turn loop with the fuse alarm and the pick-phase alarm, `category_change`, answers and the pick auto-confirm, chat with rate gate and filter, grace and rejoin, host handover, tier lookup with `tierOf` for the room bonus, `match_end`, return to lobby, result call with alarm retry, SQLite persistence at turn boundaries, restart of a turn after a DO restart, 24-hour deletion of an unused room, Lobby_DO card updates at most every 2 s
   - Step 1: write failing tests with a fake clock and fake sockets: a full 3-player match with the host leaving, the pick-phase auto-confirm, a "none of these" burn, a forged answer, a grace expiry, a result-route retry
   - Step 2: implement; run `make verify`
   - Step 3: commit `feat(workers): add room durable object`
-  - _Requirements: 1.5, 1.6, 2.3, 2.4, 2.5, 4.4, 4.5, 5.1, 5.2, 5.4, 5.6, 6.1, 6.4, 6.8, 6.11, 7.1, 7.2, 7.5, 7.6, 7.7, 7.10, 7.11, 8.2, 8.4, 8.5, 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.2, 10.4, 10.5, 10.6, 10.7, 11.1, 11.4, 12.1, 12.2, 12.3, 16.1, 16.2, 16.3, 16.4_
+  - _Requirements: 1.5, 1.6, 2.3, 2.4, 2.5, 4.4, 4.5, 5.1, 5.2, 5.4, 5.6, 6.1, 6.4, 6.8, 6.11, 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.10, 7.11, 8.2, 8.4, 8.5, 9.1, 9.2, 9.3, 9.4, 9.5, 10.1, 10.2, 10.4, 10.5, 10.6, 10.7, 11.1, 11.4, 12.1, 12.2, 12.3, 16.1, 16.2, 16.3, 16.4_
 
 - [ ] 9. `rooms` router
   - Files: create `src/features/ghost-rooms/server/router.ts`, `server/code.ts`, `server/router.db.test.ts`
-  - Produces: `rooms.create` (validates with `roomSettingsSchema`, picks a code, reads `class_pool`, calls the Worker init endpoint with the Worker_Secret and the snapshot, retries on a taken code) and `rooms.lookup`; `create` uses `limits.roomCreate`
-  - Step 1: write failing db tests: invalid settings create nothing, a taken code retries, the 11th call in 10 minutes is rejected with a retry time, the init call carries the snapshot
+  - Produces: `rooms.create` (validates with `roomSettingsSchema`, picks a code, calls the Worker init endpoint with the Worker_Secret and the settings only, retries on a taken code) and `rooms.lookup`; `create` uses `limits.roomCreate`
+  - Step 1: write failing db tests: invalid settings create nothing, a taken code retries, the 11th call in 10 minutes is rejected with a retry time, the init call carries the settings and no class data
   - Step 2: implement; run `make verify`
   - Step 3: commit `feat(ghost-rooms): add rooms router`
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 14.6_
 
-- [ ] 10. Server-only result and rarity routes
-  - Files: create `src/app/api/internal/rooms/match-result/route.ts`, `.../rarity/route.ts`, `src/features/ghost-rooms/server/credit.ts` and `*.db.test.ts`
-  - Produces: result route (secret check, `parseJsonBody`, idempotent on match id, row locks in id order, daily cap of 3000, Guests and matches under 3 distinct players credit nothing, `match_results` stored regardless, outcome counters upserted, `{ recorded, credited }`), rarity route reading `daily.labelRarity`
+- [ ] 10. Server-only result route
+  - Files: create `src/app/api/internal/rooms/match-result/route.ts`, `src/features/ghost-rooms/server/credit.ts` and `*.db.test.ts`
+  - Produces: result route (secret check, `parseJsonBody`, idempotent on match id, row locks in id order, daily cap of 3000, Guests and matches under 3 distinct players credit nothing, `match_results` stored regardless, `{ recorded, credited }`)
   - Step 1: write failing db tests including property P9 and two concurrent matches for one player
   - Step 2: implement; run `make verify`
   - Step 3: commit `feat(ghost-rooms): add match result route`

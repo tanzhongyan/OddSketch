@@ -20,7 +20,7 @@
 
 `[campaign]` is the campaign uuid. In Next 16 a page receives `params: Promise<{ campaign: string }>`; await it. The sitemap lists `/board/[campaign]` as "Campaign brief, draw ad, vote"; this plan gives draw and vote their own sub-routes so each screen has one job. Rename them freely, the plan names no component after the route.
 
-Not in this plan (belongs to the app shell, Zhong Yan's call): the home-hub billboard strip (screen 1), the top bar and nav tabs, the "Save your bones" link-account modal (screen 16; see F3 for the hook-in point), and UI to seed or advance a campaign (`admin.seedCampaign` and `admin.advanceCampaign` have no screen in the brief; an admin calls them through the tRPC client until a screen is specified).
+Not in this plan (belongs to the app shell, Zhong Yan's call): the home-hub billboard strip (screen 1), the top bar and the nav tabs (Daily, Draw, Multiplayer, Shop, Profile; the Draw tab opens `/board`), the link account modal (screen 16; see F3 for the hook-in point), and UI to seed or advance a campaign (`admin.seedCampaign` and `admin.advanceCampaign` have no screen in the brief; an admin calls them through the tRPC client until a screen is specified).
 
 ## Contract from backend
 
