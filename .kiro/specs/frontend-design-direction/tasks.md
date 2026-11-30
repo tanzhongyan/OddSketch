@@ -85,7 +85,7 @@
   - Proof: `make stories-build`
   - _Requirements: 2.4, 2.5_
 
-- [ ] 7. (FE) Guess bubble and submit button
+- [x] 7. (FE) Guess bubble and submit button
   - Files: create guess-bubble.tsx, submit-state.ts, submit-state.test.ts, submit-button.tsx and stories for both components in the crayon folder
   - Produces: `GuessBubble` ("Ghost says", hidden with no guess, polite live region); `submitState` with the `empty`, `low` and `ready` states; `SubmitButton` with "Draw something", "Keep drawing" and "<verb>: <label>" (verb `Bury it` or `Pass it`, S59), the `offPrompt` mark, and `onSubmit` called with the guess shown; property P4; `CONFIRM_CONFIDENCE_MIN` imported from `@repo/shared/contract`
   - Proof: `bun run test:unit src/shared/components/crayon/submit-state.test.ts`
