@@ -73,7 +73,7 @@
   - Proof: `bun run test:unit src/shared/components/theme-choice.test.ts`
   - _Requirements: 4.1, 4.2, 4.5, 4.6_
 
-- [ ] 5. (FE) Sticker card, label tag, mode tape and mode header
+- [x] 5. (FE) Sticker card, label tag, mode tape and mode header
   - Files: create sticker-card.tsx, label-tag.tsx, mode-tape.tsx, mode-header.tsx and a story file for each in the planned crayon folder under `src/shared/components/`
   - Produces: `StickerCard` (sticker, panel, dashed), `LabelTag`, `ModeTape` and `ModeHeader` for `daily`, `multiplayer` and `draw`, per the design table; stories show each variant and mode
   - Proof: `make stories-build`
