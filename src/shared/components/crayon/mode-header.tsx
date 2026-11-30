@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type * as React from "react";
 import { cn } from "~/shared/lib/utils";
+import { focusOutline } from "./focus";
 import type { Mode } from "./mode";
 import { ModeTape } from "./mode-tape";
 
@@ -30,7 +31,10 @@ export function ModeHeader({ mode, title, line, backHref, backLabel, className }
       </p>
       <Link
         href={backHref}
-        className="ml-auto inline-flex min-h-11 shrink-0 items-center px-1 text-base font-bold text-brand-purple-ink underline decoration-wavy underline-offset-4 focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-3 focus-visible:outline-dashed min-[700px]:px-2.5 min-[700px]:text-[15px]"
+        className={cn(
+          "ml-auto inline-flex min-h-11 shrink-0 items-center px-1 text-base font-bold text-brand-purple-ink underline decoration-wavy underline-offset-4 min-[700px]:px-2.5 min-[700px]:text-[15px]",
+          focusOutline,
+        )}
       >
         {backLabel}
       </Link>

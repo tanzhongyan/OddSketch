@@ -79,7 +79,7 @@
   - Proof: `make stories-build`
   - _Requirements: 2.4, 2.5_
 
-- [ ] 6. (FE) Crayon button and chip
+- [x] 6. (FE) Crayon button and chip
   - Files: create crayon-button.tsx, chip.tsx and their stories in the crayon folder
   - Produces: `CrayonButton` with tones `primary`, `daily`, `multiplayer`, `draw`, hover tilt and press states, a dashed disabled state and a reduced-motion state; `Chip` with `aria-pressed` and the `brand-purple` selected state
   - Proof: `make stories-build`
