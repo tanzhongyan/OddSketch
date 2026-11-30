@@ -40,7 +40,7 @@ test("the admin queue lists pending drawings", async ({ page }) => {
 test("Draw copy never uses the sponsor words", async ({ page }) => {
   await page.goto("/board");
   await expect(page.getByRole("heading", { name: "Open Requests" })).toBeVisible();
-  const text = (await page.locator("main").innerText()).toLowerCase();
+  const text = ((await page.locator("main").textContent()) ?? "").toLowerCase();
   expect(text).not.toMatch(/\b(ads?|advert|sponsor|brand|bounty)\b/);
 });
 
