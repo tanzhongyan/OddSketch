@@ -149,6 +149,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                                         |
 | `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                                         |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key for browser auth; shown by `supabase status`. Boot fails in prod/preview when unset                              |
+| `NEXT_PUBLIC_ROOMS_URL`         | No       | none     | Realtime Worker address (`ws://localhost:8787` for `make mock-rooms`). Rooms show an unavailable notice when unset                 |
 | `POSTGRES_PORT`                 | No       | `5432`   | Host port for the local PostgreSQL Docker container                                                                                |
 | `RESEND_API_KEY`                | No       | none     | Resend API key for email. Unset prints to console in local dev only                                                                |
 | `EMAIL_FROM`                    | No       | none     | Sender address. Required when `RESEND_API_KEY` is set                                                                              |

@@ -1,0 +1,63 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { realClock } from "../realtime/clock";
+import { initialRoomState, type RoomState, selectRole } from "../realtime/room-state";
+import { acquireRoomStore, createRoomStore, type RoomStore } from "../realtime/room-store";
+import { openRoomChannel } from "./browser-channels";
+
+const idle = initialRoomState();
+const noopSubscribe = () => () => {};
+
+export type GhostRoom = {
+  state: RoomState;
+  /** Null until the socket is acquired on the client, and when no Worker is configured. */
+  store: RoomStore | null;
+  available: boolean;
+  role: ReturnType<typeof selectRole>;
+};
+
+/**
+ * The live room for `code`. One store (and one socket) per code per tab: a second mount shares
+ * it, and the socket closes when the last component using it unmounts.
+ */
+export function useGhostRoom(code: string): GhostRoom {
+  const [store, setStore] = useState<RoomStore | null>(null);
+  const [available, setAvailable] = useState(true);
+
+  useEffect(() => {
+    const lease = acquireRoomStore(code, () => {
+      const channel = openRoomChannel(code);
+      if (!channel) return unavailableStore;
+      return createRoomStore(channel, realClock);
+    });
+    if (lease.store === unavailableStore) setAvailable(false);
+    setStore(lease.store);
+    return () => {
+      lease.release();
+      setStore(null);
+    };
+  }, [code]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => (store ? store.subscribe(listener) : noopSubscribe()),
+    [store],
+  );
+  const getSnapshot = useCallback(() => (store ? store.getSnapshot() : idle), [store]);
+  const state = useSyncExternalStore(subscribe, getSnapshot, () => idle);
+  const role = useMemo(() => selectRole(state), [state]);
+  return { state, store, available, role };
+}
+
+const unavailableStore: RoomStore = {
+  subscribe: () => () => {},
+  getSnapshot: () => idle,
+  ready() {},
+  updateSettings() {},
+  start() {},
+  chat: () => false,
+  submit() {},
+  pushOp() {},
+  setGuess() {},
+  dispose() {},
+};

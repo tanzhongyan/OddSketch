@@ -1,0 +1,125 @@
+import { GUESS_BROADCAST_MS, STROKE_BATCH_MS } from "@repo/shared/contract";
+import { describe, expect, it } from "vitest";
+import type { ChannelStatus, ClientMessage, RoomChannel, ServerMessage } from "../room-protocol";
+import { createFakeClock } from "../testing/fake-clock";
+import { helloFor, makeSnapshot, makeTurn } from "../testing/room-fixtures";
+import { acquireRoomStore, createRoomStore } from "./room-store";
+
+function fakeChannel() {
+  const sent: ClientMessage[] = [];
+  const msgs = new Set<(m: ServerMessage) => void>();
+  const stats = new Set<(s: ChannelStatus) => void>();
+  let closed = 0;
+  const channel: RoomChannel = {
+    send: (m) => void sent.push(m),
+    onMessage: (l) => {
+      msgs.add(l);
+      return () => msgs.delete(l);
+    },
+    onStatus: (l) => {
+      stats.add(l);
+      return () => stats.delete(l);
+    },
+    close: () => void closed++,
+  };
+  return {
+    channel,
+    sent,
+    push: (m: ServerMessage) => {
+      for (const l of msgs) l(m);
+    },
+    closed: () => closed,
+  };
+}
+
+function playing() {
+  const clock = createFakeClock(1000);
+  const ch = fakeChannel();
+  const store = createRoomStore(ch.channel, clock);
+  ch.push(helloFor("u1"));
+  ch.push({ type: "snapshot", ...makeSnapshot() });
+  ch.push({ type: "turn_start", ...makeTurn() });
+  return { clock, ch, store };
+}
+
+const op = (seq: number) => ({ op: "end", seq }) as const;
+
+describe("createRoomStore", () => {
+  it("batches ops into one stroke message per interval", () => {
+    const { clock, ch, store } = playing();
+    store.pushOp(op(0));
+    store.pushOp(op(1));
+    expect(ch.sent).toHaveLength(0);
+    clock.advance(STROKE_BATCH_MS);
+    expect(ch.sent).toEqual([{ type: "stroke", turnId: "t1", seq: 0, ops: [op(0), op(1)] }]);
+  });
+
+  it("throttles guesses and sends the latest one", () => {
+    const { clock, ch, store } = playing();
+    store.setGuess({ label: "cat", confidence: 0.3 });
+    store.setGuess({ label: "dog", confidence: 0.3 });
+    store.setGuess({ label: "owl", confidence: 0.3 });
+    expect(ch.sent.map((m) => m.type)).toEqual(["guess"]);
+    clock.advance(GUESS_BROADCAST_MS);
+    expect(ch.sent).toHaveLength(2);
+    expect(ch.sent[1]).toMatchObject({ type: "guess", label: "owl" });
+  });
+
+  it("sends a cleared guess at once and not twice", () => {
+    const { ch, store } = playing();
+    store.setGuess({ label: "cat", confidence: 0.3 });
+    store.setGuess(null);
+    store.setGuess(null);
+    expect(ch.sent.at(-1)).toEqual({ type: "guess", turnId: "t1", cleared: true });
+    expect(ch.sent).toHaveLength(2);
+  });
+
+  it("limits chat to one message per interval", () => {
+    const { clock, store } = playing();
+    expect(store.chat("hi")).toBe(true);
+    expect(store.chat("again")).toBe(false);
+    clock.advance(1000);
+    expect(store.chat("again")).toBe(true);
+    expect(store.chat("   ")).toBe(false);
+  });
+
+  it("asks for a sync once on a stroke gap", () => {
+    const { ch } = playing();
+    const gap: ServerMessage = { type: "stroke", turnId: "t1", seq: 3, ops: [op(3)] };
+    ch.push(gap);
+    ch.push(gap);
+    expect(ch.sent.filter((m) => m.type === "sync_request")).toHaveLength(1);
+  });
+
+  it("submits for the running turn and reports changes to subscribers", () => {
+    const { ch, store } = playing();
+    let calls = 0;
+    store.subscribe(() => calls++);
+    store.submit({ label: "cat", confidence: 0.5 });
+    expect(ch.sent.at(-1)).toEqual({ type: "submit", turnId: "t1", label: "cat", confidence: 0.5 });
+    ch.push({ type: "submit_rejected", turnId: "t1", reason: "off_theme" });
+    expect(calls).toBe(1);
+  });
+});
+
+describe("acquireRoomStore", () => {
+  it("shares one store per code and closes it after the last release", async () => {
+    const ch = fakeChannel();
+    let created = 0;
+    const make = () => {
+      created++;
+      return createRoomStore(ch.channel, createFakeClock());
+    };
+    const a = acquireRoomStore("ABCD", make);
+    const b = acquireRoomStore("ABCD", make);
+    expect(a.store).toBe(b.store);
+    expect(created).toBe(1);
+    a.release();
+    a.release();
+    b.release();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(ch.closed()).toBe(1);
+    acquireRoomStore("ABCD", make).release();
+    expect(created).toBe(2);
+  });
+});

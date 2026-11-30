@@ -57,6 +57,11 @@ export const env = createEnv({
     NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
     /** Supabase anon (publishable) key; safe in the browser because RLS guards the data. */
     NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
+    /** Base address of the realtime Worker, `ws://` or `wss://` (local mock: ws://localhost:8787). */
+    NEXT_PUBLIC_ROOMS_URL: z
+      .string()
+      .regex(/^wss?:\/\//)
+      .optional(),
   },
 
   /**
@@ -87,6 +92,7 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_HEATMAPS: process.env.NEXT_PUBLIC_POSTHOG_HEATMAPS,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_ROOMS_URL: process.env.NEXT_PUBLIC_ROOMS_URL,
   },
   /**
    * Set `SKIP_ENV_VALIDATION` to skip validation, for example in Docker builds.
