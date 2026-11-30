@@ -43,7 +43,7 @@ Everything below exists once the named backend task is done. Frontend code impor
 
 ## Tasks
 
-- [ ] F1. Wire guest sign-in and the bearer header into the tRPC provider
+- [x] F1. Wire guest sign-in and the bearer header into the tRPC provider
   - Files: modify `src/trpc/react.tsx`
   - Consumes: `ensureGuestSession`, `getAccessToken` from `~/features/auth`; `buildTrpcHeaders` from `~/trpc/headers` (all backend task 14)
   - Produces: `TRPCReactProvider` with the same props and exports as today. Its `httpBatchStreamLink` `headers` option becomes `() => buildTrpcHeaders(getAccessToken)` (the link accepts an async function), and the provider runs `ensureGuestSession()` once in a `useEffect` with an empty dependency list. The returned `{ ok: false }` is ignored: public pages stay usable and the function never retries (2.5).

@@ -78,7 +78,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
 
 ## Tasks
 
-- [ ] F1. Fake recogniser and story fixtures
+- [x] F1. Fake recogniser and story fixtures
   - Files: create `src/features/daily-dig/recogniser.ts`, `src/features/daily-dig/fixtures.ts` (both planned)
   - Consumes: `Result`, `Summary`, `Tier`, `LayerId`, `layerOf` (backend tasks 5, 10); `makeFakeDrawing` (canvas-engine plan, task 12)
   - Produces: `type Guess = { label: string; confidence: number }`; `type Recogniser = { recognizeDoodle(pixels: ImageData): Promise<Guess[]>; preloadRecognizer(): Promise<void> }`; `fakeRecogniser(opts?: { loadMs?: number; failLoad?: boolean; classes?: readonly string[] }): Recogniser` (deterministic: the guesses depend only on the count of non-background pixels, three labels from `classes`, confidences descending and summing to at most 1; an empty image returns `[]`; `preloadRecognizer` resolves after `loadMs`, default 1500, or rejects when `failLoad`); `defaultRecogniser: Recogniser` (the fake today). In `fixtures.ts`: `sampleResult(round: number, tier: Tier | null, overrides?: Partial<Result>): Result`, `sampleRun(tiers: readonly (Tier | null)[]): { results: Result[]; summary: Summary }` with totals and layer consistent with `TIER_METRES` and `layerOf`, `sampleDistribution`, and `sampleToday` (7 themes), for stories.
@@ -90,7 +90,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 5: commit `feat(daily-dig): fake recogniser and story fixtures` with the two paths
   - _Requirements: 4.1_
 
-- [ ] F2. `useDailyRound` hook
+- [x] F2. `useDailyRound` hook
   - Files: create `src/features/daily-dig/components/use-daily-round.ts` (planned)
   - Consumes: `roundReducer`, `initialRound`, `roundClock`, `COUNTDOWN_MS`, `ROUND_MS`, `GUESS_INTERVAL_MS`, `answerFromGuesses`, `canSubmit`, `classifySubmitError`, `planRetry`, `savePending`, `loadPending`, `removePending`, `clearPending`, `PENDING_KEY`, `Result`, `Summary`, `SubmitInput`, `utcDate` (backend tasks 2, 4, 8, 9, 10, 11); `useDrawingCanvas`, `strokesToImageData` (canvas-engine); `ensureGuestSession`; `defaultRecogniser`, `Recogniser`, `Guess` (F1); `daily.today`, `daily.submit`, `daily.distribution`, `daily.summary` through `useTRPC()`
   - Produces: `useDailyRound(opts?: { recogniser?: Recogniser }): DailyRoundView` where `DailyRoundView = { state: RoundState; today: Today | undefined; todayStatus: "pending" | "error" | "success"; controller: DrawingController; guess: Guess | null; canSubmit: boolean; submit(): void; secondsLeft: number; countdownStep: 3 | 2 | 1 | null; round: number; theme: { themeId: string; prompt: string; classes: string[] } | null; results: Result[]; distribution: Distribution | undefined; distributionStatus: "pending" | "error" | "success"; summary: Summary | undefined; summaryStatus: "pending" | "error" | "success"; start(): void; digDone(): void; next(): void; retryModel(): void; practise(): void; refetchToday(): void }`. Wiring only: every decision comes from the backend modules.
@@ -113,7 +113,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 5: commit `feat(daily-dig): seven-round hook over the reducer, recogniser and daily router` with the path
   - _Requirements: 1.7, 1.8, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.14, 12.1, 12.3, 12.4, 12.5_
 
-- [ ] F3. Shaft
+- [x] F3. Shaft
   - Files: create `src/features/daily-dig/components/shaft.tsx`, `src/features/daily-dig/components/shaft.stories.tsx` (both planned)
   - Consumes: `LAYERS`, `LayerId`, `layerOf` (backend task 5); the layer colours, decorations and loops of `docs/design/motion-and-strata.md` section 1 through tokens and the `motion` config
   - Produces: `Shaft(props: { totalMetres: number; markers?: readonly { metres: number; node: ReactNode }[]; seed: string; showScale?: boolean; extraMetres?: number; animate?: boolean; className?: string }): JSX.Element`: the vertical cut-through of the nine layers (Sunny Lawn to Candy Core) down to the given depth plus `extraMetres` (default 20), with wavy boundary lines, wall decorations placed by a seeded pattern from `seed` (the UTC date, so every player sees the same shaft; never in the dig path; 3, 4 or 5 decorations per screen by layer group), a crayon metre scale every 50 m when `showScale` is set, and slots for `markers` (thumbnails or tier dots at their depths). Decoration loops pause when the tab is hidden and with reduced motion. Role `img` with an `aria-label` such as "Dug to 275 metres, Bone Attic".
@@ -124,7 +124,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): nine-layer shaft`
   - _Requirements: 7.3, 15.3, 15.8_
 
-- [ ] F4. Live guess, submit button and timer bar
+- [x] F4. Live guess, submit button and timer bar
   - Files: create `src/features/daily-dig/components/guess-chips.tsx`, `src/features/daily-dig/components/guess-chips.stories.tsx` (planned)
   - Consumes: `Guess` (F1), `isValidAnswer`, `canSubmit` (backend task 4), `CONFIRM_CONFIDENCE_MIN` from the contract package
   - Produces: `LiveGuess(props: { guess: Guess | null; classes: readonly string[]; className?: string }): JSX.Element` (one label with a confidence bar and no threshold; marked "counts" or "off prompt" from `isValidAnswer` over the round theme's classes; `null` renders the empty state); `SubmitButton(props: { guess: Guess | null; classes: readonly string[]; onSubmit(guess: Guess): void; disabled?: boolean; className?: string }): JSX.Element` (a large always-visible bevelled button: "Draw something" and disabled with `null`; "Keep drawing" and disabled while `canSubmit(guess)` is false; otherwise enabled with the text "Bury it: {label}", marked "off prompt" when the label is outside the round's list but still submittable; one `onSubmit` per round; no alternatives, no "not this?", no "none of these", no timer, R4.12); `TimerBar(props: { secondsLeft: number; totalSeconds: number }): JSX.Element` (a `role="progressbar"` with `aria-valuenow`; the number is not announced every second, only at 10 and 5 seconds through the live region of F7)
@@ -135,7 +135,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): live guess, submit button and timer bar`
   - _Requirements: 4.7, 4.12, 4.13, 15.8_
 
-- [ ] F5. Dig scene and fail beat
+- [x] F5. Dig scene and fail beat
   - Files: create `src/features/daily-dig/components/dig-scene.tsx`, `src/features/daily-dig/components/dig-scene.stories.tsx`, `src/features/daily-dig/components/motion.ts` (all planned)
   - Consumes: `Shaft` (F3), `Result`, `layerOf`, `LAYERS` (backend tasks 5, 10), `StaticCanvas` (canvas-engine); `docs/design/motion-and-strata.md` sections 2 to 4 and the "End (break)" column of `docs/design/cosmetics.md` section 3
   - Produces: `motion.ts` with the named constants of those sections (block count by metres, `DIG_BLOCK_MS` and the beat lengths, the 3,000 ms cap, the fail-beat lengths, shake amplitude 6 px and 4 px on phones); `DigScene(props: { result: Result; previousTotal: number; drawing: Drawing | null; tool: { id: string; name: string; breakQuirk: string }; onDone(): void; className?: string })`. For a result with metres above 0 it plays the dig from `previousTotal` to `result.totalMetres`: the thumbnail flies to the shaft side, the tool breaks block by block, one drop-crack-shatter cycle per block with the block count set by the round's metres, crumbs in the layer colours, a 120 ms layer swipe with the new layer's name each time a boundary is crossed, the metre counter rolling in step, a settle bounce, then the tier badge stamped in with the tier's reveal (Crumb puff to Moonstone fireworks) and its metres. It breaks the tool apart with the equipped tool's quirk only when `result.totalMetres` reaches 400 m or more (and only on the round that crosses or sits in the core); it never breaks the tool otherwise, and a new tool of the same kind fades back in on the next round. For a result with metres 0 it plays the fail beat of section 4: hold, a screen shake, a red-orange scribble crossing out the hole, the tool's bonk and bounce, the words "Nothing dug up" (rotating alternatives seeded per round), dust and stars, then settle. A tap anywhere jumps to the end state (and plays one "thunk" through the existing sound hook if the app has one); `onDone` fires when the end state is reached or after the skip. With reduced motion: no camera movement, shake, crumbs or scribble animation; the shaft cross-fades (200 ms) to the new depth, the counter steps to the new total, the badge fades in (150 ms) at final size, and the fail beat shows the X, the tool on the grass and the label with a 150 ms fade. The result is announced once through an `aria-live="polite"` region ("Pebble, 8 metres, total 12, Wormy Soil" or "Nothing dug up").
@@ -146,7 +146,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): block-by-block dig, core break and fail beat`
   - _Requirements: 4.14, 15.4, 15.5, 15.6, 15.8_
 
-- [ ] F6. What others drew
+- [x] F6. What others drew
   - Files: create `src/features/daily-dig/components/others-drew.tsx`, `src/features/daily-dig/components/others-drew.stories.tsx` (planned)
   - Consumes: `Distribution`, `sampleDistribution` (F1)
   - Produces: `OthersDrew(props: { distribution: Distribution | undefined; status: "pending" | "error" | "success"; prompt: string; yourLabel: string | null; onRetry(): void; onNext(): void; nextLabel: string })`: the chart for the round's theme (top 8 labels with counts and percents, the rest as "other"; the player's own label marked when present; empty state "You are the first dig of the day"; error state "Could not load the chart. Try again" with the retry callback), the theme's prompt as the chart title, and a verb button "Next round" (or "See your dig" after round 7) calling `onNext`. The chart is social information only and shows no tier or score. Never shows another player's id, handle or drawing (R8.2).
@@ -157,7 +157,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): what others drew chart`
   - _Requirements: 3.7, 4.14, 8.2, 15.3, 15.9_
 
-- [ ] F7. Daily round screen
+- [x] F7. Daily round screen
   - Files: create `src/features/daily-dig/components/daily-round.tsx`, `src/features/daily-dig/components/daily-round.stories.tsx` (planned)
   - Consumes: `DailyRoundView` (F2), `LiveGuess`, `SubmitButton`, `TimerBar` (F4), `DigScene` (F5), `OthersDrew` (F6), `DrawingCanvas`, `ToolDock` (canvas-engine), `Today`; `fakeRecogniser` (F1)
   - Produces: `DailyRound(props: { view: DailyRoundView; tool: { id: string; name: string; breakQuirk: string } })` rendering by `view.state.phase`: `loading` (start screen with "Round n of 7", the prompt, the digging progress bar and a "Dig" button that is accepted early and remembered, R4.2); `ready` ("Round n of 7", "Dig" button, prompt text, challenge badge when `today.challenge`, the rounds already dug as small tier dots); `countdown` (the 3-2-1 step, canvas disabled); `drawing` (canvas, tool dock, timer bar, `LiveGuess`, `SubmitButton`); `submitting` (the frozen canvas, "Burying your dig..." with the buttons disabled); `dig` (`DigScene` for the latest result); `others` (`OthersDrew`); `offline` ("No signal. Your dig is saved and will be sent when you are back online."); `model-error` (what happened, a "Try again" button that calls `retryModel`, and the note that the round is unused); `rejected` (`state.message` and a "Back to today" button that calls `refetchToday`). The phone layout stacks info panel, canvas and tool dock (ui-brief "Layout per breakpoint"). A visually hidden `aria-live="polite"` region announces the countdown steps, 10 s and 5 s left, and "Time is up".
@@ -168,7 +168,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): daily round screen`
   - _Requirements: 4.1, 4.2, 4.3, 4.7, 4.12, 4.14, 12.1, 12.5, 15.3, 15.8, 15.9_
 
-- [ ] F8. Share button and card
+- [x] F8. Share button and card
   - Files: create `src/features/daily-dig/components/share-button.tsx`, `src/features/daily-dig/components/share-card.ts`, `src/features/daily-dig/components/share-button.stories.tsx` (planned)
   - Consumes: `buildShareText`, `buildShareCard`, `ShareCard`, `ShareRound` (backend tasks 7, 7.2), `Summary`; `toast` from `sonner`; the current theme (Light or Dark) from the app's theme provider
   - Produces: `paintShareCard(card: ShareCard, target: HTMLCanvasElement): void` (draws the 1080×1350 card of `motion-and-strata.md` section 5: the title and date at the top, the shaft with the 7 drawing thumbnails at their `depthMetres` and tier dots in the middle, "{n} m deep" and the "Reached {layer}" line at the bottom, the game link in the footer; the account name only when `card.accountName` is set; colours from the tokens of `card.variant`); `ShareButton(props: { summary: Pick<Summary, "dayNumber" | "date" | "rounds">; accountName?: string; className?: string }): JSX.Element`. On press it builds `ShareRound[]` from the summary (tier and metres only, never the label), copies `buildShareText(...)` with `navigator.clipboard.writeText` and shows a toast "Copied. Paste it into your group chat."; where `navigator.canShare({ files })` is true it offers the PNG (`paintShareCard` on an offscreen canvas, `toBlob`) through `navigator.share`, else a "Save image" link. If copying throws or the Clipboard API is missing it shows the text in a selectable read-only box with the focus on it and no toast (R11.6). The card variant follows the current theme (R11.5). The component makes no server call (R11.8).
@@ -179,7 +179,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): share button and 1080x1350 card`
   - _Requirements: 11.2, 11.4, 11.5, 11.6, 11.7, 11.8, 15.8, 15.9_
 
-- [ ] F9. End-of-day summary
+- [x] F9. End-of-day summary
   - Files: create `src/features/daily-dig/components/daily-summary.tsx`, `src/features/daily-dig/components/daily-summary.stories.tsx` (planned)
   - Consumes: `Shaft` (F3), `ShareButton` (F8), `StaticCanvas` (canvas-engine), `Summary`, `LAYERS`, `layerOf`, `nextPromptAt`; `sampleRun` (F1); `docs/design/motion-and-strata.md` section 5
   - Produces: `DailySummary(props: { summary: Summary | undefined; status: "pending" | "error" | "success"; nextPromptAt: Date; onRetry(): void; onPractise(): void; drawHref: string; accountName?: string; practice?: boolean })`. Shows: the `Shaft` with the 7 drawings as pinned paper cards (48 px, tilted up to 3°) at their cumulative depths with the answer label and a tier colour dot, a failed round as a grey X card at the previous depth, the metre scale; the total "{n} m" in the display font in the colour of the day's best tier; "Reached {layer}"; the streak; "Deeper than {n}% of diggers" only when `beatPercent` is not null; a crown tag on the best find; a `ShareButton`, a "Practise, unranked" button calling `onPractise`, a link-styled button to `drawHref`, and a live countdown to `nextPromptAt` (`aria-live="off"`, refreshed once a second). The sequence plays once per day after round 7: camera at the lawn, a 1,800 ms descent with a card popping as the camera passes its depth, the total rolling up, the crown dropping, then the buttons fading in; a tap skips to the end state. With reduced motion the shaft shows at once, the cards fade in together (150 ms) and the total does not roll. It has an error state with a retry and a skeleton for `pending`. `practice` true shows the unranked label and hides share and points. The layer reached and the total are announced once through an `aria-live="polite"` region. There is no separate Results screen.
@@ -190,7 +190,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 4: commit `feat(daily-dig): end-of-day summary`
   - _Requirements: 1.8, 4.11, 8.5, 15.3, 15.7, 15.8, 15.9_
 
-- [ ] F10. `/daily` page and UI exports
+- [x] F10. `/daily` page and UI exports
   - Files: create `src/app/daily/page.tsx`, `src/features/daily-dig/components/daily-page.tsx` (planned); modify `src/features/daily-dig/index.ts` (add only the lines below the `// UI exports` comment)
   - Consumes: `useDailyRound`, `DailyRound`, `DailySummary`, `CREDIT_LINE`
   - Produces: `DailyPage(): JSX.Element` (client component): shows a skeleton while `daily.today` loads and an error state with a "Try again" button when it fails (`refetchToday`); renders `DailySummary` when the phase is `summary` (all 7 rounds stored, on load or after round 7; the countdown shows `today.nextPromptAt`), `DailyRound` otherwise; passes `drawHref` as the constant `DRAW_HREF = "/board"` declared at the top of the file (the ad-bounties billboard route, `.kiro/specs/ad-bounties/tasks-frontend.md` F2); reads the equipped tool through the sponsor-and-cosmetics read and falls back to Wobble Spade; renders the footer line `CREDIT_LINE`. `src/app/daily/page.tsx` is a server component that renders `<DailyPage />` and sets the page title "Daily Dig". UI exports added under `// UI exports`: `export { DailyPage } from "./components/daily-page";`, `export { Shaft } from "./components/shaft";`, `export { ShareButton } from "./components/share-button";`.
@@ -202,7 +202,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 5: commit `feat(daily-dig): the /daily page` with the three paths
   - _Requirements: 1.8, 2.9, 15.1, 15.3_
 
-- [ ] F11. Final gates
+- [x] F11. Final gates
   - Files: none (fix only what a gate reports, inside `src/features/daily-dig/components/`, `src/features/daily-dig/recogniser.ts`, `src/features/daily-dig/fixtures.ts`, `src/app/daily/`)
   - Step 1: run `make typecheck`, `make lint`, `make anti-slop`, `make policy`; expected exit 0 each
   - Step 2: run `make tokens`, `make contrast`, `make brand-check`; expected exit 0 (no hand-picked colours were added)

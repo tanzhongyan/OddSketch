@@ -53,7 +53,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
 
 ## Tasks
 
-- [ ] 1. Drawing hook and shortcut hook
+- [x] 1. Drawing hook and shortcut hook
   - Files: create `CE/hooks/use-drawing-canvas.ts`, `CE/hooks/use-shortcuts.ts`
   - Consumes: `DrawingRecorder`, `createOpBatcher`, `pointToLogical`, `fitScale`, tool-state functions, `rasterizeStroke`, `rasterizeStrokes`, `indexBufferToRgba`, `keyToAction` (backend tasks 3 to 11)
   - Produces: `useDrawingCanvas(opts?: { onOp?: (op: CanvasOp) => void; disabled?: boolean; shortcuts?: boolean; now?: () => number }): DrawingController` with the controller type from design "Frontend contract" (`canvasProps`, `tool`, `setTool`, `color`, `setColor`, `size`, `setSize`, `strokes`, `canUndo`, `undo`, `clear`, `limit`, `snapshot`, `reset`), and `useShortcuts(handler: (action: ShortcutAction) => void, enabled: boolean): void`
@@ -66,7 +66,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Step 6: `git add CE/hooks/use-drawing-canvas.ts CE/hooks/use-shortcuts.ts`, `git commit -m "feat(canvas-engine): drawing and shortcut hooks" -- <those two paths>`
   - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.7, 3.2, 3.4, 3.5, 5.7, 6.4, 11.1, 11.2_
 
-- [ ] 2. Replay hook and remote canvas hook
+- [x] 2. Replay hook and remote canvas hook
   - Files: create `CE/hooks/use-replay.ts`, `CE/hooks/use-remote-canvas.ts`
   - Consumes: `strokesAtReplayTime`, `replayDurationMs`, `shouldAnimateReplay` (backend task 8), `createRemoteState`, `applyOp` (backend task 10), `Stroke`, `Drawing`, `ApplyStatus`
   - Produces: `useReplay(strokes: readonly Stroke[], opts: { playing?: boolean; onDone?: () => void }): { frame: readonly Stroke[]; replay(): void }`; `useRemoteCanvas(): { strokes: readonly Stroke[]; apply(op: unknown): ApplyStatus; resetTo(strokes: Drawing, nextSeq: number): void }`
@@ -78,7 +78,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Step 5: `git add CE/hooks/use-replay.ts CE/hooks/use-remote-canvas.ts`, `git commit -m "feat(canvas-engine): replay and remote canvas hooks" -- <those two paths>`
   - _Requirements: 8.5, 8.6, 9.7, 9.9, 12.3_
 
-- [ ] 3. DrawingCanvas, ToolDock and their stories
+- [x] 3. DrawingCanvas, ToolDock and their stories
   - Files: create `CE/components/drawing-canvas.tsx`, `CE/components/tool-dock.tsx`, `CE/components/drawing-canvas.stories.tsx`, `CE/components/tool-dock.stories.tsx`
   - Consumes: `useDrawingCanvas` and `DrawingController` (task 1), `PALETTE`, `PEN_SIZES`, `fitScale`; tokens and `src/shared/components/ui/` primitives for the dock chrome
   - Produces: `DrawingCanvas(props: { controller: DrawingController; className?: string }): JSX.Element`; `ToolDock(props: { controller: DrawingController; orientation?: "row" | "column" }): JSX.Element` (swatches, pen, eraser, thin, thick, undo, clear)
@@ -90,7 +90,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Step 5: `git add` the four files, `git commit -m "feat(canvas-engine): drawing canvas and tool dock" -- <the four paths>`
   - _Requirements: 1.1, 2.3, 3.1, 3.6, 5.7, 11.3, 11.4, 11.5, 11.6, 11.7_
 
-- [ ] 4. StaticCanvas, ReplayCanvas and their stories
+- [x] 4. StaticCanvas, ReplayCanvas and their stories
   - Files: create `CE/components/static-canvas.tsx`, `CE/components/replay-canvas.tsx`, `CE/components/static-canvas.stories.tsx`, `CE/components/replay-canvas.stories.tsx`
   - Consumes: `useReplay` (task 2), `rasterizeStrokes`, `indexBufferToRgba`, `fitScale`, `makeFakeDrawing` (backend task 12), `Stroke`
   - Produces: `StaticCanvas(props: { strokes: readonly Stroke[]; className?: string }): JSX.Element`; `ReplayCanvas(props: { strokes: readonly Stroke[]; playing?: boolean; onDone?: () => void; className?: string }): JSX.Element`
@@ -101,7 +101,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Step 4: `git add` the four files, `git commit -m "feat(canvas-engine): static and replay canvases" -- <the four paths>`
   - _Requirements: 8.1, 8.4, 8.5, 8.6, 11.6, 12.3_
 
-- [ ] 5. UI exports in the barrel
+- [x] 5. UI exports in the barrel
   - Files: modify `CE/index.ts` (only below the `// UI exports` comment); create `CE/index.ui.test.ts`
   - Consumes: hooks (tasks 1, 2), components (tasks 3, 4)
   - Produces: below `// UI exports`: `useDrawingCanvas`, `useRemoteCanvas`, `useReplay`, `useShortcuts`, `DrawingCanvas`, `ToolDock`, `StaticCanvas`, `ReplayCanvas` and `export type { DrawingController }`
@@ -120,7 +120,7 @@ Inputs the spec implies that no feature test covers, most likely first. Each has
   - Step 5: `git add CE/index.ui.test.ts`, `git commit -m "feat(canvas-engine): export UI from the barrel" -- CE/index.ts CE/index.ui.test.ts`
   - _Requirements: 12.1_
 
-- [ ] 6. Final gates (frontend files)
+- [x] 6. Final gates (frontend files)
   - Files: none (fix only what a gate reports, inside this plan's files)
   - Step 1: run `make test-unit`; expected all tests PASS, including the backend's
   - Step 2: run `make typecheck`, `make lint`, `make anti-slop`, `make policy`; expected exit 0 each

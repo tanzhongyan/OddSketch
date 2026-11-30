@@ -75,7 +75,7 @@ Input classes the spec implies; each task's manual check covers its own line:
 
 ## Tasks
 
-- [ ] F1. Data hooks
+- [x] F1. Data hooks
   - Files: create `ABD/hooks/use-billboard.ts`, `ABD/hooks/use-duel.ts`, `ABD/hooks/use-submit-ad.ts`, `ABD/hooks/use-admin-queue.ts`, `ABD/hooks/use-countdown.ts` (all planned)
   - Consumes: `useTRPC` (`~/trpc/react`), `useQuery`, `useMutation`, `useQueryClient` from `@tanstack/react-query`; types and `pairKey`, `MAX_SKIP_KEYS`, `appendSkipKey`, `castOutcome` from the barrel (backend tasks 6, 8; their unit tests live there); routes of the Contract table
   - Produces: `useBillboard(campaignId?: string): UseQueryResult<BillboardResult>` (`trpc.ads.list.queryOptions`, `retry: false` on `NOT_FOUND`); `useDuel(campaignId: string): { duel: Duel | undefined; isLoading: boolean; error: TRPCClientErrorLike | null; voted: number; pick(winnerId: string): void; skip(): void; isCasting: boolean; refetch(): void }`, holding `skip` pair keys and the vote count in `useState` for this visit only (5.9: skipping calls no route; the list is updated with `appendSkipKey` from the barrel, which keeps the `MAX_SKIP_KEYS` newest keys), querying with `staleTime: 0` and `gcTime: 0` so a revisit never shows a stale pair, ignoring `pick` while `isCasting`, and deciding what a `votes.cast` result means with `castOutcome(error?.data?.code)` (`"next"` for success and for `CONFLICT`, which fetches the next duel); `useSubmitAd(): UseMutationResult<SubmitAdResult, TRPCClientErrorLike, { campaignId: string; strokes: Drawing }>` that invalidates `ads.list` on success; `useAdminQueue(): { reports: ReportedAd[] | undefined; isLoading: boolean; error: ...; approve(adId): void; reject(adId): void; hide(adId): void; isPending: boolean }` that invalidates `admin.reviewReports` after each mutation; `useCountdown(target: Date | string): { msLeft: number; done: boolean }` ticking once per second via `setInterval`, cleared on unmount, computed from `Date.now()` each tick (no drift counter)
@@ -86,7 +86,7 @@ Input classes the spec implies; each task's manual check covers its own line:
   - Step 5: commit `feat(ad-bounties): add billboard, duel, submit and admin hooks`
   - _Requirements: 2.1, 2.2, 2.3, 3.1, 4.1, 4.8, 5.1, 5.9, 8.3, 8.5, 8.7_
 
-- [ ] F2. Billboard screen (10)
+- [x] F2. Billboard screen (10)
   - Files: create `ABD/components/billboard-slot.tsx`, `ABD/components/billboard-slot.stories.tsx`, `ABD/components/billboard-grid.tsx`, `ABD/components/billboard-grid.stories.tsx`, `ABD/components/campaign-strip.tsx`, `ABD/components/campaign-strip.stories.tsx`, `ABD/components/billboard-view.tsx`, `src/app/board/page.tsx` (all planned); modify `ABD/index.ts` (under `// UI exports`)
   - Consumes: `useBillboard`, `useCountdown` (F1); `ReplayCanvas` from `~/features/canvas-engine`; `BillboardAd`, `BillboardCampaign`; `Card`, `Badge`, `Skeleton`, `Button` primitives
   - Produces: `BillboardSlot({ ad: BillboardAd; size: "1x1" | "2x1" | "2x2" }): JSX.Element` (a replaying drawing with the artist handle and character, the small line "Requested by <name>" when the Request has a requester name, and the requester link when it has one; replay plays on hover and keyboard focus, `playing` is that state); slot size from `slotSizeForRank(rank)` in the barrel (backend task 8, unit-tested there; the UI decides slot size from rank, the server returns rank only, 2.10; to change the mapping, change that function and its test); `BillboardGrid({ ads: BillboardAd[] }): JSX.Element` (rank order, empty state with a call to action); `CampaignStrip({ campaigns: BillboardCampaign[] }): JSX.Element` (live and voting Requests, each linking to `/board/<id>` with status and a countdown to the relevant end); `BillboardView(): JSX.Element` (connected: `useBillboard()` with loading, error with Retry, empty); `/board` page renders `BillboardView`. Barrel lines: `export { BillboardView } from "./components/billboard-view";`
@@ -98,7 +98,7 @@ Input classes the spec implies; each task's manual check covers its own line:
   - Step 6: commit `feat(ad-bounties): add the billboard screen`
   - _Requirements: 2.1, 2.2, 2.4, 2.7, 2.8, 2.9, 2.10, 9.4_
 
-- [ ] F3. Request screen (11)
+- [x] F3. Request screen (11)
   - Files: create `ABD/components/campaign-panel.tsx`, `ABD/components/campaign-panel.stories.tsx`, `ABD/components/campaign-view.tsx`, `ABD/components/link-required-notice.tsx`, `ABD/components/link-required-notice.stories.tsx`, `src/app/board/[campaign]/page.tsx` (all planned); modify `ABD/index.ts`
   - Consumes: `useBillboard(campaignId)`, `useCountdown` (F1); `BillboardGrid` (F2); `CampaignStatus`; `Button` as a link
   - Produces: `CampaignPanel({ campaign: BillboardCampaign; pinned: BillboardAd[] }): JSX.Element` showing the description (as a text node), the reference picture beside it when `referenceImage` is not null (an `img` with the given `alt`, a fixed maximum display size, `loading="lazy"`), the small line "Requested by <name>" when present, the reward cosmetic (as given), the requester link when present, a countdown (to `endsAt` while `live`, to `votingEndsAt` while `voting`), a Draw button enabled only when `status === "live"`, a Vote button enabled only when `status === "voting"`, and the pinned drawings in a `BillboardGrid` when `status === "pinned"`; disabled buttons say why in text, not only by colour. `LinkRequiredNotice({ message: string; onLink?: () => void }): JSX.Element`, the single hook-in point for the link-account modal (`onLink` is wired by the app shell; until it exists the notice shows the server's message and no button). `CampaignView({ campaignId }): JSX.Element` (connected; `NOT_FOUND` shows "This grave is empty" with a way back to `/board`). Barrel line for `CampaignView` and `LinkRequiredNotice`.
@@ -110,7 +110,7 @@ Input classes the spec implies; each task's manual check covers its own line:
   - Step 6: commit `feat(ad-bounties): add the campaign screen`
   - _Requirements: 2.3, 2.6, 2.7, 9.1, 9.4_
 
-- [ ] F4. Draw screen (12)
+- [x] F4. Draw screen (12)
   - Files: create `ABD/components/draw-ad-screen.tsx`, `ABD/components/draw-ad-form.tsx`, `ABD/components/draw-ad-form.stories.tsx`, `src/app/board/[campaign]/draw/page.tsx` (all planned); modify `ABD/index.ts`
   - Consumes: `useSubmitAd`, `useBillboard(campaignId)`, `useCountdown` (F1); `useDrawingCanvas`, `DrawingCanvas`, `ToolDock`, `DrawingController` from `~/features/canvas-engine`; `AD_ROUND_MS`; `LinkRequiredNotice` (F3)
   - Produces: `DrawAdForm(props: { description: string; requesterName: string | null; referenceImage: { url: string; alt: string } | null; controller: DrawingController; msLeft: number; started: boolean; onStart(): void; onSubmit(): void; isSubmitting: boolean; error: string | null; submitted: SubmitAdResult | null }): JSX.Element` (presentational: the description pinned above the canvas and the reference picture beside it from 640 px up, or in a collapsible panel above the canvas on a phone, the timer, Start, Submit, the result message); `DrawAdScreen({ campaignId }): JSX.Element` (connected). Behaviour of the connected screen: the 30 s timer (`AD_ROUND_MS`) starts when the player presses Start, so the recorded time never exceeds 30 000 ms; at 0 the controller's `disabled` option is set and no more ink is accepted; Submit is enabled once there is at least one stroke; Submit sends `controller.snapshot()` to `ads.submit` (the field is `strokes`); on success it shows "Submitted" plus the moderation state in words (a `pending` drawing reads as awaiting review, since a failed moderation call leaves the drawing `pending`) and a link back to the Request; errors show the server message (`This Request is not accepting drawings`, `You already drew this Request`, a rate-limit message for `TOO_MANY_REQUESTS`, `Link your account to do this` through `LinkRequiredNotice`). If the Request is not `live`, the screen shows the Request page's reason instead of a canvas. Barrel line for `DrawAdScreen`.
@@ -122,7 +122,7 @@ Input classes the spec implies; each task's manual check covers its own line:
   - Step 6: commit `feat(ad-bounties): add the draw screen`
   - _Requirements: 3.1, 3.2, 3.4, 3.6, 3.7, 3.8, 3.10, 8.2_
 
-- [ ] F5. Vote duel screen (13)
+- [x] F5. Vote duel screen (13)
   - Files: create `ABD/components/duel-card.tsx`, `ABD/components/duel-card.stories.tsx`, `ABD/components/vote-duel.tsx`, `ABD/components/vote-duel.stories.tsx`, `ABD/components/vote-duel-view.tsx`, `src/app/board/[campaign]/vote/page.tsx` (all planned); modify `ABD/index.ts`
   - Consumes: `useDuel` (F1); `useMutation` for `ads.report`; `StaticCanvas` from `~/features/canvas-engine`; `DuelAd`, `Duel`; `LinkRequiredNotice` (F3)
   - Produces: `DuelCard({ ad: DuelAd; label: string; disabled: boolean; onPick(): void; onReport(): void }): JSX.Element` (a static drawing, a pick button with an accessible name, a Report button); `VoteDuel({ duel: Duel; voted: number; isCasting: boolean; onPick(winnerId: string): void; onSkip(): void; onReport(adId: string): void }): JSX.Element` (two cards side by side, stacked under 640 px; Skip; "N voted" progress; `{ done: true }` shows the pool-finished state with a way back to `/board/<id>`); `VoteDuelView({ campaignId }): JSX.Element` (connected: `useDuel`, `ads.report`, states: loading, `Voting is not open` message with a way back, error with Retry, link-required). A report that answers `NOT_FOUND` is treated as already handled; a successful report shows a toast and fetches the next duel. Nothing rendered, stored in props or in story data names an artist, rating or count (4.7). Barrel line for `VoteDuelView`.
@@ -134,7 +134,7 @@ Input classes the spec implies; each task's manual check covers its own line:
   - Step 6: commit `feat(ad-bounties): add the vote duel screen`
   - _Requirements: 4.1, 4.2, 4.5, 4.6, 4.7, 4.8, 5.1, 5.3, 5.7, 5.9, 8.6_
 
-- [ ] F6. Admin queue screen (17)
+- [x] F6. Admin queue screen (17)
   - Files: create `ABD/components/admin-ad-card.tsx`, `ABD/components/admin-ad-card.stories.tsx`, `ABD/components/admin-ad-queue.tsx`, `ABD/components/admin-ad-queue.stories.tsx`, `ABD/components/admin-ad-queue-view.tsx`, `src/app/admin/page.tsx` (all planned); modify `ABD/index.ts`
   - Consumes: `useAdminQueue` (F1); `StaticCanvas` from canvas-engine; `ReportedAd`; `Badge`, `Button`, `Card`
   - Produces: `AdminAdCard({ ad: ReportedAd; onApprove(): void; onReject(): void; onHide(): void; disabled: boolean }): JSX.Element` (drawing, report count, state badge; Approve and Reject enabled only when `state === "pending"`, Hide always enabled and repeatable); `AdminAdQueue({ reports: ReportedAd[]; ... }): JSX.Element` (most reported first, as the server returns them; empty state "Nothing reported"); `AdminAdQueueView(): JSX.Element` (connected; a non-admin sees the server's `FORBIDDEN` message, a guest sees the link notice). `/admin` renders it. Barrel line for `AdminAdQueueView`. The queue shows what `admin.reviewReports` returns: reported drawings and every `pending` drawing, a pending drawing with no report showing count 0 (8.7), so a new drawing can be approved without a report.
@@ -146,7 +146,7 @@ Input classes the spec implies; each task's manual check covers its own line:
   - Step 6: commit `feat(ad-bounties): add the admin ad queue`
   - _Requirements: 8.3, 8.5, 8.7, 8.10_
 
-- [ ] F7. Final gates (frontend files)
+- [x] F7. Final gates (frontend files)
   - Files: none (fix only what a gate reports, inside this plan's files)
   - Consumes: F1 to F6
   - Step 1: run `make typecheck`, `make lint`, `make anti-slop`, `make policy`; expected exit 0 each

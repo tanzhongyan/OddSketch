@@ -111,13 +111,14 @@
   - Proof: `bun run test:unit scripts/ownership.test.ts`
   - _Requirements: 1.9, 4.1, 4.2, 4.3, 5.1, 5.2_
 
-- [ ] 9. (FE) Fake recogniser and Storybook on fixtures
+- [x] 9. (FE) Fake recogniser and Storybook on fixtures
   - Files: create the doodle-recognition testing folder with the fake recogniser; modify `.storybook/mock-providers.tsx` so tRPC calls resolve from the route fixtures by path
   - Produces: `createFakeRecognizer(script)` with `recognizeDoodle` and `preloadRecognizer`; stories that need data run on fixtures only
   - Proof: `make stories-build`
+  - Deviation: `.storybook/route-fixtures.ts` holds the few fixtures stories need today. Routes that wait on contract task 6 get fixtures when that task lands.
   - _Requirements: 3.3, 3.5_
 
-- [ ] 10. (FE) Mock room server
+- [x] 10. (FE) Mock room server
   - Files: create the planned `scripts/mock-room-server.ts` and its test; modify `Makefile` (target `mock-rooms`); append a "Mock room server" section to `DEVELOPMENT.md` (depends on repo-cleanup Requirement 3, which creates the file)
   - Produces: a `Bun.serve` WebSocket server on port 8787 for `/rooms/<CODE>` and `/lobby` that sends `hello`, replays `scriptedMatch` and the lobby fixtures, and parses every client message with `parseMessage`
   - Proof: `bun run test:unit scripts/mock-room-server.test.ts` (connects, reads `hello` and the first `snapshot`)
