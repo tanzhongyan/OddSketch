@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-002",
+  "type": "fix",
+  "description": "Fix shared crayon components and global styles first so every screen inherits the prototype look: sticker card borders/shadows/tilt, tape, mode headers, nav/top bar, typography, page background, buttons, chips, dashed low-confidence GuessBubble variant. Then fix Home (/).",
+  "status": "pending",
+  "steps": [
+    "Read diffs.md; compare src/shared/components/crayon/*.tsx and src/styles with the prototype CSS, port exact values via tokens (no raw hex, make tokens)",
+    "Extend crayon components where the prototype has something missing (dashed Ghost thinks low-confidence look in guess-bubble.tsx with story and test)",
+    "Rebuild the home hill (src/features/home-hill) to match the prototype home: three mode zones, illustrations, tape, tilt",
+    "Update stories and unit tests for changed components; update e2e selectors if affected",
+    "Commit per logical fix; re-capture shots/after for / and shared chrome"
+  ],
+  "acceptance_criteria": [
+    "Home and shared chrome visually match the prototype at 375 and 1440 in both themes in shots/after",
+    "make verify passes and existing e2e specs still pass"
+  ],
+  "verification": [
+    "make verify",
+    "bunx playwright test against running dev server for affected specs"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

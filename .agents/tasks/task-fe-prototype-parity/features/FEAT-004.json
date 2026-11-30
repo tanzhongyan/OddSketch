@@ -1,0 +1,19 @@
+{
+  "id": "FEAT-004",
+  "type": "fix",
+  "description": "Fix Shop and Profile to match prototype #shop and #profile (~944-990), then final capture, comparison table and make check.",
+  "status": "pending",
+  "steps": [
+    "Shop (src/features/shop): item grid, buy bar, sponsor gold card per prototype",
+    "Profile (src/features/profile): pcard, week chart, link note per prototype",
+    "Re-run the capture for all routes into shots/after; write .agents/tasks/task-fe-prototype-parity/report.md with before/after paths per screen and remaining differences with reasons",
+    "Run make check and fix failures"
+  ],
+  "acceptance_criteria": [
+    "report.md lists before/after screenshot paths per screen and remaining differences",
+    "make check exits 0"
+  ],
+  "verification": ["make check"],
+  "blocked_reason": null,
+  "findings": ""
+}

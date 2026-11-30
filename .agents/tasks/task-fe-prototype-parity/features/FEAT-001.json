@@ -1,0 +1,20 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Baseline capture and diff list. Confirm dev server (3000) and mock-rooms (8787) are up, restart if not. Write a Playwright script (scripts or e2e-independent, e.g. scripts/visual-capture.mjs, not part of the app bundle) that screenshots the prototype and every built route.",
+  "status": "completed",
+  "steps": [
+    "Open file docs/design/prototypes/dir-2.html in Playwright chromium; for each tab (Home, Daily draw+result, Draw/requests, Multiplayer holder+watcher, Shop, Profile) capture at 375x812 and 1440x900 in light and dark (see the theme switch in the prototype and the theme mechanism in src/styles). Save to .agents/tasks/task-fe-prototype-parity/shots/proto/<screen>-<w>-<theme>.png",
+    "Capture built routes /, /daily (draw and result states), /rooms, a lobby and a match via the mock server (see e2e/ for how specs reach them), /board, /board/[campaign] and its draw/vote sub-pages, /shop, /profile (profile 404s in production; use dev) at the same sizes and themes into shots/before/",
+    "Read DESIGN.md, experience.md and the prototype CSS; for each screen write .agents/tasks/task-fe-prototype-parity/diffs.md listing concrete differences: layout, colour, typography, sticker cards, tape, tilt, shadows, spacing, illustrations, canvas framing, nav, mode headers, missing states like dashed low-confidence Ghost thinks",
+    "Look at the images (read_file on the PNGs) side by side; do not infer from code alone",
+    "Commit the capture script and diffs.md (not large PNG churn if gitignored; keep shots under .agents/tasks)"
+  ],
+  "acceptance_criteria": [
+    "shots/proto and shots/before contain PNGs for every screen at 375 and 1440 in light and dark",
+    "diffs.md lists differences per screen with concrete CSS-level detail"
+  ],
+  "verification": ["node scripts/visual-capture.mjs runs to completion", "make verify passes"],
+  "blocked_reason": null,
+  "findings": "Capture script scripts/visual-capture.mjs (node scripts/visual-capture.mjs [proto|built|all]) ran with no failed states; 64 PNGs each in shots/proto and shots/before (shots excluded via .git/info/exclude, 15 MB). Proto states driven by the Demo controls chips and os-theme localStorage; built by oddsketch-theme localStorage, daily run via Dig plus scribble plus Bury it, rooms via mock server with a second context. Daily end-of-day summary and room lobby with real data not captured on the built side. diffs.md written. Biome reformatted the task JSON files. make verify passes."
+}
