@@ -55,7 +55,7 @@
   - Proof: `make verify`
   - _Requirements: 2.3_
 
-- [ ] 2. (FE) Crayon World token values
+- [x] 2. (FE) Crayon World token values
   - Files: modify `packages/shared/tokens.ts` and `packages/shared/tokens.test.ts`; regenerate `src/styles/generated/tokens.css`
   - Produces: Light and Dark values for the template tokens per the design mapping, the new tokens (paper, brand, pumpkin, `mode-daily`, `mode-multiplayer`, `mode-draw` and their `-ink` tokens, sky, hole, strata, tiers, and the proposed extras of D4), the added contrast pairs, and the DESIGN.md sync test (properties P1 and P2); the `TEMPLATE-BRAND(colors)` note goes
   - Proof: `make verify`
