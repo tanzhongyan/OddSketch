@@ -219,6 +219,7 @@ export function DigScene({
       >
         {done ? "Continue" : "Skip dig"}
       </Button>
+      {done ? null : <p className="m-0 text-sm text-muted-foreground">Tap anywhere to skip</p>}
       <span role="status" aria-live="polite" className="sr-only">
         {done ? resultAnnouncement(result) : ""}
       </span>
