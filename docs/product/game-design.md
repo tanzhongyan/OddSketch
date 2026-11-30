@@ -80,7 +80,7 @@ A streak counts consecutive UTC days with at least one ranked round submitted. A
 
 1. The host picks a category set and settings, then starts the match.
 2. A ghost token passes between living players in turn order.
-3. The holder draws something in the current category and submits it with `Bury it: <top guess>` before their fuse burns out. A submit that is off prompt or a tombstone is rejected, the fuse keeps burning and the holder can keep drawing and submit again; unlike the daily round, which takes one submit, a room turn takes as many tries as the fuse allows. The fuse shows as a crayon pumpkin balloon that inflates, wobbles, sweats red in the last third and pops on the holder; it shows no seconds number unless the player prefers reduced motion. Everyone else watches the strokes and the live guesses.
+3. The holder draws something in the current category and submits it with `Pass it: <top guess>` before their fuse burns out. A submit that is off prompt or a tombstone is rejected, the fuse keeps burning and the holder can keep drawing and submit again; unlike the daily round, which takes one submit, a room turn takes as many tries as the fuse allows. The fuse shows as a crayon pumpkin balloon that inflates, wobbles, sweats red in the last third and pops on the holder; it shows no seconds number unless the player prefers reduced motion. Everyone else watches the strokes and the live guesses.
 4. A valid, unused submit passes the ghost on and earns points. Rarer answers earn more.
 5. A fuse that burns out with no accepted submit costs a life, with no extra time to pick. Players at zero lives become spectators.
 6. Each accepted answer becomes a tombstone. Nobody may reuse it this match.

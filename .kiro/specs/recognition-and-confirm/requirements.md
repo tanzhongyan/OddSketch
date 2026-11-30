@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This spec defines how OddSketch reads a doodle, which prompts the game draws and how the player submits the result. A pretrained QuickDraw model (DoodleNet first) runs in the browser on a throttle. While the player draws, the screen shows the model's top guess and an always-available submit button, "Bury it: <top guess>". A tap submits the current top guess at any moment. The player never picks from a list and never waits for the timer: there is no alternatives list, no "none of these" and no pick window after the fuse. A round that ends with no submit fails. The same button works in the Daily Dig, where one submit ends the round, and in Ghost Rooms, where a rejected submit leaves the fuse running. The spec also fixes the inference and broadcast rates, the fixed prompt data with its tiers and how the canvas uses the screen.
+This spec defines how OddSketch reads a doodle, which prompts the game draws and how the player submits the result. A pretrained QuickDraw model (DoodleNet first) runs in the browser on a throttle. While the player draws, the screen shows the model's top guess and an always-available submit button, "Bury it: <top guess>" in the Daily and "Pass it: <top guess>" in rooms. A tap submits the current top guess at any moment. The player never picks from a list and never waits for the timer: there is no alternatives list, no "none of these" and no pick window after the fuse. A round that ends with no submit fails. The same button works in the Daily Dig, where one submit ends the round, and in Ghost Rooms, where a rejected submit leaves the fuse running. The spec also fixes the inference and broadcast rates, the fixed prompt data with its tiers and how the canvas uses the screen.
 
 There is no custom model training. Spike S1 chooses between pretrained models (decisions S26).
 
@@ -15,7 +15,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 - **Guess**: One `{label, confidence}` pair from the Recognizer.
 - **Top_Guess**: The Guess with the highest confidence. The live display and the room broadcast use only this Guess.
 - **CONFIRM_CONFIDENCE_MIN**: The constant 0.10. The Top_Guess is submittable only at or above it, and a label counts for a prompt only at or above it.
-- **Submit_Button**: The always-visible button labelled "Bury it: <Top_Guess label>" that submits the current Top_Guess. It is disabled while the canvas is empty and shows "Keep drawing" while the Top_Guess confidence is below `CONFIRM_CONFIDENCE_MIN`.
+- **Submit_Button**: The always-visible button that submits the current Top_Guess, labelled "Bury it: <Top_Guess label>" on the daily screen and "Pass it: <Top_Guess label>" on the room screen (decisions S59). It is disabled while the canvas is empty and shows "Keep drawing" while the Top_Guess confidence is below `CONFIRM_CONFIDENCE_MIN`.
 - **Submit**: One tap on the Submit_Button. It sends the label and the confidence that the button shows at that moment.
 - **Outcome**: The result of a round or turn, derived on the server: `confirmed` (a valid submit), `timed_out` (no submit before the timer or the fuse ended) or `off_theme` (a submit whose label is not in the Class_List, or in a room is a Tombstone, or has a confidence below `CONFIRM_CONFIDENCE_MIN`).
 - **Stroke_Version**: A counter that increases each time the stroke list changes.
@@ -124,7 +124,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate con
 
 #### Acceptance Criteria
 
-1. WHILE the Holder is drawing, THE room client SHALL show the Submit_Button with the states of Requirement 5.1 to 5.3 and no "not this?" control, alternatives list or "none of these" control.
+1. WHILE the Holder is drawing, THE room client SHALL show the Submit_Button labelled "Pass it: <Top_Guess label>" with the states of Requirement 5.1 to 5.3 and no "not this?" control, alternatives list or "none of these" control.
 2. WHEN the Holder taps the enabled Submit_Button, THE room client SHALL send a `submit` message with the Top_Guess label and confidence shown on the button.
 3. WHEN the Room_DO receives a `submit` from the Holder for the current undecided turn, THE Room_DO SHALL accept it only if the label is in the turn's Class_List, is not a Tombstone and has a confidence of at least `CONFIRM_CONFIDENCE_MIN`.
 4. WHEN the Room_DO accepts a `submit`, THE Room_DO SHALL decide the turn with Outcome `confirmed`, as ghost-rooms Requirement 7 describes.

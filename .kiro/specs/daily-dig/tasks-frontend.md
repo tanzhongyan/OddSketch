@@ -73,7 +73,8 @@ Each line has its check in the task named; checks are Storybook stories or a man
 6. A reload after round 3: the run resumes at round 4 with the first three results in the shaft (F2, manual check).
 7. Reduced motion, keyboard-only play and a screen reader: countdown announced, "Bury it" reachable, each result announced, skip works (F5, F7, F9 stories with the reduced-motion toggle).
 8. The tool breaks apart only when the total reaches 400 m; a round that stays above the core never breaks it (F5 stories).
-9. Share copy blocked by the browser (no clipboard permission): the text appears in a selectable box (F8 story); the PNG never shows a label (F8 story).
+9. A theme change during the dig or the fail beat shows the new colours on the next animation beat, because the canvas reads token colours with `getComputedStyle` each beat (frontend-design-direction R4.4; F5 test).
+10. Share copy blocked by the browser (no clipboard permission): the text appears in a selectable box (F8 story); the PNG never shows a label (F8 story).
 
 ## Tasks
 

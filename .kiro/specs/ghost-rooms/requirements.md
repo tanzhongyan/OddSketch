@@ -26,7 +26,7 @@ This spec does not own the stroke format, the database schema, auth, the points 
 - **Room_Settings**: The object validated by `roomSettingsSchema`.
 - **Holder**: The player whose turn it is.
 - **Fuse**: The countdown of a turn.
-- **Submit_Button**: The "Bury it: <top guess>" button that sends the Holder's current top-1 guess as a `submit` (recognition-and-confirm Requirement 6).
+- **Submit_Button**: The "Pass it: <top guess>" button (decisions S59) that sends the Holder's current top-1 guess as a `submit` (recognition-and-confirm Requirement 6).
 - **Outcome**: `confirmed`, `timed_out` or `off_theme` (recognition-and-confirm Glossary).
 - **Class_List**: The fixed set of QuickDraw class labels a category accepts.
 - **Prompt_Data**: The committed module of themes, Class_Lists and tiers in the Contract_Package. The Room_DO imports it and never reads Postgres.

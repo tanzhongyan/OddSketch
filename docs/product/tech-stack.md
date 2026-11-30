@@ -60,7 +60,7 @@ Spec: `.kiro/specs/recognition-and-confirm/requirements.md`.
 2. Pad it to a square with a margin, flatten every colour to white on black, then downsample to 28×28 grayscale.
 3. Run the pretrained model in a Web Worker so the canvas never stutters, at most every 250 ms and only when strokes changed.
 4. Return the top 3 labels with confidences. The screen shows only the top-1 while drawing, and nothing while the canvas is empty.
-5. The player submits the current top-1 label with the always-available `Bury it: <top guess>` button, disabled on an empty canvas and showing "Keep drawing" below `CONFIRM_CONFIDENCE_MIN`. A daily round takes one submit. In a room the Holder may submit again after a rejected submit until the fuse ends. A round or turn that ends with no submit fails, with no pick list and no pick window.
+5. The player submits the current top-1 label with the always-available `Bury it: <top guess>` button (`Pass it: <top guess>` for a room Holder, S59), disabled on an empty canvas and showing "Keep drawing" below `CONFIRM_CONFIDENCE_MIN`. A daily round takes one submit. In a room the Holder may submit again after a rejected submit until the fuse ends. A round or turn that ends with no submit fails, with no pick list and no pick window.
 6. Each theme has a fixed list of QuickDraw classes and each class has a fixed tier (below). A submitted label counts when it is in the theme's list and has a `CONFIRM_CONFIDENCE_MIN` (0.10) confidence or more. The tier of the label sets the depth. Nothing is chosen, demoted or promoted at runtime.
 
 The model loads lazily and the browser caches it after first use. No model is trained by the team.

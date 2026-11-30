@@ -32,7 +32,7 @@ Frontend code imports message types, constants and settings from `packages/share
 | `fuseMs(settings, lap)`                                        | `packages/shared/contract` | full fuse length for the Fuse_Balloon                                                      |
 | `rooms.create`, `rooms.lookup`                                 | tRPC                       | `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`                                       |
 | `ChannelLike` double and fixtures                              | `packages/shared/contract` | for Storybook and tests (fe-be-contract)                                                   |
-| `recognizeDoodle`, `preloadRecognizer`, submit button          | recognition-and-confirm    | top-1 guess and `Bury it` button                                                           |
+| `recognizeDoodle`, `preloadRecognizer`, submit button          | recognition-and-confirm    | top-1 guess and `Pass it` button                                                           |
 | `useRemoteCanvas`, `DrawingCanvas`, `StaticCanvas`, `ToolDock` | `~/features/canvas-engine` | strokes in and out                                                                         |
 | `getSupabaseBrowserClient`, `ensureGuestSession`               | `~/features/auth`          | access token for the WebSocket                                                             |
 
@@ -54,7 +54,8 @@ Frontend code imports message types, constants and settings from `packages/share
 - A spectator sees the match, the top-1 guess and chat, and has no canvas controls (F6).
 - A 40-character or emoji-only handle does not break the player ring or the podium (F6, F7).
 - The host leaves and the toast shows once (F6).
-- There is no pick window: the balloon pops when the fuse ends, and the `Bury it: <top guess>` button submits the top-1 guess at any time, shaking and leaving the fuse running when the submit is rejected (F6).
+- A theme change while the Fuse_Balloon inflates or pops shows the new colours on the next animation beat (frontend-design-direction R4.4; F6 test).
+- There is no pick window: the balloon pops when the fuse ends, and the `Pass it: <top guess>` button submits the top-1 guess at any time, shaking and leaving the fuse running when the submit is rejected (F6).
 - The balloon size comes from the received fuse duration, so a late joiner sees the right size, and under reduced motion it steps every 10% beside a whole-second number (F6).
 
 ## Tasks
@@ -96,7 +97,7 @@ Frontend code imports message types, constants and settings from `packages/share
 
 - [ ] F6. Match screen
   - Files: create `components/match-screen.tsx`, `fuse-balloon.tsx`, `player-ring.tsx`, `heart-pips.tsx`, `guess-chip.tsx`, `submit-button.tsx`, `tombstone-list.tsx`, `chat-panel.tsx` and stories
-  - Produces: Holder canvas and tool dock, static canvas for watchers, category prompt, Fuse_Balloon at the centre of the ring (crayon pumpkin, 100% to 160% of its size with the share of the fuse used, breathing below 40%, wobble from 40% to 66%, red-orange shake with sweat drops above 66%, pop on the Holder when the turn is burnt, deflate and hop to the next Holder on an accepted answer, size derived from the received fuse duration and server sequence number), reduced-motion display with a whole-second number, a bar that steps per second and a balloon that steps every 10%, player ring with hearts, the live top-1 guess marked in class list, tombstone or off prompt, the `Bury it: <top guess>` button (disabled on an empty canvas, "Keep drawing" below `CONFIRM_CONFIDENCE_MIN`, shakes on `submit_rejected`), tombstones, chat, toast for a host change
+  - Produces: Holder canvas and tool dock, static canvas for watchers, category prompt, Fuse_Balloon at the centre of the ring (crayon pumpkin, 100% to 160% of its size with the share of the fuse used, breathing below 40%, wobble from 40% to 66%, red-orange shake with sweat drops above 66%, pop on the Holder when the turn is burnt, deflate and hop to the next Holder on an accepted answer, size derived from the received fuse duration and server sequence number), reduced-motion display with a whole-second number, a bar that steps per second and a balloon that steps every 10%, player ring with hearts, the live top-1 guess marked in class list, tombstone or off prompt, the `Pass it: <top guess>` button (disabled on an empty canvas, "Keep drawing" below `CONFIRM_CONFIDENCE_MIN`, shakes on `submit_rejected`), tombstones, chat, toast for a host change
   - Step 1: write components and stories (`Holder`, `Watcher`, `Spectator`, `Phone`, `BalloonCalm`, `BalloonWobble`, `BalloonSweating`, `SubmitRejected`, `Pop`, `PassHop`, `ReducedMotion`, `HostChanged`, `LongHandle`); run the frontend gates
   - Step 2: commit `feat(ghost-rooms): add match screen`
   - _Requirements: 5.3, 5.5, 5.7, 6.4, 6.6, 6.7, 6.9, 6.10, 9.5, 10.3, 12.1, 12.4, 16.6_
