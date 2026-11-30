@@ -49,7 +49,7 @@
 
 ## Tasks
 
-- [ ] 1. (FE) Token pipeline writes the Tailwind colour map
+- [x] 1. (FE) Token pipeline writes the Tailwind colour map
   - Files: modify `scripts/generate-tokens.ts`, `src/styles/globals.css`, `packages/shared/tokens.ts`, `packages/shared/tokens.test.ts`; regenerate `src/styles/generated/tokens.css`
   - Produces: the generated file holds `:root`, `.dark`, an `@theme inline` block with `--color-<name>: var(--<name>)` for every token, and `color-scheme: light` and `dark`; the hand-written `--color-*` lines leave `globals.css`; `tokens.ts` exports `oklchToSrgb` from its existing luminance math
   - Proof: `make verify`

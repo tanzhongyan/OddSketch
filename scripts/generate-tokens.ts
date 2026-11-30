@@ -13,10 +13,16 @@ const names = Object.keys(tokens) as TokenName[];
 const block = (theme: "light" | "dark", indent: string): string =>
   names.map((n) => `${indent}--${n}: ${tokens[n][theme]};`).join("\n");
 
+const colorMap = (): string => names.map((n) => `  --color-${n}: var(--${n});`).join("\n");
+
 function webCss(): string {
   const light = block("light", "  ");
   const dark = block("dark", "  ");
-  return `${header}:root {\n${light}\n}\n\n.dark {\n${dark}\n}\n`;
+  return (
+    `${header}:root {\n  color-scheme: light;\n${light}\n}\n\n` +
+    `.dark {\n  color-scheme: dark;\n${dark}\n}\n\n` +
+    `@theme inline {\n${colorMap()}\n}\n`
+  );
 }
 
 const checkOnly = process.argv.includes("--check");

@@ -93,8 +93,17 @@ function parseOklch(color: string): { l: number; c: number; h: number } {
   return { l: Number(match[1]), c: Number(match[2]), h: Number(match[3]) };
 }
 
-/** Relative luminance of an oklch() color, following the WCAG definition. */
-function relativeLuminance(color: string): number {
+/**
+ * Convert an oklch() color to sRGB channels in 0..1, clamped to the gamut.
+ * Alpha is ignored.
+ */
+export function oklchToSrgb(color: string): { r: number; g: number; b: number } {
+  const { r, g, b } = oklchToLinearSrgb(color);
+  const encode = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  return { r: encode(r), g: encode(g), b: encode(b) };
+}
+
+function oklchToLinearSrgb(color: string): { r: number; g: number; b: number } {
   const { l, c, h } = parseOklch(color);
   const a = c * Math.cos((h * Math.PI) / 180);
   const b = c * Math.sin((h * Math.PI) / 180);
@@ -103,10 +112,17 @@ function relativeLuminance(color: string): number {
   const lmsM = l - 0.1055613458 * a - 0.0638541728 * b;
   const lmsS = l - 0.0894841775 * a - 1.291485548 * b;
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  const r = clamp(4.0767416621 * lmsL ** 3 - 3.3077115913 * lmsM ** 3 + 0.2309699292 * lmsS ** 3);
-  const g = clamp(-1.2684380046 * lmsL ** 3 + 2.6097574011 * lmsM ** 3 - 0.3413193965 * lmsS ** 3);
-  const bl = clamp(-0.0041960863 * lmsL ** 3 - 0.7034186147 * lmsM ** 3 + 1.707614701 * lmsS ** 3);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  return {
+    r: clamp(4.0767416621 * lmsL ** 3 - 3.3077115913 * lmsM ** 3 + 0.2309699292 * lmsS ** 3),
+    g: clamp(-1.2684380046 * lmsL ** 3 + 2.6097574011 * lmsM ** 3 - 0.3413193965 * lmsS ** 3),
+    b: clamp(-0.0041960863 * lmsL ** 3 - 0.7034186147 * lmsM ** 3 + 1.707614701 * lmsS ** 3),
+  };
+}
+
+/** Relative luminance of an oklch() color, following the WCAG definition. */
+function relativeLuminance(color: string): number {
+  const { r, g, b } = oklchToLinearSrgb(color);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /** WCAG contrast ratio between two oklch() colors, from 1 to 21. */
