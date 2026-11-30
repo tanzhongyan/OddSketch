@@ -1,6 +1,7 @@
 "use client";
 
 import { ThemeProvider as NextThemesProvider } from "next-themes";
+import { THEME_STORAGE_KEY } from "./theme-choice";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
@@ -8,6 +9,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       attribute="class"
       defaultTheme="system"
       enableSystem
+      storageKey={THEME_STORAGE_KEY}
       disableTransitionOnChange
     >
       {children}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Run a Playwright spec file, installing Chromium first when it is missing.
-// Usage: node scripts/playwright-run.mjs smoke|crawl|a11y
+// Run Playwright spec files, installing Chromium first when it is missing.
+// Usage: node scripts/playwright-run.mjs <smoke|theme|crawl|a11y>...
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -8,9 +8,12 @@ import { join } from "node:path";
 import { runBin } from "./bin.mjs";
 
 const root = join(import.meta.dirname, "..");
-const target = process.argv[2];
-if (!["smoke", "crawl", "a11y"].includes(target)) {
-  console.error("Usage: node scripts/playwright-run.mjs smoke|crawl|a11y");
+const targets = process.argv.slice(2);
+if (
+  targets.length === 0 ||
+  !targets.every((t) => ["smoke", "theme", "crawl", "a11y"].includes(t))
+) {
+  console.error("Usage: node scripts/playwright-run.mjs <smoke|theme|crawl|a11y>...");
   process.exit(2);
 }
 
@@ -24,4 +27,4 @@ try {
   runBin("playwright", ["install", ...withDeps, "chromium"]);
 }
 
-runBin("playwright", ["test", `e2e/${target}.spec.ts`]);
+runBin("playwright", ["test", ...targets.map((t) => `e2e/${t}.spec.ts`)]);

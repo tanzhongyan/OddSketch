@@ -97,7 +97,7 @@ stories-build:
 
 # Preview checks, run against PREVIEW_URL (or a local server).
 e2e:
-	node scripts/playwright-run.mjs smoke
+	node scripts/playwright-run.mjs smoke theme
 
 crawl:
 	node scripts/playwright-run.mjs crawl

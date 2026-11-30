@@ -67,7 +67,7 @@
   - Proof: `make build`
   - _Requirements: 2.2, 2.5_
 
-- [ ] 4. (FE) Light, Dark and Auto
+- [x] 4. (FE) Light, Dark and Auto
   - Files: modify `src/shared/components/theme-provider.tsx`, `src/shared/components/site-header.tsx`; create theme-choice.ts and its test in `src/shared/components/`, radio-group.tsx in `src/shared/components/ui/`, theme-switch.tsx and its story in `src/shared/components/`, and a theme spec in `e2e/`; delete `src/shared/components/theme-toggle.tsx`
   - Produces: `storageKey="oddsketch-theme"`, `ThemeChoice`, `toNextTheme`, `fromNextTheme`, `useThemeChoice`, `ThemeSwitch` in the top-bar settings menu (D1); the theme-choice unit test with the mapping and property P3; the e2e spec covers Auto following the system, a choice surviving reload, and no flash, and runs in `make e2e`
   - Proof: `bun run test:unit src/shared/components/theme-choice.test.ts`
