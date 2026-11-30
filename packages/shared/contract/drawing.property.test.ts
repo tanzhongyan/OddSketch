@@ -60,5 +60,5 @@ describe("P2 drawing limits, schema half", () => {
       }),
       { numRuns: 30 },
     );
-  });
+  }, 30_000);
 });

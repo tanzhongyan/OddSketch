@@ -12,6 +12,7 @@ const pureModules = [
   "inference-throttle.ts",
   "recognition-loop.ts",
   "model-labels.ts",
+  "benchmark.ts",
 ];
 
 describe("doodle-recognition layering", () => {

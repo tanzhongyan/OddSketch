@@ -12,7 +12,7 @@ import {
   type Profile,
 } from "./ports";
 
-export const SCENARIOS = [
+const SCENARIOS = [
   "ok",
   "guest",
   "insufficient_points",
@@ -43,7 +43,7 @@ export function memoryStore(): FixtureStore {
 }
 
 /** The browser store when there is one, else memory. Read at call time so server render is safe. */
-export function browserStore(): FixtureStore {
+function browserStore(): FixtureStore {
   try {
     if (typeof window !== "undefined") return window.localStorage;
   } catch {

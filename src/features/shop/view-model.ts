@@ -1,6 +1,6 @@
 import type { Cosmetic, CosmeticKind, InventoryItem } from "./ports";
 
-export const KIND_ORDER: readonly CosmeticKind[] = ["tool", "character", "pen", "frame"];
+const KIND_ORDER: readonly CosmeticKind[] = ["tool", "character", "pen", "frame"];
 
 export const KIND_LABEL: Record<CosmeticKind, string> = {
   tool: "Tools",
