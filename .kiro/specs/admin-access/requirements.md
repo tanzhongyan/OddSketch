@@ -4,6 +4,8 @@
 
 Nobody can sign up as an admin. Admin access comes only from an allowlist table of approved Supabase users with roles. The table is changed by a command-line script or a migration, never from the app. Admins sign in through the normal Supabase Auth login, then the server checks the allowlist and a second factor. Anyone not on the list sees a plain 404 for every admin page and procedure. Admin pages are kept out of search indexes and out of the app's links.
 
+Until the allowlist and TOTP gate exist on the server, the frontend serves a plain 404 at `/admin` and links to it nowhere. The backend gate arrives with the next contract ticket (FEAT-002), and the page is re-enabled behind `adminProcedure` then.
+
 This spec covers access only. The screens are in [admin-console](../admin-console/requirements.md).
 
 Related specs: [platform](../platform/requirements.md) (auth states T3 and T3b), [fe-be-contract](../fe-be-contract/requirements.md) (ownership).

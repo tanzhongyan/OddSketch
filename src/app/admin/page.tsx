@@ -1,20 +1,6 @@
-import type { Metadata } from "next";
-import { AdminAdQueueView, RequestScreen } from "~/features/ad-bounties";
+import { notFound } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Moderation",
-  robots: { index: false, follow: false },
-};
-
-export default function Admin() {
-  return (
-    <RequestScreen
-      title="Admin"
-      line="Review new and reported drawings."
-      backHref="/"
-      backLabel="Home"
-    >
-      <AdminAdQueueView />
-    </RequestScreen>
-  );
+/** Hidden until the allowlist and TOTP gate (admin-access) exists on the server. */
+export default function Admin(): never {
+  notFound();
 }

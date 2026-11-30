@@ -32,9 +32,9 @@ test("the vote screen runs a duel", async ({ page }) => {
   await expect(page.getByText("1 voted")).toBeVisible();
 });
 
-test("the admin queue lists pending drawings", async ({ page }) => {
-  await page.goto("/admin");
-  await expect(page.getByRole("button", { name: "Approve" }).first()).toBeVisible();
+test("the admin area is a plain 404 until the staff gate exists", async ({ page }) => {
+  const response = await page.goto("/admin");
+  expect(response?.status()).toBe(404);
 });
 
 test("Draw copy never uses the sponsor words", async ({ page }) => {
@@ -46,7 +46,7 @@ test("Draw copy never uses the sponsor words", async ({ page }) => {
 
 const request = (n: number) => `/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a000${n}`;
 
-for (const path of ["/board", request(1), `${request(1)}/draw`, `${request(2)}/vote`, "/admin"]) {
+for (const path of ["/board", request(1), `${request(1)}/draw`, `${request(2)}/vote`]) {
   for (const width of [375, 1280]) {
     test(`a11y ${path} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
