@@ -25,7 +25,7 @@ export function DuelCard({ ad, label, disabled, onPick, onReport }: DuelCardProp
           tone="draw"
           onClick={onPick}
           disabled={disabled}
-          aria-label={`Pick the ${label.toLowerCase()} drawing`}
+          aria-label={`This one, the ${label.toLowerCase()} drawing`}
         >
           This one
         </CrayonButton>
