@@ -12,6 +12,9 @@ export const SHAFT_SCALE_STEP_METRES = 50;
 export const DIG_MAX_MS = 3000;
 export const DIG_BLOCK_MS = 380;
 export const DIG_SETTLE_MS = 300;
+/** How long the finished dig stays up before the next screen, and after a skip. */
+export const DIG_HOLD_MS = 900;
+export const DIG_SKIP_HOLD_MS = 300;
 /** Reduced motion: the shaft cross-fades and the badge fades in. */
 export const RM_FADE_MS = 150;
 export const RM_SHAFT_FADE_MS = 200;
