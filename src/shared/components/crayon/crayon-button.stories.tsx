@@ -18,6 +18,8 @@ export const Multiplayer: Story = { args: { tone: "multiplayer", children: "Crea
 
 export const Draw: Story = { args: { tone: "draw", children: "Draw it" } };
 
+export const Secondary: Story = { args: { tone: "secondary", children: "Vote on drawings" } };
+
 export const Large: Story = { args: { size: "lg", children: "Continue round 3" } };
 
 export const Disabled: Story = { args: { disabled: true, children: "Draw something" } };
@@ -30,6 +32,7 @@ export const AllStates: Story = {
         <CrayonButton tone="daily">Daily</CrayonButton>
         <CrayonButton tone="multiplayer">Multiplayer</CrayonButton>
         <CrayonButton tone="draw">Draw</CrayonButton>
+        <CrayonButton tone="secondary">Secondary</CrayonButton>
       </div>
       <div className="flex flex-wrap gap-4">
         <CrayonButton size="lg">Large</CrayonButton>

@@ -9,7 +9,7 @@ import { withEquipped, withPurchase } from "./view-model";
 export const SHOP_KEY = ["shop", "list"] as const;
 export const PROFILE_KEY = ["profile", "me"] as const;
 /** The balance in the top bar points pill, kept apart from the catalogue so a scenario never leaks. */
-export const BALANCE_KEY = ["shop", "balance"] as const;
+const BALANCE_KEY = ["shop", "balance"] as const;
 
 const BUY_MESSAGES: Record<string, string> = {
   insufficient_points: "Not enough points",

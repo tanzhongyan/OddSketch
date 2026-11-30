@@ -82,6 +82,30 @@
   --wood: oklch(0.84 0.0806 76.22);
   --wood-ink: oklch(0.2531 0.0504 294.45);
   --sponsor-gold: oklch(0.8439 0.1513 87.87);
+  --hill-far: oklch(0.7542 0.1572 133.28);
+  --hill-far-hatch: oklch(0.6344 0.1524 135.11);
+  --hill-back: oklch(0.6314 0.158 135.93);
+  --hill-back-hatch: oklch(0.5202 0.1372 136.82);
+  --hill-back-dot: oklch(0.9008 0.0935 125.8);
+  --hill-front: oklch(0.8321 0.1589 129.7);
+  --hill-front-hatch: oklch(0.6838 0.1651 133.01);
+  --hill-front-dot: oklch(0.9813 0.0511 121.6);
+  --river: oklch(0.7872 0.1174 228.41);
+  --river-highlight: oklch(0.9693 0.0193 225.71);
+  --road: oklch(0.8012 0.0667 76.48);
+  --road-rut: oklch(0.6588 0.0775 71.15);
+  --cork: oklch(0.7797 0.0922 72.25);
+  --pole: oklch(0.5533 0.1044 56.63);
+  --window: oklch(0.8914 0.1588 93.22);
+  --house-white: oklch(1 0 0);
+  --house-red: oklch(0.6083 0.209 27.03);
+  --house-blue: oklch(0.4836 0.1908 262.93);
+  --house-green: oklch(0.5234 0.1347 144.17);
+  --house-peach: oklch(0.9213 0.0687 77.49);
+  --house-wine: oklch(0.4666 0.1743 9.01);
+  --house-lilac: oklch(0.8706 0.0789 304.66);
+  --house-lemon: oklch(0.9588 0.1093 102.63);
+  --house-sky: oklch(0.9013 0.0486 224.97);
 }
 
 .dark {
@@ -167,6 +191,30 @@
   --wood: oklch(0.84 0.0806 76.22);
   --wood-ink: oklch(0.2531 0.0504 294.45);
   --sponsor-gold: oklch(0.8439 0.1513 87.87);
+  --hill-far: oklch(0.3305 0.1095 282.06);
+  --hill-far-hatch: oklch(0.4492 0.1577 282.42);
+  --hill-back: oklch(0.3897 0.0889 139.59);
+  --hill-back-hatch: oklch(0.3142 0.073 140.03);
+  --hill-back-dot: oklch(0.666 0.1677 293.22);
+  --hill-front: oklch(0.5371 0.1199 135.94);
+  --hill-front-hatch: oklch(0.4214 0.097 136.31);
+  --hill-front-dot: oklch(0.8103 0.1131 300.76);
+  --river: oklch(0.5387 0.2108 285.71);
+  --river-highlight: oklch(0.8103 0.1131 300.76);
+  --road: oklch(0.8012 0.0667 76.48);
+  --road-rut: oklch(0.6588 0.0775 71.15);
+  --cork: oklch(0.4837 0.0683 63.41);
+  --pole: oklch(0.5533 0.1044 56.63);
+  --window: oklch(0.8729 0.1613 89.54);
+  --house-white: oklch(1 0 0);
+  --house-red: oklch(0.6083 0.209 27.03);
+  --house-blue: oklch(0.4836 0.1908 262.93);
+  --house-green: oklch(0.5234 0.1347 144.17);
+  --house-peach: oklch(0.9213 0.0687 77.49);
+  --house-wine: oklch(0.4666 0.1743 9.01);
+  --house-lilac: oklch(0.8706 0.0789 304.66);
+  --house-lemon: oklch(0.9588 0.1093 102.63);
+  --house-sky: oklch(0.9013 0.0486 224.97);
 }
 
 @theme inline {
@@ -251,4 +299,28 @@
   --color-wood: var(--wood);
   --color-wood-ink: var(--wood-ink);
   --color-sponsor-gold: var(--sponsor-gold);
+  --color-hill-far: var(--hill-far);
+  --color-hill-far-hatch: var(--hill-far-hatch);
+  --color-hill-back: var(--hill-back);
+  --color-hill-back-hatch: var(--hill-back-hatch);
+  --color-hill-back-dot: var(--hill-back-dot);
+  --color-hill-front: var(--hill-front);
+  --color-hill-front-hatch: var(--hill-front-hatch);
+  --color-hill-front-dot: var(--hill-front-dot);
+  --color-river: var(--river);
+  --color-river-highlight: var(--river-highlight);
+  --color-road: var(--road);
+  --color-road-rut: var(--road-rut);
+  --color-cork: var(--cork);
+  --color-pole: var(--pole);
+  --color-window: var(--window);
+  --color-house-white: var(--house-white);
+  --color-house-red: var(--house-red);
+  --color-house-blue: var(--house-blue);
+  --color-house-green: var(--house-green);
+  --color-house-peach: var(--house-peach);
+  --color-house-wine: var(--house-wine);
+  --color-house-lilac: var(--house-lilac);
+  --color-house-lemon: var(--house-lemon);
+  --color-house-sky: var(--house-sky);
 }

@@ -29,6 +29,40 @@
   --animate-wisp-bob: wisp-bob 6s ease-in-out infinite;
   --animate-smoke-rise: smoke-rise 4s ease-out infinite;
   --animate-moon-glow: moon-glow 5s ease-in-out infinite;
+  --animate-kite: kite 3s ease-in-out infinite;
+  --animate-bob: bob 1.2s steps(3) infinite;
+  --animate-chimney: chimney 2.4s steps(6) infinite;
+  --animate-live-pulse: live-pulse 1.6s steps(4) infinite;
+
+  @keyframes kite {
+    50% {
+      rotate: 5deg;
+      translate: 4px -4px;
+    }
+  }
+  @keyframes bob {
+    50% {
+      translate: 0 -4px;
+    }
+  }
+  @keyframes chimney {
+    0% {
+      translate: 0 4px;
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      translate: 0 -14px;
+      opacity: 0;
+    }
+  }
+  @keyframes live-pulse {
+    50% {
+      box-shadow: 0 0 0 5px color-mix(in oklch, var(--color-success) 30%, transparent);
+    }
+  }
 
   @keyframes balloon-breathe {
     50% {

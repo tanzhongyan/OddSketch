@@ -4,15 +4,19 @@ import { expect, test } from "@playwright/test";
 test("landing renders the brand", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/OddSketch/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("OddSketch");
+  await expect(page.getByRole("link", { name: "OddSketch home" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("crayon hill");
   await expect(page.getByText("Create T3 App")).toHaveCount(0);
 });
 
 test("landing links to the three modes", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Find a room" })).toHaveAttribute("href", "/rooms");
-  await expect(page.getByRole("link", { name: "See Requests" })).toHaveAttribute("href", "/board");
-  await page.getByRole("link", { name: "Dig today" }).click();
+  const rooms = page.getByRole("region", { name: "Ghost Rooms" });
+  await expect(rooms.getByRole("link", { name: "Quick join" })).toHaveAttribute("href", "/rooms");
+  const requests = page.getByRole("region", { name: "Doodle Requests" });
+  await expect(requests.getByRole("link", { name: "Draw it" })).toHaveAttribute("href", "/board");
+  const daily = page.getByRole("region", { name: "Daily Dig" });
+  await daily.getByRole("link", { name: /dig|round/i }).click();
   await expect(page).toHaveURL(/\/daily/);
 });
 

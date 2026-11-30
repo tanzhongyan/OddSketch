@@ -5,19 +5,15 @@ const balance = (page: import("@playwright/test").Page) => page.getByTestId("bal
 
 test("home shows the hill with links to the three modes", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Daily Dig", exact: true })).toHaveAttribute(
-    "href",
-    "/daily",
-  );
-  await expect(page.getByRole("link", { name: "Ghost Rooms", exact: true })).toHaveAttribute(
-    "href",
-    "/rooms",
-  );
-  await expect(page.getByRole("link", { name: "Doodle Requests", exact: true })).toHaveAttribute(
+  const daily = page.getByRole("region", { name: "Daily Dig" });
+  await expect(daily.getByRole("link", { name: /dig|round/i })).toHaveAttribute("href", "/daily");
+  const rooms = page.getByRole("region", { name: "Ghost Rooms" });
+  await expect(rooms.getByRole("link", { name: "Create room" })).toHaveAttribute("href", "/rooms");
+  const requests = page.getByRole("region", { name: "Doodle Requests" });
+  await expect(requests.getByRole("link", { name: "Vote on drawings" })).toHaveAttribute(
     "href",
     "/board",
   );
-  await expect(page.getByText("Today's run is ready")).toBeVisible();
 });
 
 test("a guest sees the link prompt on Buy", async ({ page }) => {

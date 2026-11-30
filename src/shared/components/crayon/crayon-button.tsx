@@ -9,6 +9,7 @@ const toneClasses = {
   daily: `${modeFill.daily} hover:bg-mode-daily`,
   multiplayer: `${modeFill.multiplayer} hover:bg-mode-multiplayer`,
   draw: `${modeFill.draw} hover:bg-mode-draw`,
+  secondary: "bg-card text-card-foreground hover:bg-card",
 } as const;
 
 const sizeClasses = {

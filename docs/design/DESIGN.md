@@ -84,6 +84,37 @@ Each mode keeps one accent in both themes: the tape and icon chip on the home si
 
 The drawing palette is fixed in both themes and is not a token set: `#1B1B1B #7A7A7A #FFFFFF #E53935 #FB8C00 #FDD835 #9CCC65 #2E7D32 #00ACC1 #4FC3F7 #1E53C8 #9046FF #F48FB1 #795548 #D7B98E #A31545`. The canvas paper is `#FFFAF0` in both themes. Gold `#F5C542` is reserved for sponsor items.
 
+### Home world
+
+The home hill, river, road, notice board and houses. House colours come from the drawing palette and stay the same in both themes.
+
+| Role                      | Token              | Light     | Dark      |
+| ------------------------- | ------------------ | --------- | --------- |
+| Far hill                  | `hill-far`         | `#86C455` | `#2F2A6B` |
+| Far hill grass            | `hill-far-hatch`   | `#5F9E35` | `#4C42A8` |
+| Back hill                 | `hill-back`        | `#5A9E31` | `#29501F` |
+| Back hill grass           | `hill-back-hatch`  | `#3F7A1F` | `#1B3A14` |
+| Back hill speckle         | `hill-back-dot`    | `#CFEAA6` | `#9A7CF0` |
+| Front hill                | `hill-front`       | `#A6DC66` | `#4C7D31` |
+| Front hill grass          | `hill-front-hatch` | `#6FAE35` | `#33591F` |
+| Front hill speckle        | `hill-front-dot`   | `#F3FFD9` | `#CDB0FF` |
+| River                     | `river`            | `#5CC8F5` | `#6A4EE0` |
+| River ripple              | `river-highlight`  | `#E8F8FF` | `#CDB0FF` |
+| Dirt road                 | `road`             | `#D7B98E` | same      |
+| Road ruts                 | `road-rut`         | `#B08A5C` | same      |
+| Cork board                | `cork`             | `#DCAE74` | `#7A5634` |
+| Posts and board frame     | `pole`             | `#A0612F` | same      |
+| Lit window                | `window`           | `#FFD84A` | `#FFCF3D` |
+| House white, ghost, cloud | `house-white`      | `#FFFFFF` | same      |
+| House red, kite           | `house-red`        | `#E53935` | same      |
+| House blue                | `house-blue`       | `#1E53C8` | same      |
+| House green               | `house-green`      | `#2E7D32` | same      |
+| House peach               | `house-peach`      | `#FFE0B2` | same      |
+| House wine                | `house-wine`       | `#A31545` | same      |
+| House lilac               | `house-lilac`      | `#E0C8FF` | same      |
+| House lemon, moon         | `house-lemon`      | `#FFF59D` | same      |
+| House sky                 | `house-sky`        | `#BDE6F7` | same      |
+
 ### Named extras
 
 | Token                     | Value (both themes) | Use                                    |
