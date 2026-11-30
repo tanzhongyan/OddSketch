@@ -1,12 +1,13 @@
 import "~/styles/globals.css";
 
 import type { Metadata } from "next";
-import { FeedbackDialog } from "~/features/feedback";
+import { PointsPill } from "~/features/shop";
 import { AnalyticsProvider } from "~/shared/components/analytics-provider";
-import { SiteFooter } from "~/shared/components/site-footer";
+import { TabBar } from "~/shared/components/nav-links";
 import { SiteHeader } from "~/shared/components/site-header";
 import { ThemeProvider } from "~/shared/components/theme-provider";
 import { Toaster } from "~/shared/components/ui/sonner";
+import { env } from "~/shared/config/env";
 import { site } from "~/shared/config/site";
 import { fontVariables } from "~/styles/fonts";
 import { TRPCReactProvider } from "~/trpc/react";
@@ -32,9 +33,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider>
           <TRPCReactProvider>
             <AnalyticsProvider>
-              <SiteHeader />
-              <div className="flex-1">{children}</div>
-              <SiteFooter action={<FeedbackDialog />} />
+              {/* The balance reads fixture ports until the real shop port lands, so production hides it. */}
+              <SiteHeader points={env.NODE_ENV === "production" ? null : <PointsPill />} />
+              <div className="flex flex-1 flex-col">{children}</div>
+              <TabBar items={site.nav.primary} />
               <Toaster />
             </AnalyticsProvider>
           </TRPCReactProvider>

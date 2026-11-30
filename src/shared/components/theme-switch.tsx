@@ -1,41 +1,55 @@
 "use client";
 
-import { useId } from "react";
-import { RadioGroup, RadioGroupItem } from "~/shared/components/ui/radio-group";
+import { Contrast, type LucideIcon, Moon, Sun } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { focusOutline } from "~/shared/components/crayon/focus";
+import { RadioGroup, RadioGroupSegment } from "~/shared/components/ui/radio-group";
+import { cn } from "~/shared/lib/utils";
 import { type ThemeChoice, useThemeChoice } from "./theme-choice";
 
-const options: { value: ThemeChoice; label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "auto", label: "Auto" },
+const subscribeNever = () => () => {};
+
+const options: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "auto", label: "Auto", icon: Contrast },
+  { value: "dark", label: "Dark", icon: Moon },
 ];
 
-export function ThemeSwitch() {
+/** The Light, Auto and Dark segment in the top bar; labels show from 1180 px. */
+export function ThemeSwitch({ className }: { className?: string }) {
   const { choice, setChoice } = useThemeChoice();
-  const labelId = useId();
+  // The stored choice is only known in the browser, so the server render checks nothing.
+  const hydrated = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
 
   return (
-    <div className="flex flex-col gap-2">
-      <span id={labelId} className="text-sm font-medium">
-        Theme
-      </span>
-      <RadioGroup
-        aria-labelledby={labelId}
-        value={choice}
-        onValueChange={(value) => setChoice(value as ThemeChoice)}
-        className="flex gap-1"
-      >
-        {options.map((option) => (
-          // biome-ignore lint/a11y/noLabelWithoutControl: the Base UI radio renders its control inside the label.
-          <label
-            key={option.value}
-            className="flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 hover:bg-accent"
-          >
-            <RadioGroupItem value={option.value} />
-            {option.label}
-          </label>
-        ))}
-      </RadioGroup>
-    </div>
+    <RadioGroup
+      aria-label="Theme"
+      value={hydrated ? choice : null}
+      onValueChange={(value) => setChoice(value as ThemeChoice)}
+      className={cn(
+        "inline-flex w-auto gap-0 overflow-hidden rounded-[20px_6px_18px_8px/8px_18px_6px_20px] border-3 border-border bg-card shadow-[3px_3px_0_var(--color-shadow)]",
+        className,
+      )}
+    >
+      {options.map(({ value, label, icon: Icon }) => (
+        <RadioGroupSegment
+          key={value}
+          value={value}
+          className={cn(
+            "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 px-0 text-sm font-bold text-foreground min-[1180px]:px-2.5",
+            "data-checked:bg-brand-purple data-checked:text-brand-purple-foreground",
+            focusOutline,
+            "focus-visible:-outline-offset-4",
+          )}
+        >
+          <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.2} />
+          <span className="max-[1179px]:sr-only">{label}</span>
+        </RadioGroupSegment>
+      ))}
+    </RadioGroup>
   );
 }

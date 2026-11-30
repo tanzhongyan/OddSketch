@@ -135,8 +135,25 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Lined notebook paper: blue rules every 33 px and a red margin at 72 px (phones drop the margin). */
   body {
     @apply bg-background text-foreground;
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent 71px,
+        var(--color-paper-margin) 71px 73px,
+        transparent 73px
+      ),
+      repeating-linear-gradient(transparent 0 31px, var(--color-paper-line) 31px 33px);
+  }
+  @media (max-width: 699px) {
+    body {
+      background-image: repeating-linear-gradient(
+        transparent 0 31px,
+        var(--color-paper-line) 31px 33px
+      );
+    }
   }
   html {
     @apply font-sans;

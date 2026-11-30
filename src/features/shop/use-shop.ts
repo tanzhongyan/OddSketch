@@ -8,6 +8,8 @@ import { withEquipped, withPurchase } from "./view-model";
 
 export const SHOP_KEY = ["shop", "list"] as const;
 export const PROFILE_KEY = ["profile", "me"] as const;
+/** The balance in the top bar points pill, kept apart from the catalogue so a scenario never leaks. */
+export const BALANCE_KEY = ["shop", "balance"] as const;
 
 const BUY_MESSAGES: Record<string, string> = {
   insufficient_points: "Not enough points",
@@ -41,6 +43,7 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
       client.setQueryData<CosmeticsListOutput>(SHOP_KEY, (data) =>
         data ? { ...data, ...withPurchase(data, result) } : data,
       );
+      client.setQueryData(BALANCE_KEY, result.balance);
       onAnnounce?.(`Bought ${input.name}`);
     },
     onError: (error) => {
@@ -72,4 +75,14 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
   });
 
   return { list, buy, equip };
+}
+
+/** The viewer's points for the top bar pill; undefined until it loads. */
+export function useBalance() {
+  const port = useShopPort();
+  return useQuery({
+    queryKey: BALANCE_KEY,
+    queryFn: async () => (await port.list()).balance,
+    retry: 1,
+  });
 }

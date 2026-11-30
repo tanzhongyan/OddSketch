@@ -1,43 +1,20 @@
-import { Settings } from "lucide-react";
-import Link from "next/link";
-import { Button } from "~/shared/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from "~/shared/components/ui/popover";
+import type * as React from "react";
 import { site } from "~/shared/config/site";
-import { NavLinks } from "./nav-links";
+import { BrandLink, NavLinks } from "./nav-links";
 import { ThemeSwitch } from "./theme-switch";
 
-export function SiteHeader() {
+/**
+ * The top row on the paper: wordmark, icon tabs, the points pill and the theme segment.
+ * Phones keep the wordmark and theme here; the tabs move to the bottom tab bar.
+ */
+export function SiteHeader({ points }: { points?: React.ReactNode }) {
   return (
-    <header className="border-b">
-      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
-        <Link href="/" className="font-heading text-2xl leading-none tracking-tight">
-          {site.name}
-        </Link>
-        <div className="hidden items-center gap-2 md:flex">
-          <NavLinks items={site.nav.primary} />
-        </div>
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button variant="ghost" size="icon-lg" aria-label="Settings">
-                <Settings />
-              </Button>
-            }
-          />
-          <PopoverContent align="end" className="w-64">
-            <PopoverTitle className="sr-only">Settings</PopoverTitle>
-            <ThemeSwitch />
-          </PopoverContent>
-        </Popover>
-      </div>
-      <div className="mx-auto max-w-5xl px-4 pb-2 md:hidden">
-        <NavLinks items={site.nav.primary} />
-      </div>
+    <header className="relative z-30 flex h-14 shrink-0 items-center gap-2 px-3 min-[700px]:h-16 min-[700px]:gap-3.5 min-[700px]:px-6">
+      <BrandLink name={site.name} />
+      <NavLinks items={site.nav.primary} />
+      <span className="flex-1" />
+      {points ? <div className="hidden min-[700px]:block">{points}</div> : null}
+      <ThemeSwitch />
     </header>
   );
 }

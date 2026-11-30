@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-/** Theme: Auto follows the system, a choice survives reload, and there is no flash. */
+/** Theme: the top bar segment. Auto follows the system, a choice survives reload, and there is no flash. */
 const html = (page: import("@playwright/test").Page) => page.locator("html");
 
 test("Auto follows the system colour scheme", async ({ page }) => {
@@ -14,7 +14,6 @@ test("Auto follows the system colour scheme", async ({ page }) => {
 test("a chosen theme survives a reload", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("radio", { name: "Dark" }).click();
   await expect(html(page)).toHaveClass(/\bdark\b/);
   await page.reload();
@@ -22,17 +21,17 @@ test("a chosen theme survives a reload", async ({ page }) => {
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("oddsketch-theme")))
     .toBe("dark");
-  await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
 test("arrow keys move the theme choice", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("radio", { name: "Light" }).click();
   await expect(html(page)).not.toHaveClass(/\bdark\b/);
   await page.getByRole("radio", { checked: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Auto" })).toBeChecked();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeFocused();

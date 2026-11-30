@@ -3,6 +3,7 @@
 // UI exports
 export { ItemArt } from "./components/item-art";
 export { ItemCard } from "./components/item-card";
+export { PointsPill } from "./components/points-pill";
 export { ShopSkeleton } from "./components/shop-client";
 export { ShopClosed } from "./components/shop-closed";
 export { ShopScreen } from "./components/shop-screen";

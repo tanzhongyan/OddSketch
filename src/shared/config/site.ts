@@ -16,6 +16,12 @@ export interface NavLink {
   href: string;
 }
 
+/** A main tab: `key` picks its icon and underline colour, `short` is the phone tab bar label. */
+export interface PrimaryNavLink extends NavLink {
+  key: "daily" | "draw" | "multiplayer" | "shop" | "profile";
+  short: string;
+}
+
 export interface LegalSection {
   heading: string;
   body: string[];
@@ -36,12 +42,12 @@ export const site = {
   titleTemplate: "%s · OddSketch",
   nav: {
     primary: [
-      { label: "Daily", href: "/daily" },
-      { label: "Multiplayer", href: "/rooms" },
-      { label: "Draw", href: "/board" },
-      { label: "Shop", href: "/shop" },
-      { label: "Profile", href: "/profile" },
-    ] satisfies NavLink[],
+      { key: "daily", label: "Daily", short: "Daily", href: "/daily" },
+      { key: "draw", label: "Draw", short: "Draw", href: "/board" },
+      { key: "multiplayer", label: "Multiplayer", short: "Multi", href: "/rooms" },
+      { key: "shop", label: "Shop", short: "Shop", href: "/shop" },
+      { key: "profile", label: "Profile", short: "Profile", href: "/profile" },
+    ] satisfies PrimaryNavLink[],
     footer: [
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
