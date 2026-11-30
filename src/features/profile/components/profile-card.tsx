@@ -61,7 +61,7 @@ export function ProfileCard({ profile, look }: ProfileCardProps) {
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <span className="text-sm text-muted-foreground">{label}</span>
-                  <b className="truncate text-sm">{item?.name ?? "None"}</b>
+                  <b className="text-sm break-words">{item?.name ?? "None"}</b>
                 </span>
               </Link>
             </li>
