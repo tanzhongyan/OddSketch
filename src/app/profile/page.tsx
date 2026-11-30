@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ProfileScreen } from "~/features/profile";
-import { parseScenario } from "~/features/shop";
+import { isShopEnabled, parseScenario } from "~/features/shop";
 import { env } from "~/shared/config/env";
 
 export const metadata: Metadata = {
@@ -14,9 +16,11 @@ export default async function Profile({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Fixture data stays out of production until the real port exists; the shop switch also gates this page.
+  await connection();
+  const production = env.NODE_ENV === "production";
+  if (!isShopEnabled({ override: env.FEATURE_FLAGS_OVERRIDE, production })) notFound();
   const query = await searchParams;
   const scenario = Array.isArray(query.scenario) ? query.scenario[0] : query.scenario;
-  return (
-    <ProfileScreen scenario={env.NODE_ENV === "production" ? undefined : parseScenario(scenario)} />
-  );
+  return <ProfileScreen scenario={production ? undefined : parseScenario(scenario)} />;
 }

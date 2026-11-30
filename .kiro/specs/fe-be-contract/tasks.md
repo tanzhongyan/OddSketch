@@ -179,4 +179,3 @@
   - Produces: a dev-only `/dev/s1` page (404 in production) that tallies top-3 hits, model size and median and p95 inference time through the public recogniser; the "Spike S1 procedure" in `DEVELOPMENT.md`
   - Proof: `bun run test:unit src/features/doodle-recognition/benchmark.test.ts`, and `make build` with no TF.js in any route's first-load chunks
   - The real-device run against the pass bars is still open (T1b).
-

@@ -129,4 +129,19 @@ describe("createKeySource", () => {
     expect(keys.renew()).toBe("k2");
     expect(keys.current()).toBe("k2");
   });
+  it("reuses the key across retries after a network failure and renews after a definitive result", async () => {
+    let n = 0;
+    const keys = createKeySource(() => `k${++n}`);
+    const sent: string[] = [];
+    const buy = async (fail: boolean) => {
+      sent.push(keys.current());
+      if (fail) throw new Error("network");
+    };
+    await buy(true).catch(() => {});
+    await buy(true).catch(() => {});
+    await buy(false);
+    keys.renew();
+    await buy(false);
+    expect(sent).toEqual(["k1", "k1", "k1", "k2"]);
+  });
 });
