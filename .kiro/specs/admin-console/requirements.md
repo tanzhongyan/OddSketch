@@ -2,17 +2,18 @@
 
 ## Introduction
 
-The admin console is a small set of read-mostly screens for approved staff. Staff read and analyse feedback, player behaviour, ad and sponsor revenue, ad requests, the cosmetics catalogue and theme fail rates. The few write actions are moderation of ads and campaign steps. The console has no screen that creates admins, edits the catalogue, or issues refunds.
+The admin console is a small set of read-mostly screens for approved staff. Staff read and analyse feedback, player behaviour, sponsor revenue, Doodle Requests, the cosmetics catalogue and theme fail rates. The few write actions are creating a Request, moderation of Request drawings and Request steps. The console has no screen that creates admins, edits the catalogue, or issues refunds.
 
 Who may enter, and how the area stays hidden, is in [admin-access](../admin-access/requirements.md). Every procedure here uses the `adminProcedure` or `superAdminProcedure` defined there.
 
-Related specs: [daily-dig](../daily-dig/requirements.md) (stored rounds and the fail-rate query), [recognition-and-confirm](../recognition-and-confirm/requirements.md) (fixed prompt data), [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) (catalogue data), [payments-provider-port](../payments-provider-port/requirements.md) (Orders and reconciliation), [feature-flags](../feature-flags/requirements.md) (flag view), [ad-bounties](../ad-bounties/requirements.md) (campaigns and ads), [fe-be-contract](../fe-be-contract/requirements.md) (ownership: Weishen builds the routers, Zhong Yan builds the screens).
+Related specs: [daily-dig](../daily-dig/requirements.md) (stored rounds and the fail-rate query), [recognition-and-confirm](../recognition-and-confirm/requirements.md) (fixed prompt data), [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) (catalogue data), [payments-provider-port](../payments-provider-port/requirements.md) (Orders and reconciliation), [feature-flags](../feature-flags/requirements.md) (flag view), [ad-bounties](../ad-bounties/requirements.md) (Doodle Requests and their drawings; the spec folder keeps its id), [fe-be-contract](../fe-be-contract/requirements.md) (ownership: Weishen builds the routers, Zhong Yan builds the screens).
 
 ## Glossary
 
 - **Console**: The pages under `src/app/admin/` and the feature `src/features/admin/`.
 - **Staff**: A user with the `staff` or `super_admin` role.
 - **Super_Admin**: A user with the `super_admin` role.
+- **Request**: A Doodle Request: a description, an optional reference picture, an optional requester name and link, a reward cosmetic, dates and slots, stored in `campaigns` (decision S58).
 - **Date_Range**: A start and end date, at most 90 days apart, defaulting to the last 30 days.
 - **Page**: One result page of at most 50 rows, read with a cursor.
 - **Fail_Round**: A stored daily round with a depth of 0 m, whether its label is null (timeout or "none of these") or set but not valid.
@@ -64,21 +65,25 @@ Related specs: [daily-dig](../daily-dig/requirements.md) (stored rounds and the 
 #### Acceptance Criteria
 
 1. THE Revenue view SHALL show per month the paid Orders, refunded Orders and disputed Orders, with amounts in integer minor units, grouped by Sponsor_Tier.
-2. THE Revenue view SHALL show per campaign and per day the billboard impressions and House_Card views.
+2. THE Revenue view SHALL show per Request and per day the billboard impressions and House_Card views.
 3. THE Revenue view SHALL show net revenue as paid minus refunded, per month.
 4. THE Revenue view SHALL be read-only and SHALL hold no refund action.
 
-### Requirement 5: Ad requests and moderation
+### Requirement 5: Doodle Requests and moderation
 
-**User Story:** As staff, I want to review ad entries and campaign briefs, so that only safe ads reach the billboard.
+**User Story:** As staff, I want to create Requests and review their drawings, so that players get clear Requests and only safe drawings reach the billboard.
 
 #### Acceptance Criteria
 
-1. THE Ad requests view SHALL list campaigns and ad entries by status with the campaign brief, the drawing preview and the report count.
-2. THE Ad requests view SHALL offer `approveAd`, `rejectAd`, `hideAd` and `advanceCampaign` from the platform route list, and nothing else.
+1. THE Requests view SHALL list Requests and their drawing entries by status with the description, the requester name, a thumbnail of the reference picture when there is one, the drawing preview and the report count.
+2. THE Requests view SHALL offer `seedCampaign` (the request form), `approveAd`, `rejectAd`, `hideAd` and `advanceCampaign` from the platform route list, and nothing else.
 3. WHEN staff use one of those actions, THE server SHALL apply it in a transaction with an Admin_Audit row.
-4. WHEN an ad has 3 or more reports, THE Ad requests view SHALL list it at the top as hidden pending review.
+4. WHEN a drawing has 3 or more reports, THE Requests view SHALL list it at the top as hidden pending review.
 5. THE `advanceCampaign` action SHALL be limited to a Super_Admin.
+6. THE request form SHALL hold these fields: description (required, with a live count against `REQUEST_DESCRIPTION_MAX_CHARS`, default 140), requester name (optional), requester link (optional, enabled only when a requester name is entered), reference picture file (optional) with its alt text (required when a file is chosen), reward cosmetic (a choice from the catalogue), draw start, draw end, voting end and slots (1 to 12).
+7. WHEN staff choose a reference picture file, THE request form SHALL accept PNG, JPEG or WebP only, within `REFERENCE_IMAGE_MAX_BYTES` and `REFERENCE_IMAGE_MAX_SIDE_PX`, show a preview of how it appears beside the canvas, and send it to `seedCampaign` as base64.
+8. IF `seedCampaign` rejects a field, THEN THE request form SHALL show the server message beside that field, including `That picture was flagged by moderation`, and SHALL keep every other entered value.
+9. WHEN `seedCampaign` succeeds, THE Requests view SHALL show the new Request in `draft` with its Admin_Audit row.
 
 ### Requirement 6: Cosmetics catalogue
 
@@ -121,4 +126,4 @@ Related specs: [daily-dig](../daily-dig/requirements.md) (stored rounds and the 
 
 1. Should behaviour data also come from PostHog? Recommended default: no; use database counts so the console works with PostHog unset.
 2. Should staff export CSV? Recommended default: no.
-3. Does the Revenue view need campaign fees from brands? Recommended default: no; there is no brand payment path in this scope.
+3. Does the Revenue view need Request fees from brands? Recommended default: no; there is no brand payment path in this scope.

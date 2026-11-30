@@ -60,6 +60,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the prot
 3. THE repository SHALL provide a fake recogniser that implements `recognizeDoodle` and `preloadRecognizer`.
 4. WHEN a pillar's backend ticket merges, THE matching fixtures SHALL already exist in the Contract_Package.
 5. THE Storybook stories SHALL use the Fake_Backend only.
+6. THE fixtures for the `ads.list` and `votes.duel` route outputs (Doodle Requests) SHALL include a Request with a description and a reference picture (`referenceImage` as `{ url, alt }`), a Request with a description only (`referenceImage` null), a Request with a requester name and one without, and a description of exactly 140 characters.
 
 ### Requirement 4: Ownership by directory
 

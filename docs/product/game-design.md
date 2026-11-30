@@ -8,7 +8,7 @@ Three pillars share one engine: a pixel canvas, a stroke recorder, and an in-bro
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                                                                                                                                                                            |
 | Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; pen trails are unlockable cosmetics                                                                                                                                                                   |
-| Input        | Mouse, pen and touch through pointer events; no image upload, ever                                                                                                                                                                                              |
+| Input        | Mouse, pen and touch through pointer events; players never upload images. A Request's reference picture is supplied by staff and is display only                                                                                                                |
 | Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds                                                                                                                                                                   |
 | Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN                                                                                                                                                               |
 | Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                                                                                                                                                                       |
@@ -27,7 +27,7 @@ A run is 7 rounds. Everyone gets the same 7 themes on the same UTC day, and the 
 4. The dig animation breaks blocks with the equipped tool down to this round's depth (see `docs/design/motion-and-strata.md`). A submitted label that is in the theme's class list at `CONFIRM_CONFIDENCE_MIN` or more digs its fixed tier. Anything else is a fail round.
 5. "What others drew" shows how many players drew each label in this round's theme. It is social info and never changes a score.
 6. After round 7 the end-of-day summary shows the shaft with the 7 drawings at their depths, the total in metres, the layer reached and a share card. There is no separate Results screen.
-7. The player copies the share card, then may practise (unranked), draw an ad in Draw, or come back tomorrow. One ranked run a day; the server keeps one row per player, date and round.
+7. The player copies the share card, then may practise (unranked), answer a Doodle Request in Draw, or come back tomorrow. One ranked run a day; the server keeps one row per player, date and round.
 
 A fail round scores 0 m. It has one of two causes: the timer ended with no submit (Outcome `timed_out`), or the player submitted a top guess that is not in the theme's class list (Outcome `off_theme`). A successful round has Outcome `confirmed`. The client shakes the screen, scribbles a cross over the hole and shows "Nothing dug up". The round is stored with its label (null for a timeout) and 0 m.
 
@@ -111,39 +111,39 @@ A valid answer earns 100 points, plus a rarity bonus from the fixed tier of the 
 
 Text chat runs throughout the match. Messages are rate-limited to one per second and pass a profanity filter. Answer labels in chat are not hidden, since spectators see the guesses anyway.
 
-## Pillar 3 — Ad Bounties and Billboard (the Draw tab)
+## Pillar 3 — Doodle Requests and Billboard (the Draw tab)
 
-The Draw tab holds Ad Bounties: players draw ads for fictional brands, vote in duels and see the billboard.
+The Draw tab holds Doodle Requests: players draw what a Request asks for, vote in duels and see the billboard (decision S58). Player-facing copy on the home page and the Draw tab never uses the words ad, ads, advert, sponsor, brand or bounty.
 
-### Campaign lifecycle
+### Request lifecycle
 
 Draft → Live (accepting drawings) → Voting → Closed → Pinned.
 
-A campaign has a brand name, a one-line brief, a link, a reward cosmetic, a start, an end, and a number of billboard slots.
+A brand or the team creates a Request in the admin console. A Request has a short description (plain text, at most `REQUEST_DESCRIPTION_MAX_CHARS`, default 140 characters), an optional reference picture, an optional fictional requester name with an optional link, a reward cosmetic, a start, an end, and a number of billboard slots. The requester name shows small beside the Request ("Requested by Grave Grounds Coffee"). The winning drawings appear on the billboard, which gives a requester its credit. The picture is an image the requester supplies, moderated like other images (decision A5) and shown beside the canvas.
 
 ### Player loop
 
-1. A player who has linked an account opens a live campaign and draws a 30-second ad.
+1. A player who has linked an account opens a live Request, reads the description, looks at the reference picture if there is one, and draws a 30-second answer.
 2. Moderation screens it. Approved drawings enter the voting pool.
 3. Any linked player votes in 1v1 duels: left or right, or skip.
 4. Elo ranks the pool. When voting closes, the top drawings take the campaign's billboard slots.
-5. The billboard shows pinned ads. Hover or long-press replays the drawing; click opens the sponsor link.
+5. The billboard shows pinned drawings. Hover or long-press replays the drawing; a click opens the requester's link when the Request has one.
 6. Winners get points and the campaign's reward cosmetic.
 
 ### Billboard
 
-A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the ad, the brand name and the artist's handle. A report button sits on every ad.
+A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the drawing, the artist's handle and, when the Request has a requester name, "Requested by `<name>`" in small type. A report button sits on every drawing.
 
 ## Points economy
 
-| Source                 | Points               |
-| ---------------------- | -------------------- |
-| Daily dig              | Metres of each round |
-| Daily streak bonus     | +50 per 7-day streak |
-| Room answer            | 100 + rarity bonus   |
-| Room win               | +250                 |
-| Ad entry approved      | +50                  |
-| Ad pinned to billboard | +500                 |
+| Source                              | Points               |
+| ----------------------------------- | -------------------- |
+| Daily dig                           | Metres of each round |
+| Daily streak bonus                  | +50 per 7-day streak |
+| Room answer                         | 100 + rarity bonus   |
+| Room win                            | +250                 |
+| Request entry approved              | +50                  |
+| Request drawing pinned to billboard | +500                 |
 
 | Sink       | Item                                                                                |
 | ---------- | ----------------------------------------------------------------------------------- |

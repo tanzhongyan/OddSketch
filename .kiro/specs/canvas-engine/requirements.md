@@ -8,7 +8,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 | Question the skill would ask       | Answer and source                                                                                                                                                                                                                                                                                                                  |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What is this for, and who uses it? | One engine under three pillars (`docs/product/game-design.md` line 3): daily round, ghost-room turns, 30-second ad drawing. Frontend developer builds screens on it; daily-dig, ghost-rooms, ad-bounties and doodle-recognition consume its output.                                                                                |
+| What is this for, and who uses it? | One engine under three pillars (`docs/product/game-design.md` line 3): daily round, ghost-room turns, 30-second Doodle Request drawing. Frontend developer builds screens on it; daily-dig, ghost-rooms, ad-bounties and doodle-recognition consume its output.                                                                    |
 | What is the stroke format?         | TRACKER T2 (Agreed): `{color: 0-15 palette index, size: pen size, points: [[x, y, t], ...]}`; x, y integers in 320x240; t = ms since drawing start; a drawing is a list of strokes; undo removes the last stroke, clear empties the list; saved drawings keep final strokes only.                                                  |
 | How does the eraser work?          | TRACKER T2b (Agreed): a normal stroke in palette index 0, the paper colour. Pens use 1 to 15. No new stroke type. Paper is the same in both themes.                                                                                                                                                                                |
 | What are the limits?               | TRACKER T2 (Agreed): 2000 points per stroke, 200 strokes per drawing, 128 KB per drawing, validated at the tRPC boundary.                                                                                                                                                                                                          |
@@ -56,7 +56,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 ### Requirement 4: Stroke format
 
-**User story:** As a developer on another pillar, I want one stroke format, so that daily, rooms and ads store and replay drawings the same way.
+**User story:** As a developer on another pillar, I want one stroke format, so that daily, rooms and Doodle Requests store and replay drawings the same way.
 
 1. THE SYSTEM SHALL represent a stroke as `{color, size, points}` where `color` is an integer 0 to 15, `size` is one of the two pen sizes, and `points` is a list of `[x, y, t]` integers.
 2. THE SYSTEM SHALL represent a drawing as a list of strokes in draw order.
@@ -171,7 +171,7 @@ Each has a recommended default that the design uses until answered.
 - **Q3. Keys for pens 11 to 15?** `docs/product/experience.md` gives 1 to 9 and 0, which is 10 keys for 15 pens. Default: 1 to 9 select pens 1 to 9, 0 selects pen 10, and pens 11 to 15 are reached by clicking or by arrow keys inside the swatch group.
 - **Q4. (resolved) Handoff to doodle-recognition.** Decided in the cross-spec review: canvas-engine exports `strokesToImageData(strokes): ImageData` (R10), default white ink on black, final say to doodle-recognition after spike S1. Callers do `recognizeDoodle(strokesToImageData(strokes))`.
 - **Q5. How do cosmetic pens fit?** Rainbow Pen is an unlockable cosmetic, but a stroke has one colour index. Default: out of scope and the format does not change; a later spec may emit one normal stroke per colour change, which spends the 200-stroke budget.
-- **Q6. Is a longest drawing time needed?** Daily is 20 s and ads 30 s (`docs/product/ui-brief.md`, `experience.md`), but timers are not this spec's job. Default: no time cap in the schema except t at most 600000 (10 minutes), see A4.
+- **Q6. Is a longest drawing time needed?** Daily is 20 s and Doodle Requests 30 s (`docs/product/ui-brief.md`, `experience.md`), but timers are not this spec's job. Default: no time cap in the schema except t at most 600000 (10 minutes), see A4.
 
 ### Assumptions
 

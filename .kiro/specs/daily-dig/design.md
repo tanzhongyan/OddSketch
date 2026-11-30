@@ -222,7 +222,7 @@ Daily-dig has no retention code. The platform's `runRetention(db, now)` (platfor
 - `roomEligible` checks the class count only (R2.8); the `use` mark of `prompt-themes.md` section 5 is exposed as data for ghost-rooms to filter.
 - `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds` (platform 5.4); the client's 5 s fallback is only a guard for a malformed value.
 - The fake recogniser is the shipped default until spike S1 delivers doodle-recognition, so a real run stores fake labels until then.
-- The summary screen's bounty button links to `/board` (ad-bounties billboard).
+- The summary screen's Draw button links to `/board` (the Doodle Requests billboard).
 - The server does not enforce round order; the client plays 1 to 7 in order and the summary needs all 7 rows (R6, S8).
 
 ## Correctness properties

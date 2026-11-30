@@ -72,3 +72,17 @@ On desktop the pumpkin moved into a lane beside the canvas, so the holder's canv
 Checks at 1440 by 900 and 375 by 812 in Light and Dark: zero console errors and no horizontal scroll. On the phone shop, scrolled to the bottom, the buy bar sits at 660 to 736 px, above the tab bar, and the last line of text clears it. With reduced motion the pop swaps to the popped doodle, the heart fades, and there is no shake or particles.
 
 Round 6: the submit button now shows a disabled "Keep drawing" while the guess confidence is below 0.10, so a first stroke or very little ink reads as a low-confidence guess in the Daily and the room holder view, with a "Low-confidence guess" demo control in both. dir-1.html and dir-3.html are unchosen drafts and still show the old confirm step.
+
+Round 7 (one big hill, rooms as houses, Doodle Requests, full screen):
+
+Home is one big crayon hill again, close to the first Crayon World home. A script draws the ground as one SVG under the places, so the crest always meets the art, the grass reaches every edge, and empty sky or grass takes scribbles. The houses are the live public rooms: one house per room, as many as fit the width, each with a hanging tag ("Wheels of Doom", "5 of 8 · Join") and the whole house as the join link. A signpost beside them carries "Create room" and "Join by code". The pumpkin that hopped between the houses is gone. Mode signs, room tags and the dig tag now share one light label style, with tape and an icon chip in the mode accent instead of flags on poles.
+
+Ad Bounties is now Doodle Requests. Each request has a required one-line description and an optional reference picture, shown on the home notice board and on the Draw tab with the reward and "Draw it". The requester shows small as "Requested by". Home and the Draw tab no longer say ad, sponsor, brand or bounty. The house card button reads "See supporter gifts".
+
+The Daily Dig corner is a dig site set into the hill: the ghost holding the equipped tool beside the hole, a dirt mound, a soft rounded cut-through under the hole with grass on its edge, and a dig tag on a stake. The flag, the hard cut-away box and the "core at 400 m" label are gone. Profile stretches to the screen height, and "Last 7 digs" is a depth chart that grows to fill it.
+
+1. The dig tag wrapped into "Round 3 of / 7" and "New dig / in". The heading class `top` collided with the header rule `.top`, which made it a flex row. It is renamed, and the labels no longer wrap.
+2. The shaft was a black box that did not line up with the hole, which made the dig site read as a pasted panel. The hole now has a dirt rim, and the shaft sits under it with rough crayon walls and a crumb floor.
+3. At 375 px the page was 381 to 387 px wide. The ground SVG spilled past the edge, and the dig tag was wider than the space next to the ghost. The world clips sideways, the dig art is narrower on phone, and the tag flexes. Request cards also wrapped "Draw it" onto two lines at 1440 px; the button no longer shrinks.
+
+Checks at 1440 by 900, 1920 by 1080 and 375 by 812 in Light and Dark, plus 1024 by 768 and reduced motion: zero console errors and no horizontal scroll. New shots use `-wide` for 1920. The wooden planks use `#241D38` on `#E9C48F` at 9.75:1. The header theme toggle drops its text labels under 1180 px, where it was clipped at 1024 px.

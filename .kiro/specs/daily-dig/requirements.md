@@ -253,7 +253,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 - The stroke format, limits, recorder, canvas and replay: canvas-engine. This spec only calls its exported schema and `strokesToImageData`.
 - The `players`, `daily_prompts`, `daily_submissions` and ledger table definitions, auth, and base tRPC setup: platform. This spec lists only its requirements on them.
 - Ghost-room use of the themes beyond the data and the rule in requirement 2.8: ghost-rooms owns room rules.
-- Ad bounty entry beyond a link to the Draw tab on the summary: ad-bounties.
+- Answering a Doodle Request beyond a link to the Draw tab on the summary: ad-bounties.
 - Cosmetic art, sound production and the visual design: `docs/design/` and `frontend-design-direction`. This spec requires only the behaviours of requirement 15 and that animation can be skipped.
 - Live rarity, outcome counters, class pools and admin class overrides (decisions S39, S50).
 - The shop and cosmetic catalogue: sponsor-and-cosmetics.

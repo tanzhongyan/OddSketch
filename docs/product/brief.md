@@ -7,14 +7,14 @@
 | Problem        | Daily web games are word or number puzzles. Nothing lets casual players doodle, and doodle chat died with handheld consoles.                   |
 | Primary user   | Casual players aged 16–35 who play a daily game on their phone and share results in group chats.                                               |
 | Secondary user | Friend groups who want a quick party game in a browser tab, no install.                                                                        |
-| Third user     | Brands that want playful, crowd-made ads instead of ignored banners.                                                                           |
+| Third user     | Brands that want playful, crowd-made drawings instead of ignored banners.                                                                      |
 | Today          | Players use Wordle-style dailies, skribbl.io or Gartic for parties, and Krillion for rarity guessing. None mix drawing, AI judging and rarity. |
 
 ## Hypothesis
 
 If we build a daily run of seven 20-second rounds where an in-browser AI judges each doodle and a fixed rarity tier sets the depth, then casual players will return daily and share their dig depth.
 
-If we let those players draw ads for brands and vote on them, then brands get ads people actually look at.
+If we let those players answer Doodle Requests (a short description and an optional picture, posted by a brand or the team) and vote on the drawings, then requesters get drawings people actually look at.
 
 ## Stage
 
@@ -27,7 +27,7 @@ If we let those players draw ads for brands and vote on them, then brands get ad
 | North-star | Daily diggers: unique players who submit a ranked daily round |
 | Input 1    | Share rate: share-card copies divided by daily diggers        |
 | Input 2    | Room matches started per day                                  |
-| Input 3    | Ad votes cast per day                                         |
+| Input 3    | Request votes cast per day                                    |
 
 ## Activation event
 
@@ -39,11 +39,11 @@ During the judging window, fewer than 30% of first-time players reach the activa
 
 ## Monetisation
 
-| Model                 | Who pays                                               | Hackathon state                                     |
-| --------------------- | ------------------------------------------------------ | --------------------------------------------------- |
-| Sponsored ad bounties | Brands fund a campaign brief and a cosmetic reward     | Seeded with fictional brands; rewards are cosmetics |
-| Direct billboard box  | Brands buy a slot, hand-drawn or "Ghost Artist" drawn  | Pitch only, not built                               |
-| Cosmetics             | Players earn them with points; sponsors buy exclusives | Built; players never buy points                     |
+| Model                     | Who pays                                                                    | Hackathon state                                     |
+| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
+| Sponsored Doodle Requests | Brands fund a Request (description, optional picture) and a cosmetic reward | Seeded with fictional brands; rewards are cosmetics |
+| Direct billboard box      | Brands buy a slot, hand-drawn or "Ghost Artist" drawn                       | Pitch only, not built                               |
+| Cosmetics                 | Players earn them with points; sponsors buy exclusives                      | Built; players never buy points                     |
 
 ## Top 3 risks
 

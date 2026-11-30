@@ -101,7 +101,7 @@ One-off payments. A linked account is required. Refunds revoke the item (S32). S
 | After purchase | Thanks. Your gold is already digging.                                   |
 | Refund note    | Changed your mind? Refunds are easy, and the gold goes back in the box. |
 
-## 5. Ad-bounty rewards
+## 5. Request rewards
 
 Earned by winning a bounty for a fictional brand. They carry a small brand mark drawn as a crayon sticker.
 
