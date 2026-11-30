@@ -21,6 +21,7 @@ function fakeController(overrides: Partial<DrawingController> = {}): DrawingCont
     disabled: false,
     snapshot: () => [],
     reset: vi.fn(),
+    recognitionSource: { version: () => 0, isEmpty: () => true, pixels: vi.fn() },
     ...overrides,
   };
 }

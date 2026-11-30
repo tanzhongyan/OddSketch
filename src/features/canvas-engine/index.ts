@@ -7,7 +7,11 @@ export { StaticCanvas } from "./components/static-canvas";
 export { ToolDock } from "./components/tool-dock";
 export { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, PALETTE, PEN_SIZES, REPLAY } from "./constants";
 export { fitScale, pointToLogical } from "./geometry";
-export { type DrawingController, useDrawingCanvas } from "./hooks/use-drawing-canvas";
+export {
+  type DrawingController,
+  type DrawingSource,
+  useDrawingCanvas,
+} from "./hooks/use-drawing-canvas";
 export { useRemoteCanvas } from "./hooks/use-remote-canvas";
 export { useReplay } from "./hooks/use-replay";
 export { useShortcuts } from "./hooks/use-shortcuts";

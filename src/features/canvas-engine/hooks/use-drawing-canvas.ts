@@ -26,6 +26,15 @@ import {
 import type { CanvasOp, Drawing, LimitHit, PaletteIndex, PenSize, Point, Tool } from "../types";
 import { useShortcuts } from "./use-shortcuts";
 
+/** A live read-only view of the drawing, for a recognizer that polls it. */
+export type DrawingSource = {
+  /** Increases on every change, including each point added mid-stroke. */
+  version(): number;
+  isEmpty(): boolean;
+  /** The current canvas as RGBA pixels. */
+  pixels(): ImageData;
+};
+
 export type DrawingController = {
   /** Spread onto a `<canvas>`: ref, size, pointer handlers and `touch-action: none`. */
   canvasProps: ComponentProps<"canvas">;
@@ -48,6 +57,8 @@ export type DrawingController = {
   snapshot(): Drawing;
   /** Empties the drawing and restarts its clock. Not sent to live viewers. */
   reset(): void;
+  /** Stable for the life of the hook; read it from timers, not from render. */
+  recognitionSource: DrawingSource;
 };
 
 export type DrawingCanvasOptions = {
@@ -80,7 +91,12 @@ export function useDrawingCanvas(options: DrawingCanvasOptions = {}): DrawingCon
   );
   const [buf] = useState(() => new Uint8Array(CANVAS_WIDTH * CANVAS_HEIGHT));
   const [version, setVersion] = useState(0);
-  const bump = useCallback(() => setVersion((v) => v + 1), []);
+  // Counts every change, including points added mid-stroke that never re-render.
+  const changesRef = useRef(0);
+  const bump = useCallback(() => {
+    changesRef.current++;
+    setVersion((v) => v + 1);
+  }, []);
 
   const [toolState, setToolState] = useState<ToolState>(initialToolState);
   const toolRef = useRef<ToolState>(initialToolState);
@@ -207,6 +223,7 @@ export function useDrawingCanvas(options: DrawingCanvasOptions = {}): DrawingCon
         if (result.added) live()?.point(style.color, style.size, result.added);
       }
       if (stroke.points.length > before) {
+        changesRef.current++;
         rasterizeStroke(buf, stroke, before);
         schedulePaint();
       }
@@ -294,6 +311,16 @@ export function useDrawingCanvas(options: DrawingCanvasOptions = {}): DrawingCon
     else setColor(action.index);
   }, shortcuts && !disabled);
 
+  const [recognitionSource] = useState<DrawingSource>(() => ({
+    version: () => changesRef.current,
+    isEmpty: () => recorder.strokes.length === 0,
+    pixels: () => {
+      const rgba = new Uint8ClampedArray(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
+      indexBufferToRgba(buf, rgba);
+      return new ImageData(rgba, CANVAS_WIDTH, CANVAS_HEIGHT);
+    },
+  }));
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: version marks recorder changes
   const strokes = useMemo(() => recorder.strokes.slice(), [recorder, version]);
   const canvasProps = useMemo<ComponentProps<"canvas">>(
@@ -328,5 +355,6 @@ export function useDrawingCanvas(options: DrawingCanvasOptions = {}): DrawingCon
     disabled,
     snapshot,
     reset,
+    recognitionSource,
   };
 }
