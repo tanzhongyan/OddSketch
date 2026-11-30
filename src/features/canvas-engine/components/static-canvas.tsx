@@ -10,9 +10,12 @@ import { CanvasFrame, canvasClassName } from "./canvas-frame";
 /** Paints any stroke list: a stored drawing, a room viewer's remote strokes or a replay frame. */
 export function StaticCanvas({
   strokes,
+  fill = false,
   className,
 }: {
   strokes: readonly Stroke[];
+  /** Stretch to the box width instead of a whole-number scale, for small thumbnails. */
+  fill?: boolean;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -27,7 +30,7 @@ export function StaticCanvas({
   }, [strokes, buf]);
 
   return (
-    <CanvasFrame className={className}>
+    <CanvasFrame className={className} fill={fill}>
       {(size) => (
         // biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas is not focusable; it is decorative output
         <canvas

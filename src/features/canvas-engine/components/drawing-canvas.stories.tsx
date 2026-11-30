@@ -19,9 +19,9 @@ type Story = StoryObj<typeof DrawingCanvas>;
 function Playground({ disabled = false }: { disabled?: boolean }) {
   const controller = useDrawingCanvas({ disabled });
   return (
-    <div className="flex max-w-3xl flex-col gap-4 min-[700px]:flex-row">
+    <div className="flex max-w-3xl flex-col gap-4 ">
       <DrawingCanvas controller={controller} />
-      <ToolDock controller={controller} orientation="column" />
+      <ToolDock controller={controller} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
@@ -12,7 +12,7 @@ import { Skeleton } from "~/shared/components/ui/skeleton";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { cn } from "~/shared/lib/utils";
 import { type LoadStatus, layerById, type RunSummary } from "../run/model";
-import { bestRound, cumulativeDepths, formatCountdown, tierToken } from "../run/view";
+import { bestRound, cumulativeDepths, tierToken } from "../run/view";
 import {
   RM_FADE_MS,
   SHAFT_EXTRA_METRES,
@@ -21,6 +21,7 @@ import {
   SUMMARY_CARD_TILT_DEG,
   SUMMARY_TOTAL_MS,
 } from "./motion";
+import { NextDigCountdown } from "./next-dig-countdown";
 import { Shaft, type ShaftMarker } from "./shaft";
 import { ShareButton } from "./share-button";
 import { tierDot } from "./tier-badge";
@@ -116,17 +117,14 @@ function SummaryBody({
             rotate: `${tilt}deg`,
           }}
         >
-          <div
-            className="border-2 border-border bg-card shadow-[2px_2px_0_var(--color-shadow)]"
-            style={{ width: SUMMARY_CARD_PX }}
-          >
+          <div style={{ width: SUMMARY_CARD_PX }}>
             {round.tier !== null && round.drawing ? (
-              <StaticCanvas strokes={round.drawing} />
+              <StaticCanvas strokes={round.drawing} fill />
             ) : (
               <span
                 role="img"
                 aria-label="Nothing dug up"
-                className="flex aspect-[4/3] items-center justify-center bg-muted font-heading text-xl text-muted-foreground"
+                className="flex aspect-[4/3] items-center justify-center rounded-[6px_10px_6px_12px] border-3 border-border bg-muted font-heading text-xl text-muted-foreground"
               >
                 ✕
               </span>
@@ -223,15 +221,9 @@ function SummaryBody({
 }
 
 function NextDig({ nextPromptAt }: { nextPromptAt: Date }) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
   return (
     <p aria-live="off" className="m-0 text-muted-foreground">
-      Next dig in {now === null ? "..." : formatCountdown(nextPromptAt.getTime(), now)}
+      Next dig in <NextDigCountdown nextPromptAt={nextPromptAt} />
     </p>
   );
 }

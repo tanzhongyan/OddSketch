@@ -41,15 +41,8 @@ export function HolderBoard({
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <div className="flex flex-col gap-3 min-[700px]:flex-row min-[700px]:items-start">
-        <DrawingCanvas controller={controller} className="min-w-0 flex-1" />
-        <div className="min-[700px]:hidden">
-          <ToolDock controller={controller} orientation="row" />
-        </div>
-        <div className="hidden min-[700px]:block">
-          <ToolDock controller={controller} orientation="column" />
-        </div>
-      </div>
+      <DrawingCanvas controller={controller} className="min-w-0" />
+      <ToolDock controller={controller} />
       <div
         key={rejectedCount}
         className={cn(rejectedCount > 0 && "animate-button-shake motion-reduce:animate-none")}

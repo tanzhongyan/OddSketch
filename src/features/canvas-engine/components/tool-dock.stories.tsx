@@ -12,11 +12,11 @@ const meta: Meta<typeof ToolDock> = {
 export default meta;
 type Story = StoryObj<typeof ToolDock>;
 
-function Dock({ orientation, disabled }: { orientation?: "row" | "column"; disabled?: boolean }) {
+function Dock({ disabled }: { disabled?: boolean }) {
   const controller = useDrawingCanvas({ disabled });
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <ToolDock controller={controller} orientation={orientation} />
+      <ToolDock controller={controller} />
       <DrawingCanvas controller={controller} className="max-w-xs" />
     </div>
   );
@@ -24,7 +24,5 @@ function Dock({ orientation, disabled }: { orientation?: "row" | "column"; disab
 
 /** Tab reaches every control with a visible ring. Undo and Clear start disabled. */
 export const Row: Story = { render: () => <Dock /> };
-
-export const Column: Story = { render: () => <Dock orientation="column" /> };
 
 export const Disabled: Story = { render: () => <Dock disabled /> };

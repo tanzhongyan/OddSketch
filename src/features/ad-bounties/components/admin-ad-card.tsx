@@ -26,7 +26,7 @@ export function AdminAdCard({ ad, disabled, onApprove, onReject, onHide }: Admin
   const pending = ad.state === "pending";
   return (
     <StickerCard className="gap-3 py-3">
-      <StaticCanvas strokes={ad.strokes} />
+      <StaticCanvas strokes={ad.strokes} fill />
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant={pending ? "default" : "secondary"}>{stateLabel[ad.state]}</Badge>
         <span className="text-sm font-bold">

@@ -84,15 +84,9 @@ export function DrawAdForm({
             : `${Math.ceil(msLeft / 1000)} seconds left`}
       </p>
 
-      <div className="flex flex-col gap-3 min-[700px]:flex-row">
-        <DrawingCanvas controller={controller} className="min-w-0 flex-1" />
-        <div className="min-[700px]:hidden">
-          <ToolDock controller={controller} orientation="row" />
-        </div>
-        <div className="hidden min-[700px]:block">
-          <ToolDock controller={controller} orientation="column" />
-        </div>
-      </div>
+      <DrawingCanvas controller={controller} className="min-w-0" />
+
+      <ToolDock controller={controller} />
 
       {linkMessage ? <LinkRequiredNotice message={linkMessage} onLink={onLink} /> : null}
       {error ? (

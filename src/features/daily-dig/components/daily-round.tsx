@@ -1,16 +1,20 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { DrawingCanvas, ToolDock } from "~/features/canvas-engine";
 import { RecognitionControls } from "~/features/doodle-recognition";
+import { BillboardCard } from "~/shared/components/crayon/billboard-card";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { guessText } from "~/shared/components/crayon/submit-state";
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { cn } from "~/shared/lib/utils";
 import { ROUND_MS } from "../round";
-import { ROUNDS_PER_RUN, type RunToday } from "../run/model";
+import { ROUNDS_PER_RUN, type RunResult, type RunTheme, type RunToday } from "../run/model";
 import { DigScene, type DigTool } from "./dig-scene";
 import { OthersDrew } from "./others-drew";
+import { DepthStrip, ShaftColumn, ShaftView } from "./shaft-column";
 import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
 
@@ -38,27 +42,129 @@ export function liveMessage(
   return "";
 }
 
-function RoundDots({ view }: { view: Pick<DailyRoundScreenView, "results"> }) {
+/** The seven round pips: dug rounds take their tier colour, the current one is ringed. */
+function RoundDots({
+  results,
+  current,
+}: {
+  results: readonly RunResult[];
+  current: number | null;
+}) {
   return (
-    <ol className="m-0 flex list-none gap-1.5 p-0" aria-label="Rounds dug so far">
+    <ol className="m-0 flex list-none items-center gap-1.5 p-0" aria-label="Rounds dug so far">
       {Array.from({ length: ROUNDS_PER_RUN }, (_, i) => {
-        const result = view.results[i];
+        const result = results[i];
+        const now = current === i + 1 && !result;
         return (
           <li
             key={result?.round ?? `open-${i + 1}`}
+            aria-current={now ? "step" : undefined}
             className={cn(
-              "flex size-5 items-center justify-center rounded-full border-2 border-border text-xs",
-              result?.tier ? tierDot[result.tier] : result ? "bg-muted" : "bg-card",
+              "flex size-[22px] items-center justify-center rounded-full border-[2.5px] border-border text-xs leading-none font-bold",
+              result?.tier
+                ? tierDot[result.tier]
+                : result
+                  ? "bg-secondary text-destructive"
+                  : "bg-card",
+              now &&
+                "bg-mode-daily text-mode-daily-ink outline-3 outline-offset-2 outline-brand-purple-ink outline-solid",
             )}
           >
             <span className="sr-only">
-              {result ? (result.tier ?? "nothing dug up") : "not played"}
+              {result ? (result.tier ?? "nothing dug up") : now ? "this round" : "not played"}
             </span>
-            {result && result.tier === null ? "✕" : null}
+            {result && result.tier === null ? <span aria-hidden="true">✕</span> : null}
+            {now ? <span aria-hidden="true">{i + 1}</span> : null}
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** The round header sticker: round count, pips, the prompt with a highlighter and the clock. */
+function RoundBar({
+  label,
+  prompt,
+  results,
+  current,
+  timer,
+  challenge,
+}: {
+  label: string;
+  prompt: string | undefined;
+  results: readonly RunResult[] | null;
+  current: number | null;
+  timer: ReactNode;
+  challenge: boolean;
+}) {
+  return (
+    <StickerCard className="flex-row flex-wrap items-center gap-x-3.5 gap-y-2 px-3 py-2 min-[700px]:px-4 min-[700px]:py-2.5">
+      <h2 className="m-0 font-heading text-[26px] leading-none min-[700px]:text-3xl">{label}</h2>
+      {results ? <RoundDots results={results} current={current} /> : null}
+      {challenge ? <LabelTag tilt="right">Challenge day</LabelTag> : null}
+      {prompt ? (
+        <p className="order-3 m-0 min-w-0 basis-full font-heading text-[26px] leading-[1.05] text-balance min-[1180px]:order-none min-[1180px]:flex-[1_1_200px] min-[1180px]:basis-auto min-[1180px]:text-3xl">
+          <span className="underline decoration-mode-daily decoration-[6px] underline-offset-[3px] [text-decoration-skip-ink:none]">
+            {prompt}
+          </span>
+        </p>
+      ) : null}
+      {timer ? <div className="min-[700px]:ml-auto min-[1180px]:ml-0">{timer}</div> : null}
+    </StickerCard>
+  );
+}
+
+/** "Today's dig": the seven prompts, what was dug for each and the metres it added. */
+function TodayList({
+  themes,
+  results,
+  current,
+}: {
+  themes: readonly RunTheme[];
+  results: readonly RunResult[];
+  current: number | null;
+}) {
+  return (
+    <StickerCard className="shrink-0 gap-0 px-4 py-3.5" role="region" aria-label="Today's dig">
+      <h3 className="m-0 font-heading text-2xl leading-tight">Today&apos;s dig</h3>
+      <p className="m-0 mb-2 text-sm text-muted-foreground">Seven rounds, 20 s each.</p>
+      <ol className="m-0 flex list-none flex-col gap-2 p-0">
+        {themes.map((theme) => {
+          const result = results[theme.round - 1];
+          const now = current === theme.round && !result;
+          return (
+            <li
+              key={theme.round}
+              aria-current={now ? "step" : undefined}
+              className={cn("flex min-h-[34px] items-center gap-2.5 text-sm", now && "font-bold")}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "inline-flex size-[22px] flex-none items-center justify-center rounded-full border-[2.5px] border-border text-xs font-bold",
+                  result?.tier ? tierDot[result.tier] : "bg-card",
+                )}
+              >
+                {theme.round}
+              </span>
+              <span className="min-w-0 flex-1">
+                {result
+                  ? result.label
+                    ? guessText(result.label)
+                    : "nothing dug up"
+                  : theme.prompt}
+              </span>
+              {result ? (
+                <span className="ml-auto font-pixel text-base tabular-nums">
+                  +{result.metres} m
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </StickerCard>
   );
 }
 
@@ -72,7 +178,7 @@ function Notice({
   action?: React.ReactNode;
 }) {
   return (
-    <StickerCard variant="panel" role="alert" className="max-w-md gap-3 py-4">
+    <StickerCard variant="panel" role="alert" className="gap-3 py-4">
       <h2 className="m-0 font-heading text-2xl">{title}</h2>
       {children ? <p className="m-0">{children}</p> : null}
       {action}
@@ -80,50 +186,134 @@ function Notice({
   );
 }
 
-/** The daily round screen, one view per phase of the run. */
+/** Shop page with the supporter gifts. */
+const SUPPORTER_HREF = "/shop";
+
+/**
+ * The daily board, one view per phase of the run: the shaft on the left, the round header and
+ * the stage in the middle, and today's prompts with the billboard on the right.
+ */
 export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
   const { phase, round, theme, practice } = view;
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
   const classes = theme?.classes ?? [];
   const playing = phase === "drawing" || phase === "submitting";
+  const digging = phase === "dig" && last !== null;
+  const shownRound = digging || phase === "others" ? (last?.round ?? round) : round;
+  const shownLabel = practice ? roundLabel : `Round ${shownRound} of ${ROUNDS_PER_RUN}`;
+  const shownPrompt =
+    digging || phase === "others" ? today.themes[shownRound - 1]?.prompt : theme?.prompt;
+  const total = view.results.at(-1)?.totalMetres ?? 0;
+  const current = practice || digging || phase === "others" ? null : round;
 
-  return (
-    <div className={cn("flex flex-col gap-4", className)}>
+  const roundBar = (
+    <RoundBar
+      label={shownLabel}
+      prompt={shownPrompt}
+      results={practice ? null : view.results}
+      current={current}
+      challenge={today.challenge && (phase === "ready" || phase === "loading")}
+      timer={
+        playing ? (
+          <TimerBar secondsLeft={view.secondsLeft} totalSeconds={ROUND_MS / 1000} variant="clock" />
+        ) : null
+      }
+    />
+  );
+
+  const side = (
+    <aside className="hidden min-h-0 min-w-0 flex-col gap-3.5 overflow-y-auto min-[1180px]:flex">
+      <TodayList themes={today.themes} results={view.results} current={current} />
+      <BillboardCard href={SUPPORTER_HREF} className="shrink-0" />
+    </aside>
+  );
+
+  const grid = (shaft: ReactNode, centre: ReactNode) => (
+    <div
+      className={cn(
+        "flex flex-col gap-3 min-[700px]:grid min-[700px]:h-[calc(100dvh-152px)] min-[700px]:min-h-[620px] min-[700px]:items-stretch min-[700px]:gap-5",
+        digging
+          ? "min-[700px]:grid-cols-[420px_minmax(0,1fr)] min-[1180px]:grid-cols-[520px_minmax(0,1fr)_300px]"
+          : "min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]",
+        className,
+      )}
+    >
       <span role="status" aria-live="polite" className="sr-only">
         {liveMessage(view)}
       </span>
+      {shaft}
+      <div className="flex min-h-0 min-w-0 flex-col gap-3.5">
+        {digging ? null : <DepthStrip metres={total} className="min-[700px]:hidden" />}
+        {roundBar}
+        {centre}
+      </div>
+      {side}
+    </div>
+  );
 
+  const shaftColumn = (body: ReactNode, phoneHidden: boolean) => (
+    <ShaftColumn
+      metres={digging && last ? last.totalMetres : total}
+      className={cn(
+        "h-[min(58vh,460px)] min-[700px]:h-auto",
+        phoneHidden && "hidden min-[700px]:flex",
+      )}
+    >
+      {body}
+    </ShaftColumn>
+  );
+
+  if (digging && last) {
+    return (
+      <DigScene
+        key={last.round}
+        result={last}
+        previousTotal={view.previousTotal}
+        drawing={view.controller.strokes.length > 0 ? view.controller.strokes : null}
+        tool={tool}
+        seed={today.date}
+        onDone={view.digDone}
+        layout={({ shaft, panel }) =>
+          grid(
+            shaftColumn(shaft, false),
+            <StickerCard className="min-h-0 flex-1 justify-center">{panel}</StickerCard>,
+          )
+        }
+      />
+    );
+  }
+
+  const staticShaft = shaftColumn(<ShaftView metres={total} seed={today.date} />, true);
+
+  return grid(
+    staticShaft,
+    <>
       {phase === "loading" || phase === "ready" || phase === "countdown" ? (
-        <StickerCard className="max-w-xl gap-3 py-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="m-0 font-heading text-3xl">{roundLabel}</h2>
-            {today.challenge ? <LabelTag tilt="right">Challenge day</LabelTag> : null}
-          </div>
-          <p className="m-0 text-xl text-balance">{theme?.prompt}</p>
-          {practice ? null : <RoundDots view={view} />}
-
+        <StickerCard className="min-h-[360px] flex-1 items-center justify-center gap-4 py-6 text-center">
           {phase === "countdown" ? (
             <p
               aria-hidden="true"
-              className="m-0 text-center font-heading text-9xl leading-none text-brand-purple-ink"
+              className="m-0 font-heading text-9xl leading-none text-brand-purple-ink"
             >
               {view.countdownStep}
             </p>
           ) : (
             <>
+              <p className="m-0 max-w-md text-lg text-pretty">
+                Draw the prompt in 20 seconds. The Ghost names it, and rarer answers dig deeper.
+              </p>
               {phase === "loading" ? (
                 <div
                   role="progressbar"
                   aria-label="Waking the Ghost"
                   aria-busy="true"
-                  className="h-4 w-full animate-pulse rounded-full border-3 border-border bg-secondary"
+                  className="h-4 w-full max-w-xs animate-pulse rounded-full border-3 border-border bg-secondary"
                 />
               ) : null}
               <CrayonButton
                 tone="daily"
                 size="lg"
-                className="self-start"
                 onClick={view.start}
                 disabled={view.startPressed}
               >
@@ -136,22 +326,12 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
 
       {playing ? (
         <>
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="m-0 font-heading text-2xl">{roundLabel}</h2>
-            <p className="m-0 text-lg text-balance">{theme?.prompt}</p>
-          </div>
-          <TimerBar secondsLeft={view.secondsLeft} totalSeconds={ROUND_MS / 1000} />
-          <div className="flex flex-col gap-3 min-[700px]:flex-row min-[700px]:items-start">
-            <DrawingCanvas controller={view.controller} className="min-w-0 flex-1" />
-            <div className="min-[700px]:hidden">
-              <ToolDock controller={view.controller} orientation="row" />
-            </div>
-            <div className="hidden min-[700px]:block">
-              <ToolDock controller={view.controller} orientation="column" />
-            </div>
-          </div>
+          <DrawingCanvas
+            controller={view.controller}
+            className="min-w-0 min-[700px]:aspect-auto min-[700px]:min-h-0 min-[700px]:flex-1"
+          />
           {phase === "submitting" ? (
-            <p role="status" className="m-0 font-heading text-2xl">
+            <p role="status" className="m-0 min-h-15 text-center font-heading text-2xl">
               Burying your dig...
             </p>
           ) : (
@@ -162,22 +342,11 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
               verb="Bury it"
               offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
               onSubmit={() => view.submit()}
+              className="min-h-15"
             />
           )}
+          <ToolDock controller={view.controller} />
         </>
-      ) : null}
-
-      {phase === "dig" && last ? (
-        <DigScene
-          key={last.round}
-          result={last}
-          previousTotal={view.previousTotal}
-          drawing={view.controller.strokes.length > 0 ? view.controller.strokes : null}
-          tool={tool}
-          seed={today.date}
-          onDone={view.digDone}
-          className="max-w-xl"
-        />
       ) : null}
 
       {phase === "others" && last ? (
@@ -189,7 +358,6 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
           onRetry={view.retryDistribution}
           onNext={view.next}
           nextLabel={last.round >= ROUNDS_PER_RUN ? "See your dig" : "Next round"}
-          className="max-w-md"
         />
       ) : null}
 
@@ -242,6 +410,6 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
           {view.message}
         </Notice>
       ) : null}
-    </div>
+    </>,
   );
 }

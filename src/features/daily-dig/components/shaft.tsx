@@ -28,6 +28,40 @@ export interface ShaftProps {
   className?: string;
 }
 
+// Written out in full so the theme variables are emitted: a built name like
+// `--color-stratum-${n}` is invisible to the class scanner.
+const STRATUM_FILL = [
+  "var(--color-stratum-1)",
+  "var(--color-stratum-2)",
+  "var(--color-stratum-3)",
+  "var(--color-stratum-4)",
+  "var(--color-stratum-5)",
+  "var(--color-stratum-6)",
+  "var(--color-stratum-7)",
+  "var(--color-stratum-8)",
+  "var(--color-stratum-9)",
+] as const;
+const STRATUM_HATCH = [
+  "var(--color-stratum-hatch-1)",
+  "var(--color-stratum-hatch-2)",
+  "var(--color-stratum-hatch-3)",
+  "var(--color-stratum-hatch-4)",
+  "var(--color-stratum-hatch-5)",
+  "var(--color-stratum-hatch-6)",
+  "var(--color-stratum-hatch-7)",
+  "var(--color-stratum-hatch-8)",
+  "var(--color-stratum-hatch-9)",
+] as const;
+
+/** The fill colour of layer `index` (1 to 9). */
+export function stratumFill(index: number): string {
+  return STRATUM_FILL[index - 1] ?? STRATUM_FILL[0];
+}
+
+function stratumHatch(index: number): string {
+  return STRATUM_HATCH[index - 1] ?? STRATUM_HATCH[0];
+}
+
 const PATH_LEFT = 90;
 const PATH_RIGHT = 210;
 
@@ -115,7 +149,7 @@ export function Shaft({
                 x2="0"
                 y2="8"
                 strokeWidth="2"
-                stroke={`var(--color-stratum-hatch-${layer.index})`}
+                stroke={stratumHatch(layer.index)}
               />
             </pattern>
           ))}
@@ -127,7 +161,7 @@ export function Shaft({
               y={top}
               width={SHAFT_VIEW_WIDTH}
               height={bottom - top}
-              fill={`var(--color-stratum-${layer.index})`}
+              fill={stratumFill(layer.index)}
             />
             <rect
               x="0"
@@ -144,7 +178,7 @@ export function Shaft({
                   const a = ((d.rot + (360 / d.sides) * s) * Math.PI) / 180;
                   return `${d.x + Math.cos(a) * d.r},${d.y + Math.sin(a) * d.r}`;
                 }).join(" ")}
-                fill={`var(--color-stratum-hatch-${layer.index})`}
+                fill={stratumHatch(layer.index)}
                 stroke="var(--color-border)"
                 strokeWidth="2"
                 className={cn(
@@ -163,15 +197,16 @@ export function Shaft({
           y="0"
           width={PATH_RIGHT - PATH_LEFT}
           height={totalMetres * SHAFT_PX_PER_METRE}
-          fill="var(--color-background)"
-          opacity="0.82"
+          fill="var(--color-hole)"
+          stroke="var(--color-border)"
+          strokeWidth="3"
         />
       </svg>
       {ticks.map((m) => (
         <span
           key={m}
           aria-hidden="true"
-          className="absolute left-0 -translate-y-1/2 border-t-3 border-border pr-1 pl-1 font-pixel text-xs leading-none text-foreground"
+          className="absolute left-2 -translate-y-1/2 rounded-[5px_8px_5px_8px] border-[2.5px] border-border bg-card px-1.5 py-0.5 font-pixel text-sm leading-none whitespace-nowrap text-foreground"
           style={{ top: `${((m * SHAFT_PX_PER_METRE) / height) * 100}%` }}
         >
           {m} m

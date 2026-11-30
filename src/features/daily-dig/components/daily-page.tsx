@@ -8,6 +8,7 @@ import { browserStore } from "../run/pending-queue";
 import { CREDIT_LINE } from "../themes";
 import { DailyRound } from "./daily-round";
 import { DailySummary } from "./daily-summary";
+import { NextDigCountdown } from "./next-dig-countdown";
 import { RecognizerBridge } from "./recognizer-bridge";
 import { useDailyRound } from "./use-daily-round";
 
@@ -32,15 +33,24 @@ export function DailyPage({ initialToday }: { initialToday: RunToday }) {
   const summaryPhase = view.phase === "summary";
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-10">
+    <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 pb-10">
       <ModeHeader
         mode="daily"
         title="Daily Dig"
-        line={`Day ${initialToday.dayNumber}: seven rounds, 20 seconds each.`}
+        line={
+          <>
+            <b className="text-foreground">Solo</b>
+            <span className="max-[699px]:hidden">
+              {" "}
+              · same 7 themes for everyone · new dig in{" "}
+              <NextDigCountdown nextPromptAt={nextPromptAt} />
+            </span>
+          </>
+        }
         backHref="/"
-        backLabel="Home"
+        backLabel="All modes"
       />
-      <div className="px-3 min-[700px]:px-6">
+      <div className="px-2.5 min-[700px]:px-6">
         {summaryPhase ? (
           <DailySummary
             summary={view.summary.data}

@@ -31,9 +31,9 @@ function LiveDemo() {
   const { guess, status } = useRecognizer(controller.recognitionSource);
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <div className="flex flex-col gap-4 min-[700px]:flex-row">
+      <div className="flex flex-col gap-4 ">
         <DrawingCanvas controller={controller} />
-        <ToolDock controller={controller} orientation="column" />
+        <ToolDock controller={controller} />
       </div>
       <RecognitionControls
         guess={guess}

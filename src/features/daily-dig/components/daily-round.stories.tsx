@@ -58,9 +58,7 @@ function Harness({ phase, round = 1, challenge = false, ...overrides }: Props) {
     refetchToday: () => {},
     ...overrides,
   };
-  return (
-    <DailyRound view={view} today={{ ...today, challenge }} tool={tool} className="max-w-3xl" />
-  );
+  return <DailyRound view={view} today={{ ...today, challenge }} tool={tool} />;
 }
 
 const meta: Meta<typeof Harness> = {

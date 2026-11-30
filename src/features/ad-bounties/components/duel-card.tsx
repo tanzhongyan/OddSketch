@@ -19,7 +19,7 @@ export interface DuelCardProps {
 export function DuelCard({ ad, label, disabled, onPick, onReport }: DuelCardProps) {
   return (
     <StickerCard className="min-w-0 flex-1 gap-3 py-3">
-      <StaticCanvas strokes={ad.strokes} />
+      <StaticCanvas strokes={ad.strokes} fill />
       <div className="flex flex-wrap items-center gap-3">
         <CrayonButton
           tone="draw"

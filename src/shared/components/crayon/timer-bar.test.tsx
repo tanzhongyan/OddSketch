@@ -19,6 +19,14 @@ describe("TimerBar", () => {
     expect(html).toContain(`aria-valuenow="${shown}"`);
   });
 
+  it("reads the seconds left as a stopwatch in the clock variant", () => {
+    const html = renderToStaticMarkup(
+      <TimerBar secondsLeft={7} totalSeconds={20} variant="clock" />,
+    );
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain("0:07");
+  });
+
   it("marks the last five seconds", () => {
     expect(renderToStaticMarkup(<TimerBar secondsLeft={5} totalSeconds={20} />)).toContain(
       'data-low="true"',

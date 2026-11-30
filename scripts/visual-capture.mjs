@@ -7,7 +7,8 @@
  *
  * Needs `next dev` on :3000 and `make mock-rooms` on :8787 for the built half.
  * Output defaults to .agents/tasks/task-fe-prototype-parity/shots/{proto,before}; set SHOTS_BUILT=after
- * to write the built half to shots/after.
+ * to write the built half to shots/after, SHOTS_ONLY=daily to capture only matching states, and
+ * SHOTS_MOTION=1 to keep animations on in the built half.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -19,6 +20,8 @@ const root = resolve(import.meta.dirname, "..");
 const shotsDir = process.argv[3] ?? resolve(root, ".agents/tasks/task-fe-prototype-parity/shots");
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const builtDir = process.env.SHOTS_BUILT ?? "before";
+/** Only states whose label contains this text, e.g. SHOTS_ONLY=daily. */
+const only = process.env.SHOTS_ONLY ?? "";
 const sizes = [
   { w: 375, h: 812 },
   { w: 1440, h: 900 },
@@ -55,6 +58,7 @@ async function scribble(page, selector = "canvas") {
 
 /** Run one state; a failure is recorded and does not stop the run. */
 async function state(label, fn) {
+  if (only && !label.includes(only)) return;
   try {
     await fn();
   } catch (e) {
@@ -118,7 +122,7 @@ async function captureBuilt(browser) {
       const ctx = await browser.newContext({
         viewport: { width: size.w, height: size.h },
         colorScheme: theme,
-        reducedMotion: "reduce",
+        reducedMotion: process.env.SHOTS_MOTION === "1" ? "no-preference" : "reduce",
         baseURL: base,
       });
       await ctx.addInitScript((t) => localStorage.setItem("oddsketch-theme", t), theme);
@@ -143,8 +147,10 @@ async function captureBuilt(browser) {
         await wait(1500);
         await shot(page, builtDir, "daily-draw-guess", size, theme);
         await page.getByRole("button", { name: /^(Bury it|Pass it)/ }).click({ timeout: 15_000 });
-        await wait(2500);
+        await page.getByRole("button", { name: /Skip dig|See what others drew/ }).waitFor();
         await shot(page, builtDir, "daily-result", size, theme);
+        await page.getByRole("button", { name: "Next round" }).waitFor({ timeout: 10_000 });
+        await shot(page, builtDir, "daily-others", size, theme);
       });
       await go("rooms", "/rooms");
       await go("rooms-lobby", "/rooms/ABCD");

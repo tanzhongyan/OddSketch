@@ -1,7 +1,9 @@
 "use client";
 
-import { Chip } from "~/shared/components/crayon/chip";
+import { Eraser, PenLine, Trash2, Undo2 } from "lucide-react";
+import type * as React from "react";
 import { focusOutline } from "~/shared/components/crayon/focus";
+import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
 import { PALETTE, PEN_SIZES } from "../constants";
@@ -19,115 +21,124 @@ const PEN_SWATCHES = PALETTE.map((swatch, index) => ({ ...swatch, index })).filt
   ({ index }) => index > 0,
 );
 
-const SIZES = [
-  { label: "Thin", value: PEN_SIZES.thin },
-  { label: "Thick", value: PEN_SIZES.thick },
-] as const;
+function ThickIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true" {...props}>
+      <path d="M5 19 19 5" strokeWidth="5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** A tool chip: icon over label on phones, side by side from 700 px. */
+const toolClassName = cn(
+  "h-auto min-h-11 min-w-0 flex-col gap-0 rounded-[12px_6px_12px_7px] border-[2.5px] border-border bg-card px-0.5 text-xs font-bold text-foreground",
+  "min-[700px]:min-w-11 min-[700px]:flex-row min-[700px]:gap-1.5 min-[700px]:px-2.5 min-[700px]:text-[13px]",
+  "hover:-translate-y-px hover:bg-card motion-reduce:hover:translate-none [&_svg]:size-5 min-[700px]:[&_svg]:size-[22px]",
+  "aria-pressed:bg-brand-purple aria-pressed:text-brand-purple-foreground aria-pressed:hover:bg-brand-purple dark:aria-pressed:drop-shadow-[0_0_5px_var(--color-brand-purple)]",
+  focusOutline,
+);
 
 /**
- * Swatches, pen and eraser, pen sizes, undo and clear for a drawing controller. A swatch shows
- * the palette colour in both themes; the selected one gets a solid outline.
+ * The drawing toolbar sticker: one row of square swatches, then Thin, Thick, Eraser, Undo and
+ * Clear. Thin and Thick pick the pen at that size; a swatch shows the palette colour in both
+ * themes and the selected one gets an outline.
  */
 export function ToolDock({
   controller,
-  orientation = "row",
+  className,
 }: {
   controller: DrawingController;
-  orientation?: "row" | "column";
+  className?: string;
 }) {
   const { disabled } = controller;
-  const column = orientation === "column";
+  const pen = controller.tool === "pen";
+  const sizes = [
+    { label: "Thin", value: PEN_SIZES.thin, icon: <PenLine aria-hidden="true" /> },
+    { label: "Thick", value: PEN_SIZES.thick, icon: <ThickIcon /> },
+  ];
   return (
-    <fieldset
+    <StickerCard
       className={cn(
-        "m-0 min-w-0 border-0 p-0",
-        "flex gap-3",
-        column ? "w-fit flex-col" : "flex-wrap items-center",
+        "gap-1 px-2 py-2 min-[700px]:gap-2 min-[700px]:px-4 min-[700px]:py-3.5",
+        className,
       )}
     >
-      <legend className="sr-only">Drawing tools</legend>
-      <fieldset
-        className={cn(
-          "m-0 min-w-0 border-0 p-0",
-          "flex flex-wrap gap-1.5",
-          column && "w-[calc(3*2.75rem+2*0.375rem)]",
-        )}
-      >
-        <legend className="sr-only">Colour</legend>
-        {PEN_SWATCHES.map(({ index, name, hex }) => (
+      <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
+        <legend className="sr-only">Drawing tools</legend>
+        <fieldset className="m-0 grid min-w-0 grid-cols-8 border-0 p-0 min-[700px]:grid-cols-[repeat(15,minmax(0,1fr))]">
+          <legend className="sr-only">Colour</legend>
+          {PEN_SWATCHES.map(({ index, name, hex }) => (
+            <Button
+              key={index}
+              type="button"
+              variant="ghost"
+              aria-label={name}
+              aria-pressed={pen && controller.color === index}
+              disabled={disabled}
+              onClick={() => controller.setColor(index)}
+              className={cn("group h-11 min-w-0 rounded-md p-0 hover:bg-transparent", focusOutline)}
+            >
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: hex }}
+                className={cn(
+                  "block aspect-square w-4/5 max-w-8 rounded-[6px_3px_7px_3px] border-[2.5px] border-border",
+                  "group-aria-pressed:scale-110 group-aria-pressed:outline-3 group-aria-pressed:outline-offset-1 group-aria-pressed:outline-brand-purple-ink group-aria-pressed:outline-solid",
+                )}
+              />
+            </Button>
+          ))}
+        </fieldset>
+        <div className="grid grid-cols-5 gap-1 min-[700px]:flex min-[700px]:flex-wrap min-[700px]:gap-1.5">
+          {sizes.map(({ label, value, icon }) => (
+            <Button
+              key={label}
+              type="button"
+              aria-pressed={pen && controller.size === value}
+              disabled={disabled}
+              onClick={() => {
+                controller.setTool("pen");
+                controller.setSize(value);
+              }}
+              className={toolClassName}
+            >
+              {icon}
+              {label}
+            </Button>
+          ))}
           <Button
-            key={index}
             type="button"
-            aria-label={name}
-            aria-pressed={controller.tool === "pen" && controller.color === index}
+            aria-pressed={controller.tool === "eraser"}
             disabled={disabled}
-            onClick={() => controller.setColor(index)}
-            style={{ backgroundColor: hex }}
-            className={cn(
-              "size-11 rounded-full border-2 border-border p-0 hover:opacity-90",
-              "aria-pressed:outline-3 aria-pressed:outline-offset-2 aria-pressed:outline-foreground aria-pressed:outline-solid",
-              focusOutline,
-            )}
-          />
-        ))}
-      </fieldset>
-      <fieldset className={cn("m-0 min-w-0 border-0 p-0", "flex flex-wrap gap-1.5")}>
-        <legend className="sr-only">Tool</legend>
-        <Chip
-          selected={controller.tool === "pen"}
-          disabled={disabled}
-          onSelectedChange={() => controller.setTool("pen")}
-          className="min-w-11"
-        >
-          Pen
-        </Chip>
-        <Chip
-          selected={controller.tool === "eraser"}
-          disabled={disabled}
-          onSelectedChange={() => controller.setTool("eraser")}
-          className="min-w-11"
-        >
-          Eraser
-        </Chip>
-      </fieldset>
-      <fieldset className={cn("m-0 min-w-0 border-0 p-0", "flex flex-wrap gap-1.5")}>
-        <legend className="sr-only">Pen size</legend>
-        {SIZES.map(({ label, value }) => (
-          <Chip
-            key={label}
-            selected={controller.size === value}
-            disabled={disabled}
-            onSelectedChange={() => controller.setSize(value)}
-            className="min-w-11"
+            onClick={() => controller.setTool("eraser")}
+            className={toolClassName}
           >
-            {label}
-          </Chip>
-        ))}
+            <Eraser aria-hidden="true" />
+            Eraser
+          </Button>
+          <Button
+            type="button"
+            disabled={disabled || !controller.canUndo}
+            onClick={controller.undo}
+            className={toolClassName}
+          >
+            <Undo2 aria-hidden="true" />
+            Undo
+          </Button>
+          <Button
+            type="button"
+            disabled={disabled || controller.strokes.length === 0 || !controller.canUndo}
+            onClick={controller.clear}
+            className={toolClassName}
+          >
+            <Trash2 aria-hidden="true" />
+            Clear
+          </Button>
+        </div>
+        <p role="status" className="m-0 text-sm font-bold text-foreground empty:hidden">
+          {controller.limit ? LIMIT_MESSAGES[controller.limit] : ""}
+        </p>
       </fieldset>
-      <fieldset className={cn("m-0 min-w-0 border-0 p-0", "flex flex-wrap gap-1.5")}>
-        <legend className="sr-only">Edit</legend>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || !controller.canUndo}
-          onClick={controller.undo}
-          className={cn("h-auto min-h-11 min-w-11 px-3.5 text-base font-bold", focusOutline)}
-        >
-          Undo
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || controller.strokes.length === 0 || !controller.canUndo}
-          onClick={controller.clear}
-          className={cn("h-auto min-h-11 min-w-11 px-3.5 text-base font-bold", focusOutline)}
-        >
-          Clear
-        </Button>
-      </fieldset>
-      <p role="status" className="min-h-6 text-sm font-bold text-foreground">
-        {controller.limit ? LIMIT_MESSAGES[controller.limit] : ""}
-      </p>
-    </fieldset>
+    </StickerCard>
   );
 }
