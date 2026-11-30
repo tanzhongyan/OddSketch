@@ -97,7 +97,7 @@
   - Proof: `make stories-build`
   - _Requirements: 2.4, 2.5, 4.3_
 
-- [ ] 9. (FE) Asset pull request checklist
+- [x] 9. (FE) Asset pull request checklist
   - Files: modify `.github/pull_request_template.md` (one checklist line)
   - Produces: the line "- [ ] Cosmetics, animations or sound effects: the description links the `docs/design/DESIGN.md` section they follow."
   - Proof: `grep -F "DESIGN.md" .github/pull_request_template.md`
