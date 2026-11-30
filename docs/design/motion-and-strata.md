@@ -34,14 +34,14 @@ Notes:
 
 ## 2. Rarity tiers
 
-| Tier | Name      | Metres | How obvious      | Reveal moment                                                                                                                             | Duration |
-| ---- | --------- | ------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| 1    | Crumb     | 4      | most common      | One small brown puff, a soft "plop"                                                                                                       | 350      |
-| 2    | Pebble    | 8      | common           | Two grey puffs and one tiny hop of the tool                                                                                               | 450      |
-| 3    | Nugget    | 15     | uncommon         | Yellow ring pops out, 6 sparkle stars                                                                                                     | 600      |
-| 4    | Crystal   | 28     | rare             | Teal and pink crystal burst, the badge spins once (360°)                                                                                  | 800      |
-| 5    | Relic     | 45     | very rare        | Gold flash on the hole, a banner ribbon unrolls, 16 sparkles                                                                              | 1000     |
-| 6    | Moonstone | 70     | rarest           | Fireworks of crayon sparkles: 3 bursts (0, 160, 320) in 5 colours, a screen-wide confetti drizzle and a purple moon glow behind the badge | 1400     |
+| Tier | Name      | Metres | How obvious | Reveal moment                                                                                                                             | Duration |
+| ---- | --------- | ------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 1    | Crumb     | 4      | most common | One small brown puff, a soft "plop"                                                                                                       | 350      |
+| 2    | Pebble    | 8      | common      | Two grey puffs and one tiny hop of the tool                                                                                               | 450      |
+| 3    | Nugget    | 15     | uncommon    | Yellow ring pops out, 6 sparkle stars                                                                                                     | 600      |
+| 4    | Crystal   | 28     | rare        | Teal and pink crystal burst, the badge spins once (360°)                                                                                  | 800      |
+| 5    | Relic     | 45     | very rare   | Gold flash on the hole, a banner ribbon unrolls, 16 sparkles                                                                              | 1000     |
+| 6    | Moonstone | 70     | rarest      | Fireworks of crayon sparkles: 3 bursts (0, 160, 320) in 5 colours, a screen-wide confetti drizzle and a purple moon glow behind the badge | 1400     |
 
 Each tier gets a badge: a crayon-drawn stamp with the tier name, tilted -4° to 4°. Tier colour: Crumb brown, Pebble grey, Nugget yellow, Crystal teal, Relic gold, Moonstone Kiro purple.
 
