@@ -60,7 +60,7 @@
 
 ## Tasks
 
-- [ ] 1. (Both) Contract skeleton
+- [x] 1. (Both) Contract skeleton
   - Files: create `packages/shared/contract/index.ts`, `ids.ts`, `rates.ts`, `errors.ts`, `purity.test.ts`, `rates.test.ts`
   - Produces: the barrel, id schemas, rate constants with cost-reason comments, the error code lists of the design (including `link_required`, K8), and the purity test (property P4)
   - Proof: `bun run test:unit packages/shared/contract`
