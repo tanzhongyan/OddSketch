@@ -40,6 +40,8 @@ export const env = createEnv({
       .optional(),
     /** Supabase service role key. Bypasses row level security, so it stays server-only. */
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    /** JSON object of feature flag values, read while no flag store is connected (`feature-flags` spec). */
+    FEATURE_FLAGS_OVERRIDE: z.string().min(1).optional(),
   },
 
   /**
@@ -88,6 +90,7 @@ export const env = createEnv({
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    FEATURE_FLAGS_OVERRIDE: process.env.FEATURE_FLAGS_OVERRIDE,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
