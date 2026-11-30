@@ -1,0 +1,65 @@
+import { Ghost } from "lucide-react";
+import { LabelTag } from "~/shared/components/crayon/label-tag";
+import { cn } from "~/shared/lib/utils";
+import { clampHandle } from "../lib/handle";
+import type { Player } from "../room-protocol";
+
+export interface PlayerSlotProps {
+  player: Player | null;
+  isHost?: boolean;
+  isSelf?: boolean;
+  className?: string;
+}
+
+/** One seat in the lobby: the character, a clamped handle and Host, Ready and You tags. */
+export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProps) {
+  if (!player) {
+    return (
+      <li
+        className={cn(
+          "flex min-h-14 items-center justify-center rounded-xl border-2 border-dashed border-border text-sm text-muted-foreground",
+          className,
+        )}
+      >
+        Open seat
+      </li>
+    );
+  }
+  return (
+    <li
+      className={cn(
+        "flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border-3 border-border bg-card px-3 py-2",
+        !player.connected && "opacity-60",
+        className,
+      )}
+    >
+      <Ghost aria-hidden="true" className="size-6 shrink-0 text-brand-purple-ink" />
+      <span className="min-w-0 flex-1 truncate font-bold" title={player.handle}>
+        {clampHandle(player.handle)}
+      </span>
+      <span className="flex shrink-0 flex-wrap justify-end gap-1">
+        {isSelf ? (
+          <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
+            You
+          </LabelTag>
+        ) : null}
+        {isHost ? (
+          <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
+            Host
+          </LabelTag>
+        ) : null}
+        <LabelTag
+          tilt="none"
+          className={cn("px-1.5 py-0.5 text-xs", player.ready ? "bg-mode-daily" : "border-dashed")}
+        >
+          {player.ready ? "Ready" : "Not ready"}
+        </LabelTag>
+        {player.connected ? null : (
+          <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
+            Away
+          </LabelTag>
+        )}
+      </span>
+    </li>
+  );
+}

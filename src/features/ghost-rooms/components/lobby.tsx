@@ -1,0 +1,127 @@
+import { CrayonButton } from "~/shared/components/crayon/crayon-button";
+import { LabelTag } from "~/shared/components/crayon/label-tag";
+import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { cn } from "~/shared/lib/utils";
+import type { RoomCategory } from "../lib/categories";
+import { startBlockerText } from "../lib/lobby-rules";
+import type { RoomState, selectRole } from "../realtime/room-state";
+import type { RoomSettings } from "../room-protocol";
+import { ChatPanel } from "./chat-panel";
+import { InviteLink } from "./invite-link";
+import { PlayerSlot } from "./player-slot";
+import { RoomSettingsForm } from "./room-settings-form";
+
+export interface LobbyProps {
+  state: RoomState;
+  role: ReturnType<typeof selectRole>;
+  code: string;
+  inviteUrl: string;
+  categories: readonly RoomCategory[];
+  hostNotice: string | null;
+  onReady: (ready: boolean) => void;
+  onStart: () => void;
+  onSettings: (settings: RoomSettings) => void;
+  onChat: (text: string) => boolean;
+  className?: string;
+}
+
+/** The lobby: code and invite link, the seats, settings (editable for the host) and a start button that says why it is off. */
+export function Lobby({
+  state,
+  role,
+  code,
+  inviteUrl,
+  categories,
+  hostNotice,
+  onReady,
+  onStart,
+  onSettings,
+  onChat,
+  className,
+}: LobbyProps) {
+  const { settings, players } = state;
+  const seats = settings?.maxPlayers ?? 8;
+  const blocker = startBlockerText(players, state.hostId);
+  const me = role.me;
+
+  return (
+    <div className={cn("flex flex-col gap-4", className)}>
+      {hostNotice ? (
+        <p
+          role="status"
+          className="m-0 rounded-lg border-2 border-border bg-secondary px-3 py-1.5 text-sm"
+        >
+          {hostNotice} is the new host.
+        </p>
+      ) : null}
+      <StickerCard className="gap-3 py-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="m-0 font-heading text-3xl">Room {code}</h2>
+          {settings ? (
+            <LabelTag tilt="right">
+              {settings.visibility === "public" ? "Public" : "Private"}
+            </LabelTag>
+          ) : null}
+          {settings ? (
+            <LabelTag tilt="left">Chat {settings.chatEnabled ? "on" : "off"}</LabelTag>
+          ) : null}
+        </div>
+        <InviteLink url={inviteUrl} />
+      </StickerCard>
+
+      <section aria-label="Players" className="flex flex-col gap-2">
+        <h3 className="m-0 font-heading text-2xl">
+          Players {players.length} of {seats}
+        </h3>
+        <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[700px]:grid-cols-2">
+          {Array.from({ length: seats }, (_, i) => {
+            const player = players[i] ?? null;
+            return (
+              <PlayerSlot
+                key={player?.id ?? `open-${i}`}
+                player={player}
+                isHost={player?.id === state.hostId}
+                isSelf={player?.id === state.selfId}
+              />
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {me ? (
+          <CrayonButton tone="primary" aria-pressed={me.ready} onClick={() => onReady(!me.ready)}>
+            Ready
+          </CrayonButton>
+        ) : null}
+        {role.isHost ? (
+          <>
+            <CrayonButton tone="multiplayer" disabled={blocker !== null} onClick={onStart}>
+              Start match
+            </CrayonButton>
+            {blocker ? <p className="m-0 text-sm text-muted-foreground">{blocker}</p> : null}
+          </>
+        ) : (
+          <p className="m-0 text-sm text-muted-foreground">Waiting for the host to start.</p>
+        )}
+      </div>
+
+      {settings ? (
+        <StickerCard className="gap-3 py-4">
+          <h3 className="m-0 font-heading text-2xl">Settings</h3>
+          <RoomSettingsForm
+            settings={settings}
+            editable={role.isHost}
+            categories={categories}
+            minPlayers={players.length}
+            onChange={onSettings}
+          />
+        </StickerCard>
+      ) : null}
+
+      {settings?.chatEnabled === false ? null : (
+        <ChatPanel lines={state.chat} selfId={state.selfId} onSend={onChat} />
+      )}
+    </div>
+  );
+}

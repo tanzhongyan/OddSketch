@@ -10,7 +10,7 @@ import type {
 } from "../room-protocol";
 import { defaultRoomSettings, PROTOCOL_VERSION } from "../room-protocol";
 
-export const FIXTURE_POOL = ["spk-witch", "spk-wings", "spk-storm"];
+const FIXTURE_POOL = ["spk-witch", "spk-wings", "spk-storm"];
 
 export function makeSettings(over: Partial<RoomSettings> = {}): RoomSettings {
   return { ...defaultRoomSettings(FIXTURE_POOL), ...over };
@@ -37,7 +37,7 @@ export const fixturePlayers: Player[] = [
   makePlayer({ id: "u3", handle: "Cy", linked: false }),
 ];
 
-export const FIXTURE_CLASSES = ["cat", "dog", "owl", "bat", "frog", "bear", "cow", "pig"];
+const FIXTURE_CLASSES = ["cat", "dog", "owl", "bat", "frog", "bear", "cow", "pig"];
 
 export function makeTurn(over: Partial<Turn> = {}): Turn {
   return {
@@ -69,11 +69,31 @@ export function makeSnapshot(over: Partial<RoomSnapshot> = {}): RoomSnapshot {
   };
 }
 
-export const fixtureStandings: Standing[] = [
-  { playerId: "u1", handle: "Ada", place: 1, points: 240, answers: 2, linked: true },
-  { playerId: "u2", handle: "Bix", place: 2, points: 100, answers: 1, linked: true },
-  { playerId: "u3", handle: "Cy", place: 3, points: 0, answers: 0, linked: false },
-];
+export const standingAda: Standing = {
+  playerId: "u1",
+  handle: "Ada",
+  place: 1,
+  points: 240,
+  answers: 2,
+  linked: true,
+};
+export const standingBix: Standing = {
+  playerId: "u2",
+  handle: "Bix",
+  place: 2,
+  points: 100,
+  answers: 1,
+  linked: true,
+};
+export const standingCy: Standing = {
+  playerId: "u3",
+  handle: "Cy",
+  place: 3,
+  points: 0,
+  answers: 0,
+  linked: false,
+};
+export const fixtureStandings: Standing[] = [standingAda, standingBix, standingCy];
 
 export const lobbyCards: LobbyCard[] = [
   { code: "ABCD", hostHandle: "Ada", playerCount: 3, maxPlayers: 8, poolSize: 3, phase: "lobby" },
@@ -172,3 +192,27 @@ export const scriptedMatch: { atMs: number; message: ServerMessage }[] = [
     message: { type: "match_credited", matchId: "m1", credited: { u1: 240, u2: 100 } },
   },
 ];
+
+export const LONG_HANDLE = "Sir Reginald Fluffernutter the Third of Marshmallow Hollow";
+
+export const eightPlayers: Player[] = Array.from({ length: 8 }, (_, i) =>
+  makePlayer({
+    id: `u${i + 1}`,
+    handle: ["Ada", "Bix", "Cy", "Dot", "Eli", "Fay", "Gus", "Hal"][i] ?? `P${i}`,
+    ready: i % 2 === 0,
+  }),
+);
+
+/** A match in progress for stories: fuse starts at 0 on the caller's clock, two answers buried, a little chat. */
+export function makePlayingState(over: Partial<RoomState> = {}): RoomState {
+  return makeRoomState({
+    phase: "playing",
+    turn: { ...makeTurn(), startedAt: 0, endedAt: null },
+    tombstones: ["cat", "dog"],
+    chat: [
+      { id: 1, from: "u2", handle: "Bix", text: "that is a cat??" },
+      { id: 2, from: "u3", handle: "Cy", text: "draw faster" },
+    ],
+    ...over,
+  });
+}

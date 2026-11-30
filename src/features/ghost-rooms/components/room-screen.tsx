@@ -1,0 +1,128 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { linkProvider } from "~/features/auth";
+import { ModeHeader } from "~/shared/components/crayon/mode-header";
+import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
+import { useExpiring } from "../hooks/use-expiring";
+import { useGhostRoom } from "../hooks/use-ghost-room";
+import { useNow } from "../hooks/use-now";
+import { roomCategories } from "../lib/categories";
+import { HolderBoard } from "./holder-board";
+import { Lobby } from "./lobby";
+import { MatchEnd } from "./match-end";
+import { MatchScreen } from "./match-screen";
+import { RoomNotice } from "./room-notice";
+
+const categories = roomCategories();
+const RESULT_BANNER_MS = 3000;
+const HOST_NOTICE_MS = 4000;
+
+/** `/rooms/[code]`: one socket from lobby to results, and the screen that fits the room's phase. */
+export function RoomScreen({ code }: { code: string }) {
+  const { state, store, available, role } = useGhostRoom(code);
+  const reducedMotion = usePrefersReducedMotion();
+  const fuseRunning = state.turn !== null && state.turn.endedAt === null;
+  const now = useNow(fuseRunning);
+  const banner = useExpiring(state.result, state.result?.turnId, RESULT_BANNER_MS);
+  const hostNotice = useExpiring(
+    state.hostToast?.handle ?? null,
+    state.hostToast?.id,
+    HOST_NOTICE_MS,
+  );
+  const [origin, setOrigin] = useState("");
+  const [leftResults, setLeftResults] = useState<string | null>(null);
+  useEffect(() => setOrigin(window.location.origin), []);
+
+  const chat = (text: string) => store?.chat(text) ?? false;
+
+  let body: React.ReactNode;
+  if (!available) {
+    body = <RoomNotice kind="unavailable" />;
+  } else if (state.status === "outdated") {
+    body = <RoomNotice kind="outdated" onReload={() => window.location.reload()} />;
+  } else if (state.phase === "gone") {
+    body = <RoomNotice kind="gone" />;
+  } else if (state.phase === "connecting") {
+    body = <RoomNotice kind="joining" />;
+  } else if (state.phase === "results" && state.end && leftResults !== state.end.matchId) {
+    body = (
+      <MatchEnd
+        end={state.end}
+        selfId={state.selfId}
+        isGuest={role.me?.linked === false}
+        onLink={() => void linkProvider("google")}
+        onAgain={() => setLeftResults(state.end?.matchId ?? null)}
+      />
+    );
+  } else if (state.phase === "playing" && store) {
+    body = (
+      <MatchScreen
+        state={state}
+        role={role}
+        now={now}
+        reducedMotion={reducedMotion}
+        banner={banner}
+        hostNotice={hostNotice}
+        onChat={chat}
+        holderBoard={
+          state.turn ? (
+            <HolderBoard
+              key={state.turn.turnId}
+              store={store}
+              turn={state.turn}
+              tombstones={state.tombstones}
+              rejectedCount={state.rejectedCount}
+            />
+          ) : null
+        }
+      />
+    );
+  } else {
+    body = (
+      <Lobby
+        state={state}
+        role={role}
+        code={code}
+        inviteUrl={`${origin}/rooms/${code}`}
+        categories={categories}
+        hostNotice={hostNotice}
+        onReady={(ready) => store?.ready(ready)}
+        onStart={() => store?.start()}
+        onSettings={(settings) => store?.updateSettings(settings)}
+        onChat={chat}
+      />
+    );
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-10">
+      <ModeHeader
+        mode="multiplayer"
+        title="Ghost Rooms"
+        line={`Room ${code}`}
+        backHref="/rooms"
+        backLabel="All rooms"
+      />
+      <div className="flex flex-col gap-3 px-3 min-[700px]:px-6">
+        {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
+        {state.error && state.error !== "room_gone" && state.error !== "room_full" ? (
+          <p role="alert" className="m-0 text-destructive">
+            {errorText[state.error]}
+          </p>
+        ) : null}
+        {body}
+      </div>
+    </main>
+  );
+}
+
+const errorText = {
+  settings_locked: "Settings are locked while a match runs.",
+  not_host: "Only the host can do that.",
+  cannot_start: "The match cannot start yet.",
+  room_full: "The room is full.",
+  room_gone: "The room is gone.",
+  invalid_settings: "Those settings are not allowed.",
+  rate_limited: "Slow down a little.",
+} as const;

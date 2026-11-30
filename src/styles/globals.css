@@ -17,6 +17,90 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Fuse balloon and room motion (docs/design/motion-and-strata.md section 6). */
+@theme {
+  --animate-balloon-breathe: balloon-breathe 1.4s ease-in-out infinite;
+  --animate-balloon-wobble: balloon-wobble 0.6s steps(6, end) infinite;
+  --animate-balloon-shake: balloon-shake 0.13s steps(2, end) infinite;
+  --animate-balloon-pop: balloon-pop 0.45s ease-out both;
+  --animate-balloon-deflate: balloon-deflate 0.3s ease-out both;
+  --animate-sweat-drop: sweat-drop 0.7s ease-in infinite;
+  --animate-button-shake: button-shake 0.3s linear 1;
+
+  @keyframes balloon-breathe {
+    50% {
+      scale: 1.02;
+    }
+  }
+  @keyframes balloon-wobble {
+    0%,
+    100% {
+      rotate: -4deg;
+    }
+    50% {
+      rotate: 4deg;
+    }
+  }
+  @keyframes balloon-shake {
+    0% {
+      translate: -3px 1px;
+      rotate: -8deg;
+    }
+    100% {
+      translate: 3px -1px;
+      rotate: 8deg;
+    }
+  }
+  @keyframes balloon-pop {
+    0% {
+      scale: 1;
+      opacity: 1;
+    }
+    30% {
+      scale: 1.25;
+    }
+    100% {
+      scale: 1.7;
+      opacity: 0;
+    }
+  }
+  @keyframes balloon-deflate {
+    0% {
+      scale: 1.6;
+    }
+    60% {
+      scale: 0.95;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+  @keyframes sweat-drop {
+    0% {
+      translate: 0 0;
+      opacity: 1;
+    }
+    100% {
+      translate: 0 14px;
+      opacity: 0;
+    }
+  }
+  @keyframes button-shake {
+    20% {
+      translate: -5px 0;
+    }
+    40% {
+      translate: 5px 0;
+    }
+    60% {
+      translate: -3px 0;
+    }
+    80% {
+      translate: 3px 0;
+    }
+  }
+}
+
 /* Colors come from packages/shared/tokens.ts via ./generated/tokens.css. */
 :root {
   --radius: 0.625rem;

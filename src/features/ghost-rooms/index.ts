@@ -1,5 +1,9 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
 
+// UI exports
+export { RoomNotice } from "./components/room-notice";
+export { RoomScreen } from "./components/room-screen";
+export { RoomsHome } from "./components/rooms-home";
 export { fuseMs } from "./lib/fuse";
 export { GRACE_MS } from "./lib/grace";
 export { clampHandle } from "./lib/handle";
@@ -44,5 +48,3 @@ export {
   type UserId,
 } from "./schemas/settings";
 export { makeMatchState, makeRoomView } from "./testing/fixtures";
-
-// UI exports

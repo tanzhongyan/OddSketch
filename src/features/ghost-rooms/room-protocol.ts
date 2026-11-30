@@ -12,7 +12,6 @@ import { z } from "zod";
 export const PROTOCOL_VERSION = 1;
 
 export const CHAT_MAX_LENGTH = 140;
-export const HANDLE_MAX_LENGTH = 40;
 
 export const roomCodeSchema = z.string().regex(/^[A-Z]{4}$/);
 const idSchema = z.string().min(1).max(64);
@@ -94,7 +93,7 @@ const standingSchema = z.object({
   linked: z.boolean(),
 });
 
-export const lobbyCardSchema = z.object({
+const lobbyCardSchema = z.object({
   code: roomCodeSchema,
   hostHandle: z.string().max(200),
   playerCount: z.number().int().min(0),
@@ -139,6 +138,13 @@ const guessShape = {
 const guessComplete = (g: { label?: string; confidence?: number; cleared?: true }) =>
   g.cleared === true || (g.label !== undefined && g.confidence !== undefined);
 
+const strokeMessageSchema = z.object({
+  type: z.literal("stroke"),
+  turnId: idSchema,
+  seq: z.number().int().min(0),
+  ops: z.array(z.unknown()).max(64),
+});
+
 export const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("hello"),
@@ -154,12 +160,7 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("settings"), settings: roomSettingsSchema }),
   z.object({ type: z.literal("turn_start"), ...turnSchema.shape }),
-  z.object({
-    type: z.literal("stroke"),
-    turnId: idSchema,
-    seq: z.number().int().min(0),
-    ops: z.array(z.unknown()).max(64),
-  }),
+  strokeMessageSchema,
   z.object(guessShape).refine(guessComplete),
   z.object({
     type: z.literal("chat"),
@@ -208,12 +209,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready"), ready: z.boolean() }),
   z.object({ type: z.literal("settings"), settings: roomSettingsSchema }),
   z.object({ type: z.literal("start") }),
-  z.object({
-    type: z.literal("stroke"),
-    turnId: idSchema,
-    seq: z.number().int().min(0),
-    ops: z.array(z.unknown()).max(64),
-  }),
+  strokeMessageSchema,
   z.object(guessShape).refine(guessComplete),
   z.object({
     type: z.literal("submit"),

@@ -15,7 +15,7 @@ import type {
   Turn,
 } from "../room-protocol";
 
-export const CHAT_KEEP = 50;
+const CHAT_KEEP = 50;
 
 export interface TurnView extends Turn {
   /** Local clock reading at which the fuse started, from the received duration. */

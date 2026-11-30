@@ -16,7 +16,7 @@ import {
 import { makeSettings } from "./room-fixtures";
 
 /** Themes the mock deals from; the real Worker reads the committed prompt data instead. */
-export const MOCK_THEMES = [
+const MOCK_THEMES = [
   {
     id: "spk-witch",
     prompt: "What's in the witch's cupboard?",
