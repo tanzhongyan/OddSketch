@@ -26,6 +26,9 @@
   --animate-balloon-deflate: balloon-deflate 0.3s ease-out both;
   --animate-sweat-drop: sweat-drop 0.7s ease-in infinite;
   --animate-button-shake: button-shake 0.3s linear 1;
+  --animate-wisp-bob: wisp-bob 6s ease-in-out infinite;
+  --animate-smoke-rise: smoke-rise 4s ease-out infinite;
+  --animate-moon-glow: moon-glow 5s ease-in-out infinite;
 
   @keyframes balloon-breathe {
     50% {
@@ -83,6 +86,28 @@
     100% {
       translate: 0 14px;
       opacity: 0;
+    }
+  }
+  @keyframes wisp-bob {
+    50% {
+      translate: 0 -8px;
+    }
+  }
+  @keyframes smoke-rise {
+    0% {
+      translate: 0 0;
+      scale: 0.7;
+      opacity: 0.9;
+    }
+    100% {
+      translate: 6px -28px;
+      scale: 1.3;
+      opacity: 0;
+    }
+  }
+  @keyframes moon-glow {
+    50% {
+      opacity: 0.55;
     }
   }
   @keyframes button-shake {
