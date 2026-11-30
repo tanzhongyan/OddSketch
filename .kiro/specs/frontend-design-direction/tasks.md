@@ -91,7 +91,7 @@
   - Proof: `bun run test:unit src/shared/components/crayon/submit-state.test.ts`
   - _Requirements: 2.5_
 
-- [ ] 8. (FE) Live check and log
+- [x] 8. (FE) Live check and log
   - Files: modify `.kiro/log.md` (one line with the result)
   - Produces: every story from tasks 4 to 7 checked in Storybook at 375 px and 1440 px, in Light and Dark and with reduced motion, against `docs/design/prototypes/dir-2.html`; fixes go back into the task that owns the file. The visual review is manual
   - Proof: `make stories-build`
