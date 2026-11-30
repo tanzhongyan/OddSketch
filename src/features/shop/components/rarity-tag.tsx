@@ -10,7 +10,7 @@ const rarityClasses: Record<Cosmetic["rarity"] | "starter", string> = {
   legendary: "bg-rarity-legendary text-rarity-ink",
 };
 
-export const tagClassName =
+const tagClassName =
   "inline-flex min-h-6 w-fit items-center rounded-[12px_5px_11px_6px] border-2 border-border px-2 text-xs font-bold";
 
 /** The rarity as a small crayon pill. The word is the signal, the colour only decorates. */
