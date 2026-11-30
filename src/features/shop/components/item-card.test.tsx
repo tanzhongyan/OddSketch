@@ -16,44 +16,48 @@ const item: Cosmetic = {
   sponsorTier: null,
   stock: null,
 };
-const html = (state: ItemState, over: Partial<Cosmetic> = {}, balance = 520) =>
+const html = (state: ItemState, over: Partial<Cosmetic> = {}, selected = false) =>
   renderToStaticMarkup(
-    <ItemCard
-      item={{ ...item, ...over }}
-      state={state}
-      balance={balance}
-      onBuy={() => {}}
-      onEquip={() => {}}
-    />,
+    <ItemCard item={{ ...item, ...over }} state={state} selected={selected} onSelect={() => {}} />,
   );
 
 describe("ItemCard", () => {
-  it("always shows the name as image alt and the rarity word", () => {
+  it("shows the art with the name as alt, the rarity word and the description", () => {
     const out = html("buyable");
     expect(out).toContain('alt="Big Spoon"');
     expect(out).toContain(">common<");
+    expect(out).toContain("Scoops soil like ice cream.");
+  });
+  it("is one select button that reports whether it is selected", () => {
+    expect(html("buyable")).toContain('aria-pressed="false"');
+    expect(html("buyable", {}, true)).toContain('aria-pressed="true"');
   });
   it.each([
-    ["buyable", ["300", "Buy"], ["Equip", "Need"]],
-    ["too-poor", ["Need 280 more points", "Buy"], ["Equip"]],
-    ["owned", ["Owned", "Equip"], ["Buy Big"]],
-    ["equipped", ["Equipped"], ["Equip Big", "Buy"]],
-    ["revoked", ["Refunded"], ["Equip", "Buy"]],
-    ["sold-out", ["Sold out"], ["Buy", "Equip"]],
-  ] as const)("%s state shows %j and hides %j", (state, shown, hidden) => {
-    const out = html(state, {}, state === "too-poor" ? 20 : 520);
-    for (const text of shown) expect(out).toContain(text);
-    for (const text of hidden) expect(out).not.toContain(text);
+    ["buyable", "300 pts"],
+    ["too-poor", "300 pts"],
+    ["owned", "Owned"],
+    ["equipped", "Equipped"],
+    ["revoked", "Refunded"],
+    ["sold-out", "Sold out"],
+  ] as const)("%s state shows %s in the foot", (state, shown) => {
+    expect(html(state)).toContain(shown);
   });
-  it("shows the exclusive tag with a link instead of a price", () => {
+  it("marks a sponsor gift with the gold chip and its tier instead of a price", () => {
     const out = html("exclusive", {
+      id: "goldie",
+      name: "Goldie",
       pricePoints: null,
       sponsorTier: "sgd-15",
       rarity: "legendary",
     });
-    expect(out).toContain("Sponsor exclusive");
-    expect(out).toContain('href="/sponsor"');
+    expect(out).toContain(">Sponsor<");
+    expect(out).toContain("Sponsor SGD 15");
     expect(out).not.toContain(" pts");
+  });
+  it("marks a Request reward with the Request chip and the requester", () => {
+    const out = html("exclusive", { id: "espresso-auger", pricePoints: null });
+    expect(out).toContain(">Request<");
+    expect(out).toContain("Win a Grave Grounds Coffee request");
   });
   it("shows the stock left on a buyable item", () => {
     expect(html("buyable", { stock: 3 })).toContain("3 left");

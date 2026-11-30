@@ -1,7 +1,5 @@
 import type { Cosmetic, CosmeticKind, InventoryItem } from "./ports";
 
-const KIND_ORDER: readonly CosmeticKind[] = ["tool", "character", "pen", "frame"];
-
 export const KIND_LABEL: Record<CosmeticKind, string> = {
   tool: "Tools",
   character: "Characters",
@@ -50,14 +48,93 @@ export function itemState(item: Cosmetic, context: ItemContext): ItemState {
   return canAfford(item.pricePoints, context.balance) ? "buyable" : "too-poor";
 }
 
-/** Catalogue items per kind in display order; kinds with no items are left out. */
-export function groupByKind<T extends { kind: CosmeticKind }>(
-  items: readonly T[],
-): { kind: CosmeticKind; items: T[] }[] {
-  return KIND_ORDER.map((kind) => ({
-    kind,
-    items: items.filter((item) => item.kind === kind),
-  })).filter((group) => group.items.length > 0);
+export type ItemActionKind = "buy" | "equip" | "sponsor" | "none";
+
+export interface ItemAction {
+  kind: ItemActionKind;
+  /** Full button text, for the preview panel. */
+  label: string;
+  /** Short button text, for the phone buy bar. */
+  short: string;
+  ariaLabel: string;
+  /** The button is shown but does nothing. `too-poor` stays focusable and explains itself. */
+  disabled: boolean;
+  /** The price or status line next to the item name. */
+  note: string;
+}
+
+const pts = (value: number) => `${value.toLocaleString("en")} pts`;
+
+/**
+ * The one thing the player can do with the selected item, shared by the preview panel and the
+ * phone buy bar so the two always agree.
+ */
+export function itemAction(
+  item: Cosmetic,
+  state: ItemState,
+  balance: number,
+  extra: { requestReward?: string; sponsorLabel?: string } = {},
+): ItemAction {
+  const fixed = (label: string, note = label): ItemAction => ({
+    kind: "none",
+    label,
+    short: label,
+    ariaLabel: `${label}: ${item.name}`,
+    disabled: true,
+    note,
+  });
+  switch (state) {
+    case "equipped":
+      return fixed("Equipped");
+    case "owned":
+      return {
+        kind: "equip",
+        label: "Equip",
+        short: "Equip",
+        ariaLabel: `Equip ${item.name}`,
+        disabled: false,
+        note: "Owned",
+      };
+    case "revoked":
+      return fixed("Refunded");
+    case "sold-out":
+      return fixed("Sold out");
+    case "exclusive": {
+      if (extra.requestReward) {
+        return fixed("Win the request", `Win a ${extra.requestReward} request`);
+      }
+      const tier = extra.sponsorLabel ?? "gift";
+      return {
+        kind: "sponsor",
+        label: `Sponsor ${tier}`,
+        short: `Sponsor ${tier}`,
+        ariaLabel: `Sponsor ${tier}: ${item.name}`,
+        disabled: false,
+        note: `Sponsor gift · ${tier}`,
+      };
+    }
+    case "too-poor": {
+      const short = pointsShort(item.pricePoints ?? 0, balance);
+      return {
+        kind: "buy",
+        label: `Need ${short.toLocaleString("en")} more points`,
+        short: "Need more",
+        ariaLabel: `Buy ${item.name}`,
+        disabled: true,
+        note: pts(item.pricePoints ?? 0),
+      };
+    }
+    case "guest-buy":
+    case "buyable":
+      return {
+        kind: "buy",
+        label: `Buy for ${pts(item.pricePoints ?? 0)}`,
+        short: "Buy",
+        ariaLabel: `Buy ${item.name}`,
+        disabled: false,
+        note: pts(item.pricePoints ?? 0),
+      };
+  }
 }
 
 /** The equipped item id per kind, read from the inventory flags. */
@@ -115,5 +192,31 @@ export function createKeySource(make: () => string) {
       key = make();
       return key;
     },
+  };
+}
+
+const STARTER_LOOK: Record<CosmeticKind, string> = {
+  tool: "wobble-spade",
+  character: "blobby",
+  pen: "plain-crayon",
+  frame: "doodle-box",
+};
+
+/** One picture per kind: the override when its kind matches, else the equipped item, else the starter. */
+export function lookOf(
+  catalogue: readonly Cosmetic[],
+  equipped: Partial<Record<CosmeticKind, string>>,
+  override: Cosmetic | null = null,
+): Record<CosmeticKind, Cosmetic | null> {
+  const byId = new Map(catalogue.map((item) => [item.id, item]));
+  const pick = (kind: CosmeticKind) =>
+    override?.kind === kind
+      ? override
+      : (byId.get(equipped[kind] ?? "") ?? byId.get(STARTER_LOOK[kind]) ?? null);
+  return {
+    tool: pick("tool"),
+    character: pick("character"),
+    pen: pick("pen"),
+    frame: pick("frame"),
   };
 }

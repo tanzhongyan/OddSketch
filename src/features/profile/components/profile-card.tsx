@@ -1,54 +1,76 @@
-import { Flame } from "lucide-react";
-import { type Cosmetic, ItemArt, type Profile } from "~/features/shop";
-import { LabelTag } from "~/shared/components/crayon/label-tag";
+import Link from "next/link";
+import {
+  type Cosmetic,
+  type CosmeticKind,
+  ItemThumb,
+  type Profile,
+  ProfilePortrait,
+  sceneOf,
+} from "~/features/shop";
+import { CrayonLink } from "~/shared/components/crayon/crayon-link";
+import { focusOutline } from "~/shared/components/crayon/focus";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { cn } from "~/shared/lib/utils";
 import { providerLabel } from "../view-model";
+
+const SLOTS: { kind: CosmeticKind; label: string }[] = [
+  { kind: "tool", label: "Tool" },
+  { kind: "character", label: "Character" },
+  { kind: "pen", label: "Pen" },
+  { kind: "frame", label: "Frame" },
+];
 
 export interface ProfileCardProps {
   profile: Pick<Profile, "handle" | "linked" | "provider">;
-  character: Cosmetic | null;
-  frame: Cosmetic | null;
-  balance: number | null;
-  streak: number | null;
+  /** The equipped item per kind. */
+  look: Record<CosmeticKind, Cosmetic | null>;
 }
 
-/** Handle, the equipped frame around the equipped character, link status, balance and streak. */
-export function ProfileCard({ profile, character, frame, balance, streak }: ProfileCardProps) {
+/** The avatar sticker: the framed character with its tool, the handle, the link status and the four equipped slots. */
+export function ProfileCard({ profile, look }: ProfileCardProps) {
+  const scene = sceneOf(look);
   return (
-    <StickerCard className="flex-row flex-wrap items-center gap-5 py-5">
-      <div className="relative grid size-32 shrink-0 place-items-center">
-        {character ? <ItemArt src={character.image} name={character.name} /> : null}
-        {frame ? (
-          <ItemArt
-            src={frame.image}
-            name={frame.name}
-            className="pointer-events-none absolute inset-0 size-32"
-          />
-        ) : null}
+    <StickerCard className="items-center gap-3 py-4 text-center">
+      <ProfilePortrait
+        look={scene.look}
+        label={`${look.character?.name ?? "Your character"} holding ${look.tool?.name ?? "a tool"} in a ${look.frame?.name ?? "plain"} frame`}
+        className="aspect-square w-full max-w-[300px]"
+      />
+      <div>
+        <h1 className="m-0 font-heading text-[34px] leading-tight break-words">{profile.handle}</h1>
+        <p className="m-0 text-sm text-muted-foreground">
+          {profile.linked
+            ? `Linked to ${providerLabel(profile.provider)} · progress is saved`
+            : "Guest player · progress stays on this device"}
+        </p>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <h1 className="m-0 font-heading text-4xl leading-tight break-words">{profile.handle}</h1>
-        <LabelTag tilt="right" className="px-2 py-1 text-sm font-bold">
-          {profile.linked ? `Linked · ${providerLabel(profile.provider)}` : "Guest"}
-        </LabelTag>
-        <dl className="m-0 flex flex-wrap gap-x-6 gap-y-1">
-          <div className="flex items-baseline gap-2">
-            <dt className="text-muted-foreground">Points</dt>
-            <dd className="m-0 font-heading text-2xl" data-testid="profile-balance">
-              {balance === null ? "..." : balance.toLocaleString("en")}
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <dt className="flex items-center gap-1 text-muted-foreground">
-              <Flame aria-hidden="true" className="size-4" />
-              Streak
-            </dt>
-            <dd className="m-0 font-heading text-2xl">
-              {streak === null ? "..." : `${streak} ${streak === 1 ? "day" : "days"}`}
-            </dd>
-          </div>
-        </dl>
-      </div>
+      <ul className="m-0 grid w-full list-none grid-cols-2 gap-2.5 p-0 text-left">
+        {SLOTS.map(({ kind, label }) => {
+          const item = look[kind];
+          return (
+            <li key={kind} className="min-w-0">
+              <Link
+                href="/shop"
+                className={cn(
+                  "flex min-h-14 items-center gap-2.5 rounded-[10px_14px_9px_12px] border-2 border-border bg-secondary px-2.5 py-1.5 text-foreground",
+                  focusOutline,
+                )}
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-md border-2 border-border bg-chip">
+                  {item ? <ItemThumb item={item} alt="" className="size-9" /> : null}
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm text-muted-foreground">{label}</span>
+                  <b className="truncate text-sm">{item?.name ?? "None"}</b>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <CrayonLink look="button" tone="secondary" href="/shop" className="min-h-11 text-xl">
+        Change in shop
+      </CrayonLink>
     </StickerCard>
   );
 }

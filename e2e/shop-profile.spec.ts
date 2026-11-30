@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const balance = (page: import("@playwright/test").Page) => page.getByTestId("balance");
+type Page = import("@playwright/test").Page;
+
+const balance = (page: Page) => page.getByTestId("balance");
+const pick = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 test("home shows the hill with links to the three modes", async ({ page }) => {
   await page.goto("/");
@@ -18,6 +21,7 @@ test("home shows the hill with links to the three modes", async ({ page }) => {
 
 test("a guest sees the link prompt on Buy", async ({ page }) => {
   await page.goto("/shop?scenario=guest");
+  await pick(page, "Big Spoon");
   await page.getByRole("button", { name: "Buy Big Spoon" }).click();
   await expect(page.getByRole("heading", { name: "Save your bones" })).toBeVisible();
 });
@@ -25,6 +29,7 @@ test("a guest sees the link prompt on Buy", async ({ page }) => {
 test("a linked buy lowers the balance", async ({ page }) => {
   await page.goto("/shop");
   await expect(balance(page)).toHaveText("520");
+  await pick(page, "Big Spoon");
   await page.getByRole("button", { name: "Buy Big Spoon" }).click();
   await expect(page.getByText("You will have")).toContainText("220");
   await page.getByRole("button", { name: "Confirm" }).click();
@@ -34,12 +39,16 @@ test("a linked buy lowers the balance", async ({ page }) => {
 
 test("equip persists after a reload", async ({ page }) => {
   await page.goto("/shop");
+  await pick(page, "Characters");
+  await pick(page, "Toast Ghost");
   await page.getByRole("button", { name: "Equip Toast Ghost" }).click();
-  await expect(page.getByRole("button", { name: "Equip Blobby" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Equipped Toast Ghost");
   await page.reload();
+  await pick(page, "Characters");
+  await pick(page, "Blobby");
   await expect(page.getByRole("button", { name: "Equip Blobby" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Equip Toast Ghost" })).toHaveCount(0);
+  await pick(page, "Toast Ghost");
+  await expect(page.getByRole("button", { name: "Equipped: Toast Ghost" })).toBeDisabled();
 });
 
 test("the closed shop shows the empty page", async ({ page }) => {
@@ -49,6 +58,7 @@ test("the closed shop shows the empty page", async ({ page }) => {
 
 test("a sold-out answer from the server shows a toast", async ({ page }) => {
   await page.goto("/shop?scenario=sold_out");
+  await pick(page, "Big Spoon");
   await page.getByRole("button", { name: "Buy Big Spoon" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(
@@ -56,11 +66,12 @@ test("a sold-out answer from the server shows a toast", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the profile shows history, stats and inventory", async ({ page }) => {
+test("the profile shows the avatar, stats and the last seven digs", async ({ page }) => {
   await page.goto("/profile");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Moody Teapot");
-  await expect(page.getByText("Linked · Google")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Daily history" })).toBeVisible();
+  await expect(page.getByText("Linked to Google · progress is saved")).toBeVisible();
+  await expect(page.getByText("Multiplayer wins")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Last 7 digs" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Clay Cellar" }).first()).toBeVisible();
 });
 

@@ -196,7 +196,12 @@ async function captureBuilt(browser) {
         await shot(page, builtDir, "board-vote", size, theme);
       });
       await go("shop", "/shop");
+      await go("shop-sponsor", "/shop", async () => {
+        await page.locator("#sponsor").scrollIntoViewIfNeeded();
+        await wait(400);
+      });
       await go("profile", "/profile");
+      await go("profile-guest", "/profile?scenario=guest");
       await ctx.close();
     }
   }

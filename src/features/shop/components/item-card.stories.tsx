@@ -13,15 +13,14 @@ const meta: Meta<typeof ItemCard> = {
   title: "Shop/ItemCard",
   component: ItemCard,
   args: {
-    balance: 520,
-    onBuy: () => {},
-    onEquip: () => {},
+    onSelect: () => {},
+    selected: false,
     item: pick("big-spoon"),
     state: "buyable",
   },
   decorators: [
     (Story) => (
-      <div className="max-w-56">
+      <div className="max-w-56 p-4">
         <Story />
       </div>
     ),
@@ -31,11 +30,14 @@ export default meta;
 type Story = StoryObj<typeof ItemCard>;
 
 export const Buyable: Story = {};
-export const TooPoor: Story = { args: { state: "too-poor", balance: 20 } };
-export const GuestBuy: Story = { args: { state: "guest-buy" } };
+export const Selected: Story = { args: { selected: true } };
 export const Owned: Story = { args: { state: "owned", item: pick("toast-ghost") } };
-export const Equipped: Story = { args: { state: "equipped", item: pick("wobble-spade") } };
+export const Equipped: Story = {
+  args: { state: "equipped", item: pick("wobble-spade"), starter: true },
+};
 export const Revoked: Story = { args: { state: "revoked", item: pick("washi-tape") } };
 export const SoldOut: Story = { args: { state: "sold-out", item: pick("twirly-drill") } };
-export const Exclusive: Story = { args: { state: "exclusive", item: pick("goldie") } };
+export const Halloween: Story = { args: { item: pick("candy-corn-pick") } };
+export const RequestReward: Story = { args: { state: "exclusive", item: pick("espresso-auger") } };
+export const SponsorGift: Story = { args: { state: "exclusive", item: pick("goldie") } };
 export const LowStock: Story = { args: { item: { ...pick("sandcastle-scoop"), stock: 1 } } };

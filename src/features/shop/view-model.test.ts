@@ -6,8 +6,9 @@ import {
   canAfford,
   createKeySource,
   equippedOf,
-  groupByKind,
+  itemAction,
   itemState,
+  lookOf,
   pointsShort,
   withEquipped,
   withPurchase,
@@ -84,15 +85,44 @@ describe("points helpers", () => {
   });
 });
 
-describe("groupByKind", () => {
-  it("orders tools, characters, pens, frames and drops empty kinds", () => {
-    const shuffled = [...FIXTURE_CATALOGUE].reverse();
-    expect(groupByKind(shuffled).map((g) => g.kind)).toEqual(["tool", "character", "pen", "frame"]);
-    expect(groupByKind(shuffled.filter((i) => i.kind !== "pen")).map((g) => g.kind)).toEqual([
-      "tool",
-      "character",
-      "frame",
-    ]);
+describe("itemAction", () => {
+  const spoon = FIXTURE_CATALOGUE.find((i) => i.id === "big-spoon") as Cosmetic;
+  const goldie = FIXTURE_CATALOGUE.find((i) => i.id === "goldie") as Cosmetic;
+  it.each([
+    ["buyable", 520, "buy", "Buy for 300 pts", false],
+    ["guest-buy", 520, "buy", "Buy for 300 pts", false],
+    ["too-poor", 20, "buy", "Need 280 more points", true],
+    ["owned", 520, "equip", "Equip", false],
+    ["equipped", 520, "none", "Equipped", true],
+    ["sold-out", 520, "none", "Sold out", true],
+    ["revoked", 520, "none", "Refunded", true],
+  ] as const)("%s at %i points is a %s action labelled %s", (state, balance, kind, label, off) => {
+    const action = itemAction(spoon, state, balance);
+    expect(action).toMatchObject({ kind, label, disabled: off });
+  });
+  it("names the buy and equip buttons after the item", () => {
+    expect(itemAction(spoon, "buyable", 520).ariaLabel).toBe("Buy Big Spoon");
+    expect(itemAction(spoon, "owned", 520).ariaLabel).toBe("Equip Big Spoon");
+  });
+  it("sends a sponsor gift to the sponsor tier and locks a Request reward", () => {
+    expect(itemAction(goldie, "exclusive", 0, { sponsorLabel: "SGD 15" })).toMatchObject({
+      kind: "sponsor",
+      label: "Sponsor SGD 15",
+    });
+    expect(
+      itemAction(spoon, "exclusive", 0, { requestReward: "Grave Grounds Coffee" }),
+    ).toMatchObject({ kind: "none", disabled: true, note: "Win a Grave Grounds Coffee request" });
+  });
+});
+
+describe("lookOf", () => {
+  it("uses the override for its kind, the equipped item elsewhere and starters as the fallback", () => {
+    const toast = FIXTURE_CATALOGUE.find((i) => i.id === "toast-ghost") as Cosmetic;
+    const look = lookOf(FIXTURE_CATALOGUE, { tool: "pointy-pete" }, toast);
+    expect(look.character?.id).toBe("toast-ghost");
+    expect(look.tool?.id).toBe("pointy-pete");
+    expect(look.pen?.id).toBe("plain-crayon");
+    expect(look.frame?.id).toBe("doodle-box");
   });
 });
 

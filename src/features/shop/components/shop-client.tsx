@@ -4,19 +4,32 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { linkProvider } from "~/features/auth";
+import { Chip } from "~/shared/components/crayon/chip";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
-import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import type { Cosmetic } from "../ports";
+import { itemCopy, sponsorTierLabel } from "../item-copy";
+import type { Cosmetic, CosmeticKind } from "../ports";
 import { appCodeOf } from "../ports";
 import { buyErrorMessage, PROFILE_KEY, useMe, useShop } from "../use-shop";
-import { equippedOf, groupByKind, pointsShort } from "../view-model";
-import { BalancePill } from "./balance-pill";
+import {
+  equippedOf,
+  type ItemAction,
+  itemAction,
+  itemState,
+  KIND_LABEL,
+  lookOf,
+  pointsShort,
+} from "../view-model";
 import { BuyDialog } from "./buy-dialog";
+import { sceneOf } from "./cosmetic-scene";
+import { ItemCard } from "./item-card";
 import { LinkDialog } from "./link-dialog";
-import { ShopSection } from "./shop-section";
+import { SponsorCard } from "./sponsor-card";
 import { useStatusRegion } from "./status-region";
+import { BuyBar, TryItOn } from "./try-it-on";
+
+const KINDS: readonly CosmeticKind[] = ["tool", "character", "pen", "frame"];
 
 const SKELETON_IDS = ["a", "b", "c", "d", "e", "f"];
 
@@ -25,7 +38,7 @@ export function ShopSkeleton() {
     <div
       role="status"
       aria-label="Loading the shop"
-      className="grid grid-cols-2 gap-4 min-[700px]:grid-cols-3"
+      className="grid grid-cols-2 gap-3 min-[700px]:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] min-[700px]:gap-4"
     >
       {SKELETON_IDS.map((id) => (
         <Skeleton key={id} className="h-64 rounded-[18px_24px_16px_22px]" />
@@ -34,7 +47,7 @@ export function ShopSkeleton() {
   );
 }
 
-/** The /shop screen: header, balance and one section per kind, over the shop port. */
+/** The /shop screen: the Try it on preview, one kind of item at a time, the sponsor gifts and the phone buy bar. */
 export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null }) {
   const { announce, region } = useStatusRegion();
   const { list, buy, equip } = useShop({ onAnnounce: announce });
@@ -43,6 +56,8 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
   const [confirming, setConfirming] = useState<Cosmetic | null>(null);
   const [linking, setLinking] = useState<Cosmetic | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
+  const [tab, setTab] = useState<CosmeticKind>("tool");
+  const [picked, setPicked] = useState<Partial<Record<CosmeticKind, string>>>({});
 
   const data = list.data;
   const isLinked = me.data?.linked ?? false;
@@ -105,54 +120,125 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
     });
   };
 
+  const catalogue = data?.catalogue ?? [];
+  const inventory = data?.inventory ?? [];
+  const equipped = equippedOf(inventory, catalogue);
+  const context = { inventory, equipped, balance: data?.balance ?? 0, isLinked };
+  const shown = catalogue.filter((item) => item.kind === tab && item.sponsorTier === null);
+  const selected =
+    shown.find((item) => item.id === picked[tab]) ??
+    shown.find((item) => item.id === equipped[tab]) ??
+    shown[0] ??
+    null;
+  const selectedState = selected ? itemState(selected, context) : null;
+  const selectedAction =
+    selected && selectedState
+      ? itemAction(selected, selectedState, context.balance, {
+          requestReward: itemCopy(selected.id).requestReward,
+          sponsorLabel: sponsorTierLabel(selected.sponsorTier ?? ""),
+        })
+      : null;
+  const scene = sceneOf(lookOf(catalogue, equipped, selected));
+  const starters = new Set(
+    inventory.filter((entry) => entry.source === "starter").map((entry) => entry.cosmeticId),
+  );
+
+  const onSponsor = (item: Cosmetic) => {
+    const message = isLinked
+      ? `Sponsor checkout for ${item.name} is not open yet.`
+      : "Link an account first. Sponsor gifts stay with your account.";
+    toast(message);
+    announce(message);
+  };
+
+  const onAct = (item: Cosmetic, action: ItemAction) => {
+    if (action.kind === "buy") onBuy(item);
+    else if (action.kind === "equip") equip.mutate({ cosmeticId: item.id, name: item.name });
+    else if (action.kind === "sponsor") onSponsor(item);
+  };
+  const equipPending = equip.isPending && equip.variables?.cosmeticId === selected?.id;
+
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-3 py-4 min-[700px]:px-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ModeHeader
-          mode="daily"
-          title="Shop"
-          line="Spend points on looks. Nothing here changes your score."
-          backHref="/"
-          backLabel="Home"
-          className="min-w-0 flex-1 p-0"
-        />
-        <BalancePill balance={data?.balance ?? null} />
-      </div>
+    <main className="mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pt-2 pb-32 min-[700px]:px-6 min-[700px]:pb-8">
       {region}
-      {list.isPending ? <ShopSkeleton /> : null}
-      {list.isError ? (
-        <StickerCard role="alert" className="max-w-md gap-3 py-4">
-          <h2 className="m-0 font-heading text-3xl">The shop did not load</h2>
-          <p className="m-0">Check your connection, then try again.</p>
-          <CrayonButton tone="daily" onClick={() => void list.refetch()} className="self-start">
-            Retry
-          </CrayonButton>
-        </StickerCard>
-      ) : null}
-      {data && data.catalogue.length === 0 ? (
-        <StickerCard className="max-w-md gap-2 py-4">
-          <h2 className="m-0 font-heading text-3xl">Nothing for sale yet</h2>
-          <p className="m-0">New cosmetics are on the way.</p>
-        </StickerCard>
-      ) : null}
-      {data
-        ? groupByKind(data.catalogue).map((group) => (
-            <ShopSection
-              key={group.kind}
-              kind={group.kind}
-              items={group.items}
-              context={{
-                inventory: data.inventory,
-                equipped: equippedOf(data.inventory, data.catalogue),
-                balance: data.balance,
-                isLinked,
-              }}
-              onBuy={onBuy}
-              onEquip={(item) => equip.mutate({ cosmeticId: item.id, name: item.name })}
-              equipPendingId={equip.isPending ? (equip.variables?.cosmeticId ?? null) : null}
+      <div className="flex flex-col gap-3 min-[700px]:grid min-[700px]:grid-cols-[280px_minmax(0,1fr)] min-[700px]:items-start min-[700px]:gap-5 min-[1100px]:grid-cols-[340px_minmax(0,1fr)]">
+        {selected && selectedAction ? (
+          <TryItOn
+            item={selected}
+            action={selectedAction}
+            pending={equipPending}
+            onAct={onAct}
+            look={scene.look}
+            lookLabel={scene.label}
+          />
+        ) : (
+          <span className="hidden min-[700px]:block" />
+        )}
+        <div className="min-w-0">
+          <div className="mb-3.5 flex flex-wrap items-center gap-3">
+            <h1 className="m-0 font-heading text-5xl leading-none">Shop</h1>
+            <span className="grow" />
+            <p className="m-0 font-pixel text-xl">
+              You have{" "}
+              <b data-testid="balance">{data ? data.balance.toLocaleString("en") : "..."}</b> pts
+            </p>
+          </div>
+          <fieldset className="m-0 mb-3.5 flex min-w-0 flex-wrap gap-2.5 border-0 p-0">
+            <legend className="sr-only">Category</legend>
+            {KINDS.map((kind) => (
+              <Chip key={kind} selected={tab === kind} onSelectedChange={() => setTab(kind)}>
+                {KIND_LABEL[kind]}
+              </Chip>
+            ))}
+          </fieldset>
+          {list.isPending ? <ShopSkeleton /> : null}
+          {list.isError ? (
+            <StickerCard role="alert" className="max-w-md gap-3 py-4">
+              <h2 className="m-0 font-heading text-3xl">The shop did not load</h2>
+              <p className="m-0">Check your connection, then try again.</p>
+              <CrayonButton tone="daily" onClick={() => void list.refetch()} className="self-start">
+                Retry
+              </CrayonButton>
+            </StickerCard>
+          ) : null}
+          {data && data.catalogue.length === 0 ? (
+            <StickerCard className="max-w-md gap-2 py-4">
+              <h2 className="m-0 font-heading text-3xl">Nothing for sale yet</h2>
+              <p className="m-0">New cosmetics are on the way.</p>
+            </StickerCard>
+          ) : null}
+          <h2 id="shop-kind" className="sr-only">
+            {KIND_LABEL[tab]}
+          </h2>
+          {shown.length > 0 ? (
+            <ul
+              aria-labelledby="shop-kind"
+              className="m-0 grid list-none grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] min-[700px]:gap-4"
+            >
+              {shown.map((item) => (
+                <li key={item.id} className="min-w-0">
+                  <ItemCard
+                    item={item}
+                    state={itemState(item, context)}
+                    starter={starters.has(item.id)}
+                    selected={item.id === selected?.id}
+                    onSelect={(next) => setPicked((prev) => ({ ...prev, [tab]: next.id }))}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {data ? (
+            <SponsorCard
+              gifts={data.catalogue.filter((item) => item.sponsorTier !== null)}
+              onSponsor={onSponsor}
             />
-          ))
-        : null}
+          ) : null}
+        </div>
+      </div>
+      {selected && selectedAction ? (
+        <BuyBar item={selected} action={selectedAction} pending={equipPending} onAct={onAct} />
+      ) : null}
       <BuyDialog
         item={confirming}
         balance={data?.balance ?? 0}

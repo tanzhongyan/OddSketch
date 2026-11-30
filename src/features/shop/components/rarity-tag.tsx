@@ -1,30 +1,57 @@
+import type { ReactNode } from "react";
 import { cn } from "~/shared/lib/utils";
 import type { Cosmetic } from "../ports";
 
-const rarityClasses: Record<Cosmetic["rarity"], string> = {
-  common: "bg-secondary text-secondary-foreground",
-  rare: "bg-brand-purple text-brand-purple-foreground",
-  epic: "bg-mode-draw text-mode-draw-ink",
-  legendary: "bg-sponsor-gold text-mode-daily-ink",
+const rarityClasses: Record<Cosmetic["rarity"] | "starter", string> = {
+  starter: "bg-card text-card-foreground",
+  common: "bg-rarity-common text-rarity-ink",
+  rare: "bg-rarity-rare text-rarity-ink",
+  epic: "bg-rarity-epic text-rarity-ink",
+  legendary: "bg-rarity-legendary text-rarity-ink",
 };
+
+export const tagClassName =
+  "inline-flex min-h-6 w-fit items-center rounded-[12px_5px_11px_6px] border-2 border-border px-2 text-xs font-bold";
 
 /** The rarity as a small crayon pill. The word is the signal, the colour only decorates. */
 export function RarityTag({
   rarity,
   className,
 }: {
-  rarity: Cosmetic["rarity"];
+  rarity: Cosmetic["rarity"] | "starter";
   className?: string;
 }) {
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center rounded-[10px_4px_9px_5px/5px_9px_4px_10px] border-2 border-border px-2 py-0.5 text-sm font-bold capitalize",
+        tagClassName,
+        "capitalize",
+        rarity !== "starter" && "border-rarity-ink",
         rarityClasses[rarity],
         className,
       )}
     >
       {rarity}
+    </span>
+  );
+}
+
+/** A plain chip for events like Halloween or Request, or the gold Sponsor chip. */
+export function EventTag({
+  children,
+  sponsor = false,
+}: {
+  children: ReactNode;
+  sponsor?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        tagClassName,
+        sponsor ? "border-rarity-ink bg-sponsor-gold text-rarity-ink" : "bg-card text-foreground",
+      )}
+    >
+      {children}
     </span>
   );
 }

@@ -1,8 +1,8 @@
 // Pure exports: safe for server code and client code alike.
 
 // UI exports
-export { ItemArt } from "./components/item-art";
-export { ItemCard } from "./components/item-card";
+export { ProfilePortrait, sceneOf } from "./components/cosmetic-scene";
+export { ItemThumb } from "./components/item-art";
 export { PointsPill } from "./components/points-pill";
 export { ShopSkeleton } from "./components/shop-client";
 export { ShopClosed } from "./components/shop-closed";
@@ -29,11 +29,4 @@ export type {
 export { PortsProvider, useProfilePort } from "./ports-provider";
 export { isShopEnabled, shopFlagFromQuery } from "./server/flag";
 export { PROFILE_KEY, SHOP_KEY, useMe, useShop } from "./use-shop";
-export {
-  equippedOf,
-  groupByKind,
-  type ItemContext,
-  type ItemState,
-  itemState,
-  KIND_LABEL,
-} from "./view-model";
+export { lookOf } from "./view-model";

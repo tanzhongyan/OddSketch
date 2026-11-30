@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layerLabel, newestFirst, shortDate, statsOf } from "./view-model";
+import { layerLabel, shortDate, statsOf, weekOf } from "./view-model";
 
 const history = [
   { date: "2026-11-18", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7 },
@@ -8,30 +8,49 @@ const history = [
 ] as const;
 
 describe("profile view model", () => {
-  it("counts played days and finds the best depth", () => {
-    expect(statsOf([...history], { wins: 3, matches: 9 })).toEqual({
-      daysPlayed: 2,
+  it("adds up the depth, finds the best day and keeps the wins", () => {
+    expect(statsOf([...history], { wins: 3 })).toEqual({
+      totalDepth: 276,
       bestDepth: 180,
       wins: 3,
-      matches: 9,
     });
   });
   it("gives zeros for no history", () => {
-    expect(statsOf([], { wins: 0, matches: 0 })).toEqual({
-      daysPlayed: 0,
-      bestDepth: 0,
-      wins: 0,
-      matches: 0,
-    });
+    expect(statsOf([], { wins: 0 })).toEqual({ totalDepth: 0, bestDepth: 0, wins: 0 });
   });
-  it("sorts newest first without changing the input", () => {
+  it("lists played days oldest first, scaled to the deepest, coloured by layer", () => {
     const input = [...history];
-    expect(newestFirst(input).map((d) => d.date)).toEqual([
-      "2026-11-20",
-      "2026-11-19",
-      "2026-11-18",
+    expect(weekOf(input)).toEqual([
+      {
+        date: "2026-11-18",
+        day: "Wed",
+        metres: 180,
+        layer: "clay-cellar",
+        stratum: 5,
+        heightPercent: 100,
+      },
+      {
+        date: "2026-11-20",
+        day: "Fri",
+        metres: 96,
+        layer: "wormy-soil",
+        stratum: 2,
+        heightPercent: 53,
+      },
     ]);
     expect(input[0]?.date).toBe("2026-11-18");
+  });
+  it("keeps only the latest seven played days", () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({
+      date: `2026-11-${String(i + 10).padStart(2, "0")}`,
+      totalMetres: 10 + i,
+      layer: "sunny-lawn" as const,
+      roundsPlayed: 7,
+    }));
+    const week = weekOf(many);
+    expect(week).toHaveLength(7);
+    expect(week[0]?.date).toBe("2026-11-13");
+    expect(week[6]?.date).toBe("2026-11-19");
   });
   it("formats layers and dates", () => {
     expect(layerLabel("clay-cellar")).toBe("Clay Cellar");
