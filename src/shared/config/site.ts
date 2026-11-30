@@ -4,6 +4,13 @@
  * reports them and verifies the wiring into `src/app/layout.tsx`.
  */
 
+import { env } from "~/shared/config/env";
+
+/** Placeholder production domain until the owner confirms the real one; set NEXT_PUBLIC_SITE_URL to override. */
+const SITE_URL_FALLBACK = "https://oddsketch.app";
+const siteUrl = (env.NEXT_PUBLIC_SITE_URL ?? SITE_URL_FALLBACK).replace(/\/+$/, "");
+const siteHost = new URL(siteUrl).hostname;
+
 export interface NavLink {
   label: string;
   href: string;
@@ -23,7 +30,7 @@ export const site = {
   description:
     "OddSketch is a doodle game: a daily dig, ghost rooms with friends and Doodle Requests.",
   // TEMPLATE-BRAND(url): the canonical production URL, without a trailing slash.
-  url: "https://example.com",
+  url: siteUrl,
   locale: "en_SG",
   /** Next.js metadata title template; page titles pass through this. */
   titleTemplate: "%s · OddSketch",
@@ -34,7 +41,6 @@ export const site = {
       { label: "Draw", href: "/board" },
     ] satisfies NavLink[],
     footer: [
-      { label: "Examples", href: "/examples" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Refunds", href: "/refund" },
@@ -42,10 +48,10 @@ export const site = {
   },
   legal: {
     // TEMPLATE-BRAND(legal): the registered company behind the product.
-    company: "Example Pte. Ltd.",
+    company: "The OddSketch team",
     // TEMPLATE-BRAND(contact): the address users write to about their data.
-    contactEmail: "privacy@example.com",
-    supportEmail: "support@example.com",
+    contactEmail: `privacy@${siteHost}`,
+    supportEmail: `support@${siteHost}`,
     effectiveDate: "2026-10-29",
     privacy: [
       {
@@ -100,7 +106,7 @@ export const site = {
     ] satisfies LegalSection[],
   },
   // TEMPLATE-BRAND(owner): the owner address for transactional alerts and support.
-  ownerEmail: "owner@example.com",
+  ownerEmail: `owner@${siteHost}`,
 };
 
 export type Site = typeof site;
