@@ -4,7 +4,7 @@ Requirements are in `.kiro/specs/platform/requirements.md`; numbers like 3.2 cit
 
 ## Approaches
 
-The owner picks in the brainstorming skill's flow. This draft could not ask, so the picks below are the drafter's and are Assumptions A1 to A3 and Open question Q2 in the requirements.
+The choices below follow Assumptions A1 to A3 in the requirements.
 
 ### Auth transport
 
@@ -20,10 +20,10 @@ Picked 1. Every interactive call is made from the browser, and the one thing opt
 
 | Option                                                                                   | Trade-off                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Drizzle owns tables and `.enableRLS()`; `supabase/migrations/` owns Realtime policies | One ordering. `make db-check` catches a table with RLS forgotten only through the test in 7.4.                                                                          |
+| 1. Drizzle owns tables, triggers and `.enableRLS()`; `supabase/migrations/` holds no table statement | One ordering. `make db-check` catches a table with RLS forgotten only through the test in 7.4.                                                                          |
 | 2. Drizzle owns tables; `supabase/migrations/` owns RLS enables                          | `supabase start` applies its migrations on an empty database before Drizzle has made the tables, so it fails on a fresh machine. Drift is invisible to `make db-check`. |
 
-Picked 1 (Q2).
+Picked 1.
 
 ### Spend atomicity
 
@@ -40,13 +40,12 @@ Picked 1. Option 2 can be added later without changing callers.
 ```mermaid
 flowchart LR
   B[Browser<br/>supabase-js session] -- Bearer token --> T[tRPC /api/trpc]
-  B -- Realtime private channels --> R[Supabase Realtime<br/>RLS on realtime.messages]
-  T --> A[getServerSession<br/>getClaims + admin list]
+  T --> A[getServerSession<br/>getClaims]
   A --> P[procedure level<br/>public / protected / linked / admin]
   P --> L[rateLimit class]
   L --> H[route body<br/>pillar specs]
   H --> D[(Postgres via Drizzle<br/>RLS on, no policies)]
-  C[GET /api/cron/retention] --> D
+  C[GET /api/cron/retention<br/>GET /api/cron/class-status] --> D
 ```
 
 ## Auth
@@ -55,7 +54,7 @@ Files (all under `src/`):
 
 | File                                | Role                                                                                               |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `server/auth/index.ts` (modify)     | `getServerSession(headers)`, `sessionFromClaims`, `isAdmin`, `SessionUser`                         |
+| `server/auth/index.ts` (modify)     | `getServerSession(headers)`, `sessionFromClaims`, `SessionUser`                                    |
 | `server/auth/verify.ts` (planned)   | `verifyAccessToken(token): Promise<Claims \| null>`, the only file that calls Supabase             |
 | `server/auth/players.ts` (planned)  | `ensurePlayer(db, session, provider)`, `generateHandle(random)`                                    |
 | `features/auth/client.ts` (planned) | `getSupabaseBrowserClient()`, `ensureGuestSession()`, `linkProvider(provider)`, `getAccessToken()` |
@@ -64,10 +63,8 @@ Files (all under `src/`):
 Shapes:
 
 ```ts
-export type UserRole = "user" | "admin";
 export interface SessionUser {
   id: string;
-  role: UserRole;
   linked: boolean;
   provider: string | null; // last non-anonymous entry of app_metadata.providers when linked (1.7)
 }
@@ -76,7 +73,7 @@ export interface Claims {
   is_anonymous?: boolean;
   app_metadata?: { providers?: string[] };
 }
-export function sessionFromClaims(claims: Claims, adminIds: ReadonlySet<string>): SessionUser;
+export function sessionFromClaims(claims: Claims): SessionUser;
 export type LinkProvider = "google" | "discord";
 ```
 
@@ -84,7 +81,7 @@ Behaviour:
 
 - `getServerSession` reads `Authorization`, strips `Bearer `, calls `verifyAccessToken`, then `sessionFromClaims`. Every failure path returns null.
 - `verifyAccessToken` builds one server client with `createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })` and calls `auth.getClaims(token)`. The server client uses the anon key, never the service role key. If either env var is missing it returns null.
-- `sessionFromClaims`: `linked = claims.is_anonymous === false`; `role = linked && adminIds.has(sub) ? "admin" : "user"`. `adminIds` comes from the existing `parseAdminIds(env.ADMIN_USER_IDS)`.
+- `sessionFromClaims`: `linked = claims.is_anonymous === false`. The session carries no role: `adminProcedure` reads the `admin_allowlist` table on each call (3.3; [admin-access](../admin-access/requirements.md)).
 - Players row (1.6, 1.7): the shared procedure base runs `ensurePlayer` after a session resolves, guarded by a bounded in-process `Set` of ids already seen (cleared when it reaches 10 000 ids), so the common request does no write. The statement is `insert ... on conflict (id) do nothing`; the provider update runs only when the session is linked and the row's provider is null. Linked provider is the last entry of `app_metadata.providers` that is not `anonymous` (A1; confirm in S3).
 - Browser: `ensureGuestSession()` calls `auth.getSession()`; if none, `auth.signInAnonymously()`. `linkProvider` calls `auth.linkIdentity({ provider, options: { redirectTo } })`. Both return `{ ok: true } | { ok: false, message }`; neither retries. `supabase/config.toml` already has `enable_anonymous_sign_ins = true` and `enable_manual_linking = true`; the Google and Discord blocks stay `enabled = false` until real OAuth apps exist, so linking cannot be exercised end to end locally. Only the claim mapping is unit-tested; linking itself is a manual check for spike S3.
 - Env guard (1.5) goes in the existing server-only block at the bottom of `src/shared/config/env.js`, replacing the `TRUST_IDENTITY_HEADER` guard.
@@ -97,10 +94,10 @@ In `src/server/api/trpc.ts`:
 export const publicProcedure;     // unchanged
 export const protectedProcedure;  // + ensurePlayer; UNAUTHORIZED without session
 export const linkedProcedure;     // protected + FORBIDDEN "Link your account to do this" unless session.linked
-export const adminProcedure;      // linked + FORBIDDEN unless isAdmin
+export const adminProcedure;      // NOT_FOUND unless the caller is on admin_allowlist (admin-access)
 ```
 
-`adminProcedure` now builds on `linkedProcedure`. Because `sessionFromClaims` already requires `linked` for `admin`, the extra step only changes which error a guest sees on an admin route (FORBIDDEN with the link message instead of the admin message). Accepted.
+`adminProcedure` is built by [admin-access](../admin-access/requirements.md) on top of `protectedProcedure`. A caller who is not an admin, including a guest, gets `NOT_FOUND`, so the route looks absent.
 
 ### Rate-limit classes
 
@@ -133,7 +130,7 @@ today: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig
 
 ## Schema and RLS
 
-Tables live in `src/server/db/schema.ts` using the existing `pgTable((d) => ...)` style and are enabled for RLS with `.enableRLS()`, including the template tables `webhook_events`, `feedback` and `examples`. Types: `players.id` and every `player_id`, `voter_id`, `host_id` are `uuid`; `campaigns.id` and `ad_entries.id` are `uuid().defaultRandom().primaryKey()` (ad-bounties uses them as string pair keys and in routes, and checks `ad_low_id < ad_high_id` on them); other surrogate keys use `generatedByDefaultAsIdentity()` like the template; `points_ledger.id` is `bigint`. `daily_submissions.stratum` is `text not null` and holds the daily-dig band name, so daily-dig never rebuilds a band from `depth`. Checks use Drizzle's `check()` helper. `rooms.code` is `char(4)`. The tables and extra columns are exactly those of the table in requirement 6, including the columns the three pillar specs asked for: `daily_prompts.theme_id/prompt/challenge/classes`, `daily_submissions.valid` with two partial indexes, `match_results.match_id/ended_at/winner_id`, `campaigns.status/voting_ends_at`, `ad_entries.pin_rank` with unique `(campaign_id, player_id)`, and `ad_reports`. `campaigns.status` and `ad_entries.moderation_state` are `varchar` with a `check` listing the allowed values, not Postgres enums, so a later value is a one-line migration.
+Tables live in `src/server/db/schema.ts` using the existing `pgTable((d) => ...)` style and are enabled for RLS with `.enableRLS()`, including the template tables `webhook_events`, `feedback` and `examples`. Types: `players.id` and every `player_id`, `voter_id`, `host_id` are `uuid`; `campaigns.id` and `ad_entries.id` are `uuid().defaultRandom().primaryKey()` (ad-bounties uses them as string pair keys and in routes, and checks `ad_low_id < ad_high_id` on them); other surrogate keys use `generatedByDefaultAsIdentity()` like the template; `points_ledger.id` is `bigint`. `daily_submissions.stratum` is `text not null` and holds the daily-dig band name, so daily-dig never rebuilds a band from `depth`. Checks use Drizzle's `check()` helper. `rooms.code` is `char(4)`. The tables and extra columns are exactly those of the table in requirement 6, including the columns the three pillar specs asked for: `daily_prompts.theme_id/prompt/challenge/classes`, `daily_submissions.valid` with two partial indexes, `match_results.match_id/ended_at/winner_id`, `campaigns.status/voting_ends_at`, `ad_entries.pin_rank` with unique `(campaign_id, player_id)`, and `ad_reports`. `class_outcomes_daily` has primary key `(label, day)` with three non-negative integer counters defaulting to 0, so the daily and rooms routers record an outcome with one `insert ... on conflict do update set <counter> = <counter> + 1`. `class_pool.status` is a Postgres enum (`active`, `promoted`, `demoted`, `retired`) because the set is fixed by [recognition-and-confirm](../recognition-and-confirm/requirements.md), with `pinned` default false and `status` default `active`. `campaigns.status` and `ad_entries.moderation_state` are `varchar` with a `check` listing the allowed values, not Postgres enums, so a later value is a one-line migration.
 
 Custom SQL migration (generated with `drizzle-kit generate --custom`, file `drizzle/<n>_points_ledger_append_only.sql`): a `before update or delete` trigger on `points_ledger` raising an exception. A trigger cannot be expressed in `schema.ts`; `make db-check` keeps passing because the check compares the table snapshot only.
 
@@ -141,7 +138,7 @@ Why no policy: with RLS enabled and no policy, the `anon` and `authenticated` ro
 
 ### How it is verified (7.3, 7.4)
 
-`supabase/smoke/rls-smoke.mjs` (planned), run by `make smoke-rls`:
+`supabase/smoke/rls-smoke.mjs`, run by `make smoke-rls`:
 
 1. Open `postgres` (already a dependency) on `DATABASE_URL`; query `select rolbypassrls or rolsuper from pg_roles where rolname = current_user`; expect true.
 2. Query `pg_tables`/`pg_class` for every `public` table; expect `relrowsecurity` true; query `pg_policies` where `schemaname = 'public'`; expect zero rows.
@@ -149,7 +146,7 @@ Why no policy: with RLS enabled and no policy, the `anon` and `authenticated` ro
 4. `createClient(url, anonKey)`, `signInAnonymously()`, `from('players').select()`: expect `data` empty or an error, and never the row from step 3. `from('players').insert(...)`: expect an error.
 5. Delete the row; print one line per check; exit 1 on any failure.
 
-`src/server/db/rls.db.test.ts` (planned) repeats step 2 only, against compose Postgres.
+`src/server/db/rls.db.test.ts` repeats step 2 only, against compose Postgres.
 
 ## Database setup
 
@@ -169,7 +166,7 @@ edit src/server/db/schema.ts
 | `make db-check`    | none                                    | part of `make verify`, `make check`, and the `lefthook.yml` pre-push hook                                          |
 | `make db-push`     | never used on shared databases          | `no-drizzle-push-in-ci` forbids it in CI                                                                           |
 
-Ownership: Drizzle owns tables, columns, indexes, checks, foreign keys and `.enableRLS()`. Triggers are custom SQL files made with `drizzle-kit generate --custom` (the append-only `points_ledger` trigger, `drizzle/0002_points_ledger_append_only.sql`). `supabase/migrations/` keeps only the Realtime policies in `20261126094711_ghost_room_realtime_channels.sql`.
+Ownership: Drizzle owns tables, columns, indexes, checks, foreign keys and `.enableRLS()`. Triggers are custom SQL files made with `drizzle-kit generate --custom` (the append-only `points_ledger` trigger, `drizzle/0002_points_ledger_append_only.sql`). `supabase/migrations/` holds no statement that touches a `public` table.
 
 CI: `.github/workflows/ci.yml` is a thin caller of the shared workflow `tanzhongyan-org/.github/.github/workflows/ci.yml@770874f...` with `db-setup-command: make db-migrate`; that workflow is outside this repository, so whether it runs `make db-check` cannot be read here. `.github/workflows/self-test.yml` runs `make check` (which includes `db-check`) but is the template's self-test. The plan adds a job `db-check` (checkout, `bun install --frozen-lockfile`, `make db-check`) to `ci.yml` and lists it in `ci-passed`'s `needs`.
 
@@ -184,12 +181,23 @@ export interface RetentionReport {
   matchResultsDeleted: number;
   adsDeleted: number;
   votesDeleted: number;
+  classOutcomesDeleted: number;
   errors: Record<string, string>; // rule name -> message; empty on success (8.5)
 }
 export async function runRetention(db: Db, now: Date): Promise<RetentionReport>;
 ```
 
-Five statements, each independent (each in its own `try/catch`, a failure goes into `errors` and the route answers 500) and each taking `now` as a parameter so tests control time. The same file exports `releaseExpiredRoomCode(tx: Tx | Db, code: string, now: Date): Promise<boolean>`, which deletes the `rooms` row with that code only when `last_activity_at < now - 24 h` and returns whether it deleted (6.9); ghost-rooms calls it before inserting a room. Cut-offs are strict: a row exactly 30 days old stays. `votes` uses a join on `campaigns.voting_ends_at < now - 30 days`; `match_results` uses `ended_at`. Deleting an `ad_entries` row cascades to the `votes` and `ad_reports` that reference it (foreign keys `on delete cascade`). The route `src/app/api/cron/retention/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls `runRetention(db, new Date())`, and returns the report as JSON. `Db` is `typeof db` from `src/server/db`.
+Six statements, each independent (each in its own `try/catch`, a failure goes into `errors` and the route answers 500) and each taking `now` as a parameter so tests control time. The same file exports `releaseExpiredRoomCode(tx: Tx | Db, code: string, now: Date): Promise<boolean>`, which deletes the `rooms` row with that code only when `last_activity_at < now - 24 h` and returns whether it deleted (6.9); ghost-rooms calls it before inserting a room. Cut-offs are strict: a row exactly 30 days old stays. `votes` uses a join on `campaigns.voting_ends_at < now - 30 days`; `match_results` uses `ended_at`; `class_outcomes_daily` uses `day < (now - 90 days)::date`. Deleting an `ad_entries` row cascades to the `votes` and `ad_reports` that reference it (foreign keys `on delete cascade`). The route `src/app/api/cron/retention/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls `runRetention(db, new Date())`, and returns the report as JSON. `Db` is `typeof db` from `src/server/db`.
+
+## Class pool job
+
+`src/server/class-pool.ts` (planned):
+
+```ts
+export async function recomputeClassStatuses(db: Db, now: Date): Promise<{ changed: number }>;
+```
+
+One query sums `confirmed`, `timed_out` and `rejected` per label over `day >= (now - 30 days)::date`. For each `class_pool` row with `pinned = false`, the function calls the pure `nextClassStatus({ attempts, confirmed, current, isFallback })` from `packages/shared/contract` and updates the row only when the status differs. The thresholds (`CLASS_MIN_SAMPLE`, `CLASS_DEMOTE_BELOW`, `CLASS_RETIRE_BELOW`, `CLASS_PROMOTE_ABOVE`) and `FALLBACK_CLASSES` live in that package, so the job holds no rule of its own. The route `src/app/api/cron/class-status/route.ts` (planned) is `GET`, checks `cronAuthorized(request)`, calls the function and returns `{ changed }`. `vercel.json` lists both cron routes once a day (8.6).
 
 ## Points
 
@@ -230,7 +238,7 @@ export async function spendPoints(
 
 ## Environment and local development
 
-Env: no new variables. Removed: `TRUST_IDENTITY_HEADER`. The three Supabase variables already exist with correct client and server placement; the new test (10.3) asserts the service role key is not in the `client` block.
+Env: no new variables. The three Supabase variables already exist with correct client and server placement; the new test (10.3) asserts the service role key is not in the `client` block.
 
 Local ports and databases:
 
@@ -240,7 +248,7 @@ Local ports and databases:
 | Local Supabase API      | `http://127.0.0.1:54321`                                  | browser client, smoke tests     |
 | Compose Postgres        | `postgresql://postgres:password@localhost:5432/OddSketch` | `make test`, `*.db.test.ts`     |
 
-Make targets that exist and are used by this spec: `setup`, `dev`, `test`, `test-unit`, `lint`, `typecheck`, `db-generate`, `db-migrate`, `db-check`, `policy`, `anti-slop`, `knip`, `verify`, `check`. New: `smoke-realtime`, `smoke-rls`, both added to `.PHONY`. The `supabase/smoke/*.mjs` globs in the knip config of `package.json` already cover `rls-smoke.mjs`.
+Make targets that exist and are used by this spec: `setup`, `dev`, `test`, `test-unit`, `lint`, `typecheck`, `db-generate`, `db-migrate`, `db-check`, `policy`, `anti-slop`, `knip`, `verify`, `check`. New: `smoke-rls`, added to `.PHONY`. The `supabase/smoke/*.mjs` globs in the knip config of `package.json` already cover `rls-smoke.mjs`.
 
 ## What is left to the builder
 
@@ -256,7 +264,7 @@ Each becomes a property-based test with `fast-check`, run through `make test-uni
 - **P1. Balance never negative (T10).** For any sequence of `earn(amount)` and `spend(cost)` operations with positive integer amounts and costs, applied in order to one player, the balance after every step is at least 0, and a spend is refused exactly when its cost exceeds the balance before it. _Validates: 9.2, 9.5, 9.6, 9.7._ (db project; compose Postgres.)
 - **P2. Concurrent spends never overdraw.** For any starting balance and any set of spends started at the same time, the final balance is at least 0 and equals the starting balance minus the costs of the spends that returned `ok: true`. _Validates: 9.5, 9.7._ (db project; `Promise.all` on separate connections.)
 - **P3. Earn is idempotent per ref key.** For any amount, reason and ref key, calling `earnPoints` n times (n at least 1) adds exactly one row and the balance rises by `amount` once. _Validates: 9.4._ (db project.)
-- **P4. Claims map to exactly the four states.** For any claims object (random `sub`, `is_anonymous` of true, false or missing, any admin list), `sessionFromClaims` returns `linked === (is_anonymous === false)` and `role === "admin"` only when linked and the id is in the list. _Validates: 3.2, 3.3._
+- **P4. Claims map to the linked flag.** For any claims object (random `sub`, `is_anonymous` of true, false or missing), `sessionFromClaims` returns `linked === (is_anonymous === false)` and no role. _Validates: 3.2, 3.3._
 - **P5. Bad tokens never produce a session.** For any string used as the `Authorization` header (random text, wrong scheme, empty, very long), `getServerSession` resolves null or a session whose id equals a `sub` returned by the mocked verifier, and never throws. _Validates: 1.2, 1.3._
 - **P6. Retention touches exactly the expired rows.** For any set of rows with random ages (including exactly at the cut-off) and random `pinned` flags, `runRetention(db, now)` removes or clears exactly those the rules in 8.1 name, leaves all other rows and tables unchanged, and a second run changes nothing. _Validates: 8.1, 8.2, 8.3._ (db project; small `numRuns`.)
 - **P7. Handles are valid.** For any random source, `generateHandle` returns a string of 3 to 40 characters with no leading or trailing space and no control characters. _Validates: 1.6._

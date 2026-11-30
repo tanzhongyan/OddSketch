@@ -75,7 +75,7 @@ Reuse these modules before writing new helpers.
 - User-owned queries filter by `ctx.ownerId`; admin views require `adminProcedure`. [enforced by DB tests & review]
 - Unauthenticated requests fail closed with `UNAUTHORIZED`; the Supabase variables are required at boot in production/preview. [enforced by vitest]
 - `drizzle/` migrations match `src/server/db/schema.ts` with zero drift. [enforced by `make db-check`]
-- Every directory and dependency is declared in `scripts/repo-policy.json` and `docs/dependencies.md`. [enforced by `make policy`]
+- Every directory and dependency is declared in `scripts/repo-policy.json`. [enforced by `make policy`]
 
 ## Cross-cutting concerns
 

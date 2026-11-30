@@ -1,0 +1,134 @@
+# Requirements Document
+
+## Introduction
+
+This spec defines what a host can configure for a Ghost Room and the match rules that follow from those settings. The rules are hot-potato turns with a visible fuse: a burnt fuse costs a heart, surviving earns points that win hearts back, and the last player with hearts wins. Settings live in one typed Zod schema with defaults and bounds, shared by frontend and backend.
+
+Transport, timing and cost are in [room-realtime-do](../room-realtime-do/requirements.md). The CNN pick window is in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The shared package is in [fe-be-contract](../fe-be-contract/requirements.md).
+
+Class selection, the class pool and outcomes are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
+
+## Glossary
+
+- **Room_Settings**: The object validated by `roomSettingsSchema` in the Contract_Package.
+- **Room_DO**: The Durable Object that runs one room (see room-realtime-do).
+- **Heart**: One life. The `lives` count of a player.
+- **Fuse**: The countdown on a turn. When it ends with no accepted answer, the holder loses a Heart.
+- **Holder**: The player whose turn it is.
+- **Category_Pool**: The list of category ids the match draws prompts from, taken from the daily-dig category catalogue. A category is a named group of QuickDraw classes.
+- **Lap**: One full pass of the turn order over living players.
+- **Linked_Player**: A player with a linked Google or Discord account.
+- **Guest**: A Supabase anonymous user.
+
+## Requirements
+
+### Requirement 1: Settings schema
+
+**User Story:** As a host, I want a small set of clear settings, so that I can set up a room in seconds.
+
+#### Acceptance Criteria
+
+1. THE Contract_Package SHALL export `roomSettingsSchema` with the fields, ranges and defaults in the table below.
+2. THE schema SHALL apply a default to every omitted field, so that `parse({})` returns a valid Room_Settings.
+3. IF a field is outside its range, or `maxLives` is below `startingLives`, or a category id in `categoryPool` does not exist, THEN THE Room_DO SHALL reject the settings with a validation error and keep the previous settings.
+4. THE frontend SHALL build its settings form from the schema bounds and defaults and hold no second copy of them.
+5. FOR ALL valid Room_Settings, parsing the JSON form then serialising then parsing SHALL return an equal object (round-trip property).
+
+| Field | Default | Range |
+| --- | --- | --- |
+| `visibility` | `public` | `public` or `private` |
+| `maxPlayers` | 8 | 2 to 8 |
+| `startingLives` | 2 | 1 to 5 |
+| `maxLives` | 3 | `startingLives` to 5 |
+| `fuseSeconds` | 15 | 8 to 30 |
+| `fuseShrinkSeconds` | 1 per Lap | 0 to 3, with a floor of 6 seconds for the fuse |
+| `healPoints` | 300 | `null` (off) or 100 to 1000 |
+| `maxPoints` | `null` (off) | `null` or 500 to 5000 |
+| `categoryPool` | all room-eligible categories | 1 or more category ids |
+| `chatEnabled` | `true` | boolean |
+
+### Requirement 2: Configuring in the lobby
+
+**User Story:** As a host, I want to change settings before the match and have them locked after it starts, so that nobody changes the rules mid-game.
+
+#### Acceptance Criteria
+
+1. WHILE the room is in the lobby phase, THE Room_DO SHALL accept a settings change only from the host.
+2. WHEN the host changes a setting, THE Room_DO SHALL validate the full object and broadcast the new Room_Settings to every connection.
+3. WHEN the host starts the match, THE Room_DO SHALL lock the Room_Settings until the match ends.
+4. IF a settings change arrives while the match is running or from a non-host, THEN THE Room_DO SHALL ignore it and answer with an `error` message with the code `settings_locked` or `not_host`.
+5. WHEN the match ends and the room returns to the lobby, THE Room_DO SHALL unlock the Room_Settings and keep the last values.
+6. WHEN `maxPlayers` is set below the number of players present, THE Room_DO SHALL reject the change.
+7. WHILE no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` selectable classes and 3 or more players are present, THE Room_DO SHALL refuse to start and name the reason in the error message.
+
+### Requirement 3: Hot-potato turns and the visible fuse
+
+**User Story:** As a player, I want to see when the fuse will end, so that I can plan my drawing.
+
+#### Acceptance Criteria
+
+1. WHEN a turn starts, THE Room_DO SHALL pick the next living player in turn order as the Holder.
+2. THE Room_DO SHALL set the fuse for Lap L to `max(6, fuseSeconds - fuseShrinkSeconds * L)` seconds, where L counts completed Laps.
+3. WHEN a turn starts, THE client SHALL show a fuse bar and a whole-second countdown to the Holder and to every spectator, with the bar colour changing in the last third of the fuse.
+4. WHERE the user prefers reduced motion, THE client SHALL show the fuse as the countdown number and a bar that steps once per second.
+5. THE fuse display SHALL not need to look like a potato or a bomb; the theme may use a ghost, a candle or any other shape that shows the remaining time.
+6. WHEN the Holder's answer is accepted before the fuse ends, THE Room_DO SHALL pass the turn to the next living player.
+
+### Requirement 4: Hearts
+
+**User Story:** As a player, I want failing to cost a heart and surviving to win it back, so that the match has tension and a path to recovery.
+
+#### Acceptance Criteria
+
+1. WHEN the fuse ends with no accepted answer, THE Room_DO SHALL remove one Heart from the Holder and pass the turn on.
+2. WHEN a player's Hearts reach zero, THE Room_DO SHALL mark that player out and make that player a spectator for the rest of the match.
+3. WHEN a player completes a Lap with at least one Heart, THE Room_DO SHALL add survival points to that player; the survival value is the constant `SURVIVAL_POINTS_PER_LAP`, default 50.
+4. WHEN a valid answer is accepted, THE Room_DO SHALL add 100 points plus a rarity bonus of 0 to 200, taken from the confirmed class's rarity.
+5. WHERE `healPoints` is not `null`, WHEN a player's points cross another multiple of `healPoints`, THE Room_DO SHALL add one Heart, up to `maxLives`.
+6. WHERE `healPoints` is `null`, THE Room_DO SHALL give no Hearts for points.
+7. WHEN a heal would pass `maxLives`, THE Room_DO SHALL keep the heal counter progress and add no Heart.
+8. FOR ALL sequences of turn events, a player's Hearts SHALL stay between 0 and `maxLives`.
+
+### Requirement 5: Winning and results
+
+**User Story:** As a player, I want a clear winner, so that the match has a result worth sharing.
+
+#### Acceptance Criteria
+
+1. WHEN one or zero players hold Hearts, THE Room_DO SHALL end the match; the last player holding Hearts SHALL be the winner.
+2. WHERE `maxPoints` is not `null`, WHEN a player's points reach `maxPoints`, THE Room_DO SHALL end the match and name that player the winner.
+3. WHEN the match ends and no player holds Hearts, THE Room_DO SHALL name as winner the player with the most points, then the most Hearts at the last turn, then the earliest join time.
+4. WHEN the match ends because no category in the Category_Pool can supply an unused class (Requirement 7), THE Room_DO SHALL order standings by points, then Hearts, then earliest join time, and name the first player the winner.
+5. WHEN the match ends with a winner, THE Room_DO SHALL record a result only for each Linked_Player in the match, and SHALL record no result, win or points for any Guest.
+6. THE client SHALL show a Guest a prompt to link an account to keep wins and points.
+7. WHEN a Guest later links an account, THE app SHALL not back-fill earlier matches.
+8. THE Room_DO SHALL credit room points to the ledger only for a match with at least 3 players on distinct user ids, capped at 3000 points per Linked_Player per UTC day.
+
+### Requirement 6: Chat setting
+
+**User Story:** As a host, I want to turn chat off, so that a room for friends or younger players stays quiet.
+
+#### Acceptance Criteria
+
+1. WHERE `chatEnabled` is `true`, THE Room_DO SHALL relay chat messages at no more than one message per `CHAT_MIN_INTERVAL_MS` per player (see room-realtime-do Requirement 4).
+2. WHERE `chatEnabled` is `false`, THE Room_DO SHALL drop chat messages and the client SHALL hide the chat panel.
+3. THE client SHALL show a visible chat on or off indicator in the lobby.
+
+### Requirement 7: Category exhaustion
+
+**User Story:** As a player, I want prompts that do not repeat and a category that changes before it runs dry, so that a long match stays fresh.
+
+#### Acceptance Criteria
+
+1. THE Room_DO SHALL pick each prompt class only from the class-pool snapshot it received at init and only from a class not yet used in the match, following [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
+2. WHEN the current category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes left, THE Room_DO SHALL pick a new category from the Category_Pool and send a `category_change` notice to every connection.
+3. WHEN a class is used in a match, THE Room_DO SHALL record it as a tombstone and SHALL never select it again in that match.
+4. WHEN no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, THE Room_DO SHALL end the match as in Requirement 5.4.
+5. THE client SHALL show the new category name for the first turn after a `category_change` notice.
+6. THE Contract_Package SHALL export `ROOM_CATEGORY_MIN_UNUSED` (3) and the pure selector the Room_DO calls.
+
+## Open questions
+
+1. Should the default visibility be `public` or `private`? Recommended default: `public`.
+2. Is `SURVIVAL_POINTS_PER_LAP` 50 right? Recommended default: 50, tuned after the first playtest.
+3. Do Guests earn any room points that count? Recommended default: no; Guests play and see in-match points but nothing is written.

@@ -63,7 +63,7 @@ export const site = {
       {
         heading: "Sub-processors",
         body: [
-          "Hosting, database, email, analytics and error tracking run on the vendors in docs/dependencies.md. Each sees only the data its job needs.",
+          "Hosting, database, email, analytics and error tracking run on third-party vendors. Each sees only the data its job needs.",
         ],
       },
       {

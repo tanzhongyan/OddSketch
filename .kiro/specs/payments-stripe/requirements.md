@@ -2,7 +2,7 @@
 
 ## Intent
 
-The payments layer already verifies Stripe webhooks and records each event once (`src/server/payments/webhook.ts`). The two outbound calls, `createCheckout` and `createBillingPortal`, still throw a placeholder error. This spec makes them call Stripe for real, so a later product feature (a credit pack, a supporter tier) only has to choose a price and react to the webhook.
+The payments layer verifies Stripe webhooks and records each event once (`src/server/payments/webhook.ts`). The two outbound calls, `createCheckout` and `createBillingPortal`, call Stripe through the official client described in [payments-stripe-sdk](../payments-stripe-sdk/requirements.md). This spec defines what those calls accept and return, so a later product feature (a sponsor tier, S32) only has to choose a price and react to the webhook.
 
 This is generic plumbing. OddSketch sells nothing yet, so no route, table or screen is added.
 
@@ -19,13 +19,12 @@ This is generic plumbing. OddSketch sells nothing yet, so no route, table or scr
 - No products catalogue, customer table, subscription status column or migration.
 - No domain effects in `onEvent` (no credits, no points).
 - No new payment provider and no frontend.
-- No `stripe` npm package (design explains why).
 
 ## Constraints
 
 - Money stays in integer minor units (`amountMinor`), as `AGENTS.md` requires.
 - The secret key is read only through `{ env }` from `~/shared/config/env`, never logged and never returned in an error message.
-- Layer rules (`make anti-slop`), `make knip`, `make policy` and the dependency ledger rule hold.
+- Layer rules (`make anti-slop`), `make knip` and `make policy` hold; dependency rationale goes in the pull request description and ADR 0003.
 
 ## Requirements
 
@@ -55,7 +54,7 @@ This is generic plumbing. OddSketch sells nothing yet, so no route, table or scr
 
 4.1 Every failure SHALL be a `PaymentProviderError` with a `code` of `not_configured`, `invalid_params`, `provider_error` or `timeout`.
 4.2 WHEN Stripe answers with a non-2xx status, THE SYSTEM SHALL fail with `provider_error`, carrying Stripe's error type and message and the HTTP status, never the secret key.
-4.3 WHEN Stripe does not answer within 10 seconds, THE SYSTEM SHALL abort the request and fail with `timeout`.
+4.3 WHEN Stripe does not answer within the client's timeout, or the connection fails after the client's retries, THE SYSTEM SHALL fail with `timeout`.
 4.4 WHEN a 2xx reply lacks the expected `id` or `url`, THE SYSTEM SHALL fail with `provider_error`.
 
 ### 5. Webhook reference
@@ -65,10 +64,9 @@ This is generic plumbing. OddSketch sells nothing yet, so no route, table or scr
 
 ### 6. Testing
 
-6.1 Unit tests SHALL cover each requirement above with an injected fake `fetch`, asserting the exact URL, method, headers and form body sent.
+6.1 Unit tests SHALL cover each requirement above through the client's injected fake HTTP client, asserting the exact path, method, idempotency key and form fields sent.
 6.2 No test SHALL reach the network or need a real key.
 
 ## Open questions
 
-- Q1. Stripe API version to pin. Design pins one constant; bump it deliberately when the account's default changes.
-- Q2. The future product (credit packs vs supporter subscription) decides which route to add later; out of scope here.
+- Q1. Which route starts a sponsor checkout (S32)? Default: none here; the sponsor-and-cosmetics spec adds it.

@@ -42,7 +42,7 @@ Each screen needs ready, loading, empty and error states where they apply.
 | #   | Screen             | Must show                                                                                                                                       |
 | --- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Home hub           | Today's prompt teaser, Play button, streak, points, live room count, billboard strip                                                            |
-| 2   | Daily round        | 3-2-1 countdown, canvas, tool dock, 20 s timer bar, live top-3 guesses                                                                          |
+| 2   | Daily round        | 3-2-1 countdown, canvas, tool dock, 20 s timer bar, live top guess                                                                              |
 | 3   | Daily result       | Drawing, AI label, share %, dig animation down the strata, depth in metres, "what others drew" chart, share button, practise and bounty buttons |
 | 4   | Already played     | Today's result, countdown to next prompt                                                                                                        |
 | 5   | Room list          | Public rooms (name, players, category, status), create room, join by code                                                                       |
@@ -51,7 +51,7 @@ Each screen needs ready, loading, empty and error states where they apply.
 | 8   | Turn result        | "Buried!" or "Fuse out!" moment, points, next player                                                                                            |
 | 9   | Match end          | Podium, points earned, rematch                                                                                                                  |
 | 10  | Billboard          | Slot grid of pinned ads with brand and artist credit, hover replay, live campaigns strip                                                        |
-| 11  | Campaign           | Brief, brand, prize, countdown, draw-ad button, vote button                                                                                     |
+| 11  | Campaign           | Brief, brand, reward, countdown, draw-ad button, vote button                                                                                    |
 | 12  | Draw ad            | 30 s canvas with brief pinned above                                                                                                             |
 | 13  | Vote duel          | Two ads side by side (stacked on phone), pick, skip, progress                                                                                   |
 | 14  | Crypt (profile)    | Handle, character, points, streak, history, inventory, shop                                                                                     |

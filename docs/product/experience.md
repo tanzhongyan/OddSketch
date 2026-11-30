@@ -16,7 +16,7 @@
 | ------------------------------------------ | --------------------------------------------- | ------------------------------------------------------- |
 | Daily Dana, commuter on a phone            | A 1-minute ritual and something to brag about | Plays, shares the dig depth in a group chat             |
 | Party Pete, desktop with friends on a call | A free party game with zero setup             | Creates a private room and sends the code in 30 seconds |
-| Artsy Ari, likes drawing                   | Recognition and prizes                        | Gets an ad pinned with their handle                     |
+| Artsy Ari, likes drawing                   | Recognition and rewards                       | Gets an ad pinned with their handle                     |
 | Judge Jo, has 5 minutes                    | Sees the wow fast                             | Plays a daily, sees the dig, joins a public room        |
 | Admin Alex, a team member                  | Keeps the board clean                         | Clears the queue in a minute                            |
 
@@ -112,7 +112,7 @@ Primary nav: Today, Rooms, Board, Crypt. The active tab stays highlighted. Setti
 | Room             | code, host, settings, visibility                 | 24 hours after last activity             |
 | Match result     | room, players, points                            | 30 days                                  |
 | Chat message     | Not stored; realtime broadcast only              | None                                     |
-| Campaign         | brand, brief, link, prize, dates, slots          | Forever                                  |
+| Campaign         | brand, brief, link, reward, dates, slots         | Forever                                  |
 | Ad entry         | campaign, player, strokes, moderation state, Elo | Forever if pinned, else 90 days          |
 | Vote             | voter, pair, choice                              | Until the campaign closes plus 30 days   |
 | Points ledger    | player, delta, reason                            | Forever                                  |

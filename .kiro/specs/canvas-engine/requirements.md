@@ -2,8 +2,6 @@
 
 The shared drawing engine every pillar uses: the 320x240 canvas, palette, tools, the stroke format, the recorder, replay, the one drawing function, and the live-room stroke messages. This spec is the only owner of the stroke format. Other specs (daily-dig, ghost-rooms, ad-bounties, doodle-recognition) import its types and schemas and must not redefine them.
 
-Spec authoring: drafted in Kiro Crew with the Superpowers-derived skills in `.kiro/skills/` (TRACKER T15), not in Kiro IDE spec mode.
-
 ## Brainstorm record
 
 The brainstorming skill asks the owner questions one at a time. This draft could not ask, so each question is answered from the project's own documents. Anything those documents do not decide is in "Open questions and assumptions" at the end, with a recommended default.
@@ -18,7 +16,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 | Which input devices?               | `docs/product/game-design.md` line 11: mouse, pen and touch through pointer events; no image upload, ever.                                                                                                                                                                                                                         |
 | How is it drawn?                   | `docs/product/tech-stack.md` line 14: plain Canvas 2D, pointer events, Bresenham lines on an offscreen 320x240 buffer. TRACKER T2: one shared draw function for canvas, replay, server PNG and CNN input.                                                                                                                          |
 | How does a replay behave?          | `docs/product/game-design.md` line 12: plays back in 2 to 3 seconds. Used by the billboard hover or long-press replay (line 105).                                                                                                                                                                                                  |
-| How do live rooms carry strokes?   | TRACKER T7 (Agreed): broadcast event `stroke` with ops points, end, undo, clear; late joiners get the strokes so far from the drawer. `docs/product/tech-stack.md` line 25: batches every 50 ms.                                                                                                                                   |
+| How do live rooms carry strokes?   | TRACKER T7: a `stroke` WebSocket message to the Room Durable Object with ops points, end, undo, clear; late joiners get the strokes so far from the Durable Object. Batches go out every `STROKE_BATCH_MS` (default 100 ms, floor 50 ms; see [room-realtime-do](../room-realtime-do/requirements.md)).                                                                                                                                   |
 | Keyboard and accessibility?        | `docs/product/experience.md` lines 87 to 88: B pen, E eraser, Z undo, 1 to 9 and 0 colours, Enter submit; every control keyboard reachable with an accessible name; the canvas has no text alternative beyond the AI guess. `docs/product/ui-brief.md` line 22: palette fixed across themes; only UI chrome must meet WCAG 2.2 AA. |
 | Layout?                            | `docs/product/ui-brief.md` lines 32 to 36: canvas scales by whole numbers (1x, 2x, 3x); tool dock below the canvas on phones, left of it on desktop.                                                                                                                                                                               |
 
@@ -117,12 +115,12 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 **User story:** As the ghost-rooms developer, I want ready-made stroke messages and a receiver, so that viewers see the drawer's canvas live.
 
 1. THE SYSTEM SHALL define four message payloads: `points`, `end`, `undo` and `clear` (TRACKER T7), each with a sequence number that rises by one per message.
-2. WHEN the drawer is drawing THE SYSTEM SHALL send the points gathered since the last send as one `points` message every 50 ms, and SHALL send nothing for an interval with no new points.
+2. WHEN the drawer is drawing THE SYSTEM SHALL send the points gathered since the last send as one `points` message every `STROKE_BATCH_MS` (default 100 ms, floor 50 ms), and SHALL send nothing for an interval with no new points.
 3. WHEN a stroke ends THE SYSTEM SHALL flush pending points, then send `end`.
 4. WHEN the drawer undoes or clears THE SYSTEM SHALL send `undo` or `clear`.
 5. THE SYSTEM SHALL carry the colour and size in every `points` message so a receiver can open a stroke from any batch.
 6. WHEN a receiver applies the messages in sequence order THE SYSTEM SHALL rebuild exactly the drawer's stroke list.
-7. WHEN a receiver sees a sequence number that is not the next expected one THE SYSTEM SHALL report a gap or a stale message and not apply it, so the room layer can request a sync (TRACKER T7).
+7. WHEN a receiver sees a sequence number that is not the next expected one THE SYSTEM SHALL report a gap or a stale message and not apply it, so the room layer can request a sync from the Room Durable Object (TRACKER T7).
 8. THE SYSTEM SHALL treat incoming messages as untrusted: a message that fails the schema, or would break a drawing limit, SHALL be rejected without changing the receiver's drawing. The same holds for the reset in criterion 9: its stroke list is untrusted until it has passed `validateDrawing`.
 9. THE SYSTEM SHALL provide a way to reset a receiver to a full stroke list and sequence number, for late joiners. The reset trusts its typed input: callers holding network data (ghost-rooms types the `sync_reply` strokes as `unknown`) SHALL run `validateDrawing` on the strokes first and SHALL pass `nextSeq` as an integer of at least 0, and SHALL NOT reset on a failed check.
 
@@ -159,7 +157,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 - Server PNG encoding itself, storing drawings in Postgres, tRPC procedure wiring (`daily.submit`, `ads.submit`), rate limits (`limits.<class>` in `src/server/api/rate-limit.ts`) and schema: those belong to daily-dig, ad-bounties and platform. This spec provides the schema and `rasterizeStrokes`.
 - Cropping and downsampling to 28x28, the model, and `recognizeDoodle`: doodle-recognition (TRACKER T1).
-- Realtime channel setup, host authority, sync request and reply transport: ghost-rooms (TRACKER T7). This spec defines the payloads only.
+- WebSocket setup, the Room Durable Object's relay, sync request and reply transport: [room-realtime-do](../room-realtime-do/requirements.md) and ghost-rooms. This spec defines the payloads only.
 - Cosmetic pens such as Rainbow, Glow and Bone (`docs/product/game-design.md` lines 10 and 126), timers and countdowns, image upload, flood fill, shapes, zoom, text.
 
 ## Open questions and assumptions
@@ -184,6 +182,6 @@ Each has a recommended default that the design uses until answered.
 - **A5. Duplicate points are dropped** by the recorder to save bytes (R6.3); the schema still accepts them.
 - **A6. Shortcut scope.** Shortcuts are active while the canvas page is focused and not in a text field; Enter to submit belongs to the screen, not the engine.
 - **A7. Touch target 44x44 CSS px**, stricter than the WCAG 2.2 AA minimum of 24 px, because players draw with thumbs.
-- **A8. Sequence numbers.** Every live op carries `seq`, starting at 0 for each fresh canvas (new turn) and rising by 1. The pre-existing T7 does not name `seq`; it is added here to detect a lost message, and the room layer decides when to start a new canvas.
+- **A8. Sequence numbers.** Every live op carries `seq`, starting at 0 for each fresh canvas (new turn) and rising by 1. T7 does not name `seq`; it is added here to detect a lost message, and the room layer decides when to start a new canvas.
 - **A9. Replay timing.** A recorded duration D outside 2000 to 3000 ms is scaled linearly, so idle gaps scale too. A drawing with D = 0 (one dot) shows in one frame.
 - **A10. Barrel import.** Server code imports the pure modules through `~/features/canvas-engine`; the client components in the same barrel are marked `"use client"` and never run on the server.

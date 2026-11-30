@@ -39,11 +39,11 @@ During the judging window, fewer than 30% of first-time players reach the activa
 
 ## Monetisation
 
-| Model                 | Who pays                                              | Hackathon state                                        |
-| --------------------- | ----------------------------------------------------- | ------------------------------------------------------ |
-| Sponsored ad bounties | Brands fund a campaign brief and prizes               | Seeded with fictional brands; prizes fulfilled by hand |
-| Direct billboard box  | Brands buy a slot, hand-drawn or "Ghost Artist" drawn | Pitch only, not built                                  |
-| Cosmetics             | None; players earn them with points                   | Built; no real-money purchase                          |
+| Model                 | Who pays                                               | Hackathon state                                     |
+| --------------------- | ------------------------------------------------------ | --------------------------------------------------- |
+| Sponsored ad bounties | Brands fund a campaign brief and a cosmetic reward     | Seeded with fictional brands; rewards are cosmetics |
+| Direct billboard box  | Brands buy a slot, hand-drawn or "Ghost Artist" drawn  | Pitch only, not built                               |
+| Cosmetics             | Players earn them with points; sponsors buy exclusives | Built; players never buy points                     |
 
 ## Top 3 risks
 

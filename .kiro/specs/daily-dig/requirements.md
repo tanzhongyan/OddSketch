@@ -1,8 +1,6 @@
 # Requirements: daily-dig
 
-Pillar 1, the solo daily loop: one shared prompt per day, a 20-second round, an in-browser guess, a rarity-based depth, a spoiler-free share card, streaks and the `daily` tRPC router. Prompt content lives in `.kiro/specs/daily-dig/prompt-themes.md`.
-
-Spec authoring: drafted in Kiro Crew with the Superpowers-derived skills in `.kiro/skills/` (TRACKER T15), not in Kiro IDE spec mode.
+Pillar 1, the solo daily loop: one shared prompt per day, a 20-second round, an in-browser guess the player confirms, a rarity-based depth, a spoiler-free share card, streaks and the `daily` tRPC router. Prompt content lives in `.kiro/specs/daily-dig/prompt-themes.md`.
 
 ## Brainstorm record
 
@@ -13,8 +11,8 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 | What is this for, and who is it for?      | A one-minute ritual and something to brag about for "Daily Dana", and the fastest wow for "Judge Jo" (`docs/product/experience.md`, personas). First ship criterion: a new visitor plays a daily round, sees a dig result and copies a share card, all on a phone (`experience.md`, Ship item 1).                              |
 | What is one round?                        | 20 seconds, one ranked try per player per day, unlimited unranked practice afterwards (`decisions.md` S5). 3-2-1 countdown, auto-submit at zero, early submit allowed (`game-design.md`, Daily Dig loop steps 1 and 2).                                                                                                        |
 | Which day is "today"?                     | 00:00 UTC for everyone (`decisions.md` A1).                                                                                                                                                                                                                                                                                    |
-| How does the guess work?                  | In-browser function call `recognizeDoodle(pixels: ImageData): Promise<{label, confidence}[]>`, top 3, best first, plus `preloadRecognizer()` (TRACKER T1, Agreed). The model is not chosen yet (T1b, Open), so this spec depends only on that contract.                                                                        |
-| What counts as a valid answer?            | Top-1 label inside the prompt's class list and confidence at or above a tuned threshold, starting at 0.5 (`game-design.md`, Valid answer; `decisions.md` A2). An off-category or unrecognised drawing scores 0 with no retry (S6).                                                                                             |
+| How does the guess work?                  | In-browser function call `recognizeDoodle(pixels: ImageData): Promise<{label, confidence}[]>`, best first, plus `preloadRecognizer()` (TRACKER T1). The live display shows only the top-1 guess. [recognition-and-confirm](../recognition-and-confirm/requirements.md) owns the throttle, the confirm step and the thresholds. The model is not chosen yet (T1b, Open), so this spec depends only on that contract.                                                                        |
+| What counts as a valid answer?            | The confirmed label is inside the day's class list and its confidence is at least `CONFIRM_CONFIDENCE_MIN` (0.10; recognition-and-confirm Requirement 5.9). An off-category or unrecognised drawing scores 0 with no retry (S6).                                                                                             |
 | Does the server check the CNN?            | No. The server stores the client-reported label and confidence unchecked; rarity is best-effort (`decisions.md` S8).                                                                                                                                                                                                           |
 | How is rarity computed?                   | Share of today's valid submissions with the same label; lower share, deeper burial (`game-design.md`, Rarity and depth). No tally table: a count query over `daily_submissions` with an index on date and label (TRACKER T6).                                                                                                  |
 | What is depth worth?                      | Depth in metres equals daily points. Streak bonus +50 per 7-day streak (`game-design.md`, Points economy).                                                                                                                                                                                                                     |
@@ -24,9 +22,9 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 | Who may call it?                          | Guests, as anonymous Supabase users (TRACKER T3, T3c: "daily ... guest").                                                                                                                                                                                                                                                      |
 | What are the limits?                      | Daily submit 10/min per user, reads 120/min per user (TRACKER T4).                                                                                                                                                                                                                                                             |
 | What is kept, and for how long?           | Prompt (date, category, class list) forever; submission strokes 30 days, label and depth forever (`experience.md`, Data map; TRACKER T6).                                                                                                                                                                                      |
-| What do the prompts look like?            | Many small themed prompts of 5 to 12 DoodleNet classes, rotated daily; only abstract or vague classes are excluded (TRACKER T13). Content and 30-day rotation are in `prompt-themes.md`.                                                                                                                                       |
+| What do the prompts look like?            | Many small themed categories of 5 to 12 DoodleNet classes, rotated daily; only abstract or vague classes are excluded (TRACKER T13). The day's class list is the category's classes not used in the last 14 days (S39). Content and the 30-day rotation are in `prompt-themes.md`.                                                                                                                                       |
 | What happens in the failure cases?        | Model still loading, model load failure, offline at submit, already played, unrecognised drawing (`experience.md`, F1 table).                                                                                                                                                                                                  |
-| Which parts do other specs own?           | Stroke format, drawing limits, recorder, canvas and the pixel buffer: canvas-engine (`.kiro/specs/canvas-engine/requirements.md`, requirements 4, 5 and 10). Schema, auth, base tRPC and the points ledger: platform (planned). The CNN module: doodle-recognition (planned). This spec imports them and never redefines them. |
+| Which parts do other specs own?           | Stroke format, drawing limits, recorder, canvas and the pixel buffer: canvas-engine (`.kiro/specs/canvas-engine/requirements.md`, requirements 4, 5 and 10). Schema, auth, base tRPC and the points ledger: platform (planned). The CNN module: doodle-recognition (planned). The confirm step, class pool and outcomes: [recognition-and-confirm](../recognition-and-confirm/requirements.md). This spec imports them and never redefines them. |
 
 ## Requirements
 
@@ -48,12 +46,16 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 1. THE SYSTEM SHALL ship the 65 themes of `prompt-themes.md` as typed data: id, mood, prompt text, class list, difficulty and use (daily only, or daily and Ghost Room).
 2. THE SYSTEM SHALL keep every theme at 5 to 12 classes, with no duplicate class in a theme, no class from the exclude list (17 classes in `prompt-themes.md` section 0), and every class present in the DoodleNet class list.
 3. THE SYSTEM SHALL pick the prompt for a date as a pure function of that date: the same date always gives the same theme.
-4. WHEN no override applies THE SYSTEM SHALL use the 30-day rotation table in `prompt-themes.md` section 2, indexed by days since the launch date modulo 30.
+4. WHEN no override applies THE SYSTEM SHALL pick the day's category from the 30-day rotation table in `prompt-themes.md` section 2, indexed by days since the launch date modulo 30.
 5. THE SYSTEM SHALL keep the rotation's 30 themes distinct, never put two themes of the same mood on consecutive days (including day 30 to day 1), and never put two themes with the same id prefix less than 3 days apart (including across the wrap).
 6. WHEN the date falls on 25 to 31 October (UTC) THE SYSTEM SHALL use the spooky themes in `prompt-themes.md` section 2 (Haunted-week column) instead of the rotation. Default (conductor, changeable): one week of Haunted prompts around 31 October.
 7. WHEN the date is the third Thursday of a calendar month and no Haunted override applies THE SYSTEM SHALL use a wildcard (unfair) theme instead of the rotation, choosing among bdy-limbs, shp-shapes, shp-wiggle and veh-jam by month, and SHALL mark the prompt as a challenge. THE SYSTEM SHALL never use a wildcard theme on any other day. Default (conductor, changeable): wildcard themes appear at most once a month.
 8. THE SYSTEM SHALL expose, for each theme, whether it is allowed in a Ghost Room of a given player count, and SHALL refuse any theme with fewer than 8 classes for rooms of 3 or more players. Default (conductor, changeable): theme sets under 8 classes stay out of rooms with 3 or more players. The room spec decides how it uses this; the spooky themes marked DG (spk-storm, spk-witch, spk-trick) stay available to rooms all month.
 9. THE SYSTEM SHALL show the line "Quick, Draw! data CC BY 4.0" on the daily screen footer.
+10. WHEN the prompt row for a date is created THE SYSTEM SHALL set its class list to the chosen category's classes that appear in no `daily_prompts` class list of the previous `RECENT_DAYS_NO_REPEAT` (14) dates and whose status in `class_pool` is not `retired` (constants and statuses: [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4).
+11. THE SYSTEM SHALL treat a category as eligible only when that list holds at least 5 classes, and WHEN the scheduled category is not eligible THE SYSTEM SHALL try the next category in the rotation, up to the whole rotation.
+12. IF no category is eligible, or `class_pool` is empty or unreadable, THEN THE SYSTEM SHALL build the list from `FALLBACK_CLASSES` as recognition-and-confirm Requirement 4.21 says, and SHALL name the prompt `fallback`.
+13. THE SYSTEM SHALL pick the same class list for the same date, stored pool and stored history, and SHALL fix it in the row (requirement 1.4).
 
 ### Requirement 3: The round
 
@@ -63,30 +65,32 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 2. WHEN the player starts a round and the recogniser is still loading THE SYSTEM SHALL show the digging progress bar and start the countdown only after the recogniser is ready.
 3. IF the recogniser fails to load THEN THE SYSTEM SHALL show an error state with a retry button and SHALL leave the daily try unused.
 4. THE SYSTEM SHALL measure the 20 seconds from monotonic timestamps, so that a throttled background tab still ends the round on time.
-5. WHEN the 20 seconds have elapsed THE SYSTEM SHALL end the round and submit the drawing automatically.
-6. WHEN the player presses submit before zero THE SYSTEM SHALL end the round at once and submit.
-7. WHILE the drawing phase is active THE SYSTEM SHALL run the recogniser on the current drawing about 4 times a second, never starting a new run while the previous one is pending, and show the top 3 guesses with confidence bars.
-8. WHEN the round ends THE SYSTEM SHALL run the recogniser once on the final drawing and use that result, not the last live guess, for submission.
-9. WHEN the drawing is empty at the end of the round THE SYSTEM SHALL still submit it, as an unrecognised answer with no label.
+5. WHEN the 20 seconds have elapsed THE SYSTEM SHALL end the round and show the confirm step (criterion 13).
+6. WHEN the player presses submit before zero THE SYSTEM SHALL end the round at once and show the confirm step.
+7. WHILE the drawing phase is active THE SYSTEM SHALL show the live top-1 guess (one label with its confidence) at most every `INFERENCE_INTERVAL_MS`, only when the strokes changed and never while a run is pending, as [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 2 says.
+8. WHEN the round ends THE SYSTEM SHALL run the recogniser once on the final drawing and use that result, not the last live guess, for the confirm step.
+9. WHEN the drawing is empty at the end of the round THE SYSTEM SHALL skip the confirm step and submit a null label with the outcome `timed_out`, as an unrecognised answer.
 10. WHEN a round is abandoned (page closed or reloaded before it ends) THE SYSTEM SHALL record nothing, and the player may start again.
 11. WHEN the player has already submitted today THE SYSTEM SHALL show today's result and a countdown to the next prompt instead of the round.
 12. WHEN the player chooses practise after a ranked result THE SYSTEM SHALL run the same round with no server call and no points, and SHALL label it unranked.
+13. WHEN the round ends with a non-empty drawing THE SYSTEM SHALL show the confirm step of recognition-and-confirm Requirement 5: one tap confirms the top-1 label, "not this?" shows the other two guesses with confidence at least `CONFIRM_CONFIDENCE_MIN`, and "none of these" is offered.
+14. WHEN the player confirms or picks "none of these" THE SYSTEM SHALL submit the chosen label (null for "none of these"), its confidence and the outcome (requirement 5.1).
 
 ### Requirement 4: Guess and validity
 
 **User story:** As a player, I want a clear rule for what counts, so that a 0 never feels random.
 
 1. THE SYSTEM SHALL read the guess only through `recognizeDoodle` and `preloadRecognizer` (TRACKER T1), and SHALL call it as `recognizeDoodle(strokesToImageData(strokes))`, where `strokesToImageData(strokes): ImageData` is exported by canvas-engine.
-2. THE SYSTEM SHALL call a submission valid only when the top-1 label is in the day's class list and its confidence is at least `VALID_CONFIDENCE_MIN`, which starts at 0.5 and lives in one constant.
+2. THE SYSTEM SHALL call a submission valid only when the confirmed label is in the day's class list and its confidence is at least `CONFIRM_CONFIDENCE_MIN` (0.10), the constant exported by the contract package and never redefined here.
 3. WHEN a submission arrives THE SYSTEM SHALL recompute validity on the server from the stored label, confidence and the day's class list, and SHALL ignore any validity flag from the client.
 4. THE SYSTEM SHALL store the validity result with the submission so that later changes to the threshold or the class list never change past results.
-5. THE SYSTEM SHALL treat a missing label (empty drawing, or no guess) as invalid.
+5. THE SYSTEM SHALL treat a missing label (empty drawing, or "none of these") as invalid.
 
 ### Requirement 5: Submit
 
 **User story:** As a player, I want one ranked try per day that survives a flaky connection, so that I never lose my round or play it twice by accident.
 
-1. WHEN a player submits THE SYSTEM SHALL validate the input at the tRPC boundary: the drawing with canvas-engine's shared drawing schema (one place, TRACKER T2), the date as `YYYY-MM-DD`, the label as null or a string of at most 64 characters matching `[A-Za-z0-9_-]+`, and the confidence as a number from 0 to 1.
+1. WHEN a player submits THE SYSTEM SHALL validate the input at the tRPC boundary: the drawing with canvas-engine's shared drawing schema (one place, TRACKER T2), the date as `YYYY-MM-DD`, the label as null or a string of at most 64 characters matching `[A-Za-z0-9_-]+`, the confidence as a number from 0 to 1, and the outcome as `confirmed`, `timed_out` or `rejected` (recognition-and-confirm Requirement 4.6). A null label is allowed only with `timed_out` or `rejected`, and a label only with `confirmed` or `rejected`.
 2. THE SYSTEM SHALL accept a submission for today's UTC date at any time, and for yesterday's UTC date only until 02:00 UTC today (the grace window). WHEN the server clock is at or after 02:00 UTC THE SYSTEM SHALL accept only today's date. THE SYSTEM SHALL reject any other date, and yesterday's date after the window, with a `BAD_REQUEST` error. Acceptance: at 01:59:59 UTC a submission for yesterday is accepted; at 02:00:00 UTC it is rejected; at any time a submission for today is accepted and one for tomorrow or for two days ago is rejected. The server clock decides (requirement 12.5). Assumption A4.
 3. THE SYSTEM SHALL enforce one submission per player and date with a database unique constraint on player and date (TRACKER T6).
 4. WHEN a player submits for a date they have already submitted THE SYSTEM SHALL return the stored result unchanged and SHALL change nothing, so a retry after a dropped response is safe.
@@ -95,6 +99,9 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 7. THE SYSTEM SHALL return the player's result: date, day number, valid, label, depth in metres, stratum, share (percent of valid answers that day), streak length, and points awarded split into depth and streak bonus.
 8. THE SYSTEM SHALL create the prompt row for the date if it does not exist yet (requirement 1.3) before storing a submission.
 9. WHEN the recogniser result is not valid THE SYSTEM SHALL store the submission with depth 0 and SHALL still count it toward the streak.
+10. WHEN a first submission carries a label THE SYSTEM SHALL increment the matching counter of `class_outcomes_daily` for that label and the submission date in the same transaction, store no player id with it, and keep the reported outcome unchecked (decisions S8).
+11. WHEN a submission carries no label (empty canvas, or "none of these") THE SYSTEM SHALL write no `class_outcomes_daily` row.
+12. WHEN a repeat submission returns the stored result (criterion 4) THE SYSTEM SHALL change no outcome counter.
 
 ### Requirement 6: Rarity and depth
 
@@ -164,7 +171,7 @@ The brainstorming skill asks the owner questions one at a time. This draft could
 
 **User story:** As a player on a bad connection, I want my round kept, so that a dropped signal does not cost me my ranked try.
 
-1. WHEN a submit fails because the player is offline or the server is unreachable THE SYSTEM SHALL keep the drawing, label, confidence and date in local storage and retry on reconnect and on the next page load.
+1. WHEN a submit fails because the player is offline or the server is unreachable THE SYSTEM SHALL keep the drawing, label, confidence, outcome and date in local storage and retry on reconnect and on the next page load.
 2. WHEN a stored pending submission is for a date the server would no longer accept (requirement 5.2) THE SYSTEM SHALL discard it. The client discards a pending submission for any date before today once the UTC clock is at or after 02:00; the server's `BAD_REQUEST` is authoritative.
 3. WHEN a pending submission finally succeeds THE SYSTEM SHALL clear it and show the result.
 4. WHEN the server answers with a rate-limit error THE SYSTEM SHALL wait for the `retryAfterSeconds` it returns and retry, and SHALL keep the pending submission meanwhile.
@@ -237,6 +244,7 @@ This spec does not define tables. It needs the following from the platform spec 
 
 - `players`: a row for every signed-in user, anonymous or linked, created before the first daily call (the caller's `ctx` gives the player id and whether the user is anonymous).
 - `daily_prompts`: one row per UTC date (primary key), with theme id, prompt text, a challenge flag, and the class list, kept forever.
+- `class_outcomes_daily` and `class_pool`, as recognition-and-confirm Requirement 4.8 and 4.9 define them. This spec writes `class_outcomes_daily` (R5.10) and reads `class_pool` when it creates a prompt row.
 - `daily_submissions`: unique on (player, date); label (nullable), confidence, valid flag, depth in whole metres, stratum (text, R6.7), strokes (nullable JSON, cleared after 30 days), created time. Row-level security on with no public policies (TRACKER T6).
 - Indexes: one that serves "count valid submissions of a date grouped by label" (date, label, valid rows only); one that serves "all valid submissions of a label" (label, valid rows only); the unique (player, date) index also serves the streak and history reads.
 - Points ledger: an append function (`earnPoints`, imported from the barrel `~/features/points`) that takes a database transaction, a player, a positive amount, a reason and a `refKey`, is unique on (player, reason, `ref_key`), and does nothing on a repeat.
@@ -256,8 +264,9 @@ Each has a recommended default that this spec already follows. None blocks draft
 - **O4. Pixel adapter.** Decided. canvas-engine exports `strokesToImageData(strokes): ImageData`; daily-dig calls `recognizeDoodle(strokesToImageData(strokes))` and has no adapter of its own.
 - **O5. Class list source for tests.** The theme tests need the 345 DoodleNet names. Default: import them from doodle-recognition when it exports them; until then, use a test fixture copied from the vendored model's `class_names.txt`.
 - **O6. Minimum sample size.** Decided for the hackathon: today's share stays the rule, with no minimum. The demo is covered by preloaded fake data (requirement 16), so a judge's first play can land in a deep stratum. Parked for after the hackathon, not built: use the all-time share of a label until the day has 30 valid answers.
-- **O7. Confidence threshold.** `VALID_CONFIDENCE_MIN` starts at 0.5; the spike S1 may change it (`tech-stack.md`). Default: one constant, tests reference the constant.
+- **O7. Confidence threshold.** Decided. The only threshold is `CONFIRM_CONFIDENCE_MIN` (0.10) from the contract package; tests reference the constant.
 - **O8. Molten core cap.** `game-design.md` says "900 m+" with no cap. Default: cap at 1000 m (Assumption A2).
+- **O9. Pool weights for the daily.** The daily list is a whole category, so `promoted` and `demoted` weights have nothing to weigh. Default: only `retired` removes a class from the daily list; the weights apply to room selection.
 
 ### Assumptions
 

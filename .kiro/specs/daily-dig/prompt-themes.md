@@ -193,12 +193,13 @@ Daily only (hard, 20 s rewards care, unfair across several turns): spk-wings, sp
 
 ## 4. Defaults applied by this spec
 
-Each is marked "Default (conductor, changeable)" in `requirements.md` and answers a question the research left open.
+Items 1 to 4 are marked "Default (conductor, changeable)" in `requirements.md` and answers a question the research left open.
 
 1. Wildcard themes (the four unfair ones: bdy-limbs, shp-shapes, shp-wiggle, veh-jam) appear at most once a month, labelled as a challenge. Default (conductor, changeable).
 2. Haunted: one week around 31 October (25 to 31 Oct UTC) uses the spooky pool for the daily prompt. The Ghost Room spooky pool (the spooky themes marked DG: spk-storm, spk-witch, spk-trick) stays available all month. Default (conductor, changeable).
 3. Rarity is counted per label across all themes, not per theme. Default (conductor, changeable).
 4. Theme sets with fewer than 8 classes stay out of rooms with 3 or more players. Default (conductor, changeable).
+5. A theme is a category. The rotation picks the day's category; the day's class list is its classes not used in the last 14 days and not retired, and the category needs at least 5 such classes or the next rotation entry is tried (`requirements.md` 2.10 to 2.12; constants in [recognition-and-confirm](../recognition-and-confirm/requirements.md)).
 
 ## 5. Unverified
 

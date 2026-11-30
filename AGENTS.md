@@ -26,7 +26,7 @@ This is the single agent instruction file for the repository. Cursor, Claude Cod
   - Use tokens from `packages/shared/tokens.ts` (`make tokens`) and primitives from `src/shared/components/ui/`.
 - Filter every user-owned query and mutation by `ctx.ownerId`, or gate privileged views with `adminProcedure`. Prove tenant isolation with tests.
 - Run `make db-generate` after changing `src/server/db/schema.ts`. `make db-check` fails on unmigrated schema drift.
-- Add new top-level folders only via `scripts/repo-policy.json`, and log every direct dependency in `docs/dependencies.md` (with rationale in `docs/decisions/0003-frontend-dependency-policy.md`).
+- Add new top-level folders only via `scripts/repo-policy.json`, and give the rationale for every new direct dependency in the pull request description (policy in `docs/decisions/0003-frontend-dependency-policy.md`).
 
 ## Verification Gates
 
@@ -37,7 +37,7 @@ Run `make doctor` on first setup, `make verify` while working, and `make check` 
 3. `make test-unit` (in `make verify`) / `make test` (in `make check`) — Vitest unit and DB tests with coverage
 4. `make build` — Next.js production build
 5. `make knip` & `make dupes` — unused code and copy-paste detection
-6. `make anti-slop` & `make policy` — ast-grep architectural boundaries, docs integrity, and dependency ledger
+6. `make anti-slop` & `make policy` — ast-grep architectural boundaries, and docs integrity
 7. `make tokens`, `make contrast`, `make brand-check` — design tokens, WCAG 2.2 AA contrast, brand wiring
 8. `make db-check` — Drizzle snapshot and schema drift verification
 

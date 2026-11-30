@@ -41,7 +41,7 @@ Routers per platform requirement 4.1 stay thin; rules sit in pure files that the
 | `src/features/ad-bounties/lib/pairing.ts` (planned)                                                               | `pairKey`, `canonicalPair`, `pickDuel`                                                                                  | no  |
 | `src/features/ad-bounties/lib/client-rules.ts` (planned)                                                          | `appendSkipKey`, `castOutcome`, `slotSizeForRank` (pure rules the frontend hooks call)                                  | no  |
 | `src/features/ad-bounties/schemas/ad-bounties.ts` (planned)                                                       | zod inputs for every route, `MAX_AD_DURATION_MS`, `MAX_SLOTS`                                                           | no  |
-| `src/features/ad-bounties/server/moderation.ts` (planned)                                                         | `moderateAd` seam, `REPORT_AUTO_HIDE_THRESHOLD`                                                                         | no  |
+| `src/features/ad-bounties/server/moderation.ts` (planned)                                                         | `moderateAd` (render PNG, omni-moderation call), `REPORT_AUTO_HIDE_THRESHOLD`                                                                         | no  |
 | `src/features/ad-bounties/server/campaigns.ts` (planned)                                                          | `seedCampaign`, `advanceCampaign`, `runCampaignTransitions`, `pinCampaign`                                              | yes |
 | `src/features/ad-bounties/server/ads.ts` (planned)                                                                | `listBillboard`, `submitAd`, `reportAd`                                                                                 | yes |
 | `src/features/ad-bounties/server/votes.ts` (planned)                                                              | `getDuel`, `castVote`                                                                                                   | yes |
@@ -84,6 +84,7 @@ sequenceDiagram
     Note over S,D: cron or admin: voting end passes
     S->>D: tx: closed, rankAds, pick top slots, set pinned + rank
     S->>L: earnPoints ad_pinned +500 (ref key ad id)
+    S->>D: insert inventory row, source campaign (reward cosmetic)
 ```
 
 ## Interfaces
@@ -126,13 +127,13 @@ export function pickDuel(input: {
 
 // server/moderation.ts
 export type ModerationVerdict = "approved" | "pending" | "rejected";
-export function moderateAd(entry: { strokes: unknown; playerId: string; campaignId: string }): Promise<ModerationVerdict>; // placeholder: returns "pending" (T14)
+export function moderateAd(entry: { strokes: unknown; playerId: string; campaignId: string }): Promise<ModerationVerdict>; // approved, rejected, or pending when the call fails (8.2)
 export const REPORT_AUTO_HIDE_THRESHOLD = 3;
 ```
 
 `pickPinned` takes only ads the caller already filtered to `approved` and not hidden; filtering belongs in the SQL that loads them (7.1), so the pure function stays free of moderation states. The caller passes each ad's vote count, so the zero-vote rule of 7.2 lives in the pure function.
 
-## Decided in planning (2026-11-26)
+## Decisions
 
 - `advanceCampaign(db, campaignId, expectedStatus?)`: one step per call; with `expectedStatus` given and different from the stored status it changes nothing and returns the stored status (1.9, 1.10); `pinned` is `CONFLICT`. `runCampaignTransitions` moves a campaign through every step the clock allows, one transaction per step.
 - `reviewReports` returns reported ads and `pending` ads with 0 reports (8.7), so the demo path "submit, approve, vote" needs no report first.

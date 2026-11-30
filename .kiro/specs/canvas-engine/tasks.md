@@ -19,7 +19,7 @@
 - Stroke is `{ color, size, points: [x, y, t][] }`. x is an integer 0 to 319, y 0 to 239, t an integer 0 to `LIMITS.maxT` (600000), non-decreasing across the whole drawing.
 - `LIMITS = { maxPointsPerStroke: 2000, maxStrokes: 200, maxBytes: 131072, maxT: 600000, maxBatchPoints: 100 }`. `maxBytes` is the UTF-8 length of `JSON.stringify(strokes)`.
 - One Bresenham function and one rasteriser, both in `CE/raster.ts`. No other file draws lines.
-- Live ops are `points`, `end`, `undo`, `clear`, each with `seq` starting at 0 and rising by 1; 50 ms batches.
+- Live ops are `points`, `end`, `undo`, `clear`, each with `seq` starting at 0 and rising by 1; batches every `STROKE_BATCH_MS` (default 100 ms).
 - Replay lasts `REPLAY.minMs` 2000 to `REPLAY.maxMs` 3000 ms; reduced motion shows the final frame.
 - Shortcuts: B pen, E eraser, Z undo, 1 to 9 pens 1 to 9, 0 pen 10 (Q3 default); ignored in text fields.
 - Pure modules import no React, no DOM and no `~/server/**`. Other features import only from `~/features/canvas-engine`.
@@ -303,7 +303,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
   - Step 1: write the failing tests with an injected manual timer (`setIntervalFn` records the callback and delay; the test calls the callback by hand):
 
     ```ts
-    it("registers a 50 ms interval by default and sends queued points as one points message with colour and size", () => {});
+    it("registers a 100 ms interval by default and sends queued points as one points message with colour and size", () => {});
     it("sends nothing for an interval with no new points", () => {});
     it("numbers every message from seq 0, rising by one, across op kinds", () => {
       /* points(0), end(1), undo(2), clear(3) */

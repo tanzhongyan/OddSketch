@@ -42,7 +42,7 @@ It copies `src/features/_example/`, renames identifiers, registers the router in
 1. Rename the shared `examples` table in `src/server/db/schema.ts` when your shape diverges, then run `make db-generate`.
 2. Extend the Zod schemas, router and components; keep `protectedProcedure` and the owner filter.
 3. Write tests that call the router through `appRouter.createCaller`, including a cross-tenant read that returns `NOT_FOUND`.
-4. Update the code map in `ARCHITECTURE.md` and add a row to `docs/dependencies.md` for any new dependency.
+4. Update the code map in `ARCHITECTURE.md` and explain any new dependency in the pull request description.
 5. Run `make check`.
 
 ## Commits and pull requests

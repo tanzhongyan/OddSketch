@@ -1,317 +1,142 @@
 # Design: ghost-rooms
 
-Read `requirements.md` first. Requirement numbers (R1.2) and assumptions (A1) refer to it. Spec authoring: drafted in Kiro Crew with the Superpowers-derived skills (TRACKER T15).
+Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate constants, the Worker and the Durable Objects are specified in [room-realtime-do](../room-realtime-do/requirements.md). Settings and hearts are in [room-settings-and-rules](../room-settings-and-rules/requirements.md). Recognition and the class pool are in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The message schemas live in `packages/shared/contract` ([fe-be-contract](../fe-be-contract/requirements.md)).
 
 ## Approaches
 
-| Approach                                                                                                                                                                                                      | Trades off                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Host browser as authority, pure reducer in every browser (chosen).** The host decides turn order, the fuse and results; every client folds the host's events into the same state with one pure function. | No server to build or host (decisions A8). A new host already has the state, so takeover needs no hand-off. Cost: a modified host browser can cheat, accepted by S8. |
-| B. Small game server (Node websocket or Supabase Edge Function) as authority.                                                                                                                                 | Real cheat resistance and one clock. Adds hosting and a deploy that T12 has parked; rejected by `tech-stack.md` ("no game server to host").                          |
-| C. Database as the source of truth (rows per turn, clients subscribe to changes).                                                                                                                             | Survives everyone leaving. Too slow and chatty for strokes and a 15-second fuse, and room play is meant to go over Realtime, not tRPC (T3c).                         |
-
-The owner agreed A in TRACKER T7 and T8; this design only fills in the mechanics.
+| Approach                                                                                                                                                   | Trades off                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Cloudflare Worker and one Room Durable Object per room (chosen).** The Room_DO owns turn order, the fuse alarm, hearts, tombstones, standings and host. | One server clock, hibernating WebSockets, cost follows active rooms (`docs/product/tech-stack.md`). Adds a `workers/` deploy. The DO cannot read Postgres, so it receives its inputs at init. |
+| B. Host browser as authority over a pub/sub service.                                                                                                       | No server clock, a modified host can cheat, and a host leaving needs a hand-off. Rejected.                                                                                                    |
+| C. Database rows per turn with clients subscribed.                                                                                                         | Too slow and chatty for strokes and a 15-second fuse. Rejected.                                                                                                                               |
 
 ## Module layout
 
-All under `src/features/ghost-rooms/` (planned). Files in `lib/` and `schemas/` are pure TypeScript (no React, DOM or Supabase imports) so they run in the Node unit project.
+| Path                                              | Owner     | Responsibility                                                                                                                                      |
+| ------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared/contract/room-settings.ts`       | Both      | `roomSettingsSchema`, ranges, defaults, `SETTING_LIMITS`.                                                                                           |
+| `packages/shared/contract/room-messages.ts`       | Both      | Client and server message unions, size caps, `PROTOCOL_VERSION`, `parseMessage`.                                                                    |
+| `packages/shared/contract/rates.ts`               | Both      | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, `PICK_WINDOW_MS`, `CONFIRM_CONFIDENCE_MIN`, `CHAT_MIN_INTERVAL_MS`, `RECONNECT_GRACE_MS`, `TURN_PAUSE_MS`. |
+| `packages/shared/contract/match/fuse.ts`          | Backend   | `fuseMs(settings, lap)`.                                                                                                                            |
+| `packages/shared/contract/match/turn-order.ts`    | Backend   | `nextHolder(order, living, currentId)` with lap wrap.                                                                                               |
+| `packages/shared/contract/match/class-selector.ts`| Backend   | Weighted class and category selector over a pool snapshot (recognition-and-confirm "Class pool and outcomes").                                      |
+| `packages/shared/contract/match/answer.ts`        | Backend   | `decideAnswer(state, answer)`: class list, tombstone, confidence and turn checks.                                                                   |
+| `packages/shared/contract/match/hearts.ts`        | Backend   | `applyTurnResult(state, outcome)`: points, hearts, heals, outs.                                                                                     |
+| `packages/shared/contract/match/standings.ts`     | Backend   | `rankStandings`, `evaluateEnd`.                                                                                                                     |
+| `packages/shared/contract/match/host.ts`          | Backend   | `electHost(players)`.                                                                                                                               |
+| `packages/shared/contract/match/rarity-bonus.ts`  | Backend   | `rarityBonus(share)`.                                                                                                                               |
+| `packages/shared/contract/match/profanity.ts`     | Backend   | `filterText(text)`.                                                                                                                                 |
+| `workers/src/room-do.ts`                          | Backend   | Room_DO: sockets, alarms, SQLite persistence, calls the pure match functions.                                                                       |
+| `workers/src/lobby-do.ts`                         | Backend   | Lobby_DO: public room cards.                                                                                                                        |
+| `workers/src/index.ts`                            | Backend   | Realtime_Worker: token check, routing, init endpoint.                                                                                               |
+| `src/features/ghost-rooms/server/router.ts`       | Backend   | `rooms.create` and `rooms.lookup`.                                                                                                                  |
+| `src/app/api/internal/rooms/match-result/route.ts`| Backend   | Server-only result route (room-realtime-do Requirement 6).                                                                                          |
+| `src/features/ghost-rooms/realtime/`              | Frontend  | `ChannelLike` over WebSocket, reconnect, session store.                                                                                             |
+| `src/features/ghost-rooms/hooks/`, `components/`  | Frontend  | Hooks and screens.                                                                                                                                  |
 
-| Path                                      | Responsibility                                                                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `schemas/messages.ts` (planned)           | zod schemas and inferred types for every payload below.                                                                   |
-| `schemas/settings.ts` (planned)           | `RoomSettings` schema, ranges and defaults (R1.2).                                                                        |
-| `lib/fuse.ts` (planned)                   | `fuseMs(settings, lap)` (R5.2).                                                                                           |
-| `lib/turn-order.ts` (planned)             | `nextHolder(order, players, currentId)` and lap counting (R5.4).                                                          |
-| `lib/match-state.ts` (planned)            | `applyEvent(state, event)` reducer: tombstones, points, lives, outs (R7).                                                 |
-| `lib/match-end.ts` (planned)              | `evaluateEnd(state)` (R8).                                                                                                |
-| `lib/election.ts` (planned)               | `electHost(presence, leftId)` (R10.3).                                                                                    |
-| `lib/grace.ts` (planned)                  | `GraceTracker`: disconnect timers on an injected clock (R9).                                                              |
-| `lib/themes.ts` (planned)                 | `eligibleThemes` (wraps daily-dig's `roomEligible`), `pickTheme(seed, ...)` (R14). Catalogue from `~/features/daily-dig`. |
-| `lib/rarity-bonus.ts` (planned)           | `rarityBonus(share)` (A10).                                                                                               |
-| `lib/throttle.ts` (planned)               | `createRateGate(minGapMs, now)` for chat and sends (R12, R13).                                                            |
-| `lib/profanity.ts` (planned)              | `filterText(text)` (R12.3).                                                                                               |
-| `lib/slots.ts` (planned)                  | `rankInRoom(presence, selfId)` for the full-room rule (R2.4).                                                             |
-| `realtime/room-channel.ts` (planned)      | Thin typed wrapper over a Supabase channel: send, subscribe, presence. Takes an injected channel so tests use a fake.     |
-| `realtime/lobby-channel.ts` (planned)     | Publishes and reads room cards.                                                                                           |
-| `realtime/host-controller.ts` (planned)   | The host's turn loop on an injected clock and channel.                                                                    |
-| `realtime/player-controller.ts` (planned) | Every browser: applies events, validates senders, drives sync.                                                            |
-| `realtime/drawer-controller.ts` (planned) | Holder only: stroke batches, guesses, auto-answer (A7).                                                                   |
-| `server/router.ts` (planned)              | `rooms` tRPC router: `create`, `lookup`, `recordMatch`.                                                                   |
-| `hooks/use-ghost-room.ts` (planned)       | Client hook the screens use.                                                                                              |
-| `index.ts` (planned)                      | Public exports.                                                                                                           |
+`workers/` imports only from `packages/shared/contract`, never from `src/`. The match modules import no React, DOM, Cloudflare or Node API, so the Room_DO and Vitest run the same code. Imported, not defined here: canvas-engine for the stroke payload, receiver and `strokesToImageData`; daily-dig for the theme catalogue and `daily.labelRarity`; `~/features/points` for `earnPoints` and `pointsEarnedOn`.
 
-Imported, not defined here: `~/features/canvas-engine` (planned, `.kiro/specs/canvas-engine/`) for the stroke payload and receiver; `recognizeDoodle` and `preloadRecognizer`, fed by canvas-engine's `strokesToImageData(strokes)`; `~/features/daily-dig` for `THEMES`, `roomEligible` and the `daily.labelRarity` read; `~/features/points` for `earnPoints` and `pointsEarnedOn`.
+## Room lifecycle and init
 
-Recogniser: `~/features/doodle-recognition` does not exist until spike S1. Ghost-rooms ships its own fake, `recogniser.ts` (frontend task F3), behind the same `recognizeDoodle(pixels)` and `preloadRecognizer()` signatures (the daily-dig F1 pattern), and the fake is the shipped default until S1; swapping in the real module changes only that file.
+1. The browser calls `rooms.create`. The router validates the settings, picks a code, reads `class_pool` and builds a class-pool snapshot.
+2. The router calls the Worker init endpoint with the Worker_Secret and `{ code, hostId, settings, classPool }`. `classPool` lists each class with its category, status and weight. A code already in use returns `409` and the router retries.
+3. The Room_DO stores the init data. It never reads Postgres. If the snapshot is empty or has fewer than 8 selectable classes for a category, the selector uses `FALLBACK_CLASSES`.
+4. The browser opens `wss://<worker>/rooms/<CODE>?token=<access token>`. The Worker verifies the token and forwards the socket to the Room_DO.
 
-The plans add files this table does not list (`realtime/channel.ts`, `realtime/clock.ts`, `realtime/room-session.ts`, `lib/standings.ts`, `lib/start-rules.ts`, `lib/card.ts`, `lib/handle.ts`, `lib/sync-strokes.ts`, `testing/*`, `server/code.ts`, `server/credit.ts`, `recogniser.ts`); each has one job named in its task, and none changes behaviour described here.
+## Protocol
 
-## Channel protocol
+The Contract_Package defines two Zod unions keyed on `type`. Every message passes `parseMessage` on the receiving side. The sender identity comes from the verified token, never from the body.
 
-Channel `room:<CODE>` is joined private (`config: { private: true }`), as allowed by `supabase/migrations/20261126094711_ghost_room_realtime_channels.sql`. Broadcast uses `channel.send({ type: "broadcast", event, payload })`. Presence key is the user id. `lobby` carries presence only for room cards (no new RLS needed: the migration already allows both extensions on `lobby`).
+| Client to server | Sender  | Rate                         | Notes                                                              |
+| ---------------- | ------- | ---------------------------- | ------------------------------------------------------------------ |
+| `ready`          | player  | on change                    | Lobby only.                                                        |
+| `settings`       | host    | on change                    | Lobby only.                                                        |
+| `start`          | host    | once                         | Needs 2 players and all non-hosts ready.                           |
+| `stroke`         | Holder  | every `STROKE_BATCH_MS`      | canvas-engine payload untouched.                                   |
+| `guess`          | Holder  | every `GUESS_BROADCAST_MS`   | `{ turnId, label, confidence }` or `{ turnId, cleared: true }`. Top-1 only. |
+| `answer`         | Holder  | once per turn                | `{ turnId, label, confidence }` or `{ turnId, label: null }` for "none of these". |
+| `chat`           | anyone  | `CHAT_MIN_INTERVAL_MS`       | Not stored.                                                        |
+| `sync_request`   | anyone  | on gap, once per 2 s         |                                                                    |
 
-| Event          | Sender            | Rate              | Notes                                             |
-| -------------- | ----------------- | ----------------- | ------------------------------------------------- |
-| `stroke`       | holder            | up to 20 a second | Carries canvas-engine's payload untouched.        |
-| `guesses`      | holder            | up to 4 a second  | Top 3.                                            |
-| `answer`       | holder to host    | once per turn     | Host decides.                                     |
-| `turn_start`   | host              | per turn          | Includes the full match snapshot.                 |
-| `turn_result`  | host              | per turn          | Includes new points, lives, tombstone, standings. |
-| `match_end`    | host              | once              | Standings, winner, reason.                        |
-| `chat`         | anyone            | 1 a second each   | Not stored.                                       |
-| `sync_request` | joiner            | on join or gap    | At most one every 2 s.                            |
-| `sync_reply`   | holder, else host | per request       | Strokes, state, elapsed fuse. Cap 140 KB.         |
+| Server to client | Notes                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `hello`          | `PROTOCOL_VERSION`, player id, host id.                                                                       |
+| `snapshot`       | Settings, phase, players, tombstones, turn, remaining fuse ms, strokes, next stroke sequence.                 |
+| `presence`       | Players, hearts, ready flags, host id.                                                                        |
+| `settings`       | Validated settings broadcast.                                                                                 |
+| `turn_start`     | Turn id, Holder, category prompt, Class_List, lap, fuse ms, server sequence number.                           |
+| `stroke`, `guess`, `chat` | Relayed unchanged to the other connections.                                                          |
+| `pick_start`     | Pick phase began; carries `PICK_WINDOW_MS`.                                                                   |
+| `turn_result`    | Outcome, new tombstone, points, hearts, players out, standings.                                               |
+| `category_change`| New category prompt and Class_List, sent when the selector moves on (recognition-and-confirm).                |
+| `match_end`      | Final standings, winner, reason, then `credited` after the result route returns.                              |
+| `error`          | Code such as `room_full`, `not_host`, `settings_locked`.                                                      |
 
-### Payload types
+The `guess` relayed to watchers is one `{ label, confidence }`, not a list. Watchers mark it as in the Class_List, a Tombstone or off prompt on the client.
 
-```ts
-import type { CanvasOp } from "~/features/canvas-engine"; // planned; canvas-engine owns the name
+## Turn flow in the Room_DO
 
-export type RoomCode = string; // /^[A-Z]{4}$/
-export type UserId = string; // Supabase user id
-export type ThemeId = string;
-export type Label = string; // raw DoodleNet class label, e.g. "hot_dog"
+1. `turn_start`: pick the next living Holder with `nextHolder`, draw a class from the snapshot with the selector, set the alarm at `fuseMs(settings, lap)`. When the category has fewer than `ROOM_CATEGORY_MIN_UNUSED` unused classes, pick a new category and send `category_change` first.
+2. While undecided, accept `answer` only through `decideAnswer`. An accepted answer adds the tombstone, computes points and passes the turn after `TURN_PAUSE_MS`.
+3. Fuse alarm with no accepted answer: lock the canvas, send `pick_start`, set an alarm `PICK_WINDOW_MS` later.
+4. During the pick phase an `answer` is judged like any other. "None of these" burns the turn at once with outcome `rejected`.
+5. Pick alarm with no answer: accept the latest `guess` if it is in the Class_List, not a tombstone and at least `CONFIRM_CONFIDENCE_MIN`. Otherwise burn the turn with outcome `timed_out`.
+6. A burnt turn removes one heart. `evaluateEnd` runs after every `turn_result` and every out. On the end, the Room_DO sends `match_end`, calls the result route and returns to the lobby phase.
 
-/** Added to every broadcast payload (A15). `from` is not authenticated. */
-export interface Envelope {
-  v: 1;
-  from: UserId;
-  matchId: string | null; // null only for chat and sync in the lobby
-}
+Rarity: on an accepted answer the Room_DO asks a server-only app route for the label's share with the Worker_Secret and a 1-second timeout. A failure gives a null share and a bonus of 0.
 
-export interface RoomSettings {
-  category: { mode: "fixed"; themeId: ThemeId } | { mode: "rotating" };
-  startFuseS: number; // 8..30, default 15
-  fuseShrinkS: number; // 0..3 per full lap, default 1; floor 6 s
-  lives: number; // 1..5, default 2
-  regainLifeAt: number | null; // null (off) or 100..1000, default 300
-  maxPoints: number | null; // null (off) or 500..5000, default null
-  visibility: "public" | "private";
-  maxPlayers: number; // 2..8, default 8
-}
+## Persistence, disconnects, host
 
-export interface ThemeRef {
-  id: ThemeId;
-  prompt: string; // "Down on the farm"
-  classes: Label[]; // 5..12 raw labels
-}
+- SQLite storage holds settings, the class-pool snapshot, players, hearts, points, tombstones, standings and the pending result. It is written at turn boundaries. The drawing stays in memory.
+- A closed socket starts a `RECONNECT_GRACE_MS` timer per player. A return inside it restores the player. After it the player is out. A second socket for one user id closes the older one.
+- The host role is settings and start rights only. When the host leaves, `electHost` picks the earliest-joined remaining player and the Room_DO broadcasts the new host id and updates the Lobby_DO card. The running turn is untouched.
+- After a DO restart mid-turn, the turn restarts with a full fuse and a blank canvas.
+- The pending result is retried from an alarm with backoff for up to 24 hours (room-realtime-do Requirement 6).
 
-export interface Guess {
-  label: Label;
-  confidence: number;
-} // 0..1
-
-export interface PlayerState {
-  id: UserId;
-  lives: number;
-  points: number;
-  answers: number;
-  out: boolean;
-  outReason?: "lives" | "left";
-}
-
-/** The state every browser keeps. Built only from host events and sync replies. */
-export interface MatchState {
-  matchId: string;
-  settings: RoomSettings;
-  hostId: UserId;
-  order: UserId[]; // turn order, fixed at start
-  players: Record<UserId, PlayerState>;
-  lap: number; // completed full laps
-  turnNo: number;
-  turnId: string;
-  holderId: UserId;
-  theme: ThemeRef;
-  themeSeed: number; // rotating draws are a pure function of this and turnNo (A1)
-  tombstones: Label[]; // accepted answers this match, across themes
-  phase: "playing" | "ended";
-}
-
-export interface StrokeMsg extends Envelope {
-  turnId: string;
-  op: CanvasOp;
-}
-
-export interface GuessesMsg extends Envelope {
-  turnId: string;
-  top: Guess[];
-} // max 3
-
-export interface AnswerMsg extends Envelope {
-  turnId: string;
-  label: Label;
-  confidence: number;
-}
-
-export interface TurnStartMsg extends Envelope {
-  turnId: string;
-  turnNo: number;
-  lap: number;
-  holderId: UserId;
-  theme: ThemeRef;
-  fuseMs: number; // duration, never a clock time (T7)
-  reason: "start" | "next" | "takeover";
-  snapshot: MatchState; // full state so a new host or late joiner is current
-}
-
-export type TurnOutcome =
-  | { kind: "accepted"; label: Label; confidence: number; basePoints: 100; bonus: number }
-  | { kind: "burnt" };
-
-export interface TurnResultMsg extends Envelope {
-  turnId: string;
-  holderId: UserId;
-  outcome: TurnOutcome;
-  tombstone: Label | null;
-  points: Record<UserId, number>; // new totals for changed players
-  lives: Record<UserId, number>; // new lives for changed players
-  out: UserId[]; // players newly out (lives 0 or left)
-}
-
-export interface Standing {
-  id: UserId;
-  points: number;
-  answers: number;
-  placement: number;
-}
-
-export interface MatchEndMsg extends Envelope {
-  winnerId: UserId | null;
-  // pool_exhausted: whole theme pool tombstoned (A17); winnerId is the top of standings (A18), never null
-  reason: "last_standing" | "max_points" | "nobody_left" | "pool_exhausted";
-  standings: Standing[];
-}
-
-export interface ChatMsg extends Envelope {
-  id: string;
-  handle: string;
-  text: string;
-} // text <= 140
-
-export interface SyncRequestMsg extends Envelope {
-  requestId: string;
-}
-
-export interface SyncReplyMsg extends Envelope {
-  requestId: string;
-  state: MatchState;
-  turnId: string;
-  fuseElapsedMs: number; // on the replier's performance.now
-  strokes?: { strokes: unknown; nextSeq: number }; // the holder's full stroke list and the next op seq it will send; absent when the host (not the holder) replies
-}
-
-/** Presence meta per user (A2). */
-export interface RoomPresence {
-  handle: string;
-  character: string;
-  lives: number;
-  ready: boolean;
-  joinedAt: number; // epoch ms, ordering hint only, kept on rejoin
-  host?: {
-    settings: RoomSettings;
-    phase: "lobby" | "playing" | "results";
-    matchId: string | null;
-    credited?: Record<UserId, number>; // set by the host once rooms.recordMatch returns, so every browser's match-end screen shows real credits (R15.10)
-  };
-}
-
-/** `lobby` presence meta, key = room code. */
-export interface RoomCard {
-  code: RoomCode;
-  hostHandle: string;
-  players: number;
-  maxPlayers: number;
-  category: string; // theme prompt or "Rotating"
-  status: "lobby" | "playing";
-}
-```
-
-### Rules the types do not show
-
-- Host-only events (`turn_start`, `turn_result`, `match_end`) are applied only when `from === state.hostId`. Holder events apply only when `from === state.holderId` and `turnId === state.turnId`.
-- `turn_start` always carries the snapshot, so `turn_result` only needs the changes. A browser that missed a message is made current by the next `turn_start`.
-- Rotating theme: `pickTheme(seed, turnNo, eligible, previousId, tombstones)` (tombstones so a fully tombstoned theme is skipped and `pool_exhausted` is detected, R7.10, A17) is a pure function (seeded integer hash, no `Math.random`) so any browser can check the host's choice (A1).
-- Fuse: `fuseMs = max(6, startFuseS - fuseShrinkS * lap) * 1000`.
-- Lap: `lap` rises by 1 when `nextHolder` wraps past the first living player in `order`.
-- Turn end on the host: on `answer` the host checks turn id, holder, label in `theme.classes`, confidence at least 0.5, label not in `tombstones`, and elapsed (host `performance.now`) at most `fuseMs + 500`. First valid answer wins; a timer at `fuseMs + 500` otherwise burns the turn. The 500 ms is A8.
-- Grace: `GraceTracker` stores `performance.now()` at presence leave per player; a tick asks for players past 20 000 ms. Every browser tracks this locally for display. Only the host broadcasts the result, in the next `turn_result.out` or at once through `match_end` if it ends the match.
-- Takeover: on presence leave of `hostId`, every browser runs `electHost(presence)`. The browser that elects itself becomes host, reads its state copy, and sends `turn_start` with `reason: "takeover"`, same holder and theme, new `turnId`, fresh `fuseMs`. Others reset their canvas receivers at seq 0.
-- End check: `evaluateEnd(state)` runs after each `turn_result` and each out. Remaining = players with `!out`. Result: remaining at most 1 gives `last_standing` (winner when 1, `nobody_left` when 0); any `points >= maxPoints` when set gives `max_points`. If both apply in the same step, `max_points` wins, since reaching points caused it. When the pool is exhausted (A17) the result is `pool_exhausted` and the winner is the first in the standings order: points desc, answers desc, earliest `joinedAt`, user id (A18). `standings` and `placement` use this same order, and `pool_exhausted` is recorded like any match with a winner.
-- Recording: when the host broadcasts `match_end` with a winner it calls `rooms.recordMatch` with retry (3, backoff 1 s, 2 s, 4 s). A browser that takes over as host while its state copy has `phase` ended with a winner calls `rooms.recordMatch` once more (`retryRecord`): it cannot know whether the old host succeeded, and the server's idempotency on `matchId` makes the second call safe. `MatchState` has no `recorded` field.
-- Late-joiner sync: the drawer controller sees every op in `onOp`, so it tracks `nextSeq` itself (the last forwarded op's `seq + 1`, 0 after `turn_start`) and the stroke list from the drawing controller's `snapshot()`; it answers `sync_request` with `strokes: { strokes, nextSeq }`. No canvas-engine change is needed. The receiver runs `parseSyncStrokes` (canvas-engine `validateDrawing`, `nextSeq` an integer at least 0) before `resetTo(strokes, nextSeq)` and drops a reply that fails (canvas-engine R9.8, R9.9).
-- Out by grace: a non-holder whose grace expires is out on the host at once; other browsers learn it from the next `turn_result.out` or `turn_start` snapshot, so for up to one turn the `out` flags may differ between host and clients. Only the host's copy decides the next holder (R16.2), so the difference is display-only.
-
-### Throttling
-
-| What         | Where                                                 | Limit                                                                                                                                              |
-| ------------ | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Strokes      | sender: `createRateGate` over canvas-engine's batcher | at least 50 ms between sends (20 a second); the batcher already sends every 50 ms, so the gate is a safety net that queues ops and never drops one |
-| Guesses      | sender                                                | at least 250 ms between sends                                                                                                                      |
-| Chat         | sender and receiver                                   | 1 a second, 140 characters; receiver tolerance 800 ms (A12)                                                                                        |
-| Room card    | host                                                  | at least 2 s between updates                                                                                                                       |
-| Sync request | any                                                   | one per 2 s                                                                                                                                        |
-| Message size | receiver                                              | drop above 8 KB, except `sync_reply` above 140 KB (128 KB drawing plus state); both checked against the self-hosted 256 KB payload limit (Q5)      |
-
-Supabase Realtime limits (R13.4, from backend task 20, `docs/product/realtime-limits.md`): production is self-hosted, where the limits are per-tenant settings in `_realtime.tenants` (defaults: 100 events per second, 100 000 bytes per second, 200 concurrent users, 100 joins per second). A full 8-player room at the current stroke rate needs about 160 messages a second, so the deploy raises `max_events_per_second` and `max_bytes_per_second` after seeding the tenant; a re-seed resets them. With the limit raised to 10 000 per second, a 300 s local run delivered 40 999 of 40 999 messages (median 3 ms, p95 5 ms). The self-hosted payload limit defaults to 256 KB, above the 140 KB `sync_reply` cap, so `sync_reply` needs no split. Hosted plan limits are listed for reference only and are not verified.
-
-## Server: `rooms` router
-
-Procedures run at guest level (`protectedProcedure`-style, Supabase user, anonymous allowed). Schemas live in `server/` next to the router, following `src/features/_example/server/router.ts`.
+## `rooms` router
 
 ```ts
-rooms.create:      input RoomSettings -> { code: RoomCode; settings: RoomSettings }
-rooms.lookup:      input { code: RoomCode } -> { code; hostId; visibility; settings; expiresAt: string }  // NOT_FOUND when absent or expired
-rooms.recordMatch: input {
-                     matchId: string; code: RoomCode;
-                     standings: { id: UserId; points: number; answers: number; placement: number }[];
-                     winnerId: UserId;
-                   } -> { recorded: boolean; credited: Record<UserId, number> }
-                   // recorded false and credited {} when matchId already stored; credited is what the ledger took per player after the cap
+rooms.create: input RoomSettings -> { code: RoomCode; settings: RoomSettings }
+rooms.lookup: input { code: RoomCode } -> { code; hostId; visibility; settings }  // NOT_FOUND when absent
 ```
 
-Handles in `standings` are filled on the server from `players.handle` (fallback `Player`); the input carries none.
-
-- Limits come from the platform's `limits.<class>` middleware in `src/server/api/rate-limit.ts`: `create` uses `.use(limits.roomCreate)` (10 per 10 minutes, T4), `lookup` uses `limits.read`, `recordMatch` uses `limits.write`. This router never calls `createMemoryRateLimiter`. The router lives in `src/features/ghost-rooms/server/router.ts`, a stub platform creates; replace its body.
-- Code generation: four random upper-case letters, up to 5 tries against unexpired rows, then an error.
-- `recordMatch` caller must appear in `standings`; points are bounded by A11; one transaction writes `match_results` and the ledger credits (platform requirement 4).
-- Daily cap (R15.8, R15.9): the transaction first locks every standing player's row (`select id from players where id in (...) order by id for update`), so two matches ending at once for one player serialise and cannot pass the cap; then for each player the router calls platform's `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` (never below 0) with `earnPoints` under reason `room_answer` (answer points) and `room_win` (+250), and stores `match_results` regardless. It returns `{ recorded: true, credited }` even when part or all of the credit was dropped; the match-end screen shows `credited[selfId]`, never the match points as if they were all paid. `utcDate` is the UTC date of the server clock at the call.
-- Everything else about tables is the platform spec's. This design only needs the columns listed in "Requirements on the platform spec".
+- `create` uses `.use(limits.roomCreate)`, `lookup` uses `limits.read`. No browser procedure records a match.
+- Result route: body `{ matchId, code, standings (Linked_Players only), outcomes }`, parsed with `parseJsonBody`, secret checked in constant time. In one transaction it locks the standing players' rows in id order, reads `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` with `earnPoints`, writes `match_results`, and upserts the outcome counters of recognition-and-confirm Requirement 4.8. It returns `{ recorded, credited }`; a repeat match id returns `recorded: false` and `credited: {}`.
+- Standing handles come from the player's row on the server, `Player` when missing.
 
 ## Failure handling
 
-| Failure                                              | Behaviour                                                                                                                                                                |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Channel refused (RLS or network)                     | Hook returns an error state; screen shows retry.                                                                                                                         |
-| Message fails schema                                 | Ignored, counted in a dev-only counter, never thrown.                                                                                                                    |
-| Receiver gap on strokes                              | `sync_request`, max one per 2 s.                                                                                                                                         |
-| Holder vanishes                                      | Fuse burns (R9.4); at 20 s grace they are out.                                                                                                                           |
-| Host vanishes mid-turn                               | Election, takeover turn with a fresh fuse (R10.4).                                                                                                                       |
-| Host vanishes after `match_end` before `recordMatch` | New host retries (R15.4).                                                                                                                                                |
-| Two browsers think they are host                     | Each ignores host events from anyone but its own elected host; the one with the earlier `joinedAt` wins on the next presence sync, because `electHost` is deterministic. |
-| Room full race                                       | Browsers ranked beyond `maxPlayers` leave (R2.4).                                                                                                                        |
+| Failure                              | Behaviour                                                                          |
+| ------------------------------------ | ---------------------------------------------------------------------------------- |
+| Token missing or expired             | Worker answers 401; client refreshes the session once and retries once.            |
+| Message fails schema or size cap     | Dropped and counted; an oversize message closes that connection.                   |
+| Stroke gap on a client               | `sync_request`, at most one per 2 s, answered with a `snapshot`.                   |
+| Holder disconnects                   | Fuse runs out under the normal rules; after the grace the Holder is out.           |
+| Result route fails                   | Alarm retry with backoff, result kept in storage up to 24 hours.                   |
+| Protocol version differs             | Client shows the "update the page" screen.                                         |
+| Class pool snapshot empty            | Selector uses `FALLBACK_CLASSES`.                                                  |
 
 ## What is left to the builder
 
-- The look of every screen and the toast wording beyond what `experience.md` gives.
-- The profanity word list (Q6), the exact seed hash, the id generator for `matchId` and `turnId` (`crypto.randomUUID()` is fine).
-- Whether controllers are classes or closures, as long as clock and channel are injected.
-- How `useGhostRoom` exposes state to React (reducer plus context, or an external store).
+- The look of every screen and toast wording.
+- The profanity word list and the id generator for match and turn ids (`crypto.randomUUID()` is fine).
+- Whether the client session is a class or closures, as long as the transport is injected.
 
 ## Correctness properties
 
-Properties become property-based tests (`.kiro/steering/testing.md`). P1 is the TRACKER T10 property for this spec. The rest are added by this spec.
+Property-based tests in `packages/shared/contract` (Vitest and `fast-check`).
 
-- **P1. No repeat answer in a match.** For any sequence of answer messages (including repeats, other themes, late arrivals and forged duplicates) applied to the reducer from any start state, the labels in `tombstones` are pairwise distinct, every accepted label was in that turn's theme, and an answer whose label is already a tombstone is never accepted. Validates: 7.2, 7.4, 7.9.
-- **P2. Fuse schedule.** For any starting fuse 8 to 30, shrink 0 to 3 and lap at least 0, `fuseMs / 1000` is at most the starting fuse, at least 6 when the starting fuse is at least 6, and never rises as the lap rises. Validates: 5.2.
-- **P3. Turn order.** For any turn order and set of living players with at least one living, `nextHolder` returns a living player, every living player is returned within one lap, and the lap count rises exactly when the order wraps. Validates: 5.4.
-- **P4. Host election agrees.** For any presence list, any permutation of it gives the same elected host, that host is a member of the list, and it has the minimum `(joinedAt, userId)` among them. Validates: 10.3.
-- **P5. End condition.** For any match state, `evaluateEnd` reports an end if and only if remaining players are at most 1, or max points is set and some player's points are at least it; the winner is the single remaining player or the max-points player, and `nobody_left` has no winner. When the pool is exhausted the reason is `pool_exhausted` and the winner is the first player by points desc, answers desc, earliest `joinedAt`, user id, never null, and permuting the players gives the same winner. Validates: 8.1, 8.2, 8.3, 8.8, 8.9.
-- **P6. Grace.** For any disconnect time and rejoin time, the player is restored if `rejoin - leave < 20000` and out otherwise, and a restored player's lives and points are unchanged. Validates: 9.2, 9.3.
-- **P7. State converges.** For any valid host event sequence and any split point, a client that applies all events and a client that starts from the snapshot at the split and applies the rest hold equal state. Validates: 10.2, 11.4.
-- **P8. Rate gate.** For any sequence of attempts with non-decreasing times, a gate with min gap G never admits two sends less than G apart. Validates: 12.2, 13.1.
-- **P9. Points.** For any accepted answer, points awarded equal 100 plus a bonus in 0 to 200, and `rarityBonus` is non-increasing in share. Validates: 7.3.
-- **P10. Daily room-points cap.** For any sequence of `recordMatch` calls for one player in one UTC day, with any standings and any order, the sum of that player's credited `room_answer` and `room_win` deltas that day is at most 3000, a call's `match_results` row is still stored, and the call returns success. Validates: 15.8, 15.9.
+- **P1. No repeat answer.** For any sequence of answers applied through `decideAnswer` and `applyTurnResult`, Tombstones are pairwise distinct, every accepted label was in its turn's Class_List, and a Tombstone is never accepted. Validates: 7.1, 7.2, 14.6.
+- **P2. Fuse schedule.** For any settings in range and lap at least 0, the fuse never exceeds `fuseSeconds`, is at least 6 s, and never rises with the lap. Validates: 5.2.
+- **P3. Turn order.** `nextHolder` always returns a living player, visits every living player once per lap, and the lap rises exactly on the wrap. Validates: 5.4.
+- **P4. Host election agrees.** Any permutation of the player list elects the member with the minimum `(joinedAt, userId)`. Validates: 10.2.
+- **P5. End condition.** `evaluateEnd` reports an end exactly when at most one player holds hearts, `maxPoints` is reached or the pool is exhausted, with the winner of room-settings-and-rules Requirement 5. Validates: 8.1, 8.3.
+- **P6. Grace.** A player is restored if the return is under `RECONNECT_GRACE_MS` after the leave and out otherwise, with hearts and points unchanged. Validates: 9.2, 9.3.
+- **P7. Selector.** The selected class is never `retired`, never already used in the match, and drawn only from the snapshot; with fewer than 8 selectable classes the fallback pool is used. Validates: 14.6.
+- **P8. Points.** An accepted answer awards 100 plus an integer bonus from 0 to 200, and `rarityBonus` never rises with share. Validates: 7.3, 7.4.
+- **P9. Daily cap.** For any sequence of result calls for one player in one UTC day, credited room points total at most 3000 and each call still stores its `match_results` row. Validates: 15.5, 15.6.
+- **P10. Hearts bounds.** Under any event sequence a player's hearts stay between 0 and `maxLives` (room-settings-and-rules Requirement 4).
 
 ## Tests that are not property tests
 
-Unit tests per module (see tasks), router tests in `server/router.db.test.ts` against the db project, a controller test with a fake channel and fake clock for a full 3-player match with a host drop, and one Playwright spec for two browsers (`experience.md` line 132), postponed: the owner ruled on 2026-11-26 that no Playwright test is written while there is no frontend. Spike S2 is run with the existing smoke script plus an extension (task 18).
+Unit tests per module. Worker tests run the Room_DO with a fake clock and fake sockets: a 3-player match with a host leaving, a pick-phase auto-confirm, and a result-route retry. Router tests in `server/router.db.test.ts` and the result route in `match-result.db.test.ts`. Spike S2 runs 8 clients for 5 minutes against `wrangler dev` (room-realtime-do Requirement 7). Playwright for two browsers is postponed.

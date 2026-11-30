@@ -11,7 +11,7 @@ Three pillars share one engine: a pixel canvas, a stroke recorder, and an in-bro
 | Input        | Mouse, pen and touch through pointer events; no image upload, ever                                          |
 | Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds               |
 | Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN           |
-| Live guesses | The CNN runs about 4 times a second while drawing and shows its top 3 guesses                               |
+| Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                   |
 | Valid answer | Top-1 guess sits inside the prompt's category, with confidence at or above a tuned threshold (start at 0.5) |
 
 ## Pillar 1 — Daily Dig (solo)
@@ -65,20 +65,24 @@ A streak counts consecutive days with a ranked submission. A 0-point fail still 
 4. A valid, unused answer passes the ghost on and earns points. Rarer answers earn more.
 5. A burnt fuse costs a life. Players at zero lives become spectators.
 6. Each accepted answer becomes a tombstone. Nobody may reuse it this match.
-7. The match ends at last ghost standing or at max points (see Q5 in the decisions log).
+7. The match ends when one or zero players hold hearts, or at max points if the host set one (decisions S35). Surviving a lap earns points that can heal a heart. Wins are tracked for linked players only.
 
 ### Host settings
 
-| Setting                 | Default           | Range                                  |
-| ----------------------- | ----------------- | -------------------------------------- |
-| Category                | Rotating          | Fixed or rotating from the prompt list |
-| Starting fuse           | 15 s              | 8–30 s                                 |
-| Fuse shrink             | −1 s per full lap | 0 to −3 s, floor 6 s                   |
-| Lives                   | 2                 | 1–5                                    |
-| Points to regain a life | 300               | Off, or 100–1000                       |
-| Max points (win)        | Off               | Off, or 500–5000                       |
-| Visibility              | Public            | Public or private                      |
-| Max players             | 8                 | 2–8                                    |
+The typed schema with bounds is in `.kiro/specs/room-settings-and-rules/requirements.md`. Settings lock when the match starts. Defaults are proposals (decisions A14).
+
+| Setting                | Default                  | Range                |
+| ---------------------- | ------------------------ | -------------------- |
+| Visibility             | Public                   | Public or private    |
+| Max players            | 8                        | 2–8                  |
+| Starting hearts        | 2                        | 1–5                  |
+| Max hearts             | 3                        | Starting hearts to 5 |
+| Fuse                   | 15 s                     | 8–30 s               |
+| Fuse shrink            | −1 s per full lap        | 0 to −3 s, floor 6 s |
+| Points to heal a heart | 300                      | Off, or 100–1000     |
+| Max points (win)       | Off                      | Off, or 500–5000     |
+| Category pool          | All room-eligible themes | One or more themes   |
+| Chat                   | On                       | On or off            |
 
 ### Room points
 
@@ -94,7 +98,7 @@ Text chat runs throughout the match. Messages are rate-limited to one per second
 
 Draft → Live (accepting drawings) → Voting → Closed → Pinned.
 
-A campaign has a brand name, a one-line brief, a link, a prize line, a start, an end, and a number of billboard slots.
+A campaign has a brand name, a one-line brief, a link, a reward cosmetic, a start, an end, and a number of billboard slots.
 
 ### Player loop
 
@@ -103,7 +107,7 @@ A campaign has a brand name, a one-line brief, a link, a prize line, a start, an
 3. Any linked player votes in 1v1 duels: left or right, or skip.
 4. Elo ranks the pool. When voting closes, the top drawings take the campaign's billboard slots.
 5. The billboard shows pinned ads. Hover or long-press replays the drawing; click opens the sponsor link.
-6. Winners get points and, if the campaign has one, a real prize claim.
+6. Winners get points and the campaign's reward cosmetic.
 
 ### Billboard
 
@@ -126,4 +130,4 @@ A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the ad,
 | Pens       | Rainbow Pen, Glow Pen, Bone Pen                                                               |
 | Frames     | Share-card and profile frames                                                                 |
 
-Real-life prizes never cost points. They come only from winning a sponsor campaign.
+Points buy cosmetics only. There are no real-life prizes and no points-to-money rate.

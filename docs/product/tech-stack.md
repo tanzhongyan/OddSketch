@@ -1,61 +1,100 @@
 # Tech Stack
 
-Keep the repo template. Add one backend service (Supabase) and one model runtime. Every new direct dependency still goes in the dependency ledger.
+Keep the repo template. Add Supabase for Auth and Postgres, Cloudflare Workers with Durable Objects for rooms, and one in-browser model runtime. Every new direct dependency is justified in its pull request description (see `.kiro/specs/repo-cleanup/requirements.md`, Requirement 5).
+
+Production is Vercel (app), hosted Supabase (Auth and Postgres only) and Cloudflare (rooms). There is no VPS, no Docker production stack and no Supabase Realtime (decisions S21, S22).
 
 ## Stack
 
-| Layer       | Choice                                                                                        | Why                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| App         | Next.js 16 App Router, React 19, TypeScript strict, Bun                                       | Already in the template                                                          |
-| API         | tRPC 11 for request/response (submit, vote, shop)                                             | Already in the template                                                          |
-| Database    | Supabase Postgres through Drizzle                                                             | One hosted Postgres; keeps the template's schema and migrations                  |
-| Auth        | Supabase Auth: anonymous sign-in, then link Google or Discord                                 | Guest play with no friction; upgrade keeps the same user id                      |
-| Realtime    | Supabase Realtime broadcast (strokes, guesses, chat) and presence (room members, public list) | No game server to host; free tier allows 200 connections and 2M messages a month |
-| Canvas      | Plain Canvas 2D, pointer events, Bresenham lines on an offscreen 320×240 buffer               | Aliased pixel strokes; no engine needed                                          |
-| CNN         | QuickDraw classifier in the browser on TensorFlow.js (DoodleNet first) or ONNX Runtime Web    | $0 inference, instant guesses                                                    |
-| Moderation  | OpenAI omni-moderation endpoint, called from the server on ad submit                          | Free; screens images for sexual, violent and self-harm content                   |
-| Share image | Client-side GIF or PNG encoder (gifenc or canvas export)                                      | No server rendering                                                              |
-| Audio       | Short Web Audio SFX generated with a retro sound tool; mute stored locally                    | Tiny assets, no licensing issues                                                 |
-| Hosting     | Vercel (Singapore region in the template) plus Supabase                                       | Both have free tiers                                                             |
+| Layer       | Choice                                                                                                 | Why                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| App         | Next.js 16 App Router, React 19, TypeScript strict, Bun                                                | Already in the template                                                   |
+| API         | tRPC 11 for request/response (submit, vote, shop, admin)                                               | Already in the template                                                   |
+| Database    | Supabase Postgres through Drizzle                                                                      | One hosted Postgres; keeps the template's schema and migrations           |
+| Auth        | Supabase Auth: anonymous sign-in, then link Google or Discord; TOTP for admins                         | Guest play with no friction; upgrade keeps the same user id               |
+| Realtime    | Cloudflare Worker plus one Durable Object per room and one Lobby Durable Object                        | Server authority for turns and the fuse; cost tracks active rooms (below) |
+| Canvas      | Plain Canvas 2D, pointer events, Bresenham lines on a 320×240 logical buffer scaled up for display     | Aliased pixel strokes; the CNN input is 28×28 so display size is free     |
+| CNN         | Pretrained QuickDraw classifier in a Web Worker on TensorFlow.js (DoodleNet first) or ONNX Runtime Web | $0 inference, no training; spike S1 picks the model                       |
+| Moderation  | OpenAI omni-moderation endpoint, called from the server on ad submit                                   | Free; screens images for sexual, violent and self-harm content            |
+| Payments    | `PaymentProvider` port with Stripe and Adyen adapters, chosen by `PAYMENT_PROVIDER`                    | Hosted checkout; the provider issues receipts and handles tax             |
+| Flags       | Vercel Global Config for kill switches                                                                 | Server-read, no third-party key; PostHog stays for experiments            |
+| Share image | Client-side GIF or PNG encoder (gifenc or canvas export)                                               | No server rendering                                                       |
+| Audio       | Short Web Audio SFX generated with a retro sound tool; mute stored locally                             | Tiny assets, no licensing issues                                          |
+| Hosting     | Vercel (Singapore region in the template), hosted Supabase, Cloudflare                                 | All have free tiers; Cloudflare Paid is $5 a month                        |
 
 ## Realtime model for rooms
 
-- One Supabase channel per room, named by its code.
-- Presence carries each member's handle, character, lives and ready state. The lobby reads presence from public rooms.
-- The drawer broadcasts stroke batches every 50 ms and the top-3 guesses every 250 ms.
-- The host's browser owns turn order and the fuse clock. It broadcasts turn start, turn result and match end.
-- When the host leaves, the earliest-joined remaining member takes over the host role.
-- The host writes match results to Postgres through tRPC at match end.
+Spec: `.kiro/specs/room-realtime-do/requirements.md`. Reference project: [doodleflare](https://github.com/fayazara/doodleflare).
 
-### Message budget
+- The Worker verifies the Supabase token and forwards each WebSocket to the Durable Object named by the room code.
+- The Room Durable Object holds the connection list (presence), turn order, the fuse alarm, hearts, tombstones and standings. The host only owns settings and start.
+- The drawer sends stroke batches every `STROKE_BATCH_MS` (100 ms, floor 50) and the top-1 guess every `GUESS_BROADCAST_MS` (500 ms). The browser runs the CNN every `INFERENCE_INTERVAL_MS` (250 ms) and only when the strokes changed.
+- A Lobby Durable Object lists public rooms; each room updates it at most every `LOBBY_UPDATE_MS` (2 s).
+- At match end the Durable Object calls a server-only app route with a shared secret to store results for linked players. Guests are not recorded.
+- The app creates a room through `rooms.create`, which initialises the Durable Object through the Worker with the same secret.
 
-At 8 players, one drawer sends about 24 messages a second, and each is delivered to 7 watchers. A 10-minute match then comes to roughly 100k delivered messages, which fits the free quota for a demo and judging. Batch harder if the spike says otherwise.
+### Why Durable Objects, and what they cost
+
+Prices from the [Durable Objects pricing page](https://developers.cloudflare.com/durable-objects/platform/pricing/). Content was rephrased for compliance with licensing restrictions.
+
+- Incoming WebSocket messages count at 20 to 1 as billable requests. Outgoing messages are free, so fan-out to 7 watchers costs nothing extra.
+- Duration is billed in wall-clock time at 128 MB while an object is active. Idle rooms hibernate and are not billed for duration.
+- Free plan: 100,000 requests and 13,000 GB-s a day. Paid plan: $5 a month with 1 million requests and 400,000 GB-s included, then $0.15 per million requests and $12.50 per million GB-s.
+
+| One 10-minute match, 8 players           | Number                                                        |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| Incoming messages                        | about 7,800 (10 strokes + 2 guesses + about 1 other a second) |
+| Billable requests                        | about 420 (plus connects and alarms)                          |
+| Duration                                 | 75 GB-s                                                       |
+| Matches a day on the Free plan           | about 170                                                     |
+| Matches a month included on Paid         | about 5,300                                                   |
+| Cost of 1,000 matches over the allowance | about $0.94                                                   |
+
+Duration sets the bill, not messages. A Worker with a Durable Object is the right shape here because one object per room serialises turns without a game server, alarms give a server clock, and the cost follows active rooms. The rejected options are Supabase Realtime (host browser authority, a 2 million message monthly quota that allows about 20 matches), Ably or Pusher (per-message pricing, no authority) and a VPS game server (dropped by the owner).
 
 ## CNN pipeline
 
-1. Read the 320×240 buffer and find the bounding box of non-background pixels.
-2. Pad it to a square with a margin, flatten every colour to white on black, then downsample to 28×28 grayscale.
-3. Run the model in a Web Worker so the canvas never stutters.
-4. Return the top 3 labels with confidences.
-5. The prompt layer maps labels to categories; the threshold starts at 0.5 and is tuned in the spike.
+Spec: `.kiro/specs/recognition-and-confirm/requirements.md`.
 
-The model loads lazily and is cached by the service worker after first use.
+1. Read the 320×240 stroke buffer and find the bounding box of non-background pixels.
+2. Pad it to a square with a margin, flatten every colour to white on black, then downsample to 28×28 grayscale.
+3. Run the pretrained model in a Web Worker so the canvas never stutters, at most every 250 ms and only when strokes changed.
+4. Return the top 3 labels with confidences. The screen shows only the top-1 while drawing, and nothing while the canvas is empty.
+5. At time-up one tap confirms the top-1 label. "Not this?" shows the other two guesses and "none of these". In a room, a 3-second pick window follows the fuse.
+6. The prompt layer maps each prompt to a fixed list of QuickDraw classes. A confirmed label counts when it is in that list and has a `CONFIRM_CONFIDENCE_MIN` (0.10) confidence or more. Class choice, rotation and demotion are in the recognition-and-confirm spec.
+
+The model loads lazily and the browser caches it after first use. No model is trained by the team.
 
 ## Moderation pipeline
 
 1. The server renders the ad strokes to a PNG.
 2. It calls omni-moderation. Flagged drawings are rejected; clean ones go into the voting pool.
-3. Any player can report. Three reports auto-hide the ad until an admin rules on it.
+3. Any player can report. Three reports auto-hide the ad until staff rule on it in the admin console.
 4. Room chat passes a local profanity filter; drawings in rooms are not stored, so they are not screened.
+
+## Payments, flags and admin
+
+- Payments: `.kiro/specs/payments-provider-port/requirements.md`. Players never buy points. Sponsors pay for exclusive cosmetics.
+- Flags: `.kiro/specs/feature-flags/requirements.md`. The cosmetics shop and the sponsor page are gated.
+- Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. Access comes from an allowlist table and a TOTP factor; others see a plain 404.
 
 ## Day-1 spikes
 
-| Spike            | Pass bar                                                                                                                         | Owner       |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| S1 CNN fit       | DoodleNet top-3 ≥ 80% on 200 team doodles from our palette canvas; model under 10 MB; inference under 50 ms on a mid-range phone | Daily owner |
-| S2 Realtime load | 8 clients, 5-minute room, median stroke latency under 150 ms, message count within budget                                        | Rooms owner |
-| S3 Auth link     | Anonymous user plays, links Google, keeps the same id and points                                                                 | Ads owner   |
+| Spike            | Pass bar                                                                                                                         | Owner     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| S1 CNN fit       | DoodleNet top-3 ≥ 80% on 200 team doodles from our palette canvas; model under 10 MB; inference under 50 ms on a mid-range phone | Zhong Yan |
+| S2 Realtime load | 8 clients, 5-minute room on the Worker, median stroke latency under 150 ms, request and duration numbers match the table above   | Weishen   |
+| S3 Auth link     | Anonymous user plays, links Google, keeps the same id and points                                                                 | Weishen   |
 
 ## Environment
 
-New variables go through the template's env validation and the README: Supabase URL, anon key, service role key, OpenAI API key. The service role and OpenAI keys stay server-only.
+New variables go through the template's env validation and DEVELOPMENT.md.
+
+| Variable group | Variables                                   | Side                                                                                        |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Supabase       | URL, anon key, service role key             | Anon key public; service role server-only                                                   |
+| Worker link    | `WORKER_URL`, `WORKER_SECRET`               | Server-only; the Worker holds the same secret and the Supabase verification key as bindings |
+| Moderation     | OpenAI API key                              | Server-only                                                                                 |
+| Payments       | `PAYMENT_PROVIDER`, Stripe keys, Adyen keys | Server-only                                                                                 |
+| Flags          | `EDGE_CONFIG`, `FEATURE_FLAGS_OVERRIDE`     | Server-only                                                                                 |
+| Admin          | `SUPER_ADMIN_USER_ID`                       | Read by the allowlist script only                                                           |

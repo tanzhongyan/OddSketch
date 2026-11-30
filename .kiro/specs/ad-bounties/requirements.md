@@ -1,28 +1,10 @@
 # Requirements: Ad Bounties and Billboard
 
-Drafted in Kiro Crew with the Superpowers-derived `brainstorming` and `writing-plans` skills (TRACKER row T15), not in Kiro IDE spec mode.
-
 ## Intent
 
-Pillar 3 of OddSketch: a sponsor campaign sets a brief, linked players draw a 30-second ad for it, other linked players pick winners in 1v1 duels, Elo ranks the pool, and the top drawings are pinned on a public billboard that replays the drawing and links to the sponsor. This spec writes the route bodies and rules for `ads`, `votes` and the ad-related `admin` routes, plus the campaign lifecycle and the Elo maths. It does not own the stroke format, the schema, auth, the points ledger, moderation policy or prizes.
+Pillar 3 of OddSketch: a sponsor campaign sets a brief, linked players draw a 30-second ad for it, other linked players pick winners in 1v1 duels, Elo ranks the pool, and the top drawings are pinned on a public billboard that replays the drawing and links to the sponsor, and each pinned artist receives the campaign's cosmetic. This spec writes the route bodies and rules for `ads`, `votes` and the ad-related `admin` routes, plus the campaign lifecycle and the Elo maths. It does not own the stroke format, the schema, auth, the points ledger or the cosmetics catalogue.
 
-Source rows: T2, T2b, T3, T3c, T4, T6, T10, T11, T14, T15 in `.kiro/specs/TRACKER.md`. Product sources: `docs/product/game-design.md` (Pillar 3, Points economy), `docs/product/experience.md` (F3, F4, data map), `docs/product/ui-brief.md` (screens 10 to 13 and 17), `docs/product/tech-stack.md`, `docs/product/decisions.md` (S16, S17, S18, A4, A5, A6, A7).
-
-## How the brainstorming questions were answered
-
-The brainstorming skill asks the owner questions. This draft could not ask, so each question was answered from the repo and the source is quoted. Anything the sources leave open is an Assumption (A) or an Open question (Q) at the end.
-
-| Question the skill would ask | Answer and source                                                                                                                                                                                                                         |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What is it, and why now?     | `hackathon-plan.md`: "Brands pay for ads that players draw themselves." TRACKER T11: daily-dig, ghost-rooms and ad-bounties "can then be built side by side" after canvas-engine and platform.                                            |
-| Who is it for?               | Linked players who draw and vote, any visitor who looks at the billboard, a sponsor (seeded fictional brand, `decisions.md` S18), and an admin. `experience.md`: Artsy Ari "Gets an ad pinned with their handle".                         |
-| What does success look like? | `experience.md` Ship item 3: "A linked player submits an ad. It passes moderation and gets voted on, and the billboard shows it pinned with replay and sponsor link." Demo script `hackathon-plan.md` 1:45 to 2:25.                       |
-| Who can do what?             | T3c: ads (billboard list public per platform req. 4; submit needs linked), votes (get duel, cast; linked), admin (hide ad, review reports); reporting an ad needs linked. `decisions.md` A4: submission and voting need a linked account. |
-| What are the limits?         | T4: ad submit 5 per hour, vote 30 per minute, reads 120 per minute. T2: drawing limits come from canvas-engine.                                                                                                                           |
-| How is the winner decided?   | `game-design.md` step 4 and `decisions.md` A7: pairwise votes scored with Elo; the top drawings take the billboard slots. T6: votes unique per voter and pair.                                                                            |
-| What is on hold?             | T14 (Q2): moderation and prizes. Both are written as placeholders with a seam (requirements 8 and 9).                                                                                                                                     |
-| What proves it?              | T10: "Elo stays in a sane range (ad-bounties)" as a property-based test.                                                                                                                                                                  |
-| Which approach?              | `design.md` "Approaches" compares three ways to run the lifecycle and two to compute Elo. Drafter picks, listed as assumptions.                                                                                                           |
+Source rows: T2, T2b, T3, T3c, T4, T6, T10, T11 in `.kiro/specs/TRACKER.md`. Product sources: `docs/product/game-design.md` (Pillar 3, Points economy), `docs/product/experience.md` (F3, F4, data map), `docs/product/ui-brief.md` (screens 10 to 13 and 17), `docs/product/tech-stack.md`, `docs/product/decisions.md` (S16, S17, S18, S27, A4, A5, A7).
 
 ## Goals
 
@@ -30,14 +12,14 @@ The brainstorming skill asks the owner questions. This draft could not ask, so e
 - A linked player can submit one ad drawing to a live campaign, within the drawing limits, and nobody else can submit as them.
 - A linked player can vote on duels that never include their own ad and never repeat a pair; the same pair can never be counted twice, even with two taps at once.
 - Ratings move by Elo, stay finite and conserve the total (T10).
-- When voting closes, the top ads take the campaign's slots, artists are paid through the ledger exactly once, and the public billboard shows them.
+- When voting closes, the top ads take the campaign's slots, artists are paid through the ledger and receive the campaign cosmetic exactly once, and the public billboard shows them.
 - Every route has the auth level and rate limit in T3c and T4.
 
 ## Non-goals
 
 - The stroke format, the drawing limits and the replay, rasteriser and canvas UI (canvas-engine; T2). This spec imports `drawingSchema` and replay and never redefines them.
 - Table definitions, auth, `linkedProcedure`, the admin allowlist, the points ledger and the shop (platform; T3b, T6). This spec states requirements on them in the section "Requirements on the platform schema".
-- Moderation policy and prize claims (T14, Q2): placeholders only.
+- The cosmetics catalogue, inventory and equip rules ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)). This spec only creates the inventory row for a winner.
 - Spending points, the shop and cosmetics. Inventory is written only by `points.spend` (platform); this spec reads the artist's selected `character` for the credit and nothing else.
 - Payments from sponsors, sponsor accounts, brand self-service, real sponsor trademarks (S18: seeded fictional brands).
 - Deployment and the scheduler that calls the cron route (T12, Parked).
@@ -49,7 +31,7 @@ The brainstorming skill asks the owner questions. This draft could not ask, so e
 - Any response that lets a voter or visitor learn who voted for what, who the other voters are, or an ad's artist before the campaign is pinned (blind duels).
 - A points award that can be collected twice, or a pin that can happen twice.
 - A sponsor link that can run script in the player's browser.
-- Deciding moderation policy or prize copy while T14 is on hold.
+- Any claim form, shipping address, fulfilment queue or points-to-money rate.
 
 ## Constraints
 
@@ -68,7 +50,7 @@ _As an admin, I want a campaign to move through a fixed lifecycle, so that drawi
 
 1.1 THE SYSTEM SHALL give every campaign exactly one status from `draft`, `live`, `voting`, `closed`, `pinned` (`game-design.md`: "Draft → Live (accepting drawings) → Voting → Closed → Pinned").
 1.2 THE SYSTEM SHALL allow only forward transitions along that order, one step at a time, and SHALL reject any other transition with `CONFLICT`.
-1.3 WHEN an admin calls `admin.seedCampaign` with a brand, a one-line brief, a sponsor link, a prize line, a draw start, a draw end, a voting end and a slot count THE SYSTEM SHALL create the campaign in `draft`.
+1.3 WHEN an admin calls `admin.seedCampaign` with a brand, a one-line brief, a sponsor link, a reward cosmetic id, a draw start, a draw end, a voting end and a slot count THE SYSTEM SHALL create the campaign in `draft`.
 1.4 IF a seeded campaign has an empty brand or brief, a link that is not an absolute `https` URL, a draw end not after the draw start, a voting end not after the draw end, or fewer than 1 slot or more than 12 slots THEN THE SYSTEM SHALL reject it with `BAD_REQUEST` and create nothing. (Assumption A3 for the 12.)
 1.5 THE SYSTEM SHALL move a `draft` campaign to `live` only through `admin.advanceCampaign`; the cron route SHALL never publish a draft. (Assumption A1.)
 1.6 WHEN the draw end passes on a `live` campaign THE SYSTEM SHALL move it to `voting`.
@@ -87,9 +69,9 @@ _As an admin, I want a campaign to move through a fixed lifecycle, so that drawi
 _As any visitor, I want to see live campaigns and the pinned ads, so that I know what to draw and what won._
 
 2.1 `ads.list` SHALL be a `publicProcedure` with the `read` limit class and SHALL work with no session.
-2.2 WHEN called with no campaign THE SYSTEM SHALL return the live and voting campaigns (brand, brief, link, prize line, status, draw end, voting end, slot count) and the pinned ads of all `pinned` campaigns, newest campaign first.
+2.2 WHEN called with no campaign THE SYSTEM SHALL return the live and voting campaigns (brand, brief, link, reward cosmetic, status, draw end, voting end, slot count) and the pinned ads of all `pinned` campaigns, newest campaign first.
 2.3 WHEN called with a campaign id THE SYSTEM SHALL return that campaign and, if it is `pinned`, its pinned ads in rank order.
-2.4 THE SYSTEM SHALL return for each pinned ad: its id, campaign id, rank, strokes, the campaign's brand, link and prize line, the artist's handle and selected character, and nothing else about the artist.
+2.4 THE SYSTEM SHALL return for each pinned ad: its id, campaign id, rank, strokes, the campaign's brand, link and reward cosmetic, the artist's handle and selected character, and nothing else about the artist.
 2.5 THE SYSTEM SHALL NOT return `draft` campaigns, ads that are not pinned, hidden ads, Elo values, vote counts, moderation states, report counts or any player id.
 2.6 IF the campaign id does not exist or is `draft` THEN THE SYSTEM SHALL return `NOT_FOUND`.
 2.7 THE SYSTEM SHALL return the same shape for an empty billboard (no pinned ads) as for a full one, as empty lists.
@@ -106,7 +88,7 @@ _As a linked player, I want to submit my 30-second drawing to a live campaign, s
 3.3 THE SYSTEM SHALL validate `strokes` with canvas-engine's `drawingSchema` in one place at the boundary (T2), and SHALL additionally reject a drawing with no strokes.
 3.4 IF the campaign is not `live`, or the current time is outside its draw start and draw end even if the status has not yet advanced, THEN THE SYSTEM SHALL reject with `FORBIDDEN` and the message `This campaign is not accepting drawings`, and store nothing (`experience.md` F3: "Submission refused with a clear message").
 3.5 IF the campaign does not exist THEN THE SYSTEM SHALL reject with `NOT_FOUND`.
-3.6 IF the player already has an ad entry in the campaign THEN THE SYSTEM SHALL reject with `CONFLICT` and the message `You already entered this campaign`, and the database SHALL enforce this by a unique constraint, so two simultaneous submissions store one row. (Assumption A6; Q3.)
+3.6 IF the player already has an ad entry in the campaign THEN THE SYSTEM SHALL reject with `CONFLICT` and the message `You already entered this campaign`, and the database SHALL enforce this by a unique constraint, so two simultaneous submissions store one row. (Assumption A6.)
 3.7 THE SYSTEM SHALL reject a drawing whose last point time is more than 35 000 ms with `BAD_REQUEST` (30-second round plus 5 seconds of grace; Assumption A7).
 3.8 IF the caller is a guest THEN THE SYSTEM SHALL reject with `FORBIDDEN` and the message `Link your account to do this` (platform 3.5) before reading anything.
 3.9 THE SYSTEM SHALL NOT trust any client-sent player id, Elo, moderation state or pinned flag; the input schema SHALL NOT accept them.
@@ -156,36 +138,37 @@ _As a player, I want ratings that stay sensible after any number of votes, so th
 _As an artist, I want the winning drawings pinned and paid once, so that the billboard and my points are correct._
 
 7.1 WHEN a campaign closes THE SYSTEM SHALL pin the top `slots` ads in the ranking of 6.6, among ads that are `approved` and not hidden, and set each pinned ad's rank 1 to n. IF fewer ads exist than slots THEN THE SYSTEM SHALL pin all of them.
-7.2 THE SYSTEM SHALL pin an ad that never received a vote only when there are fewer eligible ads than slots; otherwise an ad with zero votes SHALL NOT be pinned, and the slots go to the voted ads in the ranking of 6.6, which can leave a slot empty. (Q4; owner decision 2026-11-26.)
+7.2 THE SYSTEM SHALL pin an ad that never received a vote only when there are fewer eligible ads than slots; otherwise an ad with zero votes SHALL NOT be pinned, and the slots go to the voted ads in the ranking of 6.6, which can leave a slot empty.
 7.3 WHEN an ad is pinned THE SYSTEM SHALL award its artist 500 points through the platform's `earnPoints` with reason `ad_pinned` and ref key `<ad id>` (`game-design.md`: "Ad pinned to billboard +500"). Awarding twice SHALL add one ledger row (platform 9.4).
 7.4 THE SYSTEM SHALL end in status `pinned` after the pin step, also when no ad is pinned.
-7.5 WHEN a campaign has a prize line THE SYSTEM SHALL keep the prize line on the campaign and SHALL NOT create any prize claim, payout or winner notification. See requirement 9.
-7.6 IF an admin hides a pinned ad after the pin step THEN THE SYSTEM SHALL remove it from `ads.list` and SHALL NOT promote another ad into its slot or take back its points (the ledger is append-only). (Q6.)
+7.5 WHEN an ad is pinned THE SYSTEM SHALL create one inventory row with source `campaign` for its artist and the campaign's reward cosmetic, with no ledger charge. See requirement 9.
+7.6 IF an admin hides a pinned ad after the pin step THEN THE SYSTEM SHALL remove it from `ads.list` and SHALL NOT promote another ad into its slot or take back its points (the ledger is append-only).
 7.7 Pinned ads SHALL be kept forever; unpinned ads follow the 90-day retention of platform 8.1.
 
-### 8. Moderation placeholder (T14, on hold)
+### 8. Moderation
 
-_As the team, I want a clear seam where moderation plugs in, so that deciding the policy later changes one function._
+_As the team, I want every ad screened before it reaches voting, so that unsafe drawings never appear on the billboard._
 
 8.1 THE SYSTEM SHALL pass every new ad through one function `moderateAd(entry)` returning `approved`, `pending` or `rejected`, called inside `ads.submit` after the drawing is validated.
-8.2 UNTIL T14 is decided THE SYSTEM SHALL ship `moderateAd` returning `pending` for every ad, so no ad enters the voting pool without an admin (`ui-brief.md` screen 17: "Pending and reported ads, approve, hide"). (Assumption A11.)
+8.2 THE `moderateAd` function SHALL render the strokes to a PNG on the server, call the OpenAI omni-moderation endpoint, return `rejected` for a flagged drawing and `approved` for a clean one, and return `pending` when the call fails or times out, so that an admin decides. (Assumption A11.)
 8.3 THE SYSTEM SHALL provide `admin.approveAd` (admin, `write` class) that moves a `pending` ad to `approved` and `admin.rejectAd` that moves it to `rejected`; any other source state SHALL reject with `CONFLICT`. (Assumption A2.)
-8.4 WHEN an ad becomes `approved` for the first time THE SYSTEM SHALL award its artist 50 points with `earnPoints` reason `ad_approved` and ref key `<ad id>` (`game-design.md`: "Ad entry approved +50"). A `rejected` ad earns nothing (`experience.md` F3).
+8.4 WHEN an ad becomes `approved` for the first time THE SYSTEM SHALL award its artist 50 points with `earnPoints` reason `ad_entry_approved` and ref key `<ad id>` (`game-design.md`: "Ad entry approved +50"). A `rejected` ad earns nothing (`experience.md` F3).
 8.5 `admin.hideAd` SHALL set the ad's state to `hidden` from any state and SHALL be repeatable without error.
-8.6 `ads.report` (platform stub, `linked` level, `write` class) SHALL accept only a linked, non-guest account, so that guest accounts, which are free to create, cannot cause an automatic hide (a guest call is rejected as in 3.8), SHALL store one report per reporter and ad, so a second report by the same player changes nothing, and SHALL reject a report on an ad that is not visible to the public or to a voter. (Platform Q7; Assumption A12.)
+8.6 `ads.report` (platform stub, `linked` level, `write` class) SHALL accept only a linked, non-guest account, so that guest accounts, which are free to create, cannot cause an automatic hide (a guest call is rejected as in 3.8), SHALL store one report per reporter and ad, so a second report by the same player changes nothing, and SHALL reject a report on an ad that is not visible to the public or to a voter. (Assumption A12.)
 8.7 `admin.reviewReports` SHALL list every ad with at least one report and every `pending` ad (a pending ad with no report has count 0), with the report count, the ad's state and its strokes, most reported first, then oldest first. This is how an admin finds a new ad to approve (8.2); no other route lists pending ads.
-8.8 THE SYSTEM SHALL read the automatic-hide report count from one constant `REPORT_AUTO_HIDE_THRESHOLD` and hide an ad when its report count reaches it. The value is not decided: T14 is on hold and `decisions.md` A5 ("auto-hides after 3 reports") is an unconfirmed assumption. Default 3. (Q1.)
-8.9 THE SYSTEM SHALL NOT call any external moderation service, render a PNG for moderation, or add the OpenAI environment variable in this spec. That work is deferred until T14 is decided.
-8.10 Admin routes SHALL require the admin level (platform 3.6). A linked non-admin SHALL get `FORBIDDEN`.
+8.8 THE SYSTEM SHALL read the automatic-hide report count from one constant `REPORT_AUTO_HIDE_THRESHOLD` and hide an ad when its report count reaches it. The default is 3 (`decisions.md` A5).
+8.9 THE SYSTEM SHALL read the OpenAI API key only through `~/shared/config/env` as a server-only variable and SHALL send the moderation service nothing but the rendered PNG.
+8.10 Admin routes SHALL require the admin level (platform 3.6). A linked non-admin SHALL get `NOT_FOUND`, matching admin-access and platform 3.6.
 
-### 9. Prizes placeholder (T14 / Q2, on hold)
+### 9. Campaign reward
 
-_As the team, I want prizes visible but not built, so that nothing promises what is not decided._
+_As a sponsor, I want winners to receive an exclusive cosmetic, so that nothing ships and nothing is paid out._
 
-9.1 THE SYSTEM SHALL store and show the campaign's prize line as plain text (a campaign field, `game-design.md`: "a prize line").
-9.2 THE SYSTEM SHALL NOT implement a prize claim route, claim form, shipping data, or winner contact, and SHALL NOT write prize copy beyond the seeded prize line.
-9.3 THE SYSTEM SHALL NOT let points buy or unlock any prize (platform 9.10; `decisions.md` A6).
-9.4 WHERE a pinned ad's campaign has a prize line THE SYSTEM SHALL return it in `ads.list` unchanged, so the UI can show a placeholder such as "Prize claim opens soon" once the owner settles Q2. This spec does not write that copy.
+9.1 THE SYSTEM SHALL store on each campaign the id of one cosmetic from the catalogue of [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) and SHALL reject a seeded campaign whose cosmetic id is not in the catalogue.
+9.2 THE SYSTEM SHALL NOT implement a claim route, claim form, shipping data, fulfilment queue or winner contact.
+9.3 THE SYSTEM SHALL NOT let points buy or unlock the campaign cosmetic.
+9.4 WHEN the pin step runs again for a campaign, THE SYSTEM SHALL add no second inventory row for the same artist and cosmetic.
+9.5 THE `ads.list` response SHALL return the reward cosmetic's id and name unchanged, so the UI can show it beside the sponsor link.
 
 ### 10. Access and rate limits (T3c, T4)
 
@@ -213,42 +196,35 @@ _As the operator, I want each route's access and limit fixed, so that the floor 
 
 ### 11. Requirements on the platform schema
 
-This spec does not own the schema. It requires the platform spec's tables to provide the following; the platform spec adds all of them (decided, Q9). This spec edits neither `src/server/db/schema.ts` nor `drizzle/`.
+This spec does not own the schema. It requires the platform spec's tables to provide the following; the platform spec adds all of them. This spec edits neither `src/server/db/schema.ts` nor `drizzle/`.
 
-11.1 `campaigns` SHALL provide: `id`, `brand`, `brief`, `link`, `prize`, `slots`, a draw start and draw end (`starts_at`, `ends_at`), a **voting end**, and a **status** with the five values of 1.1. These go beyond T6's list; the platform adds them.
+11.1 `campaigns` SHALL provide: `id`, `brand`, `brief`, `link`, `reward_cosmetic_id`, `slots`, a draw start and draw end (`starts_at`, `ends_at`), a **voting end**, and a **status** with the five values of 1.1. These go beyond T6's list; the platform adds them.
 11.2 `ad_entries` SHALL provide: `id`, `campaign_id`, `player_id`, `strokes` (jsonb), `moderation_state` (`pending`, `approved`, `rejected`, `hidden`), `elo` (integer, default 1000), `pinned`, `created_at`, plus a **pin rank** (nullable) and a **unique `(campaign_id, player_id)`** (3.6).
 11.3 `votes` SHALL provide: `campaign_id`, `voter_id`, `ad_low_id`, `ad_high_id`, `winner_id`, with unique `(voter_id, ad_low_id, ad_high_id)` and the checks in platform requirement 6 (T6).
 11.4 A new table `ad_reports (ad_id, reporter_id, created_at)` with unique `(ad_id, reporter_id)` is needed for 8.6. The platform adds it.
-11.5 Vote retention SHALL count from the **voting end**, not the draw end: votes live until the campaign's voting end plus 30 days (T6: "kept until campaign end plus 30 days"). Platform 8.1 deletes `votes` whose campaign's `voting_ends_at` is more than 30 days ago, so votes are never deleted while voting is open. (Q9.)
-11.6 `points_ledger`, `earnPoints`, `linkedProcedure`, `adminProcedure`, `limits.<class>` (`src/server/api/rate-limit.ts`) and the Drizzle `db`/transaction type SHALL be used as the platform defines them (`.kiro/specs/platform/design.md`).
+11.5 Vote retention SHALL count from the **voting end**, not the draw end: votes live until the campaign's voting end plus 30 days (T6: "kept until campaign end plus 30 days"). Platform 8.1 deletes `votes` whose campaign's `voting_ends_at` is more than 30 days ago, so votes are never deleted while voting is open.
+11.6 `inventory` SHALL hold one row per `(player_id, cosmetic_id)` (sponsor-and-cosmetics). `points_ledger`, `earnPoints`, `linkedProcedure`, `adminProcedure`, `limits.<class>` (`src/server/api/rate-limit.ts`) and the Drizzle `db`/transaction type SHALL be used as the platform defines them (`.kiro/specs/platform/design.md`).
 
 ## Assumptions
 
 - **A1. Publishing is an admin action.** TRACKER and `game-design.md` list `Draft` but not who leaves it. Why: a draft campaign is unfinished; a clock alone should never expose it.
-- **A2. Extra admin routes (decided: the platform route table now includes them).** `admin.advanceCampaign`, `admin.approveAd` and `admin.rejectAd` are added to T3c's `admin` router (T3c names hide ad and review reports; platform A6 already adds `seedCampaign` the same way). Why: `ui-brief.md` screen 17 has "approve, hide", and the lifecycle needs a manual step while no scheduler exists (T12).
+- **A2. Extra admin routes.** `admin.advanceCampaign`, `admin.approveAd` and `admin.rejectAd` are added to T3c's `admin` router (T3c names hide ad and review reports; platform A6 already adds `seedCampaign` the same way). Why: `ui-brief.md` screen 17 has "approve, hide", and the lifecycle needs a manual step while no scheduler exists (T12).
 - **A3. Slots between 1 and 12.** Why: the billboard is "a fixed grid of slots in three sizes" with no count; a cap stops absurd input. Easy to change in one constant.
 - **A4. Deleted artist shows `Unknown ghost`.** Why: retention lets pinned ads outlive players (platform deletes players on account deletion).
 - **A5. Slot size is a UI decision from rank.** Why: the docs name three sizes but no rule; the server's job is the ranking.
-- **A6. One ad per player per campaign.** Why: the docs do not say. One entry stops a player filling the pool and farming duels, and keeps `+50` and `+500` bounded. The 5 per hour limit then guards across campaigns and retries. Q3.
-- **A7. Server rejects drawings that run past 35 s.** Why: the 30 s round is a client timer; canvas-engine only caps at 10 minutes (its Q6). Grace of 5 s covers latency. Q8.
+- **A6. One ad per player per campaign.** Why: the docs do not say. One entry stops a player filling the pool and farming duels, and keeps `+50` and `+500` bounded. The 5 per hour limit then guards across campaigns and retries.
+- **A7. Server rejects drawings that run past 35 s.** Why: the 30 s round is a client timer; canvas-engine only caps at 10 minutes (its Q6). Grace of 5 s covers latency.
 - **A8. Skips are client state.** Why: T6 has no skip table and the `votes` check requires a winner. The client passes recent pair keys so it does not see the same pair twice in one visit.
 - **A9. K = 32, start 1000.** Why: the docs say "Elo" only; 1000 is the platform column default; 32 is the common default for small pools.
 - **A10. No rating clamp.** Why: clamping breaks the conserved sum that the T10 property relies on; the bound in 6.4 is the sanity check.
-- **A11. `moderateAd` defaults to `pending`.** Why: T14 is on hold, and the safest default is that an admin approves every ad. The cost is that the demo needs an admin click per seeded ad (or seeded approved ads).
-- **A12. Reports exist as storage plus an admin list.** Why: `tech-stack.md` says "Any player can report" and `ui-brief.md` lists "reported ads", but T6 has no table. The threshold and what happens after are not decided (Q1).
+- **A11. A failed moderation call gives `pending`.** Why: when the free service is down, an admin decides. Seeded demo ads are inserted as approved.
+- **A12. Reports exist as storage plus an admin list.** Why: `tech-stack.md` says "Any player can report" and `ui-brief.md` lists "reported ads", but T6 has no table. The threshold is `REPORT_AUTO_HIDE_THRESHOLD` (8.8).
 - **A13. Voting phase is separate and sequential.** Why: `game-design.md` lists `Live` and `Voting` as separate steps. Players cannot vote during `live`, so no ad is judged against a half-filled pool.
 
 ## Open questions
 
-Each has a recommended default that the design and tasks follow. The owner can overrule any without changing the other requirements.
+Each has a recommended default that the design and tasks follow.
 
-- **Q1. Moderation policy and report threshold (T14 / `decisions.md` Q2, A5).** On hold. Default: `moderateAd` returns `pending` (8.2); report threshold constant 3 (8.8); no external moderation call (8.9).
-- **Q2. Prize claim flow and copy (T14 / `decisions.md` Q2).** On hold. Default: only the seeded prize line is stored and shown (requirement 9); no claim route.
-- **Q3. One ad per player per campaign (A6)?** Default: yes. Alternative: up to N per campaign, which needs a different unique key and a cap per player.
-- **Q4. Minimum votes before an ad can be pinned?** Decided 2026-11-26: one vote, unless there are fewer eligible ads than slots (7.2). This avoids pinning an unseen ad and can leave slots empty. Alternative: require at least 3 duels.
-- **Q5. Length of the voting phase.** Not in any doc. Default: the admin sets the voting end per campaign (1.3); seed data uses 48 hours; the demo uses `admin.advanceCampaign`.
-- **Q6. Admin hides a pinned ad: re-pin the next ad?** Default: no, the slot stays empty and points stay (7.6).
-- **Q7. Seeded demo ads.** The demo needs approved ads in the pool. Default: a seed script `scripts/seed-campaign.ts` (required, 1.12) inserts one `voting` campaign with 6 approved seeded ads by fictional players. Required, see 1.12.
-- **Q8. Enforce the 30 s limit on the server?** Default: yes with 5 s grace (3.7).
-- **Q9 (decided). Platform schema gaps (11.1, 11.2, 11.4, 11.5).** Campaign status and voting end, ad pin rank, unique `(campaign_id, player_id)`, `ad_reports`, and vote retention from the voting end. **Decided:** the platform spec adds all of them before ad-bounties is built (T11 order); this spec does not migrate.
-- **Q10. Who builds ad-bounties (T9 / `decisions.md` Q3)?** Only decides who runs this spec; the content does not depend on it.
+- **Q1. One ad per player per campaign (A6)?** Default: yes. Alternative: up to N per campaign, which needs a different unique key and a cap per player.
+- **Q2. Length of the voting phase.** Default: the admin sets the voting end per campaign (1.3); seed data uses 48 hours; the demo uses `admin.advanceCampaign`.
+- **Q3. Admin hides a pinned ad: re-pin the next ad?** Default: no, the slot stays empty and points stay (7.6).

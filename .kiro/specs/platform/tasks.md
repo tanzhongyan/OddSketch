@@ -1,14 +1,14 @@
 # Implementation Plan: Platform (backend)
 
-**Goal:** Build the shared backend every pillar stands on: verified Supabase identity, a guarded tRPC route skeleton, the T6 schema with RLS, retention cleanup, an honest points ledger, and local verification of all of it.
+**Goal:** Build the shared backend every pillar stands on: verified Supabase identity, a guarded tRPC route skeleton, the T6 schema with RLS, the class-pool tables, retention cleanup and the nightly class-status job, an honest points ledger, and local verification of all of it.
 
-**Architecture:** `getServerSession` verifies a bearer token with `supabase-js` `auth.getClaims()` and maps claims to `{ id, role, linked }`. Four procedure levels plus one shared set of rate-limit classes guard stub routers that the pillar specs fill in. Drizzle owns tables, triggers and `.enableRLS()`; `supabase/migrations/` keeps only Realtime policies. Spending locks the player's row inside one transaction.
+**Architecture:** `getServerSession` verifies a bearer token with `supabase-js` `auth.getClaims()` and maps claims to `{ id, linked, provider }`. Procedure levels plus one shared set of rate-limit classes guard stub routers that the pillar specs fill in. Drizzle owns tables, triggers and `.enableRLS()`; `supabase/migrations/` holds no table statement. Spending locks the player's row inside one transaction.
 
 **Tech Stack:** Next.js 16, tRPC 11, Drizzle 0.45.4 and drizzle-kit 0.31.11, `@supabase/supabase-js` 2.119.2, Vitest (node only, no jsdom), `fast-check`, Supabase CLI 3.4.0 or newer, compose Postgres 19.
 
 **Spec:** `.kiro/specs/platform/requirements.md` and `design.md`. The plan argues from the spec, so executors read both. Pillar specs list what they need from this plan under "Requirements on the platform ..." in their own `requirements.md`; every item there is delivered by a task below.
 
-**Split:** this file is the backend plan (WeiShen). The frontend plan is `.kiro/specs/platform/tasks-frontend.md` (Zhong Yan); the platform spec names no screens, so it has one small task, F1, which wires task 14's modules into `src/trpc/react.tsx` and covers requirement 2.1. The two plans together cover every requirement number.
+**Split:** this file is the backend plan (Weishen, `@weishenl`). The frontend plan is `.kiro/specs/platform/tasks-frontend.md` (Zhong Yan); the platform spec names no screens, so it has one small task, F1, which wires task 14's modules into `src/trpc/react.tsx` and covers requirement 2.1. The two plans together cover every requirement number.
 
 ## Global Constraints
 
@@ -16,11 +16,11 @@
 - `*.test.ts` is the unit project, `*.db.test.ts` the db project (`vitest.config.ts`). No Playwright, no `*.test.tsx`, no jsdom: browser-side code is tested as plain functions in node with the Supabase client mocked.
 - Identity never comes from a request header (1.3). `SUPABASE_SERVICE_ROLE_KEY` never appears under `client` in `src/shared/config/env.js` (10.3).
 - Rate limits exactly: dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10 per 10 min, read 120/min, write 30/min (5.1, 5.3).
-- Retention exactly: strokes 30 days, rooms 24 h after `last_activity_at`, `match_results` 30 days after `ended_at`, unpinned ads 90 days, votes 30 days after the campaign's `voting_ends_at`; cut-offs are strict, a row exactly on the cut-off stays (8.1).
-- Every `public` table has RLS on and no policy (6.2). Only the platform edits `src/server/db/schema.ts` and `drizzle/`; migrations are `0001_*` core schema, `0002_points_ledger_append_only`, `0003_seed_markers`, in that order, and are never edited after they are applied.
-- This plan does not edit `packages/shared/analytics.ts`; ad-bounties task 12 alone adds the `vote` server event there (owner decision 2026-11-26).
+- Retention exactly: strokes 30 days, rooms 24 h after `last_activity_at`, `match_results` 30 days after `ended_at`, unpinned ads 90 days, votes 30 days after the campaign's `voting_ends_at`, `class_outcomes_daily` 90 days after `day`; cut-offs are strict, a row exactly on the cut-off stays (8.1).
+- Every `public` table has RLS on and no policy (6.2). Only the platform edits `src/server/db/schema.ts` and `drizzle/`; migrations are `0001_*` core schema, `0002_points_ledger_append_only`, `0003_seed_markers`, `0004_class_pool`, in that order, and are never edited after they are applied.
+- This plan does not edit `packages/shared/analytics.ts`; ad-bounties task 12 alone adds the `vote` server event there.
 - Feature barrels: `src/features/points/index.ts` (task 10) is the only path pillar code under `src/features/**` uses for the ledger. Server code imports only pure names from any barrel.
-- Only new direct dependency: `fast-check` (dev), with a row in `docs/dependencies.md` in the same commit (10.5).
+- Only new direct dependency: `fast-check` (dev), with its rationale in the pull request description (10.5).
 - Commits: Conventional Commits, no AI trailers. Stage explicit paths and use `git commit -m "..." -- <paths>`; never `git add -A`, `git add .` or `git commit -a`. Generated files (`drizzle/*.sql`, `drizzle/meta/*`) are listed in the task that creates them. Never write `.env` files (a hook blocks it); `.env.example` is allowed.
 - Paths marked (planned) do not exist yet; the task that lists them under `create` makes them.
 
@@ -30,27 +30,27 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 
 - A spend of exactly the whole balance succeeds; a spend one point over, or an `earnPoints` amount of 0, -1 or 1.5, changes nothing and throws or returns `ok: false` (task 10).
 - `Authorization` values that are not `Bearer <token>`: `bearer x`, `Basic x`, `Bearer ` with nothing after it, a 100 kB string, and a verified token with no `sub`. All give null, never a throw (task 2).
-- A guest on a linked route gets `FORBIDDEN` "Link your account to do this", and a guest on an admin route gets that same linked message, never the route body and never `UNAUTHORIZED` (task 8).
+- A guest on a linked route gets `FORBIDDEN` "Link your account to do this", never the route body (task 8). A guest on an admin route gets `NOT_FOUND` (admin-access).
 - A player who links Google after earning points keeps the same id and balance, and `ensurePlayer` only fills the provider once (task 7).
 - A room code freed by expiry is reusable, but a code whose row is 23 h 59 min old is not deleted (task 17).
 
 ## Tasks
 
 - [x] 1. Test tooling: `fast-check` and the `callerAs` helper
-  - Files: modify `package.json`, `bun.lock`, `docs/dependencies.md`; create `src/server/api/test-session.ts` (planned), `src/server/api/test-session.test.ts` (planned)
+  - Files: modify `package.json`, `bun.lock`; create `src/server/api/test-session.ts` (planned), `src/server/api/test-session.test.ts` (planned)
   - Consumes: nothing
-  - Produces: `fast-check` installed (platform task 1 is the only task that installs it; the other specs only depend on it); `callerAs(session: SessionUser | null, router = appRouter)` returning `createCallerFactory(router)(ctx)` where `ctx = { db, session, ownerId: session?.id ?? null, requestId: "test", headers: new Headers() }`. The optional `router` lets a pillar test build a caller for a router it created itself (ghost-rooms `createRoomsRouter({ random })`) without rebuilding the context. `SessionUser` still has only `{ id, role }` here; task 2 adds `linked` and `provider`, and tests then pass full sessions.
+  - Produces: `fast-check` installed (platform task 1 is the only task that installs it; the other specs only depend on it); `callerAs(session: SessionUser | null, router = appRouter)` returning `createCallerFactory(router)(ctx)` where `ctx = { db, session, ownerId: session?.id ?? null, requestId: "test", headers: new Headers() }`. The optional `router` lets a pillar test build a caller for a router it created itself (ghost-rooms `createRoomsRouter({ random })`) without rebuilding the context. `SessionUser` still has only `{ id }` here; task 2 adds `linked` and `provider`, and tests then pass full sessions.
   - Step 1: write the failing test in `test-session.test.ts`: `it("callerAs(null) is rejected as UNAUTHORIZED by a protected route")` calling `feedback.submit` with a valid input, `it("callerAs(session) passes the session guard")` asserting the same call does not reject with `UNAUTHORIZED`, and `it("callerAs(session, router) calls a router built in the test")` with a one-route `createTRPCRouter`. This is a unit test with no database; task 8 adds the `ensurePlayer` mock to it when `protectedProcedure` starts writing players.
   - Step 2: run `make test-unit`; expected FAIL, module `./test-session` not found
-  - Step 3: `bun add -d fast-check`; add one row to `docs/dependencies.md` (purpose: property-based tests for T10; why the default was not enough: Vitest has no generators or shrinking; replaces: nothing); write `callerAs`
+  - Step 3: `bun add -d fast-check`; write `callerAs`; the pull request description says why `fast-check` is needed (property-based tests for T10; Vitest has no generators or shrinking)
   - Step 4: run `make test-unit` and `make policy`; expected PASS
-  - Step 5: commit `test(platform): add fast-check and callerAs session helper` with the five paths above
+  - Step 5: commit `test(platform): add fast-check and callerAs session helper` with the four paths above
   - _Requirements: 3.7, 10.5_
 
 - [x] 2. Verified identity: claims mapping, token verification, `getServerSession`
   - Files: modify `src/server/auth/index.ts`, `src/server/auth/index.test.ts`, `src/server/api/trpc.db.test.ts`, `src/features/feedback/server/router.db.test.ts`, `src/app/api/analytics/route.test.ts`; create `src/server/auth/verify.ts` (planned), `src/server/auth/verify.test.ts` (planned)
-  - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`, `env.ADMIN_USER_IDS`
-  - Produces: in `index.ts`: `UserRole`, `SessionUser { id: string; role: UserRole; linked: boolean; provider: string | null }` (`provider` is the last entry of `app_metadata.providers` that is not `anonymous` when linked, else null; task 7 uses it), `Claims { sub: string; is_anonymous?: boolean; app_metadata?: { providers?: string[] } }`, exported `parseAdminIds(raw: string | undefined): Set<string>`, `sessionFromClaims(claims: Claims, adminIds: ReadonlySet<string>): SessionUser`, `getServerSession(headers: Headers): Promise<SessionUser | null>`, `isAdmin` unchanged. In `verify.ts`: `verifyAccessToken(token: string): Promise<Claims | null>`, the only file that calls Supabase.
+  - Consumes: `env.NEXT_PUBLIC_SUPABASE_URL`, `env.NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  - Produces: in `index.ts`: `SessionUser { id: string; linked: boolean; provider: string | null }` (`provider` is the last entry of `app_metadata.providers` that is not `anonymous` when linked, else null; task 7 uses it), `Claims { sub: string; is_anonymous?: boolean; app_metadata?: { providers?: string[] } }`, `sessionFromClaims(claims: Claims): SessionUser`, `getServerSession(headers: Headers): Promise<SessionUser | null>`. In `verify.ts`: `verifyAccessToken(token: string): Promise<Claims | null>`, the only file that calls Supabase.
   - Step 1: rewrite the header tests in `src/server/auth/index.test.ts` as failing tests, mocking `./verify` with `vi.mock`:
 
     ```ts
@@ -63,21 +63,21 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
     it("returns null when the verifier returns null or a claim without sub", ...);
     it("maps a verified linked token", async () => {
       verify.mockResolvedValue({ sub: "u1", is_anonymous: false, app_metadata: { providers: ["anonymous", "google"] } });
-      await expect(getServerSession(new Headers({ authorization: "Bearer t" }))).resolves.toEqual({ id: "u1", role: "user", linked: true, provider: "google" });
+      await expect(getServerSession(new Headers({ authorization: "Bearer t" }))).resolves.toEqual({ id: "u1", linked: true, provider: "google" });
     });
-    it("admin needs linked and a listed id", ...); // is_anonymous true or missing with a listed id stays role "user"
+    it("carries no role", ...); // the session has exactly id, linked and provider
     ```
 
   - Step 2: write `verify.test.ts` with a mocked `@supabase/supabase-js` `createClient`: `it("returns null when either Supabase env var is unset")`, `it("calls auth.getClaims(token) on a client built with persistSession false and autoRefreshToken false")`, `it("returns null when getClaims returns an error")`
   - Step 3: in the three header-using test files, replace `x-user-id` identities with `callerAs` (task 1) or, for the analytics route test, `vi.mock("~/server/auth")` returning a session; remove the `TRUST_IDENTITY_HEADER` cases from `trpc.db.test.ts` and `index.test.ts`; sessions now carry `linked: true, provider: null`
   - Step 4: run `make test-unit`; expected FAIL on the new auth tests
-  - Step 5: implement `verifyAccessToken` and `getServerSession` (strip the exact prefix `Bearer `, case-sensitive; catch every error and return null) and `sessionFromClaims` (`linked = claims.is_anonymous === false`; `role = linked && adminIds.has(sub) ? "admin" : "user"`).
+  - Step 5: implement `verifyAccessToken` and `getServerSession` (strip the exact prefix `Bearer `, case-sensitive; catch every error and return null) and `sessionFromClaims` (`linked = claims.is_anonymous === false`).
   - Step 6: run `make test-unit`; expected PASS. Run `bun run test --project=db src/server/api/trpc.db.test.ts src/features/feedback/server/router.db.test.ts`; expected PASS
   - Step 7: commit `feat(auth): resolve identity from verified Supabase token` with the paths above
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 3.2, 3.3, 3.7_
 
-- [x] 2.1 Property test: P4, claims map to exactly the four states
-  - For any `sub` string, `is_anonymous` in {true, false, undefined} and any admin id set, `sessionFromClaims` returns `linked === (is_anonymous === false)` and `role === "admin"` only when linked and `sub` is in the set; `fc.record` + `fc.oneof` in `src/server/auth/index.test.ts`; run `make test-unit`
+- [x] 2.1 Property test: P4, claims map to the linked flag
+  - For any `sub` string and `is_anonymous` in {true, false, undefined}, `sessionFromClaims` returns `linked === (is_anonymous === false)` and no role; `fc.record` + `fc.oneof` in `src/server/auth/index.test.ts`; run `make test-unit`
   - _Validates: 3.2, 3.3_
 
 - [x] 2.2 Property test: P5, bad tokens never produce a session
@@ -85,7 +85,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - _Validates: 1.2, 1.3_
 
 - [x] 3. Environment: boot guard for Supabase variables, remove `TRUST_IDENTITY_HEADER`
-  - Files: modify `src/shared/config/env.js`, `vitest.config.ts`, `src/server/api/rate-limit.test.ts` (drop its `TRUST_IDENTITY_HEADER` stub, line 103), `.env.example`, `README.md` (env table row and the note on line 32), `RUNBOOK.md`, `ARCHITECTURE.md`, `docs/decisions/0002-fullstack-t3-stack.md`, `docs/recipes/auth-providers.md`, `docker-compose.prod.yml`, `.github/workflows/dast.yml`; create `src/shared/config/env.test.ts` (planned)
+  - Files: modify `src/shared/config/env.js`, `vitest.config.ts`, `src/server/api/rate-limit.test.ts` (drop its `TRUST_IDENTITY_HEADER` stub, line 103), `.env.example`, `README.md` (env table row and the note on line 32), `RUNBOOK.md`, `ARCHITECTURE.md`, `docs/decisions/0002-fullstack-t3-stack.md`, `docs/recipes/auth-providers.md`, `.github/workflows/dast.yml`; create `src/shared/config/env.test.ts` (planned)
   - Consumes: the `SessionUser` change from task 2
   - Produces: no `TRUST_IDENTITY_HEADER` anywhere (`git grep -n TRUST_IDENTITY_HEADER` returns nothing outside `.kiro/specs/`); a boot guard in the server-only block at the bottom of `env.js`: when (`NODE_ENV === "production"` and `process.env.NEXT_BUILDING !== "1"`) or `VERCEL_ENV` is `production` or `preview`, a missing `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` throws an `Error` whose message names the variable
   - Step 1: write failing tests in `env.test.ts`, each with `vi.resetModules()` and `vi.stubEnv`: `it("throws naming NEXT_PUBLIC_SUPABASE_URL in production when unset")`, same for the anon key and for `VERCEL_ENV=preview`, `it("does not throw in development or test when both are unset")`, `it("does not throw during next build")` (`NEXT_BUILDING=1`), `it("never lists SUPABASE_SERVICE_ROLE_KEY under client")` reading `env.js` as text and asserting the `client:` block does not contain it, and `it("env.js no longer mentions TRUST_IDENTITY_HEADER")`
@@ -146,13 +146,13 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 - [x] 8. Procedure levels
   - Files: modify `src/server/api/trpc.ts`, `src/server/auth/index.ts`, `src/server/api/test-session.test.ts` (add `vi.mock("~/server/auth/players", () => ({ ensurePlayer: async () => {} }))`, so task 1's unit test still needs no database once `protectedProcedure` calls `ensurePlayer`); create `src/server/api/procedures.db.test.ts` (planned)
   - Consumes: `ensurePlayer` (task 7), `SessionUser.linked` and `SessionUser.provider` (task 2)
-  - Produces: `publicProcedure` (unchanged), `protectedProcedure` (UNAUTHORIZED without session, then `ensurePlayer(ctx.db, ctx.session)`), `linkedProcedure` (protected, then `FORBIDDEN` with message `Link your account to do this` unless `session.linked`), `adminProcedure` (built on `linkedProcedure`, then `FORBIDDEN` unless `isAdmin`).
-  - Step 1: write failing db tests with a throwaway router built in the test (`createTRPCRouter` and `createCallerFactory` from `trpc.ts`) with one route per level: `it("protected: no session is UNAUTHORIZED")`, `it("protected: a guest passes and gets a players row")`, `it("linked: a guest is FORBIDDEN with 'Link your account to do this'")`, `it("linked: a linked user passes")`, `it("admin: no session is UNAUTHORIZED, guest and linked non-admin are FORBIDDEN")` asserting the guest message is the link message, `it("admin: a linked admin passes")`, `it("the route body does not run when a guard rejects")` with a spy
+  - Produces: `publicProcedure` (unchanged), `protectedProcedure` (UNAUTHORIZED without session, then `ensurePlayer(ctx.db, ctx.session)`), `linkedProcedure` (protected, then `FORBIDDEN` with message `Link your account to do this` unless `session.linked`). The admin level, `adminProcedure`, is built by [admin-access](../admin-access/requirements.md) and not here.
+  - Step 1: write failing db tests with a throwaway router built in the test (`createTRPCRouter` and `createCallerFactory` from `trpc.ts`) with one route per level: `it("protected: no session is UNAUTHORIZED")`, `it("protected: a guest passes and gets a players row")`, `it("linked: a guest is FORBIDDEN with 'Link your account to do this'")`, `it("linked: a linked user passes")`, `it("the route body does not run when a guard rejects")` with a spy
   - Step 2: run `bun run test --project=db src/server/api/procedures.db.test.ts`; expected FAIL, `linkedProcedure` not exported
   - Step 3: implement in `trpc.ts`. Add `export const middleware = t.middleware;` for task 9. Keep `timingMiddleware` first.
   - Step 4: run that file and `make test-unit`; expected PASS
   - Step 5: commit `feat(trpc): add linked procedure and lazy player creation`
-  - _Requirements: 1.6, 3.1, 3.4, 3.5, 3.6_
+  - _Requirements: 1.6, 3.1, 3.4, 3.5_
 
 - [x] 9. Rate-limit classes
   - Files: modify `src/server/api/rate-limit.ts`, `src/server/api/trpc.ts`, `src/server/api/rate-limit.test.ts`, `src/features/feedback/server/router.ts` (it imports `rateLimit` from `~/server/api/trpc` today; point it at `~/server/api/rate-limit`, no re-export, which would bring the import cycle back); create `src/server/api/limits.test.ts` (planned)
@@ -218,7 +218,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Files: create `src/features/daily-dig/server/router.ts`, `src/features/ghost-rooms/server/router.ts`, `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/ad-bounties/server/admin-router.ts`, `src/server/api/not-implemented.ts`, `src/server/api/routes.test.ts` (all planned); modify `src/server/api/root.ts`
   - Consumes: all procedure levels (task 8), `limits` (task 9), `pointsRouter` (task 12)
   - Produces: `notImplemented(owner: string): never` (throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`); the 19 routes of the table in requirement 4.2 as stubs, each `<level>Procedure.use(limits.<class>)` then `.query/.mutation(() => notImplemented("<owner>"))`, with `daily.labelRarity` typed to return `number | null`; the routers exported by name: `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` (and `pointsRouter` from task 12); `root.ts` registers `daily`, `rooms`, `ads`, `votes`, `points`, `admin` from those names and keeps `feedback` and `example`. These files are what the pillar specs replace; they keep the export name, must not add a second router and never edit `root.ts` (4.1). `routes.test.ts` holds an exported-for-test `unbuilt` array of route paths that still answer `NOT_IMPLEMENTED`; it starts as all 19 stubs, and each pillar router task removes its own routes from it (each such task lists `src/server/api/routes.test.ts` in its files).
-  - Step 1: write the failing unit test `routes.test.ts`. Mock `~/server/auth/players` so `ensurePlayer` is a no-op (no database). Define the expected table as data (path, kind, level, class) copied from 4.2 and assert: `it("the router has exactly the 21 routes plus feedback and example")` comparing `Object.keys(appRouter._def.procedures)` (so `daily.rarity` and `rooms.recordResult` are absent, 4.5, and nothing like `rooms.stroke` or `rooms.guess` exists, 4.4); `it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list")`; `it("guest is FORBIDDEN with the link message on every linked route, including ads.report")` (4.8); `it("guest on every admin route is FORBIDDEN, linked non-admin is FORBIDDEN")`; `it.each(routes)("%s: a permitted caller gets no guard error")` asserting the error, if any, is not `UNAUTHORIZED`, `FORBIDDEN` or `TOO_MANY_REQUESTS` (a built route may also answer `BAD_REQUEST` for the empty test input, which is fine); `it.each(unbuilt)("%s: still answers NOT_IMPLEMENTED")`, so a pillar that builds a route shrinks the list instead of breaking the test; `it("the limit applies before the body")`: calling `daily.today` 121 times as one player gives `TOO_MANY_REQUESTS` on call 121 while `ads.list` shares the `read` bucket per caller (use a fresh player id per test)
+  - Step 1: write the failing unit test `routes.test.ts`. Mock `~/server/auth/players` so `ensurePlayer` is a no-op (no database). Define the expected table as data (path, kind, level, class) copied from 4.2 and assert: `it("the router has exactly the 21 routes plus feedback and example")` comparing `Object.keys(appRouter._def.procedures)` (so `daily.rarity` and `rooms.recordResult` are absent, 4.5, and nothing like `rooms.stroke` or `rooms.guess` exists, 4.4); `it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list")`; `it("guest is FORBIDDEN with the link message on every linked route, including ads.report")` (4.8); `it("every admin route answers NOT_FOUND to a guest and to a linked non-admin")`; `it.each(routes)("%s: a permitted caller gets no guard error")` asserting the error, if any, is not `UNAUTHORIZED`, `FORBIDDEN` or `TOO_MANY_REQUESTS` (a built route may also answer `BAD_REQUEST` for the empty test input, which is fine); `it.each(unbuilt)("%s: still answers NOT_IMPLEMENTED")`, so a pillar that builds a route shrinks the list instead of breaking the test; `it("the limit applies before the body")`: calling `daily.today` 121 times as one player gives `TOO_MANY_REQUESTS` on call 121 while `ads.list` shares the `read` bucket per caller (use a fresh player id per test)
   - Step 2: run `make test-unit`; expected FAIL
   - Step 3: implement the five router files and `not-implemented.ts`, update `root.ts`
   - Step 4: run `make test-unit`, `make typecheck`, `make anti-slop`, `make knip`; expected PASS (knip may flag unused stub exports; the routers are used through `root.ts`)
@@ -239,10 +239,10 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 - [x] 15. `runRetention`
   - Files: create `src/server/retention.ts` (planned), `src/server/retention.db.test.ts` (planned)
   - Consumes: tables from task 4
-  - Produces: `RetentionReport { strokesCleared: number; roomsDeleted: number; matchResultsDeleted: number; adsDeleted: number; votesDeleted: number; errors: Record<string, string> }` and `runRetention(db: Db, now: Date): Promise<RetentionReport>`. `errors` is empty on success (see Spec issues in the evidence file: 8.5 needs a place to report a failed rule).
+  - Produces: `RetentionReport { strokesCleared: number; roomsDeleted: number; matchResultsDeleted: number; adsDeleted: number; votesDeleted: number; errors: Record<string, string> }` and `runRetention(db: Db, now: Date): Promise<RetentionReport>`. `errors` is empty on success (8.5).
   - Step 1: write failing db tests with fixed `now`: one `it` per rule that inserts a row 1 ms inside and a row 1 ms outside the cut-off and a row exactly on it, asserting only the outside row changes (`strokes` set null with the row kept; room deleted; match result deleted; unpinned ad deleted with its `ad_reports` and `votes`; vote deleted when the campaign's `voting_ends_at < now - 30 days`); `it("never touches players, points_ledger, inventory, campaigns, daily_prompts, pinned ads or daily_submissions rows")`; `it("returns per-rule counts")`; `it("a second run changes nothing and returns zeros")` (8.2); `it("one failing rule does not stop the others")`: pass a `db` proxy whose `delete` on `rooms` throws, expect the other four counts and `errors.rooms` set (8.5)
   - Step 2: run `bun run test --project=db src/server/retention.db.test.ts`; expected FAIL
-  - Step 3: implement five independent statements, each in `try/catch`, each taking `now`; cut-offs strict (`<`)
+  - Step 3: implement five independent statements (task 23 adds the sixth), each in `try/catch`, each taking `now`; cut-offs strict (`<`)
   - Step 4: run the file; expected PASS
   - Step 5: commit `feat(retention): add runRetention`
   - _Requirements: 8.1, 8.2, 8.3, 8.5_
@@ -257,7 +257,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Produces: `GET /api/cron/retention`: 401 via `unauthorized()` when not authorised, otherwise `runRetention(db, new Date())` as JSON with 200, or 500 with the same body when `errors` is non-empty
   - Step 1: write failing unit tests mocking `~/server/retention` and `~/server/cron`: `it("answers 401 without the secret and runs nothing")`, `it("answers 200 with the report")`, `it("answers 500 with the report when a rule failed")`
   - Step 2: run `make test-unit`; expected FAIL
-  - Step 3: implement; no `vercel.json` cron entry is added (8.6)
+  - Step 3: implement
   - Step 4: run `make test-unit`, `make anti-slop`; expected PASS
   - Step 5: commit `feat(retention): add the cron route`
   - _Requirements: 8.4, 8.5, 8.6_
@@ -285,16 +285,16 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(db): add removable is_seed markers and unseed script`. Removal later: drop both columns plus their migration, delete `scripts/unseed.ts`, remove the flag from the seed scripts (13, "Removing `is_seed`").
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5_
 
-- [x] 19. Smoke scripts and Make targets
-  - Files: create `supabase/smoke/rls-smoke.mjs` (planned); modify `Makefile`
-  - Consumes: existing `supabase/smoke/realtime-smoke.mjs`, `postgres` package
-  - Produces: `make smoke-realtime` (runs `realtime-smoke.mjs`, pass bars unchanged; ghost-rooms task 20 edits that script and runs only after this task) and `make smoke-rls` (runs `rls-smoke.mjs`), both in `.PHONY`, both reading `.env`, both exiting non-zero and printing the one-line fix `Supabase is not running: run 'supabase start' and copy the URL and anon key from 'supabase status' into .env` when it is not. `rls-smoke.mjs` runs the five checks of design.md ("How it is verified"), prints one `PASS`/`FAIL` line per check and exits 1 on any failure; it deletes the row it inserted.
+- [x] 19. RLS smoke script and Make target
+  - Files: create `supabase/smoke/rls-smoke.mjs`; modify `Makefile`
+  - Consumes: `postgres` package
+  - Produces: `make smoke-rls` (runs `rls-smoke.mjs`), in `.PHONY`, reading `.env`, exiting non-zero and printing the one-line fix `Supabase is not running: run 'supabase start' and copy the URL and anon key from 'supabase status' into .env` when it is not. `rls-smoke.mjs` runs the five checks of design.md ("How it is verified"), prints one `PASS`/`FAIL` line per check and exits 1 on any failure; it deletes the row it inserted.
   - Step 1: with Supabase stopped, run `make smoke-rls`; expected FAIL with `No rule to make target 'smoke-rls'`
-  - Step 2: add the targets and `rls-smoke.mjs`; run `make smoke-rls` with Supabase stopped; expected exit non-zero and the one-line fix on stderr; run `make smoke-realtime` the same way
+  - Step 2: add the targets and `rls-smoke.mjs`; run `make smoke-rls` with Supabase stopped; expected exit non-zero and the one-line fix on stderr
   - Step 3: with `supabase start` and `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres make db-migrate` done, run `make smoke-rls`; expected five `PASS` lines (a: role bypasses RLS, b: insert is readable by the connection, c: anonymous guest sees nothing, d: guest insert is refused, e: every table has RLS and zero `public` policies). If the Supabase CLI is not installed on the machine, record "not run" in the commit body.
   - Step 4: run `make lint`, `make knip`; expected PASS
-  - Step 5: commit `feat(smoke): add RLS smoke test and make targets`
-  - _Requirements: 6.3, 6.4, 7.3, 11.4, 11.6_
+  - Step 5: commit `feat(smoke): add RLS smoke test and make target`
+  - _Requirements: 6.3, 6.4, 7.3, 11.4_
 
 - [x] 20. CI `db-check` job
   - Files: modify `.github/workflows/ci.yml`
@@ -307,12 +307,56 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - _Requirements: 12.5_
 
 - [x] 21. README and docs
-  - Files: modify `README.md`, `.env.example` (only if task 3 left a gap), `docs/dependencies.md` (only if `make policy` asks)
+  - Files: modify `README.md`, `.env.example` (only if task 3 left a gap)
   - Consumes: all targets and scripts above
-  - Produces: README sections, in order: local setup (11.1: `supabase start` with CLI 3.4.0 or newer, copy the URL and anon key from `supabase status`, `docker-compose up -d postgres`, `make db-migrate`, then `make test-unit`, `make test`, `make smoke-rls`, `make smoke-realtime`); database setup (the `schema.ts` to `make db-generate` to `make db-migrate` to `make db-check` path, which database each command targets per 12.9, `make db-push` never for shared databases, and "after `supabase db reset` re-run `make db-migrate`", 11.5 and 12.11); how to call `GET /api/cron/retention` by hand with `curl -H "Authorization: Bearer $CRON_SECRET"` and that no scheduler is registered (8.6); `ADMIN_USER_IDS` (admin needs a linked account) and `CRON_SECRET` (guards the retention route) in the env table (10.2); a manual step "verify Supabase Realtime per-channel and per-second limits, record the result here", marked not yet done (5.6; this task only leaves the placeholder, ghost-rooms task 20 fills in the numbers after task 19 here has wrapped the smoke script); how to remove `is_seed` and run `bun scripts/unseed.ts`
+  - Produces: README sections, in order: local setup (11.1: `supabase start` with CLI 3.4.0 or newer, copy the URL and anon key from `supabase status`, `docker-compose up -d postgres`, `make db-migrate`, then `make test-unit`, `make test`, `make smoke-rls`); database setup (the `schema.ts` to `make db-generate` to `make db-migrate` to `make db-check` path, which database each command targets per 12.9, `make db-push` never for shared databases, and "after `supabase db reset` re-run `make db-migrate`", 11.5 and 12.11); how to call `GET /api/cron/retention` and `GET /api/cron/class-status` by hand with `curl -H "Authorization: Bearer $CRON_SECRET"` and that `vercel.json` schedules both once a day (8.6); `CRON_SECRET` (guards the cron routes) in the env table (10.2); how to remove `is_seed` and run `bun scripts/unseed.ts`
   - Step 1: write the failing check: `git grep -n "docker-compose up -d postgres" README.md` and `git grep -n "retention" README.md`; expected no match
   - Step 2: edit `README.md`; the command is spelled `docker-compose`, not `docker compose` (11.1)
   - Step 3: run `git grep -n "docker-compose up -d postgres" README.md` (expect one match), `make lint`, `make policy`; expected PASS. The env table in README matches `env.js` and `.env.example` exactly (10.4).
   - Step 4: commit `docs(platform): document local setup, database path, retention and env`
   - README also states that `make test-unit` needs no database or Supabase and that `*.db.test.ts` need only compose Postgres (11.2, 11.3); every unit test in this plan mocks the database and Supabase.
-  - _Requirements: 5.6, 8.6, 10.2, 10.4, 11.1, 11.2, 11.3, 11.5, 12.9, 12.10, 12.11_
+  - _Requirements: 8.6, 10.2, 10.4, 11.1, 11.2, 11.3, 11.5, 12.9, 12.10, 12.11_
+
+- [ ] 22. Class pool tables, migration `0004`
+  - Files: modify `src/server/db/schema.ts`, `src/server/db/schema.db.test.ts`; create `drizzle/0004_class_pool.sql` (generated with `bunx drizzle-kit generate --name class_pool`), `drizzle/meta/*` (generated)
+  - Consumes: the schema from tasks 4 and 18
+  - Produces: `classOutcomesDaily` (`class_outcomes_daily`: `label` text, `day` date, `confirmed`, `timed_out` and `rejected` integers default 0 with a check that each is at least 0, primary key `(label, day)`) and `classPool` (`class_pool`: `label` text primary key, `status` enum `active | promoted | demoted | retired` default `active`, `pinned` boolean default false, `override_by` uuid null, `override_reason` text null, `updated_at` timestamp default now), both with `.enableRLS()` and no policy; the exact shapes of [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4 criteria 8 and 9
+  - Step 1: extend `schema.db.test.ts`: `it("class_outcomes_daily has primary key (label, day) and rejects a negative counter")`, `it("class_pool status defaults to active and rejects an unknown status")`, `it("class_pool pinned defaults to false")`, `it("class_outcomes_daily has no player column")` (6.12); update the exact table-set assertion of task 4 to include both tables
+  - Step 2: run `bun run test --project=db src/server/db/schema.db.test.ts`; expected FAIL
+  - Step 3: edit `schema.ts`; run `make db-generate`; check the SQL has `ENABLE ROW LEVEL SECURITY` for both tables and no `CREATE POLICY`; run `make db-migrate`
+  - Step 4: run the db test, `make db-check` and `bun run test --project=db src/server/db/rls.db.test.ts`; expected PASS
+  - Step 5: commit `feat(db): add class outcome and class pool tables`
+  - _Requirements: 6.2, 6.10, 6.11, 6.12_
+
+- [ ] 23. Retention rule for class outcomes
+  - Files: modify `src/server/retention.ts`, `src/server/retention.db.test.ts`
+  - Consumes: `classOutcomesDaily` (task 22), `runRetention` (task 15)
+  - Produces: `RetentionReport.classOutcomesDeleted` and a sixth independent statement in `runRetention` that deletes `class_outcomes_daily` rows with `day < (now - 90 days)::date`; `class_pool` is never touched
+  - Step 1: write failing db tests: `it("deletes class outcome rows older than 90 days and keeps the cut-off day")`, `it("never touches class_pool")`, `it("a second run returns zero for class outcomes")`
+  - Step 2: run `bun run test --project=db src/server/retention.db.test.ts`; expected FAIL
+  - Step 3: implement inside its own `try/catch` and add `classOutcomes` to the `errors` keys
+  - Step 4: run the file; expected PASS
+  - Step 5: commit `feat(retention): delete class outcomes after 90 days`
+  - _Requirements: 8.1, 8.2, 8.3, 8.5_
+
+- [ ] 24. Nightly class-status recompute and its cron route
+  - Files: create `src/server/class-pool.ts` (planned), `src/server/class-pool.db.test.ts` (planned), `src/app/api/cron/class-status/route.ts` (planned), `src/app/api/cron/class-status/route.test.ts` (planned)
+  - Consumes: `classOutcomesDaily`, `classPool` (task 22); `nextClassStatus`, the `CLASS_*` constants and `FALLBACK_CLASSES` from `packages/shared/contract` (recognition-and-confirm tasks); `cronAuthorized`, `unauthorized` from `src/server/cron.ts`
+  - Produces: `recomputeClassStatuses(db: Db, now: Date): Promise<{ changed: number }>` (8.7, 8.8) and `GET /api/cron/class-status` (8.9)
+  - Step 1: write failing db tests with a fixed `now`: `it("sets demoted below 0.25 at 30 attempts")`, `it("sets retired below 0.10 at 100 attempts")`, `it("sets promoted above 0.60 at 30 attempts")`, `it("sets active between the bounds")`, `it("keeps the status below 30 attempts")`, `it("counts only the last 30 days")` with rows at 29 and 31 days, `it("skips a pinned row")`, `it("never retires a FALLBACK_CLASSES label and demotes it instead")`, `it("a second run changes nothing")`; unit tests for the route mocking `~/server/class-pool` and `~/server/cron`: `it("answers 401 without the secret and runs nothing")`, `it("answers 200 with the changed count")`, `it("answers 500 when the recompute throws")`
+  - Step 2: run `bun run test --project=db src/server/class-pool.db.test.ts` and `make test-unit`; expected FAIL
+  - Step 3: implement as in design.md "Class pool job"; the function holds no threshold of its own
+  - Step 4: run both commands, `make anti-slop`, `make knip`; expected PASS
+  - Step 5: commit `feat(class-pool): recompute class statuses nightly`
+  - _Requirements: 8.7, 8.8, 8.9_
+
+- [ ] 25. Schedule the cron routes
+  - Files: modify `vercel.json`, `src/server/cron.test.ts` or a new `src/server/vercel-crons.test.ts` (planned)
+  - Consumes: the two routes from tasks 16 and 24
+  - Produces: a `crons` list in `vercel.json` with `/api/cron/retention` and `/api/cron/class-status`, each once a day (the class-status entry runs after the retention entry), keeping `regions` unchanged
+  - Step 1: write the failing unit test: `it("vercel.json schedules both cron routes once a day")` reading the file and asserting both paths and a five-field daily schedule
+  - Step 2: run `make test-unit`; expected FAIL
+  - Step 3: edit `vercel.json`
+  - Step 4: run `make test-unit`, `make lint`; expected PASS
+  - Step 5: commit `chore(cron): schedule retention and class status nightly`
+  - _Requirements: 8.6_

@@ -6,7 +6,7 @@
 
 **Tech Stack:** React 19, Next.js 16 App Router, tRPC 11 client (`@trpc/client`, `@trpc/tanstack-react-query`), `@supabase/supabase-js` through the backend's `~/features/auth`.
 
-**Spec:** `.kiro/specs/platform/requirements.md` and `design.md`. Backend plan: `.kiro/specs/platform/tasks.md` (WeiShen). This file is Zhong Yan's.
+**Spec:** `.kiro/specs/platform/requirements.md` and `design.md`. Backend plan: `.kiro/specs/platform/tasks.md` (Weishen, `@weishenl`). This file is Zhong Yan's (`@tanzhongyan`).
 
 ## Screens in this spec
 
@@ -21,7 +21,7 @@ Everything below exists once the named backend task is done. Frontend code impor
 | `ensureGuestSession`                                                     | `~/features/auth`                    | `() => Promise<{ ok: true } \| { ok: false; message: string }>`; reuses an existing session, never loops, concurrent calls share one sign-in                                                 | 14            |
 | `linkProvider`                                                           | `~/features/auth`                    | `(provider: "google" \| "discord") => Promise<{ ok: true } \| { ok: false; message: string }>`; keeps the same user id                                                                       | 14            |
 | `getAccessToken`                                                         | `~/features/auth`                    | `() => Promise<string \| null>`; current token, new one after refresh                                                                                                                        | 14            |
-| `getSupabaseBrowserClient`                                               | `~/features/auth`                    | `() => SupabaseClient`; for Realtime in the ghost-rooms plan only                                                                                                                            | 14            |
+| `getSupabaseBrowserClient`                                               | `~/features/auth`                    | `() => SupabaseClient`; used inside `~/features/auth` only; screens call the other functions                                                                                                   | 14            |
 | `buildTrpcHeaders`                                                       | `~/trpc/headers`                     | `(getToken: () => Promise<string \| null>) => Promise<Headers>`; sets `x-trpc-source` and, with a token, `Authorization: Bearer`                                                             | 14            |
 | `points.balance`                                                         | tRPC query, protected, class `read`  | `void -> { balance: number }`; guests can read                                                                                                                                               | 12            |
 | `points.spend`                                                           | tRPC mutation, linked, class `write` | `{ item: string } -> { balance: number }`; errors `FORBIDDEN` "Link your account to do this" (guest), `BAD_REQUEST` ("Not enough points" or unknown item), `CONFLICT` (already owned)        | 12            |

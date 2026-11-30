@@ -12,7 +12,7 @@ Rules that shape every change:
 
 - Recognition is the client-side QuickDraw CNN only, never a vision LLM (S7). The server stores the reported label and confidence unchecked, so rarity is best-effort (S8).
 - Players draw on the canvas; there is no image upload (game-design shared engine).
-- Real prizes come only from sponsor campaigns, never from points (S17, A6). Demo brands are fictional (S18), and product UI avoids Nintendo, Microsoft and Krillion names and look-alikes (A13).
+- Points buy cosmetics only; there are no real prizes (S17, S27). Demo brands are fictional (S18), and product UI avoids Nintendo, Microsoft and Krillion names and look-alikes (A13).
 - In the decisions log, S rows are settled, A rows are unconfirmed defaults, and Q rows are open. Do not settle a Q row in code; ask the owner.
 
 Sources:

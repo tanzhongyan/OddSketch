@@ -24,7 +24,7 @@ SENTRY_DSN="https://<public_key>@o0.ingest.sentry.io/<project_id>"
 
 When you want uploaded source maps and client-side React crash breadcrumbs:
 
-1. `bun add @sentry/nextjs` (record in `docs/dependencies.md`).
+1. `bun add @sentry/nextjs` (give the rationale in the pull request description).
 2. Wrap `next.config.js` with `withSentryConfig` and initialize Sentry inside `src/instrumentation.ts`.
 
 ## Enabling PostHog Replays, Heatmaps & A/B Flags
@@ -53,5 +53,5 @@ When you want uploaded source maps and client-side React crash breadcrumbs:
 
 If deploying to Vercel and you want real-user Core Web Vitals without adding extra `/api/*` serverless invocations:
 
-1. `bun add @vercel/speed-insights` (record in `docs/dependencies.md`).
+1. `bun add @vercel/speed-insights` (give the rationale in the pull request description).
 2. Render `<SpeedInsights />` from `@vercel/speed-insights/next` inside `src/app/layout.tsx`.

@@ -26,7 +26,7 @@ All under `src/features/canvas-engine/`. Create the slice by hand; do not run `m
 | `tool-state.ts`                                     | `ToolState`, `initialToolState`, `selectTool`, `selectColor`, `selectSize`, `strokeColor` (R3.2, R3.3, R3.7)                      | no         |
 | `recorder.ts`                                       | `DrawingRecorder` (strokes, limits, undo, clear, clock)                                                                           | no         |
 | `replay.ts`                                         | `replayDurationMs`, `truncateAt`, `strokesAtReplayTime`, `shouldAnimateReplay` (R8.5)                                             | no         |
-| `live/batcher.ts`                                   | `createOpBatcher` (50 ms batches, end, undo, clear, `seq`)                                                                        | no         |
+| `live/batcher.ts`                                   | `createOpBatcher` (`STROKE_BATCH_MS` batches, end, undo, clear, `seq`)                                                                        | no         |
 | `live/receiver.ts`                                  | `createRemoteState`, `applyOp`                                                                                                    | no         |
 | `shortcuts.ts`                                      | `keyToAction`: key to tool, undo or colour, with the text-field guard                                                             | no         |
 | `testing/fake-drawing.ts`, `testing/arbitraries.ts` | Sample drawing for the frontend; fast-check generators                                                                            | no         |
@@ -53,7 +53,7 @@ export const LIMITS = {
   maxStrokes: 200,
   maxBytes: 131072, // 128 KB of UTF-8 JSON
   maxT: 600000, // A4
-  maxBatchPoints: 100, // one 50 ms batch; a receiver rejects larger
+  maxBatchPoints: 100, // one batch at the 100 ms default; a receiver rejects larger
 } as const;
 export const REPLAY = { minMs: 2000, maxMs: 3000 } as const;
 ```
@@ -233,12 +233,12 @@ export function strokesAtReplayTime(strokes: readonly Stroke[], elapsedMs: numbe
 
 ## Live-room messages
 
-Payload type is `CanvasOp` (above). Ghost-rooms wraps it as the `stroke` broadcast event (T7) and adds nothing to the format.
+Payload type is `CanvasOp` (above). Ghost-rooms sends it as the `stroke` WebSocket message to the Room Durable Object (T7) and adds nothing to the format.
 
 ```ts
 // live/batcher.ts
 export type OpBatcher = {
-  point(color: PaletteIndex, size: PenSize, p: Point): void; // queue; starts the 50 ms timer if needed
+  point(color: PaletteIndex, size: PenSize, p: Point): void; // queue; starts the batch timer if needed
   end(): void; // flush pending points, then send { op: "end" }
   undo(): void; // send { op: "undo" }
   clear(): void; // send { op: "clear" }
@@ -246,7 +246,7 @@ export type OpBatcher = {
 };
 export function createOpBatcher(opts: {
   send: (op: CanvasOp) => void;
-  intervalMs?: number; // default 50 (R9.2)
+  intervalMs?: number; // default STROKE_BATCH_MS = 100, floor 50 (R9.2)
   setIntervalFn?: typeof setInterval; // injectable for tests
   clearIntervalFn?: typeof clearInterval;
 }): OpBatcher;
@@ -338,7 +338,7 @@ function ReplayCanvas(props: {
 
 function useRemoteCanvas(): {
   strokes: readonly Stroke[];
-  apply(op: unknown): ApplyStatus; // host/room layer calls on each stroke event
+  apply(op: unknown): ApplyStatus; // room client calls on each stroke message
   resetTo(strokes: Drawing, nextSeq: number): void; // sync reply from the drawer (T7)
 };
 ```
@@ -359,4 +359,4 @@ Examples (not properties): `bresenham` known lines, a thick stroke stamp at an e
 
 - Unit project (`make test-unit`, Node, no DOM): everything not marked React above.
 - Hooks and components: no DOM test project exists, and adding jsdom is a new dependency. They are checked by the frontend developer through Storybook stories (`make stories`) in `components/*.stories.tsx` (planned) and by the canvas e2e step in the daily-dig spec. This is a known gap.
-- A property-based testing library is needed: `fast-check` (devDependency, ledger row in `docs/dependencies.md` per `AGENTS.md`). The platform spec's task 1 adds it (owner approved); this plan depends on that task and never installs it.
+- A property-based testing library is needed: `fast-check` (devDependency; its rationale goes in the pull request description and ADR 0003). The platform spec's task 1 adds it (owner approved); this plan depends on that task and never installs it.
