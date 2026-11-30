@@ -2,7 +2,7 @@
   "id": "FEAT-004",
   "type": "fix",
   "description": "Fix Shop and Profile to match prototype #shop and #profile (~944-990), then final capture, comparison table and make check.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Shop (src/features/shop): item grid, buy bar, sponsor gold card per prototype",
     "Profile (src/features/profile): pcard, week chart, link note per prototype",
@@ -15,5 +15,5 @@
   ],
   "verification": ["make check"],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "Commits: 8ed08e0 (FEAT-002/003 JSON), f260985 (rarity tokens + prototype art SVGs in public/cosmetics, generated from dir-2.html art), 0cd9000 (shop + profile; one commit because the profile uses the new shop exports), 0685f3c (profile slot names wrap on phones), d0e0eac (admin 404 fix: removed src/app/admin/loading.tsx, which made next dev stream 200 before notFound; the commit also makes tagClassName private for knip). Shop: ShopClient now = TryItOn preview (try-it-on.tsx, also BuyBar for phones) + kind Chips in a fieldset + ItemCard grid (card is a sticker with a stretched select Button, aria-pressed) + SponsorCard. Actions come from the pure itemAction() in view-model.ts (shared by preview and buy bar; aria labels stay 'Buy X' / 'Equip X'). Copy (description, Halloween, Request reward, sponsor line) lives in shop/item-copy.ts keyed by id because the contract has no such fields. Fixture catalogue grew to the prototype list (33 items) and history to 7 days. ShopSection, BalancePill, groupByKind and the ItemArt/ItemCard index exports were removed; ItemThumb, ProfilePortrait, sceneOf and lookOf are exported. Profile: ProfileCard (portrait, link line, 4 slots, Change in shop), Stat tiles, WeekChart (weekOf in view-model; bars use stratum colours since history has no tier), dashed wins note or LinkCta for guests. HistoryList, InventoryGrid, StatsGrid removed. Tests changed for the named contract change: item-card.test, shop and profile view-model tests, e2e shop-profile (select the card or tab before Buy/Equip; profile copy). visual-capture.mjs gained shop-sponsor and profile-guest built shots. All shots/after re-captured (mock-rooms had died and was restarted; the next dev server was restarted once because it served stale SSR markup). make check exits 0; bunx playwright test 56/56 pass. make e2e itself fails here only because it runs 'playwright install --with-deps chromium' (needs network/root). Report at report.md."
 }

@@ -1,7 +1,7 @@
 {
   "task_id": "task-fe-prototype-parity",
   "task_description": "Make the built UI match the approved prototype docs/design/prototypes/dir-2.html (Crayon World). Screenshot prototype and built routes at 375 and 1440 px in light and dark, list visual differences per screen, fix code, reuse/extend src/shared/components/crayon/.",
-  "status": "in_progress",
+  "status": "completed",
   "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
   "blocked_reason": null
 }
