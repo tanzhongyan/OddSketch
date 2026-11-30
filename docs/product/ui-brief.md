@@ -46,7 +46,7 @@ Each screen needs ready, loading, empty and error states where they apply.
 
 | #   | Screen             | Must show                                                                                                                                                                                                        |
 | --- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Home hub           | Today's run teaser (7 themes, rounds done), Play button, streak, points, live room count, billboard strip                                                                                                        |
+| 1   | Home hub           | Three mode zones (decision S56): Daily Dig with today's rounds and depth, Ghost Rooms with live rooms, Ad Bounties with the live bounty and billboard                                                            |
 | 2   | Daily round        | Theme name and round number (1 to 7), 3-2-1 countdown, canvas, tool dock, 20 s timer bar, live top guess                                                                                                         |
 | 3   | Confirm and dig    | One-tap confirm of the top guess, "not this?" with two alternatives, "none of these"; then the block-by-block dig with the equipped tool, tier badge and metres; the fail beat for a 0 m round                   |
 | 4   | What others drew   | After each round: the share of players per label for that theme, as social info                                                                                                                                  |

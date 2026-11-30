@@ -37,3 +37,13 @@ Round 2:
 Also fixed: the multiplayer pumpkin was too small at rest (base size raised, 1.6 times at the end), and the header hint text clipped under 1500 px, so it now hides below that width.
 
 Checks: no horizontal scroll at 1440 or 375 in any shot (Light and Dark). Body text contrast is 4.5:1 or more in both themes (see `docs/design/DESIGN.md` section 2). Reduced motion shows the fuse seconds number. Light, Auto and Dark toggle verified under a dark OS setting.
+
+Round 3 (landing page and mode separation, decision S56):
+
+The prototype now opens on `#home`, which the OddSketch logo also opens. Home has one zone each for Daily Dig, Ghost Rooms and Ad Bounties. Each zone has its own scene, a mode tape in its accent colour, a one-line explanation, who and how long, live status and one primary button. The Daily, Draw and Multiplayer screens start with a mode header that repeats the tape and links back home. The billboard house card sits in the open slot of the Ad Bounties billboard scene and stays in the Daily side column.
+
+1. Home at 1440 px: the first layout (Daily tall on the left, the other two stacked on the right) needed 1079 px in an 836 px viewport and pushed the Daily button below the fold. Home now uses three columns with Daily widest, and every zone fits the screen.
+2. Ghost Rooms and Ad Bounties scenes were cropped. The pumpkin lost its top, and the billboard lost its legs and its sponsor link. The night scene is redrawn on a wide 420 by 220 canvas. The billboard panels have fixed thumbnail heights, and on phone the billboard scene grows to fit.
+3. Mode header at 375 px: "Live room" wrapped into two lines and crowded the "Leave room" link. On phone the header drops the secondary tape text and long copy and does not wrap. Room rows hide the hearts note, so room names no longer truncate.
+
+Also fixed: chips, theme toggle buttons, palette swatches and the logo link are now 44 px tall (they were 38 to 42 px).

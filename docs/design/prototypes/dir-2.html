@@ -24,6 +24,7 @@
   --f-body:'Shantell Sans','Comic Sans MS',system-ui,sans-serif;
   --f-brush:'Caveat Brush','Segoe Print',cursive;
   --f-pix:'Pixelify Sans','Courier New',monospace;
+  --m-daily:#f7d23e;--m-multi:#9046ff;--m-draw:#f58fb9;--night:#2f2a6b;--night-hill:#4c42a8;--wall:#ffe3ee;
   --hdr:64px;--tabbar:0px;color-scheme:light;
 }
 :root[data-mode=dark]{
@@ -36,6 +37,7 @@
   --s1:#4f7f31;--h1:#3a5f23;--s2:#7c5430;--h2:#5c3a1f;--s3:#5f3b26;--h3:#8c5429;
   --s4:#56677c;--h4:#3f4d5f;--s5:#96603f;--h5:#75462a;--s6:#8f86a8;--h6:#6d6488;
   --s7:#2f2a6b;--h7:#4c42a8;--s8:#a98420;--h8:#c9a640;--s9:#cc5530;--h9:#cc3a80;
+  --night:#2a2466;--night-hill:#3f3790;--wall:#3b2147;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -53,17 +55,20 @@ h1,h2,h3,p{margin:0}
 @keyframes shake{0%,100%{transform:none}12%{transform:translateX(-6px)}25%{transform:translateX(6px)}37%{transform:translateX(-5px)}50%{transform:translateX(5px)}62%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 #doodle{position:fixed;inset:0;width:100%;height:100%;z-index:1;image-rendering:pixelated;pointer-events:none}
 .top{position:relative;z-index:3;height:var(--hdr);flex:none;display:flex;align-items:center;gap:14px;padding:0 24px}
-.brand{font-family:var(--f-brush);font-size:36px;line-height:1;color:var(--ink);padding:6px 4px;position:relative;white-space:nowrap}
+.brand{font-family:var(--f-brush);font-size:36px;line-height:1;color:var(--ink);padding:6px 4px;min-height:44px;display:inline-flex;align-items:center;position:relative;white-space:nowrap}
 .brand::after{content:"";position:absolute;left:2px;right:2px;bottom:2px;height:7px;background:var(--btn);border-radius:6px 2px 8px 3px;z-index:-1;transform:rotate(-1deg)}
 .tabs{display:flex;gap:4px;margin-left:12px}
 .tabs a{font-family:var(--f-brush);font-size:26px;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;position:relative;color:var(--ink);transition:transform .12s}
 .tabs a:hover{transform:translateY(-2px) rotate(-2deg)}
 .tabs a[aria-current=page]::after{content:"";position:absolute;left:10px;right:10px;bottom:4px;height:8px;border-radius:8px 3px 9px 4px;background:var(--purple)}
 .tabs svg{width:24px;height:24px}
+.tabs a[data-tab=daily][aria-current=page]::after{background:var(--m-daily)}
+.tabs a[data-tab=draw][aria-current=page]::after{background:var(--m-draw)}
+.brand[aria-current=page]::after{background:var(--purple);height:8px}
 .grow{flex:1}
 .pts{font-family:var(--f-pix);font-size:18px;padding:4px 12px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
 .seg{display:inline-flex;border:3px solid var(--edge);border-radius:20px 6px 18px 8px/8px 18px 6px 20px;background:var(--card);overflow:hidden;box-shadow:3px 3px 0 var(--shadow)}
-.seg button{min-width:44px;min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;font-size:14px;font-weight:700;color:var(--ink)}
+.seg button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;font-size:14px;font-weight:700;color:var(--ink)}
 .seg button[aria-checked=true]{background:var(--purple);color:#fff}
 .seg svg{width:20px;height:20px;flex:none}
 .iconbtn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
@@ -72,7 +77,8 @@ h1,h2,h3,p{margin:0}
 #main{position:relative;z-index:2;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .screen{display:none;min-height:100%}
 .screen.on{display:block}
-.fitscr.on{height:100%}
+.fitscr.on{height:100%;display:flex;flex-direction:column}
+.fitscr>.dgrid,.fitscr>.bgrid,.fitscr>.mgrid{flex:1;min-height:0;height:auto}
 .tabbar{display:none}
 .dy{display:inline}.nt{display:none}
 :root[data-mode=dark] .dy{display:none}:root[data-mode=dark] .nt{display:inline}
@@ -101,7 +107,7 @@ h3,.h3{font-family:var(--f-brush);font-weight:400;font-size:24px;line-height:1.1
 .btn.big{min-height:60px;font-size:30px;padding:2px 28px}
 .btn[disabled]{opacity:1;background:var(--card2);color:var(--muted);box-shadow:none;cursor:not-allowed;border-style:dashed}
 .linkbtn{text-decoration:underline wavy;text-underline-offset:4px;color:var(--purple-ink);font-weight:700;min-height:44px;padding:0 10px;font-size:15px}
-.chip{min-height:40px;padding:0 14px;border:2.5px solid var(--edge);border-radius:20px 8px 18px 10px/10px 18px 8px 20px;background:var(--card);font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px;color:var(--ink);transition:transform .1s}
+.chip{min-height:44px;padding:0 14px;border:2.5px solid var(--edge);border-radius:20px 8px 18px 10px/10px 18px 8px 20px;background:var(--card);font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px;color:var(--ink);transition:transform .1s}
 .chip:hover{transform:translateY(-2px) rotate(-1deg)}
 .chip[aria-pressed=true],.chip.on{background:var(--purple);color:#fff;box-shadow:var(--glow)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -121,7 +127,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 .guess b{font-weight:600;color:var(--purple-ink)}
 .toolbar{display:flex;flex-direction:column;gap:8px}
 .pal{display:grid;grid-template-columns:repeat(16,1fr);gap:0}
-.pal button{min-height:40px;display:flex;align-items:center;justify-content:center}
+.pal button{min-height:44px;display:flex;align-items:center;justify-content:center}
 .pal i{display:block;width:80%;aspect-ratio:1;border:2.5px solid var(--edge);border-radius:6px 3px 7px 3px;max-width:30px}
 .pal button[aria-pressed=true] i{outline:3px solid var(--purple-ink);outline-offset:1px;transform:scale(1.12)}
 .tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -313,6 +319,78 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 .week{display:flex;gap:6px}
 .week i{flex:1;aspect-ratio:1;max-width:44px;border:2.5px solid var(--edge);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:12px;font-weight:700}
 
+
+/* mode identities */
+.m-daily{--acc:var(--m-daily);--acc-ink:#241d38}
+.m-multi{--acc:var(--m-multi);--acc-ink:#fff}
+.m-draw{--acc:var(--m-draw);--acc-ink:#241d38}
+.tape{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-brush);font-size:28px;line-height:1;padding:6px 16px 8px 12px;background:var(--acc);color:var(--acc-ink);border:3px solid var(--edge);border-radius:4px 12px 3px 10px/10px 3px 12px 4px;box-shadow:3px 3px 0 var(--shadow);transform:rotate(-2deg);white-space:nowrap;flex:none}
+.tape svg{width:28px;height:28px;flex:none}
+.tape small{font-family:var(--f-body);font-size:14px;font-weight:700;opacity:.9}
+.modehead{flex:none;display:flex;align-items:center;gap:16px;padding:12px 24px 4px 28px;min-width:0}
+.modehead .mh-line{flex:1;min-width:0;font-size:16px;color:var(--muted)}
+.modehead .mh-line b{color:var(--ink)}
+.modehead .linkbtn{display:inline-flex;align-items:center;flex:none}
+.cd-t{font-family:var(--f-pix);font-size:17px;color:var(--ink)}
+
+/* home */
+.home{padding:6px 24px 24px;display:flex;flex-direction:column;gap:14px;min-height:100%}
+.hintro{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-left:4px}
+.hintro h1{font-size:40px}
+.hintro p{font-size:16px;color:var(--muted)}
+.hintro svg.arrow{width:70px;height:36px;flex:none}
+.zones{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:24px;flex:1;min-height:0;align-items:stretch}
+.zone{display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}
+.zone.daily{transform:rotate(-.4deg)}
+.zone.multi{transform:rotate(.35deg)}
+.zone.draw{transform:rotate(-.25deg)}
+.zone .scene{position:relative;flex:none;border-bottom:3px solid var(--edge);overflow:hidden;line-height:0}
+.zone .scene>svg{display:block;width:100%;height:100%}
+.zone .scene{height:clamp(160px,25vh,220px)}
+.zbody{flex:1;min-width:0;min-height:0;padding:14px 18px 16px;display:flex;flex-direction:column;gap:10px}
+.zone .tape{align-self:flex-start;margin:-2px 0 2px -4px}
+.zline{font-size:18px;font-weight:700;line-height:1.3}
+.facts{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:0;list-style:none;font-size:16px}
+.facts li{display:inline-flex;align-items:center;gap:6px}
+.facts svg{width:20px;height:20px;flex:none;color:var(--acc-text,var(--ink))}
+.zbody .btn.go{background:var(--acc);color:var(--acc-ink)}
+.zcta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:auto}
+.dprog{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;padding:12px 14px;background:var(--card2);border:2.5px solid var(--edge);border-radius:12px 6px 14px 8px}
+.dprog .lab{font-size:14px;color:var(--muted)}
+.dprog .val{font-family:var(--f-pix);font-size:26px;line-height:1}
+.dprog .pips{gap:5px;flex-wrap:wrap}
+.dprog .pip{width:20px;height:20px}
+.live{display:flex;align-items:center;gap:8px;font-size:16px}
+.live .dot{width:12px;height:12px;border-radius:50%;background:#3aa655;border:2px solid var(--edge);animation:livepulse 1.6s steps(4) infinite}
+@keyframes livepulse{50%{box-shadow:0 0 0 5px rgba(58,166,85,.25)}}
+.rooms{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.room{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border:2.5px solid var(--edge);border-radius:10px 5px 12px 6px;background:var(--card2);font-size:16px;transition:transform .1s}
+.room:hover{transform:translateX(3px) rotate(-.4deg)}
+.room b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room .rm{margin-left:auto;font-size:14px;color:var(--muted);white-space:nowrap}
+.room .rv{font-size:14px;font-weight:700;color:var(--purple-ink);white-space:nowrap}
+.codeform{display:flex;gap:8px;align-items:center}
+.codeform input{width:7.5em;min-height:44px;padding:0 12px;border:2.5px solid var(--edge);border-radius:10px;background:var(--paper);color:var(--ink);font-family:var(--f-pix);font-size:20px;letter-spacing:.2em;text-transform:uppercase}
+.bmini{display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:var(--card2);border:2.5px solid var(--edge);border-radius:12px 6px 14px 8px}
+.bmini p{font-size:16px}
+.bmini .reward{font-size:16px}
+.bmini .reward svg{width:40px;height:40px}
+.bmini .muted{font-size:14px}
+/* draw scene: billboard */
+.bbscene{background:var(--wall);display:flex;align-items:flex-start;justify-content:center;padding:10px 14px 34px;line-height:1.3!important;position:relative}
+.bbscene::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22px;background:var(--s4);border-top:3px solid var(--edge)}
+.bb{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:8px;padding:8px;width:100%;max-width:330px;background:var(--card);border:3px solid var(--edge);border-radius:6px 10px 6px 12px;box-shadow:3px 4px 0 var(--shadow)}
+.bb::before,.bb::after{content:"";position:absolute;bottom:-34px;width:8px;height:34px;background:var(--edge);border-radius:2px}
+.bb::before{left:28%}.bb::after{right:28%}
+.bbp{display:flex;flex-direction:column;gap:2px;font-size:12px;font-weight:700;line-height:1.25}
+.bbp .thumb{width:100%;height:84px;aspect-ratio:auto;transform:none;box-shadow:none;border-width:2px}
+.bbp.house{border:2px dashed var(--edge);border-radius:6px;padding:4px;background:var(--card2)}
+.bbp.house a{font-size:13px;line-height:1.2;color:var(--purple-ink);text-decoration:underline wavy;text-underline-offset:3px;min-height:44px;display:flex;align-items:center}
+.zone .bob{animation:bob 1.2s steps(3) infinite;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes bob{50%{transform:translateY(-4px) scale(1.03)}}
+.zone .dig{animation:digbob .9s steps(3) infinite}
+@keyframes digbob{50%{transform:translateY(-8px)}}
+
 /* demo + toast */
 .demobtn{position:fixed;left:16px;bottom:16px;z-index:20;min-height:44px;padding:0 16px;font-size:14px;font-weight:700;border-radius:22px 6px 20px 8px;border:3px solid var(--edge);background:var(--card);box-shadow:3px 3px 0 var(--shadow)}
 .demopanel{position:fixed;left:16px;bottom:68px;z-index:20;width:min(360px,calc(100vw - 32px));padding:12px;display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
@@ -337,6 +415,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
   .mgrid .chatcol{display:none}
   .shgrid{grid-template-columns:280px minmax(0,1fr)}
   .fitscr.on{height:auto;min-height:100%}
+  .zones{grid-template-columns:1fr}
   .dgrid,.bgrid,.mgrid{height:auto;min-height:100%}
   .tabs a{padding:0 8px;font-size:24px}
 }
@@ -353,6 +432,25 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
   .tabbar a[aria-current=page]{color:var(--purple-ink)}
   .tabbar a[aria-current=page] svg{background:var(--btn);border-radius:12px;padding:1px}
   h1{font-size:36px}
+  .home{padding:6px 12px 20px;gap:12px}
+  .hintro h1{font-size:34px}
+  .hintro svg.arrow{display:none}
+  .zones{gap:18px}
+  .zone,.zone.daily,.zone.multi,.zone.draw{transform:none}
+  .zone .scene{height:170px}
+  .zone .scene.bbscene{height:auto;min-height:170px}
+  .room .rh{display:none}
+  .zbody{padding:12px 14px 14px}
+  .bbscene{padding:10px 12px 30px}
+  .tape{font-size:24px}.tape svg{width:24px;height:24px}
+  .modehead{padding:8px 12px 2px;gap:10px}
+  .modehead .mh-line .long,.modehead .tape small{display:none}
+  .modehead .mh-line{white-space:nowrap}
+  .modehead .linkbtn{padding:0 2px}
+  .modehead .tape{font-size:22px;padding:5px 12px 6px 10px}.modehead .tape svg{width:22px;height:22px}
+  .tabbar a[data-tab=daily][aria-current=page] svg{background:var(--m-daily);color:#241d38}
+  .tabbar a[data-tab=draw][aria-current=page] svg{background:var(--m-draw);color:#241d38}
+  .tabbar a[data-tab=multiplayer][aria-current=page] svg{background:var(--m-multi);color:#fff}
   .dgrid,.bgrid,.mgrid,.shgrid,.prgrid{display:flex;flex-direction:column;gap:12px;padding:8px 10px 20px;height:auto}
   .dgrid .sidecol{display:none}
   .mini{display:flex;flex-direction:column;gap:6px;padding:8px 12px}
@@ -370,7 +468,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
   .sumbox{grid-template-columns:1fr}
   .totalbig{font-size:64px}
   .bigm{font-size:60px}
-  .pal button{min-height:40px}
+  .pal button{min-height:44px}
   .tools{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
   .tool{flex-direction:column;gap:0;padding:2px;min-width:0;font-size:12px;min-height:46px}
   .tool svg{width:20px;height:20px}
@@ -412,6 +510,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
   .sparkle{animation:none;opacity:1;transform:none}
   .secs{display:block}
   .rm-note{display:block}
+  .zone .bob,.zone .dig,.live .dot{animation:none}
   #app.shake{animation:none}
 }
 </style>
@@ -448,6 +547,8 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
     <symbol id="i-thin" viewBox="0 0 24 24"><path d="M4 19L20 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-thick" viewBox="0 0 24 24"><path d="M4 19L20 5" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/></g></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5h15v14h-15z"/><path d="M4.5 10.5h15M8.5 3.5v5M15.5 3.5v5"/></g></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M8 8a5.6 5.6 0 000 8M16 8a5.6 5.6 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/></g></symbol>
     <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21C5 15.5 2.5 12 2.5 8.4A5 5 0 0112 6.2a5 5 0 019.5 2.2C21.5 12 19 15.500 12 21z" stroke="var(--edge)" stroke-width="2" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -455,7 +556,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 <div id="app">
 <canvas id="doodle" aria-hidden="true"></canvas>
 <header class="top bare">
-  <a class="brand" href="#daily" aria-label="OddSketch home">OddSketch</a>
+  <a class="brand" href="#home" aria-label="OddSketch home">OddSketch</a>
   <nav class="tabs" aria-label="Main" id="tabsTop"></nav>
   <span class="grow bare"></span>
   <span class="pts sticker" id="ptsTop" title="Points buy cosmetics only"><span class="sr">Points</span><b id="ptsNum">2,340</b> pts</span>
@@ -469,8 +570,66 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 
 <main id="main" class="bare" tabindex="-1">
 
+<!-- HOME -->
+<section id="home" class="screen bare" aria-labelledby="homeT">
+<div class="home bare">
+  <div class="hintro bare">
+    <h1 id="homeT">Pick a way to play</h1>
+    <p class="bare">Three modes, one crayon box. Drag on the paper to scribble.</p>
+    <svg class="arrow" viewBox="0 0 70 36" aria-hidden="true"><path d="M4 8q26 26 56 14M50 14l11 8-12 6" fill="none" stroke="var(--purple-ink)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)"/></svg>
+  </div>
+  <div class="zones bare">
+    <section class="sticker zone daily m-daily" aria-labelledby="zD">
+      <div class="scene" id="sceneDaily"></div>
+      <div class="zbody">
+        <h2 class="tape" id="zD"><svg aria-hidden="true"><use href="#i-daily"/></svg>Daily Dig</h2>
+        <p class="zline">Draw 7 things, 20 seconds each. The rarer your answer, the deeper you dig.</p>
+        <ul class="facts">
+          <li><svg aria-hidden="true"><use href="#i-me"/></svg>Just you</li>
+          <li><svg aria-hidden="true"><use href="#i-cal"/></svg>Once a day, same themes for everyone</li>
+          <li><svg aria-hidden="true"><use href="#i-clock"/></svg>About 3 min</li>
+        </ul>
+        <div class="dprog" id="dprog"></div>
+        <p class="muted" style="font-size:16px">The themes stay secret until you start. Share your depth with friends, never your answers.</p>
+        <div class="zcta"><a class="btn big go" id="dailyCta" href="#daily">Continue round 3</a><a class="linkbtn" href="#daily/summary" id="dailySub" hidden style="display:inline-flex;align-items:center">Practice (unranked)</a></div>
+      </div>
+    </section>
+    <section class="sticker zone multi m-multi" aria-labelledby="zM">
+      <div class="scene" id="sceneMulti"></div>
+      <div class="zbody">
+        <h2 class="tape" id="zM"><svg aria-hidden="true"><use href="#i-multi"/></svg>Ghost Rooms <small>Multiplayer</small></h2>
+        <p class="zline">Pass the pumpkin and draw before it pops. Last ghost standing wins.</p>
+        <ul class="facts">
+          <li><svg aria-hidden="true"><use href="#i-multi"/></svg>2 to 8 players</li>
+          <li><svg aria-hidden="true"><use href="#i-live"/></svg>Live, friends or strangers</li>
+          <li><svg aria-hidden="true"><use href="#i-clock"/></svg>About 10 min</li>
+        </ul>
+        <p class="live"><span class="dot" aria-hidden="true"></span><span><b>12 rooms live</b> · 47 players</span></p>
+        <ul class="rooms" aria-label="Public rooms" id="roomList"></ul>
+        <div class="zcta"><a class="btn go" href="#multiplayer">Quick join</a><a class="linkbtn" href="#multiplayer" style="display:inline-flex;align-items:center">Create room</a><button class="linkbtn" id="codeBtn" aria-expanded="false" aria-controls="codeForm">Join by code</button>
+          <form class="codeform" id="codeForm" hidden><label class="sr" for="codeIn">Room code, 4 letters</label><input id="codeIn" maxlength="4" autocomplete="off" placeholder="GRVE" pattern="[A-Za-z]{4}"><button class="btn sec" style="min-height:44px;font-size:20px">Go</button></form></div>
+      </div>
+    </section>
+    <section class="sticker zone draw m-draw" aria-labelledby="zA">
+      <div class="scene bbscene" id="sceneDraw"></div>
+      <div class="zbody">
+        <h2 class="tape" id="zA"><svg aria-hidden="true"><use href="#i-draw"/></svg>Ad Bounties <small>Draw</small></h2>
+        <p class="zline">Draw ads for made-up brands. Players vote, winners go on the billboard.</p>
+        <ul class="facts">
+          <li><svg aria-hidden="true"><use href="#i-me"/></svg>Just you, then the crowd votes</li>
+          <li><svg aria-hidden="true"><use href="#i-clock"/></svg>30 s per ad</li>
+        </ul>
+        <div class="bmini" id="bountyMini"></div>
+        <div class="zcta"><a class="btn go" href="#draw/draw">Draw an ad</a><a class="linkbtn" href="#draw/vote" style="display:inline-flex;align-items:center">Vote on ads</a></div>
+      </div>
+    </section>
+  </div>
+</div>
+</section>
+
 <!-- DAILY -->
 <section id="daily" class="screen fitscr bare" data-d="draw" aria-label="Daily dig">
+<div class="modehead m-daily bare"><span class="tape"><svg aria-hidden="true"><use href="#i-daily"/></svg>Daily Dig</span><p class="mh-line"><b>Solo</b><span class="long"> · same 7 themes for everyone · new dig in <span class="cd-t">--:--:--</span></span></p><a class="linkbtn" href="#home">All modes</a></div>
 <div class="dgrid bare">
   <section class="sticker shaftcol" aria-label="Dig shaft">
     <div class="shafthead"><h2>The Shaft</h2><span class="pix" id="depthNow">0 m</span></div>
@@ -537,6 +696,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 
 <!-- DRAW (ad bounties) -->
 <section id="drawtab" class="screen fitscr bare" data-pane="bounty" aria-label="Draw ad bounties">
+<div class="modehead m-draw bare"><span class="tape"><svg aria-hidden="true"><use href="#i-draw"/></svg>Ad Bounties</span><p class="mh-line"><b>Solo</b><span class="long"> · draw for made-up brands, the crowd votes</span></p><a class="linkbtn" href="#home">All modes</a></div>
 <div class="bgrid bare">
   <div class="pane p-bounty bare" id="paneB">
     <h1>Draw ads</h1>
@@ -564,6 +724,7 @@ canvas.pad{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:no
 
 <!-- MULTIPLAYER -->
 <section id="mp" class="screen fitscr bare" data-view="holder" aria-label="Multiplayer room">
+<div class="modehead m-multi bare"><span class="tape"><svg aria-hidden="true"><use href="#i-multi"/></svg>Ghost Rooms</span><p class="mh-line"><b>Live room</b><span class="long"> · Wheels of Doom · pass the pumpkin before it pops</span></p><a class="linkbtn" href="#home">Leave room</a></div>
 <div class="mgrid bare">
   <aside class="dcol bare">
     <section class="sticker pad-in rostercard"><div class="roomhead" style="margin-bottom:8px"><h3>Wheels of Doom</h3></div>
@@ -870,11 +1031,12 @@ const TABS=[['daily','Daily','i-daily','daily'],['draw','Draw','i-draw','drawtab
 $('#tabsTop').innerHTML=TABS.map(t=>`<a href="#${t[0]}" data-tab="${t[0]}"><svg aria-hidden="true"><use href="#${t[2]}"/></svg>${t[1]}</a>`).join('');
 $('#tabsBot').innerHTML=TABS.map(t=>`<a href="#${t[0]}" data-tab="${t[0]}"><svg aria-hidden="true"><use href="#${t[2]}"/></svg>${t[1]==='Multiplayer'?'Multi':t[1]}</a>`).join('');
 $$('#tabsBot a').forEach((a,i)=>a.setAttribute('aria-label',TABS[i][1]));
-const HOOKS={};
+const HOOKS={};const HOME=['home','Home',null,'home'];
 function route(){
-  const [t0,sub]=(location.hash.slice(1)||'daily').split('/');const T=TABS.find(x=>x[0]===t0)||TABS[0];
+  const [t0,sub]=(location.hash.slice(1)||'home').split('/');const T=TABS.find(x=>x[0]===t0)||HOME;
   $$('.screen').forEach(s=>s.classList.toggle('on',s.id===T[3]));
   $$('[data-tab]').forEach(a=>a.toggleAttribute('aria-current',a.dataset.tab===T[0]));$$('[data-tab]').forEach(a=>{if(a.dataset.tab===T[0])a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  const br=$('.brand');if(T===HOME)br.setAttribute('aria-current','page');else br.removeAttribute('aria-current');
   $('#main').scrollTop=0;PD.clear();document.title=`${T[1]} · OddSketch Crayon World`;
   $('#demoPanel').hidden=true;$('#demoBtn').setAttribute('aria-expanded','false');
   const h=HOOKS[T[0]];if(h){if(!h.ready){h.ready=true;h.init()}requestAnimationFrame(()=>h.enter(sub))}
@@ -1287,6 +1449,62 @@ const Prof={
     $$('#linkNote [data-l]').forEach(b=>b.onclick=()=>{S.linked=true;toast(`Linked to ${b.dataset.l} (prototype)`);this.paint()})}
 };
 HOOKS.profile=Prof;
+
+/* ---------- HOME: three mode zones ---------- */
+function untilReset(){const n=new Date(),r=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1),d=Math.max(0,Math.floor((r-n)/1000));
+  return [d/3600|0,(d/60|0)%60,d%60].map(v=>String(v).padStart(2,'0')).join(':')}
+setInterval(()=>$$('.cd-t').forEach(e=>e.textContent=untilReset()),1000);
+const Home={day:'progress',
+  DAYS:{
+    fresh:{round:1,res:[],cta:"Start today's dig",href:'#daily/restart'},
+    progress:{round:3,res:[{m:4},{m:15}],cta:'Continue round 3',href:'#daily'},
+    done:{round:8,res:[{m:28},{m:70},{m:15},{m:0,fail:1},{m:45},{m:70},{m:28}],cta:"See today's dig",href:'#daily/summary'}},
+  init(){
+    $('#roomList').innerHTML=[['Wheels of Doom','GRVE',5,'2 hearts'],['Spooky Snacks','BOOO',3,'3 hearts']].map(r=>`<li><a class="room" href="#multiplayer/spectator"><b>${r[0]}</b><span class="rm">${r[2]} of 8<span class="rh"> · ${r[3]}</span></span><span class="rv">Join</span></a></li>`).join('');
+    const b=BR[0];
+    $('#bountyMini').innerHTML=`<span class="brandmark">${mark(b,34)}${b.brand}</span><p>${b.brief}</p><span class="reward"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#t-${b.reward}" width="64" height="64" filter="url(#wob)"/></svg><span>Win the <b>${TOOLS[b.reward].n}</b>, a digging tool<br><span class="muted">Ends in ${b.ends} · 2 more bounties open</span></span></span>`;
+    $('#sceneMulti').innerHTML=this.multiScene();
+    $('#sceneDraw').innerHTML=`<div class="bb" role="img" aria-label="The billboard: this week's winning ad and one open slot"><div class="bbp"><span>This week's winner</span><div class="thumb"><svg viewBox="0 0 320 240"><use href="#dd-4"/></svg></div></div><div class="bbp house"><span>Open slot</span><div class="thumb" style="background:var(--card)"><svg viewBox="0 0 160 120"><use href="#house-art"/></svg></div><span style="font-weight:400">Keeps OddSketch free.</span><a href="#shop/sponsor">See sponsor gifts</a></div></div>`;
+    $('#codeBtn').onclick=()=>{const f=$('#codeForm'),o=f.hidden;f.hidden=!o;$('#codeBtn').setAttribute('aria-expanded',o);if(o)$('#codeIn').focus()};
+    $('#codeForm').onsubmit=e=>{e.preventDefault();const v=$('#codeIn').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(v)){toast('Room codes are 4 letters');return}location.hash='#multiplayer/spectator'};
+    DEMOS.home=[['Daily not started',()=>this.paint('fresh')],['Daily in progress',()=>this.paint('progress')],['Daily done today',()=>this.paint('done')]];
+  },
+  enter(sub){PD.clear();this.paint(this.DAYS[sub]?sub:this.day)},
+  paint(k){this.day=k;const d=this.DAYS[k],depth=d.res.reduce((a,x)=>a+x.m,0),lay=LAY[layerIdx(depth)][0];
+    const pips=Array.from({length:7},(_,i)=>{const r=d.res[i],cur=i===d.round-1;return `<span class="pip${cur?' now':''}${r&&r.fail?' fail':''}" style="${r&&!r.fail?`background:var(--t${tierOf(r.m)})`:''}">${cur?i+1:r&&r.fail?'x':''}</span>`}).join('');
+    const st=k==='fresh'?'Not started':k==='done'?'All 7 done':`Round ${d.round} of 7`;
+    $('#dprog').innerHTML=`<span class="lab">Today</span><span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b>${st}</b><span class="pips" role="img" aria-label="${d.res.length} of 7 rounds done">${pips}</span></span>
+      <span class="lab">Dug so far</span><span><span class="val">${depth} m</span> <span class="small muted">${depth?lay:'still on the lawn'}</span></span>
+      <span class="lab">New dig in</span><span class="cd-t">${untilReset()}</span>`;
+    const c=$('#dailyCta');c.textContent=d.cta;c.href=d.href;$('#dailySub').hidden=k!=='done';
+    $('#sceneDaily').innerHTML=this.dailyScene(depth,d.res)},
+  dailyScene(depth,res){
+    const y=110+Math.min(depth,180)*0.95,B=[[110,140,1],[140,190,2],[190,240,3],[240,300,4]];
+    let s=`<svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Your dig shaft so far, ${depth} metres deep"><g filter="url(#wob)"><rect width="600" height="112" fill="var(--skybg)"/>`;
+    s+=`<g class="dy"><circle cx="520" cy="50" r="22" fill="#fdd835" stroke="#2a1f3a" stroke-width="2.4"/><path d="M520 16v-8M520 84v8M486 50h-8M554 50h8M496 26l-6-6M544 26l6-6M496 74l-6 6M544 74l6 6" stroke="#2a1f3a" stroke-width="2.4" stroke-linecap="round"/><path d="M70 60q4-14 20-10 7-12 24-5 16-2 16 12-2 9-16 7H82q-14 0-12-4z" fill="#fff" stroke="#2a1f3a" stroke-width="2.2"/></g>`;
+    s+=`<g class="nt"><path d="M512 22a24 24 0 1018 43 20 20 0 01-18-43z" fill="#fff59d" stroke="#2a1f3a" stroke-width="2.4"/><g fill="#fff59d"><path d="M80 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M200 24l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/><path d="M400 54l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/></g></g>`;
+    B.forEach(([a,b,i])=>{s+=`<rect y="${a}" width="600" height="${b-a+1}" fill="var(--s${i})"/><rect y="${a}" width="600" height="${b-a+1}" fill="url(#h${i})"/>`});
+    let gr='';for(let x=4;x<600;x+=11)gr+=`M${x} 111l${-2-(x%3)} -9M${x+3} 111l${2+(x%2)} -8`;s+=`<path d="${gr}" fill="none" stroke="#3f8f1d" stroke-width="2.6" stroke-linecap="round"/>`;
+    [['daisy',60,116,30],['sock',150,150,30],['worm',470,150,32],['root',90,200,36],['acorn',500,205,30],['cassette',150,255,34],['duck',440,258,32],['key',540,250,30]].forEach(([n,x,yy,z])=>s+=`<use class="dec" href="#d-${n}" x="${x}" y="${yy}" width="${z}" height="${z}"/>`);
+    s+=`<rect x="276" y="110" width="48" height="${y-110}" fill="var(--hole)"/><path d="M276 110V${y}M324 110V${y}" stroke="#2a1f3a" stroke-width="3" stroke-linecap="round"/>`;
+    let acc=0;res.slice(0,4).forEach((r,i)=>{acc+=r.m;if(!r.m)return;const py=110+Math.min(acc,180)*.95-20,px=i%2?214:334;s+=`<g transform="translate(${px} ${py}) rotate(${i%2?-4:3} 26 20)"><rect width="52" height="39" fill="#fffaf0" stroke="#2a1f3a" stroke-width="2.4" rx="2"/><use href="#dd-${i}" x="2" y="2" width="48" height="35"/><circle cx="26" cy="0" r="3.5" fill="#e53935" stroke="#2a1f3a" stroke-width="1.6"/></g>`});
+    s+=`</g><g class="dig"><use href="#t-${S.eq.tool}" x="266" y="${y-64}" width="68" height="68"/></g>`;
+    s+=`<g transform="translate(${depth?336:340} ${depth?y-14:60})"><rect width="${depth?70:96}" height="28" rx="6" fill="var(--plate)" stroke="#2a1f3a" stroke-width="2"/><text x="${depth?35:48}" y="19" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)" font-family="var(--f-pix)">${depth?depth+' m':'dig here'}</text></g></svg>`;
+    return s},
+  multiScene(){
+    let st='';const r=rng(5);for(let i=0;i<18;i++){const x=r()*420,y=r()*110,z=1.2+r()*1.8;st+=`<path d="M${x} ${y-z*2}l${z*.6} ${z*1.4} ${z*1.4} ${z*.6}-${z*1.4} ${z*.6}-${z*.6} ${z*1.4}-${z*.6}-${z*1.4}-${z*1.4}-${z*.6} ${z*1.4}-${z*.6}z"/>`}
+    const gh=[['blobby',36,122,66],['toast',128,136,58],['mewsper',236,134,60],['cloud',322,122,64]];
+    return `<svg viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Four ghosts pass a pumpkin balloon under the night sky"><rect width="420" height="220" fill="var(--night)"/><g fill="#fff59d">${st}</g>
+      <path d="M380 14a16 16 0 1012 28 13 13 0 01-12-28z" fill="#fff59d" stroke="#1a1230" stroke-width="2.2"/>
+      <path d="M0 188q210-40 420 0V220H0z" fill="var(--night-hill)" stroke="#1a1230" stroke-width="3"/>
+      <g filter="url(#wob)"><path d="M210 108q-12 16 2 26t-30 22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+      <g class="bob" transform="translate(60 -40)"><g stroke="#2a1f3a" stroke-width="2.6"><ellipse cx="128" cy="110" rx="20" ry="30" fill="#f28c28"/><ellipse cx="172" cy="110" rx="20" ry="30" fill="#f28c28"/><ellipse cx="140" cy="110" rx="19" ry="33" fill="#f28c28"/><ellipse cx="160" cy="110" rx="19" ry="33" fill="#f28c28"/><ellipse cx="150" cy="110" rx="16" ry="35" fill="#f28c28"/><path d="M149 76q-2-10 6-16" fill="none" stroke-width="7" stroke-linecap="round"/><path d="M149 76q-2-10 6-16" fill="none" stroke="#7cb342" stroke-width="3.6" stroke-linecap="round"/></g>
+      <circle cx="138" cy="106" r="4" fill="#2a1f3a"/><circle cx="162" cy="106" r="4" fill="#2a1f3a"/><path d="M136 120q14 12 28 0" fill="none" stroke="#2a1f3a" stroke-width="3" stroke-linecap="round"/></g>
+      <path d="M88 118q24-26 46 0M300 118q22-26 40 0" fill="none" stroke="#ff9a2e" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/><path d="M128 112l6 7-9 2M334 111l6 7-9 2" fill="none" stroke="#ff9a2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+      ${gh.map(g=>`<use href="#c-${g[0]}" x="${g[1]}" y="${g[2]}" width="${g[3]}" height="${g[3]}" filter="url(#wob)"/>`).join('')}
+      <g fill="#e53935" stroke="#1a1230" stroke-width="1.6">${gh.map(g=>`<use href="#i-heart" x="${g[1]+g[3]/2-14}" y="${g[2]-10}" width="13" height="13"/><use href="#i-heart" x="${g[1]+g[3]/2+1}" y="${g[2]-10}" width="13" height="13"/>`).join('')}</g></svg>`}
+};
+HOOKS.home=Home;
 
 /* ---------- boot ---------- */
 $('.top .grow').insertAdjacentHTML('afterend','');
