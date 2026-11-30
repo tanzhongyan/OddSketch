@@ -27,7 +27,7 @@ export function RoomsHome() {
         title="Ghost Rooms"
         line="Draw fast, pass the pumpkin, keep your hearts."
         backHref="/"
-        backLabel="Home"
+        backLabel="All modes"
       />
       <div className="flex flex-col gap-5 px-3 min-[700px]:px-6">
         {list.available ? (

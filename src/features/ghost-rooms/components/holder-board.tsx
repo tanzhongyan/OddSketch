@@ -41,11 +41,16 @@ export function HolderBoard({
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      <DrawingCanvas controller={controller} className="min-w-0" />
-      <ToolDock controller={controller} />
+      <DrawingCanvas
+        controller={controller}
+        className="min-w-0 min-[1180px]:aspect-auto min-[1180px]:h-[calc(100dvh-440px)] min-[1180px]:min-h-[300px] [&>div]:outline-4 [&>div]:outline-offset-2 [&>div]:outline-brand-purple [&>div]:outline-solid"
+      />
       <div
         key={rejectedCount}
-        className={cn(rejectedCount > 0 && "animate-button-shake motion-reduce:animate-none")}
+        className={cn(
+          "min-h-15",
+          rejectedCount > 0 && "animate-button-shake motion-reduce:animate-none",
+        )}
       >
         <RecognitionControls
           guess={shown}
@@ -57,10 +62,14 @@ export function HolderBoard({
         />
       </div>
       {rejectedCount > 0 ? (
-        <p role="status" className="m-0 text-center text-sm text-muted-foreground">
+        <p
+          role="status"
+          className="m-0 w-fit self-center rounded-[8px_12px_8px_12px] border-[2.5px] border-dashed border-border bg-secondary px-3 py-1 text-center text-sm font-bold text-destructive"
+        >
           That one is off the prompt or already buried. Keep drawing.
         </p>
       ) : null}
+      <ToolDock controller={controller} />
     </div>
   );
 }

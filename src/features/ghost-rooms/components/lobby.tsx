@@ -45,65 +45,73 @@ export function Lobby({
   const me = role.me;
 
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
-      {hostNotice ? (
-        <p
-          role="status"
-          className="m-0 rounded-lg border-2 border-border bg-secondary px-3 py-1.5 text-sm"
-        >
-          {hostNotice} is the new host.
-        </p>
-      ) : null}
-      <StickerCard className="gap-3 py-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="m-0 font-heading text-3xl">Room {code}</h2>
-          {settings ? (
-            <LabelTag tilt="right">
-              {settings.visibility === "public" ? "Public" : "Private"}
-            </LabelTag>
-          ) : null}
-          {settings ? (
-            <LabelTag tilt="left">Chat {settings.chatEnabled ? "on" : "off"}</LabelTag>
-          ) : null}
-        </div>
-        <InviteLink url={inviteUrl} />
-      </StickerCard>
-
-      <section aria-label="Players" className="flex flex-col gap-2">
-        <h3 className="m-0 font-heading text-2xl">
-          Players {players.length} of {seats}
-        </h3>
-        <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[700px]:grid-cols-2">
-          {Array.from({ length: seats }, (_, i) => {
-            const player = players[i] ?? null;
-            return (
-              <PlayerSlot
-                key={player?.id ?? `open-${i}`}
-                player={player}
-                isHost={player?.id === state.hostId}
-                isSelf={player?.id === state.selfId}
-              />
-            );
-          })}
-        </ul>
-      </section>
-
-      <div className="flex flex-wrap items-center gap-3">
-        {me ? (
-          <CrayonButton tone="primary" aria-pressed={me.ready} onClick={() => onReady(!me.ready)}>
-            Ready
-          </CrayonButton>
+    <div
+      className={cn(
+        "flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-[320px_minmax(0,1fr)] min-[700px]:items-start min-[700px]:gap-5",
+        settings?.chatEnabled !== false && "min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]",
+        className,
+      )}
+    >
+      <div className="flex min-w-0 flex-col gap-4">
+        {hostNotice ? (
+          <p
+            role="status"
+            className="m-0 rounded-lg border-2 border-border bg-secondary px-3 py-1.5 text-sm"
+          >
+            {hostNotice} is the new host.
+          </p>
         ) : null}
-        {role.isHost ? (
-          <>
-            <CrayonButton tone="multiplayer" disabled={blocker !== null} onClick={onStart}>
-              Start match
+        <StickerCard className="gap-3 py-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="m-0 font-heading text-3xl">Room {code}</h2>
+            {settings ? (
+              <LabelTag tilt="right">
+                {settings.visibility === "public" ? "Public" : "Private"}
+              </LabelTag>
+            ) : null}
+            {settings ? (
+              <LabelTag tilt="left">Chat {settings.chatEnabled ? "on" : "off"}</LabelTag>
+            ) : null}
+          </div>
+          <InviteLink url={inviteUrl} />
+        </StickerCard>
+
+        <StickerCard role="region" aria-label="Players" className="gap-2 py-4">
+          <h3 className="m-0 font-heading text-2xl">
+            Players {players.length} of {seats}
+          </h3>
+          <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
+            {Array.from({ length: seats }, (_, i) => {
+              const player = players[i] ?? null;
+              return (
+                <PlayerSlot
+                  key={player?.id ?? `open-${i}`}
+                  player={player}
+                  isHost={player?.id === state.hostId}
+                  isSelf={player?.id === state.selfId}
+                />
+              );
+            })}
+          </ul>
+        </StickerCard>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {me ? (
+            <CrayonButton tone="primary" aria-pressed={me.ready} onClick={() => onReady(!me.ready)}>
+              Ready
             </CrayonButton>
-            {blocker ? <p className="m-0 text-sm text-muted-foreground">{blocker}</p> : null}
-          </>
-        ) : (
-          <p className="m-0 text-sm text-muted-foreground">Waiting for the host to start.</p>
-        )}
+          ) : null}
+          {role.isHost ? (
+            <>
+              <CrayonButton tone="multiplayer" disabled={blocker !== null} onClick={onStart}>
+                Start match
+              </CrayonButton>
+              {blocker ? <p className="m-0 text-sm text-muted-foreground">{blocker}</p> : null}
+            </>
+          ) : (
+            <p className="m-0 text-sm text-muted-foreground">Waiting for the host to start.</p>
+          )}
+        </div>
       </div>
 
       {settings ? (
@@ -120,7 +128,12 @@ export function Lobby({
       ) : null}
 
       {settings?.chatEnabled === false ? null : (
-        <ChatPanel lines={state.chat} selfId={state.selfId} onSend={onChat} />
+        <ChatPanel
+          lines={state.chat}
+          selfId={state.selfId}
+          onSend={onChat}
+          className="min-[700px]:col-span-2 min-[1180px]:col-span-1 min-[1180px]:min-h-[420px]"
+        />
       )}
     </div>
   );

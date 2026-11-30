@@ -10,6 +10,8 @@ export interface FuseBalloonProps {
   fuseMs: number;
   outcome?: BalloonOutcome;
   reducedMotion?: boolean;
+  /** The seconds and stepping bar under reduced motion; off when the screen shows its own count. */
+  showSeconds?: boolean;
   className?: string;
 }
 
@@ -63,6 +65,7 @@ export function FuseBalloon({
   fuseMs,
   outcome = "running",
   reducedMotion = false,
+  showSeconds = true,
   className,
 }: FuseBalloonProps) {
   const stage = balloonStage(share);
@@ -81,7 +84,7 @@ export function FuseBalloon({
       <div
         role="img"
         aria-label={label}
-        className="relative flex size-24 items-center justify-center"
+        className="relative flex size-24 items-center justify-center min-[900px]:size-28"
       >
         <div
           className="size-full origin-center transition-[scale] duration-200 motion-reduce:transition-none"
@@ -152,7 +155,7 @@ export function FuseBalloon({
           </span>
         ) : null}
       </div>
-      {reducedMotion && outcome === "running" ? (
+      {showSeconds && reducedMotion && outcome === "running" ? (
         <div className="flex w-28 flex-col items-center gap-1">
           <span className="font-heading text-3xl leading-none">{left}</span>
           <TimerBar

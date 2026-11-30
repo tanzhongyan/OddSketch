@@ -3,6 +3,7 @@
 import { CHAT_MIN_INTERVAL_MS } from "@repo/shared/contract";
 import { useEffect, useRef, useState } from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
+import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Input } from "~/shared/components/ui/input";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
@@ -36,17 +37,22 @@ export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) 
   }, [cooling]);
 
   return (
-    <section aria-label="Chat" className={cn("flex min-h-0 flex-col gap-2", className)}>
+    <StickerCard
+      role="region"
+      aria-label="Room chat"
+      className={cn("min-h-0 gap-2 px-3.5 py-3.5", className)}
+    >
+      <h3 className="m-0 font-heading text-2xl leading-tight">Room chat</h3>
       <div
         role="log"
         aria-live="polite"
-        className="max-h-40 min-h-16 overflow-y-auto rounded-xl border-2 border-border bg-card p-2 text-sm"
+        className="max-h-40 min-h-16 flex-1 overflow-y-auto text-sm min-[1180px]:max-h-none"
       >
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {lines.length === 0 ? <li className="text-muted-foreground">No messages yet.</li> : null}
           {lines.map((line) => (
             <li key={line.id} className="wrap-break-word">
-              <b className={line.from === selfId ? "text-brand-purple-ink" : undefined}>
+              <b className={line.from === selfId ? "text-brand-purple-ink" : "text-foreground"}>
                 {clampHandle(line.handle)}:
               </b>{" "}
               {line.text}
@@ -74,12 +80,17 @@ export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) 
           placeholder="Say something"
           autoComplete="off"
           enterKeyHint="send"
-          className="h-11 min-w-0 flex-1 text-base"
+          className="h-11 min-w-0 flex-1 rounded-[10px_6px_10px_6px] border-[2.5px] border-border bg-card text-base"
         />
-        <CrayonButton type="submit" tone="multiplayer" disabled={cooling || !text.trim()}>
+        <CrayonButton
+          type="submit"
+          tone="daily"
+          disabled={cooling || !text.trim()}
+          className="min-h-11 text-xl"
+        >
           Send
         </CrayonButton>
       </form>
-    </section>
+    </StickerCard>
   );
 }

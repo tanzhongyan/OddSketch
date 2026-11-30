@@ -1,24 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { eightPlayers, fixturePlayers, LONG_HANDLE, makePlayer } from "../testing/room-fixtures";
-import { FuseBalloon } from "./fuse-balloon";
-import { PlayerRing } from "./player-ring";
+import { PlayerRoster } from "./player-roster";
 
-const balloon = <FuseBalloon share={0.3} fuseMs={15000} />;
-
-const meta: Meta<typeof PlayerRing> = {
-  title: "Ghost rooms/PlayerRing",
-  component: PlayerRing,
-  args: { players: fixturePlayers, holderId: "u1", selfId: "u2", maxHearts: 3, children: balloon },
+const meta: Meta<typeof PlayerRoster> = {
+  title: "Ghost rooms/PlayerRoster",
+  component: PlayerRoster,
+  args: { players: fixturePlayers, holderId: "u1", selfId: "u2", maxHearts: 3 },
   decorators: [
     (Story) => (
-      <div className="max-w-sm">
+      <div className="max-w-60">
         <Story />
       </div>
     ),
   ],
 };
 export default meta;
-type Story = StoryObj<typeof PlayerRing>;
+type Story = StoryObj<typeof PlayerRoster>;
 
 export const Three: Story = {};
 export const Eight: Story = { args: { players: eightPlayers, holderId: "u4" } };

@@ -29,6 +29,7 @@ function args(over: Partial<React.ComponentProps<typeof MatchScreen>> = {}) {
   return {
     state,
     role: selectRole(state),
+    code: "GRVE",
     now: 0.1 * FUSE,
     reducedMotion: false,
     holderBoard: null,
@@ -45,7 +46,7 @@ const meta: Meta<typeof MatchScreen> = {
   args: args(),
   decorators: [
     (Story) => (
-      <div className="max-w-5xl">
+      <div className="max-w-[1400px]">
         <Story />
       </div>
     ),

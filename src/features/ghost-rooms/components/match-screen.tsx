@@ -1,9 +1,9 @@
 import type * as React from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
 import { GuessBubble } from "~/shared/components/crayon/guess-bubble";
-import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
+import { secondsLeft } from "../lib/balloon";
 import { clampHandle } from "../lib/handle";
 import {
   fuseShare,
@@ -13,13 +13,15 @@ import {
 } from "../realtime/room-state";
 import { ChatPanel } from "./chat-panel";
 import { type BalloonOutcome, FuseBalloon } from "./fuse-balloon";
-import { PlayerRing } from "./player-ring";
+import { PlayerRoster } from "./player-roster";
 import { TombstoneList } from "./tombstone-list";
 import { TurnResult } from "./turn-result";
 
 export interface MatchScreenProps {
   state: RoomState;
   role: ReturnType<typeof selectRole>;
+  /** The four-letter room code, shown on the room card. */
+  code: string;
   /** Local clock reading for the fuse; `performance.now()` in the app. */
   now: number;
   reducedMotion: boolean;
@@ -38,10 +40,23 @@ function outcomeOf(state: RoomState): BalloonOutcome {
   return state.result?.outcome === "timed_out" ? "popped" : "passed";
 }
 
-/** The match screen: ring and fuse, the canvas (live for watchers, tools for the Holder), tombstones and chat. */
+function Tag({ children }: { children: React.ReactNode }) {
+  return (
+    <li className="inline-flex min-h-6 items-center rounded-[12px_5px_11px_6px] border-2 border-border bg-card px-2 text-xs font-bold">
+      {children}
+    </li>
+  );
+}
+
+/**
+ * The match: room card with the players and tombstones on the left; the turn sticker, the
+ * pumpkin fuse and the canvas in the middle (tools for the Holder, the live drawing for
+ * watchers); room chat on the right.
+ */
 export function MatchScreen({
   state,
   role,
+  code,
   now,
   reducedMotion,
   holderBoard,
@@ -63,65 +78,130 @@ export function MatchScreen({
     );
   }
 
+  const share = fuseShare(turn, now);
+  const outcome = outcomeOf(state);
+  const holderName = holder ? clampHandle(holder.handle) : null;
+
   return (
-    <div className={cn("flex flex-col gap-4", className)}>
-      {hostNotice ? (
-        <p
-          role="status"
-          className="m-0 rounded-lg border-2 border-border bg-secondary px-3 py-1.5 text-sm"
-        >
-          {hostNotice} is the new host.
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="m-0 font-heading text-2xl text-balance">{turn.prompt}</h2>
-        {role.isHolder ? <LabelTag tilt="right">Your turn!</LabelTag> : null}
-        {role.isSpectator ? <LabelTag tilt="right">Watching</LabelTag> : null}
-      </div>
-      {state.categoryPrompt ? (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          New category: {state.categoryPrompt}
-        </p>
-      ) : null}
-      {banner ? <TurnResult result={banner} /> : null}
-
-      <div className="grid gap-4 min-[900px]:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
-        <PlayerRing
-          players={state.players}
-          holderId={turn.holderId}
-          selfId={state.selfId}
-          maxHearts={maxHearts}
-          className="max-w-xs min-[900px]:max-w-none"
-        >
-          <FuseBalloon
-            share={fuseShare(turn, now)}
-            fuseMs={turn.fuseMs}
-            outcome={outcomeOf(state)}
-            reducedMotion={reducedMotion}
+    <div
+      className={cn(
+        "flex flex-col gap-3 min-[700px]:grid min-[700px]:grid-cols-[220px_minmax(0,1fr)] min-[700px]:items-start min-[700px]:gap-5",
+        chatOn && "min-[1180px]:grid-cols-[240px_minmax(0,1fr)_280px]",
+        className,
+      )}
+    >
+      <aside className="order-2 flex min-w-0 flex-col gap-3.5 min-[700px]:order-none">
+        <StickerCard role="region" aria-label="Players" className="gap-2.5 px-3.5 py-3.5">
+          <h3 className="m-0 font-heading text-2xl leading-tight">Room {code}</h3>
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            <Tag>Code {code}</Tag>
+            <Tag>{settings?.visibility === "private" ? "Private" : "Public"}</Tag>
+            <Tag>{maxHearts} hearts</Tag>
+            {settings ? <Tag>{settings.fuseSeconds} s fuse</Tag> : null}
+          </ul>
+          <PlayerRoster
+            players={state.players}
+            holderId={turn.holderId}
+            selfId={state.selfId}
+            maxHearts={maxHearts}
           />
-        </PlayerRing>
+        </StickerCard>
+        <StickerCard className="gap-2 px-3.5 py-3">
+          <TombstoneList tombstones={state.tombstones} />
+        </StickerCard>
+      </aside>
 
-        <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
+        {hostNotice ? (
+          <p
+            role="status"
+            className="m-0 w-fit rounded-lg border-2 border-border bg-secondary px-3 py-1.5 text-sm"
+          >
+            {hostNotice} is the new host.
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {role.isHolder ? (
-            holderBoard
+            <p className="m-0 -rotate-3 rounded-[14px_22px_12px_20px] border-4 border-border bg-mode-daily px-5 pt-1 pb-2 font-heading text-5xl leading-none text-mode-daily-ink shadow-[4px_5px_0_var(--color-shadow)] min-[700px]:text-6xl">
+              Your turn!
+            </p>
           ) : (
-            <>
-              <StaticCanvas strokes={state.remote.strokes} />
-              <p className="m-0 text-sm text-muted-foreground">
-                {holder ? `${clampHandle(holder.handle)} is drawing.` : "Waiting for the drawer."}
-              </p>
-              <GuessBubble guess={state.guess} />
-            </>
+            <p className="m-0 -rotate-2 rounded-[14px_22px_12px_20px] border-3 border-border bg-card px-4 pt-1 pb-1.5 font-heading text-3xl leading-tight shadow-[3px_4px_0_var(--color-shadow)]">
+              {role.isSpectator
+                ? "Watching"
+                : holderName
+                  ? `${holderName} is drawing.`
+                  : "Waiting for the drawer."}
+            </p>
           )}
+          <div className="min-w-0 flex-1 basis-56">
+            <h2 className="m-0 font-heading text-2xl leading-tight text-balance">
+              <span className="underline decoration-mode-daily decoration-[5px] underline-offset-[3px] [text-decoration-skip-ink:none]">
+                {turn.prompt}
+              </span>
+            </h2>
+            <p className="m-0 text-sm text-muted-foreground">
+              {role.isHolder
+                ? "When the Ghost says it, tap Pass it. Don't wait for the pop."
+                : "Watch the strokes and the Ghost's guess. Your turn may be next."}
+            </p>
+          </div>
+        </div>
+        {state.categoryPrompt ? (
+          <p role="status" className="m-0 text-sm text-muted-foreground">
+            New category: {state.categoryPrompt}
+          </p>
+        ) : null}
+        {banner ? <TurnResult result={banner} /> : null}
+
+        <div className="flex flex-col gap-3 min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-4">
+          <div className="flex shrink-0 items-center justify-center gap-4 min-[900px]:w-44 min-[900px]:flex-col min-[900px]:pt-2">
+            {outcome === "running" ? (
+              <span
+                aria-hidden="true"
+                className="flex min-w-14 items-center justify-center rounded-[8px_12px_8px_12px] border-3 border-border bg-card px-2 py-1.5 font-pixel text-3xl leading-none tabular-nums"
+              >
+                {secondsLeft(turn.fuseMs, share)}
+              </span>
+            ) : null}
+            <div className="flex size-36 items-center justify-center min-[900px]:size-44">
+              <FuseBalloon
+                share={share}
+                fuseMs={turn.fuseMs}
+                outcome={outcome}
+                reducedMotion={reducedMotion}
+                showSeconds={false}
+              />
+            </div>
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            {role.isHolder ? (
+              holderBoard
+            ) : (
+              <>
+                <StaticCanvas
+                  strokes={state.remote.strokes}
+                  fill
+                  className="mx-auto min-[1180px]:max-w-[calc((100dvh-440px)*4/3)]"
+                />
+                <div className="flex min-h-15 items-center justify-center">
+                  <GuessBubble guess={state.guess} />
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className={cn("grid gap-4", chatOn && "min-[700px]:grid-cols-2")}>
-        <StickerCard className="gap-2 py-3">
-          <TombstoneList tombstones={state.tombstones} />
-        </StickerCard>
-        {chatOn ? <ChatPanel lines={state.chat} selfId={state.selfId} onSend={onChat} /> : null}
-      </div>
+      {chatOn ? (
+        <ChatPanel
+          lines={state.chat}
+          selfId={state.selfId}
+          onSend={onChat}
+          className="order-3 min-[700px]:col-span-2 min-[1180px]:col-span-1 min-[1180px]:h-[calc(100dvh-152px)] min-[1180px]:min-h-[520px]"
+        />
+      ) : null}
     </div>
   );
 }

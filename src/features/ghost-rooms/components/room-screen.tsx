@@ -35,6 +35,7 @@ export function RoomScreen({ code }: { code: string }) {
   useEffect(() => setOrigin(window.location.origin), []);
 
   const chat = (text: string) => store?.chat(text) ?? false;
+  const playing = state.phase === "playing";
 
   let body: React.ReactNode;
   if (!available) {
@@ -60,6 +61,7 @@ export function RoomScreen({ code }: { code: string }) {
       <MatchScreen
         state={state}
         role={role}
+        code={code}
         now={now}
         reducedMotion={reducedMotion}
         banner={banner}
@@ -96,15 +98,27 @@ export function RoomScreen({ code }: { code: string }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-10">
+    <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 pb-10">
       <ModeHeader
         mode="multiplayer"
         title="Ghost Rooms"
-        line={`Room ${code}`}
+        line={
+          playing ? (
+            <>
+              <b className="text-foreground">Live room</b>
+              <span className="max-[699px]:hidden">
+                {" "}
+                · Room {code} · pass the pumpkin before it pops
+              </span>
+            </>
+          ) : (
+            `Room ${code}`
+          )
+        }
         backHref="/rooms"
-        backLabel="All rooms"
+        backLabel={playing ? "Leave room" : "All rooms"}
       />
-      <div className="flex flex-col gap-3 px-3 min-[700px]:px-6">
+      <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
         {state.error && state.error !== "room_gone" && state.error !== "room_full" ? (
           <p role="alert" className="m-0 text-destructive">
