@@ -101,16 +101,18 @@ describe("mergeGuest", () => {
     expect(pairs).toHaveLength(1);
   });
 
-  it("a repeat after a finished merge changes nothing", async () => {
+  it("a repeat after a finished merge moves nothing and retries the guest user delete", async () => {
     const player = await newPlayer();
     const guest = await newGuest(40);
     await merge(player, guest.token);
+    noDelete.mockClear();
     await expect(merge(player, guest.token)).resolves.toEqual({
       merged: false,
       points: 0,
       items: 0,
     });
     expect(await balanceOf(db, player)).toBe(40);
+    expect(noDelete).toHaveBeenCalledWith(guest.id);
   });
 
   it("returns merged false when the guest has no players row", async () => {

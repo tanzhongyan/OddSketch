@@ -97,12 +97,20 @@ async function grantStarters(db: Db, playerId: string): Promise<void> {
 /**
  * Create the player row on first sight with the Starter_Set, and fill `linked_provider` once
  * after linking. The row is keyed by the Supabase user id, so a guest who links keeps the same player.
+ * Returns `merged` for a guest already merged into another player; that id must not play on.
  */
-export async function ensurePlayer(db: Db, session: SessionUser): Promise<void> {
-  await db
-    .insert(players)
-    .values({ id: session.id, handle: generateHandle(Math.random), linkedProvider: null })
-    .onConflictDoNothing({ target: players.id });
+export async function ensurePlayer(db: Db, session: SessionUser): Promise<"ready" | "merged"> {
+  const [existing] = await db
+    .select({ mergedInto: players.mergedInto })
+    .from(players)
+    .where(eq(players.id, session.id));
+  if (existing?.mergedInto) return "merged";
+  if (!existing) {
+    await db
+      .insert(players)
+      .values({ id: session.id, handle: generateHandle(Math.random), linkedProvider: null })
+      .onConflictDoNothing({ target: players.id });
+  }
   await grantStarters(db, session.id);
 
   if (session.linked && session.provider) {
@@ -111,4 +119,5 @@ export async function ensurePlayer(db: Db, session: SessionUser): Promise<void> 
       .set({ linkedProvider: session.provider })
       .where(and(eq(players.id, session.id), isNull(players.linkedProvider)));
   }
+  return "ready";
 }

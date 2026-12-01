@@ -91,7 +91,9 @@ export const protectedProcedure = publicProcedure.use(async ({ ctx, next }) => {
   if (!ctx.session) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   }
-  await ensurePlayer(ctx.db, ctx.session);
+  if ((await ensurePlayer(ctx.db, ctx.session)) === "merged") {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "This guest session has been merged" });
+  }
   return next({ ctx: { session: ctx.session, ownerId: ctx.session.id } });
 });
 

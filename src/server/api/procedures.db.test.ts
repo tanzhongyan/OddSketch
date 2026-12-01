@@ -44,6 +44,20 @@ describe("procedure levels", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("protected: a guest merged into another player is UNAUTHORIZED and never reaches the route", async () => {
+    const target = randomUUID();
+    const merged = randomUUID();
+    await db.insert(players).values([
+      { id: target, handle: "Target" },
+      { id: merged, handle: "Merged", mergedInto: target, mergedAt: new Date() },
+    ]);
+    body.mockClear();
+    await expect(callerAs(guest(merged), router).protectedRoute()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    expect(body).not.toHaveBeenCalled();
+  });
+
   it("linked: a guest is FORBIDDEN with 'Link your account to do this'", async () => {
     await expect(callerAs(guest(randomUUID()), router).linkedRoute()).rejects.toMatchObject({
       code: "FORBIDDEN",

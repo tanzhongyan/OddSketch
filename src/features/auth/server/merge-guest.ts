@@ -7,10 +7,12 @@ import type { Db } from "~/server/db";
 import { inventory, players } from "~/server/db/schema";
 
 const GUEST_TOKEN_INVALID = "guest_token_invalid";
+const NOTHING_MERGED: MergeGuestOutput = { merged: false, points: 0, items: 0 };
 
 /**
  * Moves a guest's points and owned cosmetics to the caller's player in one transaction, then
- * deletes the anonymous Supabase user. Idempotent: a second call moves nothing.
+ * deletes the anonymous Supabase user. Idempotent: a second call moves nothing and retries the
+ * delete, in case the first one failed.
  */
 export async function mergeGuest(
   db: Db,
@@ -25,7 +27,7 @@ export async function mergeGuest(
   const [low, high] =
     guestId < input.playerId ? [guestId, input.playerId] : [input.playerId, guestId];
 
-  const result = await db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     await tx
       .select({ id: players.id })
       .from(players)
@@ -37,7 +39,8 @@ export async function mergeGuest(
       .select({ mergedInto: players.mergedInto })
       .from(players)
       .where(eq(players.id, guestId));
-    if (!guest || guest.mergedInto !== null) return { merged: false, points: 0, items: 0 };
+    if (!guest) return { result: NOTHING_MERGED, deleteGuest: false };
+    if (guest.mergedInto !== null) return { result: NOTHING_MERGED, deleteGuest: true };
 
     const balance = await balanceOf(tx, guestId);
     const refKey = `merge:${guestId}`;
@@ -72,9 +75,9 @@ export async function mergeGuest(
       .set({ mergedInto: input.playerId, mergedAt: new Date() })
       .where(eq(players.id, guestId));
 
-    return { merged: true, points: balance, items: moved.length };
+    return { result: { merged: true, points: balance, items: moved.length }, deleteGuest: true };
   });
 
-  if (result.merged) await deleteGuestUser(guestId);
-  return result;
+  if (outcome.deleteGuest) await deleteGuestUser(guestId);
+  return outcome.result;
 }
