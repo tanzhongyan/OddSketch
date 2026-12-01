@@ -55,8 +55,7 @@ export const requestDescriptionSchema = z
   .refine((value) => [...value].length <= REQUEST_DESCRIPTION_MAX_CHARS, {
     message: `At most ${REQUEST_DESCRIPTION_MAX_CHARS} characters`,
   })
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control characters is the point
-  .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), {
+  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value), {
     message: "No control characters or line breaks",
   });
 

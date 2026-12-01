@@ -108,7 +108,7 @@
   - Proof: `bun run test:unit src/features/ad-bounties/server/moderation.test.ts`
   - _Requirements: 10.1, 10.2, 10.3, 10.9, 11.6_
 
-- [ ] 13. Request creation with fields, prizes and picture
+- [x] 13. Request creation with fields, prizes and picture
   - Files: modify `ABD/server/campaigns.ts` (`seedCampaign`), `ABD/server/campaigns.db.test.ts`; create `ABD/lib/request-fields.ts`, `ABD/lib/request-fields.test.ts`
   - Produces: `parseDescription`, `sniffImage`; `seedCampaign` validates, decodes, sniffs and moderates, then inserts `campaigns`, `campaign_places` and `campaign_images` in one transaction. Properties P15, P16 and P17.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/campaigns.db.test.ts`
