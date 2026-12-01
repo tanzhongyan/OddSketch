@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { answerFromGuesses, isValidAnswer, outcomeOf } from "./validity";
 
@@ -35,10 +34,5 @@ describe("validity", () => {
 
   it.each([[[]], [null], [undefined]])("answerFromGuesses(%j) is the empty answer", (g) => {
     expect(answerFromGuesses(g)).toEqual({ label: null, confidence: 0 });
-  });
-
-  it("holds no confidence check", () => {
-    const source = readFileSync(new URL("./validity.ts", import.meta.url), "utf8");
-    expect(source).not.toMatch(/confidence\s*>=/);
   });
 });

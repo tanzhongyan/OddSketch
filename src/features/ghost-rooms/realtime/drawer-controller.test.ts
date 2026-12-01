@@ -310,7 +310,7 @@ describe("Drawer controller", () => {
     expect(answers).toHaveLength(0);
   });
 
-  it("no answer for a tombstoned top-1, confidence 0.49, or a label outside the theme", async () => {
+  it("no answer for a tombstoned top-1 or a label outside the theme", async () => {
     const fakeRoom = createFakeRoom(2);
     const selfChannel = createRoomChannel(getChannel(fakeRoom, 0), {
       selfId: "u-self",
@@ -337,14 +337,6 @@ describe("Drawer controller", () => {
     });
 
     // 2 ticks for tombstoned label
-    await drawer.tick();
-    clock.advance(250);
-    await drawer.tick();
-    expect(answers).toHaveLength(0);
-
-    // 2 ticks for confidence 0.49
-    guess = { label: "bat", confidence: 0.49 };
-    clock.advance(250);
     await drawer.tick();
     clock.advance(250);
     await drawer.tick();

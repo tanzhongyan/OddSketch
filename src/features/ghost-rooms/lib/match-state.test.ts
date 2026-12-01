@@ -64,13 +64,13 @@ describe("match-state", () => {
 
   const s = createFixtureState();
 
-  it("accepts a valid answer", () => {
+  it("accepts a valid answer at any confidence", () => {
     expect(decideAnswer(s, ans("cat", 0.5), 1000, false)).toBe("accept");
+    expect(decideAnswer(s, ans("cat", 0.01), 1000, false)).toBe("accept");
   });
 
   it.each([
     ["off-theme label", ans("tree", 0.9), 1000, false],
-    ["confidence 0.49", ans("cat", 0.49), 1000, false],
     ["not the holder", { ...ans("cat", 0.9), from: "p3" }, 1000, false],
     ["old turn id", { ...ans("cat", 0.9), turnId: "old" }, 1000, false],
     ["already decided", ans("cat", 0.9), 1000, true],

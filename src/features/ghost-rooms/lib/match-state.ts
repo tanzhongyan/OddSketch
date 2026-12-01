@@ -30,7 +30,6 @@ export type MarkedGuess = {
  * - turn has not already been decided
  * - message is from the current holder
  * - message matches the current turn id
- * - message confidence is at least 0.5
  * - label is in current theme classes
  * - label is not already in tombstones
  * - elapsed time is at most fuseMs + 500 ms (latency allowance)
@@ -44,7 +43,6 @@ export function decideAnswer(
   if (decided) return "reject";
   if (msg.from !== state.holderId) return "reject";
   if (msg.turnId !== state.turnId) return "reject";
-  if (msg.confidence < 0.5) return "reject";
   if (!state.theme.classes.includes(msg.label)) return "reject";
   if (state.tombstones.includes(msg.label)) return "reject";
   if (elapsedMs > fuseMs(state.settings, state.lap) + 500) return "reject";

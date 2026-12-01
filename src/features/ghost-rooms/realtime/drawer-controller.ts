@@ -129,7 +129,6 @@ export function createDrawerController(deps: DrawerDeps): DrawerController {
       const top1 = guesses[0];
       const isValid =
         top1 !== undefined &&
-        top1.confidence >= 0.5 &&
         state.theme.classes.includes(top1.label) &&
         !state.tombstones.includes(top1.label);
 
