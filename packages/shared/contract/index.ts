@@ -10,6 +10,7 @@ export * from "./api/rooms";
 export * from "./api/routes";
 export * from "./channel";
 export * from "./drawing";
+export * from "./economy";
 export * from "./errors";
 export * from "./fixtures/ids";
 export * from "./fixtures/messages";

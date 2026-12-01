@@ -278,7 +278,7 @@
   - Needs: ad-bounties design (prizes per A32, OpenSkill pairing, the one-side rule of A7)
   - Proof: `bun run test:unit packages/shared/contract`
 
-- [ ] 19.8 (Both) Economy constants
+- [x] 19.8 (Both) Economy constants
   - Files: create `packages/shared/contract/economy.ts`, `economy.test.ts`; export them from `packages/shared/contract/index.ts`
   - Needs: none
   - Produces: `DAILY_POINTS_CAP` (1000), `ROOM_POINTS_RATE` (10), `ROOM_WIN_BONUS` (25), `ROOM_POINTS_DAILY_MAX` (300), `VOTE_POINTS` (2), `VOTE_POINTS_DAILY_MAX` (40), `POWERUP_DAILY_USES_MAX` (3), `POWERUP_HELD_MAX` (10), each with a one-line reason comment (A21, A33 to A35); the test pins each value and checks that `ROOM_POINTS_DAILY_MAX` and `VOTE_POINTS_DAILY_MAX` are each below `DAILY_POINTS_CAP`
