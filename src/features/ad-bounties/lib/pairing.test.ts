@@ -1,6 +1,7 @@
+import { seededRandom } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { canonicalPair, pairKey, pickDuel } from "./pairing";
+import { canonicalPair, duelSides, pairKey, pickDuel } from "./pairing";
 
 type Pool = { id: string; playerId: string; votes: number; elo: number }[];
 
@@ -30,6 +31,33 @@ describe("pair keys", () => {
         expect(pairKey(a, b)).toBe(pairKey(b, a));
       }),
     );
+  });
+});
+
+describe("duelSides", () => {
+  it("P8: gives the same sides in either argument order, each drawing once", () => {
+    fc.assert(
+      fc.property(fc.uuid(), fc.uuid(), fc.uuid(), (voter, a, b) => {
+        fc.pre(a !== b);
+        const sides = duelSides(voter, a, b);
+        expect(duelSides(voter, b, a)).toEqual(sides);
+        expect([sides.left, sides.right].sort()).toEqual([a, b].sort());
+      }),
+    );
+  });
+
+  it("P8: puts the lower id on the left for 45% to 55% of 10 000 pairs", () => {
+    const random = seededRandom("duel-sides");
+    const hex = (n: number) =>
+      Array.from({ length: n }, () => Math.floor(random() * 16).toString(16)).join("");
+    const id = () => `${hex(8)}-${hex(4)}-4${hex(3)}-8${hex(3)}-${hex(12)}`;
+    let lowLeft = 0;
+    for (let i = 0; i < 10_000; i += 1) {
+      const [a, b] = [id(), id()];
+      if (duelSides(id(), a, b).left === canonicalPair(a, b).low) lowLeft += 1;
+    }
+    expect(lowLeft).toBeGreaterThanOrEqual(4500);
+    expect(lowLeft).toBeLessThanOrEqual(5500);
   });
 });
 

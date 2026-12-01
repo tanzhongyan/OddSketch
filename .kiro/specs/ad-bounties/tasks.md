@@ -78,7 +78,7 @@
   - Proof: `bun run test:unit src/features/ad-bounties/lib/ratings.test.ts`
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.7_
 
-- [ ] 8. Sides and the one-sided rule
+- [x] 8. Sides and the one-sided rule
   - Files: create `ABD/lib/side-bias.ts`, `ABD/lib/side-bias.test.ts`; modify `ABD/lib/pairing.ts` (add `duelSides`), `ABD/lib/pairing.test.ts`
   - Produces: `duelSides(voterId, a, b)` from `fnv1a32`; `oneSidedVoters(votes)`; `countedDuels(votes, dropped)`; properties P8 and P9; examples for 9 one-sided votes (kept), 10 (dropped) and 10 plus one other side (kept)
   - Proof: `bun run test:unit src/features/ad-bounties/lib/side-bias.test.ts`

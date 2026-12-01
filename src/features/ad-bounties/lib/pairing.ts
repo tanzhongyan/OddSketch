@@ -1,3 +1,5 @@
+import { fnv1a32 } from "@repo/shared/contract";
+
 export type DuelCandidate = { id: string; playerId: string; votes: number; elo: number };
 
 export function canonicalPair(a: string, b: string): { low: string; high: string } {
@@ -7,6 +9,14 @@ export function canonicalPair(a: string, b: string): { low: string; high: string
 export function pairKey(a: string, b: string): string {
   const { low, high } = canonicalPair(a, b);
   return `${low}:${high}`;
+}
+
+/** Stable sides for one voter and pair: the top bit of a hash decides whether `low` sits left. */
+export function duelSides(voterId: string, a: string, b: string): { left: string; right: string } {
+  const { low, high } = canonicalPair(a, b);
+  return fnv1a32(`${voterId}:${low}:${high}`) >>> 31 === 1
+    ? { left: low, right: high }
+    : { left: high, right: low };
 }
 
 function pickOne<T>(items: readonly T[], random: () => number): T {
