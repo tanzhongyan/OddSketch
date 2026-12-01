@@ -54,7 +54,7 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 3.3, 3.10, 11.1, 18.17_
 
-- [ ] 2. (BE) Fuse, turn order, room bonus, hearts
+- [x] 2. (BE) Fuse, turn order, room bonus, hearts
   - Files: create `match/fuse.ts`, `match/turn-order.ts`, `match/room-bonus.ts`, `match/hearts.ts` and tests under `packages/shared/contract/`
   - Produces: `fuseMs`, `nextHolder`, `roomBonus(tier)` (reads `TIER_ROOM_BONUS`), `applyTurnResult` (points, hearts, heals up to `maxLives`, outs); property tests P2, P3, P8 and P10
   - Proof: `bun run test:unit packages/shared/contract/match`
