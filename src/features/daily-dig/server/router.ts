@@ -1,3 +1,4 @@
+import { notImplemented } from "~/server/api/not-implemented";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import {
@@ -35,6 +36,8 @@ export const dailyRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       return await getHistory(ctx.db, ctx.session.id, input.limit ?? 30);
     }),
+
+  summary: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig")),
 
   labelRarity: protectedProcedure
     .use(limits.read)
