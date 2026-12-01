@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultSettings,
+  FIXTURE_THEME_POOL,
   lobbyCardSchema,
   playerSchema,
   roomPhaseSchema,
@@ -43,7 +44,7 @@ const snapshot = {
   name: "Creaky Attic",
   phase: "playing",
   hostId: USER,
-  settings: defaultSettings(),
+  settings: defaultSettings(FIXTURE_THEME_POOL),
   players: [player],
   tombstones: ["spoon"],
   turn,

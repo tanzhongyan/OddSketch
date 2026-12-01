@@ -1,4 +1,5 @@
 import {
+  ROOM_THEMES,
   type RoomSettings,
   roomCodeSchema,
   roomSettingsSchema,
@@ -7,7 +8,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { THEMES, themeById } from "~/features/daily-dig";
+import { THEMES } from "~/features/daily-dig";
 import { earnPoints, pointsEarnedOn } from "~/features/points";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
@@ -39,14 +40,9 @@ export function createRoomsRouter(deps?: { random?: () => number }) {
       .use(limits.roomCreate)
       .input(roomSettingsSchema)
       .mutation(async ({ ctx, input }) => {
-        if (input.category.mode === "fixed") {
-          const theme = themeById(input.category.themeId);
-          if (!theme) {
-            throw new TRPCError({
-              code: "BAD_REQUEST",
-              message: "Theme not found",
-            });
-          }
+        const known = new Set(ROOM_THEMES.map((theme) => theme.id));
+        if (!input.categoryPool.every((id) => known.has(id))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Theme not found" });
         }
 
         return await ctx.db.transaction(async (tx) => {

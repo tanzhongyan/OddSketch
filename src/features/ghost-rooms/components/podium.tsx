@@ -1,6 +1,6 @@
+import type { Standing } from "@repo/shared/contract";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
-import type { Standing } from "../room-protocol";
 
 export interface PodiumProps {
   standings: readonly Standing[];

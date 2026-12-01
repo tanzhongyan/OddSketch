@@ -1,4 +1,4 @@
-import type { ChannelStatus, LobbyCard, LobbyMessage } from "../room-protocol";
+import type { ChannelStatus, LobbyCard, LobbyMessage } from "@repo/shared/contract";
 
 export interface LobbyState {
   status: ChannelStatus;

@@ -23,7 +23,7 @@ const kitchenTurn = {
 };
 
 /**
- * Player A's view of the end of a three-player match with lives 1 and a 500-point cap:
+ * Player A's view of the end of a three-player match with one starting heart and a 500-point cap:
  * C times out and is out, the category moves on, A is rejected once, then buries a Moonstone
  * answer and passes the cap.
  */

@@ -1,9 +1,11 @@
+import type { ClientMessage, ServerMessage } from "@repo/shared/contract";
 import { TURN_PAUSE_MS } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import type { ClientMessage, ServerMessage } from "../room-protocol";
 import { createFakeClock } from "./fake-clock";
 import { createMockRoom } from "./mock-room";
 import { makeSettings } from "./room-fixtures";
+
+const BOT = "b0b0b0b0-0000-4000-8000-00000000b0b0";
 
 function setup(settings = makeSettings({ startingLives: 1, fuseSeconds: 8 })) {
   const clock = createFakeClock();
@@ -45,7 +47,7 @@ describe("createMockRoom", () => {
     expect(result).toMatchObject({ outcome: "confirmed", tombstone: "cat" });
     expect(result.points.a).toBeGreaterThanOrEqual(100);
     t.clock.advance(TURN_PAUSE_MS);
-    expect(t.last("a", "turn_start").holderId).toBe("bot-bix");
+    expect(t.last("a", "turn_start").holderId).toBe(BOT);
   });
 
   it("burns the turn when the fuse ends, then ends the match at zero hearts", () => {
@@ -54,9 +56,9 @@ describe("createMockRoom", () => {
     t.clock.advance(8000);
     expect(t.last("a", "turn_result")).toMatchObject({ outcome: "timed_out", hearts: { a: 0 } });
     t.clock.advance(TURN_PAUSE_MS);
-    expect(t.last("a", "match_end").winnerId).toBe("bot-bix");
+    expect(t.last("a", "match_end").winnerId).toBe(BOT);
     t.clock.advance(300);
-    expect(t.last("a", "match_credited").credited).toEqual({ a: 0 });
+    expect(t.last("a", "match_credited").credited).toEqual([{ playerId: "a", points: 0 }]);
   });
 
   it("relays strokes and guesses from the holder only, and chat to everyone", () => {

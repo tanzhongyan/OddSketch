@@ -6,7 +6,7 @@
  * `src/features/ghost-rooms/testing/mock-room.ts`, and every client frame goes through
  * `parseMessage`. Start with `make mock-rooms`; the port comes from MOCK_ROOMS_PORT (8787).
  */
-import { realClock } from "../src/features/ghost-rooms/realtime/clock";
+
 import {
   clientMessageSchema,
   type LobbyCard,
@@ -16,7 +16,8 @@ import {
   roomCodeSchema,
   roomSettingsSchema,
   type ServerMessage,
-} from "../src/features/ghost-rooms/room-protocol";
+} from "@repo/shared/contract";
+import { realClock } from "../src/features/ghost-rooms/realtime/clock";
 import { createMockRoom, type MockRoom } from "../src/features/ghost-rooms/testing/mock-room";
 import { makeSettings } from "../src/features/ghost-rooms/testing/room-fixtures";
 
@@ -57,13 +58,22 @@ const CORS = {
 const STATIC_CARDS: LobbyCard[] = [
   {
     code: "WXYZ",
+    name: "Foggy Crypt",
     hostHandle: "Moonlit Marmot",
     playerCount: 8,
     maxPlayers: 8,
     poolSize: 12,
     phase: "playing",
   },
-  { code: "QRST", hostHandle: "Bix", playerCount: 2, maxPlayers: 4, poolSize: 1, phase: "lobby" },
+  {
+    code: "QRST",
+    name: "Hollow Oak",
+    hostHandle: "Bix",
+    playerCount: 2,
+    maxPlayers: 4,
+    poolSize: 1,
+    phase: "lobby",
+  },
 ];
 
 const rooms = new Map<string, { room: MockRoom; isPublic: () => boolean }>();
@@ -129,9 +139,9 @@ const server = Bun.serve({
     const match = /^\/rooms\/([A-Z]{4})$/.exec(url.pathname);
     if (match?.[1]) {
       const code = match[1];
-      if (!upgrading)
-        return rooms.has(code) ? json({ exists: true }) : json({ exists: false }, 404);
-      const id = `player-${nextPlayer++}`;
+      if (!rooms.has(code)) return json({ error: "not_found" }, 404);
+      if (!upgrading) return json({ exists: true });
+      const id = crypto.randomUUID();
       return srv.upgrade(request, { data: { kind: "room", code, id } })
         ? undefined
         : new Response("upgrade failed", { status: 400 });
@@ -151,11 +161,10 @@ const server = Bun.serve({
       const entry = rooms.get(code);
       const send = (m: ServerMessage) => ws.send(JSON.stringify(m));
       if (!entry || !roomCodeSchema.safeParse(code).success) {
-        send({ type: "error", code: "room_gone" });
         ws.close();
         return;
       }
-      entry.room.join({ id, send }, `Guest ${id.replace("player-", "")}`);
+      entry.room.join({ id, send }, `Guest ${nextPlayer++}`);
     },
     message(ws, data) {
       if (ws.data.kind !== "room") return;

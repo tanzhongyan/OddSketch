@@ -1,6 +1,6 @@
 "use client";
 
-import { CHAT_MIN_INTERVAL_MS } from "@repo/shared/contract";
+import { CHAT_MAX_CHARS, CHAT_MIN_INTERVAL_MS } from "@repo/shared/contract";
 import { useEffect, useRef, useState } from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -8,7 +8,6 @@ import { Input } from "~/shared/components/ui/input";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
 import type { ChatLine } from "../realtime/room-state";
-import { CHAT_MAX_LENGTH } from "../room-protocol";
 
 export interface ChatPanelProps {
   lines: readonly ChatLine[];
@@ -75,7 +74,7 @@ export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) 
         <Input
           value={text}
           onChange={(event) => setText(event.target.value)}
-          maxLength={CHAT_MAX_LENGTH}
+          maxLength={CHAT_MAX_CHARS}
           aria-label="Chat message"
           placeholder="Say something"
           autoComplete="off"

@@ -1,4 +1,4 @@
-import { type RoomSettings, roomCodeSchema } from "../room-protocol";
+import { type RoomSettings, roomCodeSchema } from "@repo/shared/contract";
 
 export class RoomRateLimitedError extends Error {
   constructor(readonly retryAfterSeconds: number) {

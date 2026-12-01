@@ -1,15 +1,15 @@
+import {
+  type LobbyChannel,
+  lobbyMessageSchema,
+  type RoomChannel,
+  serverMessageSchema,
+} from "@repo/shared/contract";
 import type { ZodType } from "zod";
 import { ensureGuestSession, getAccessToken, getSupabaseBrowserClient } from "~/features/auth";
 import { realClock } from "../realtime/clock";
 import { roomsBaseUrl } from "../realtime/endpoint";
 import { createHttpRoomDirectory, type RoomDirectory } from "../realtime/room-directory";
 import { createSocketChannel, type SocketLike } from "../realtime/socket-channel";
-import {
-  type LobbyChannel,
-  lobbyMessageSchema,
-  type RoomChannel,
-  serverMessageSchema,
-} from "../room-protocol";
 
 async function token(): Promise<string | null> {
   await ensureGuestSession();

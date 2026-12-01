@@ -1,7 +1,6 @@
-import { validateDrawing } from "@repo/shared/contract";
-import { applyOp, createRemoteState, type RemoteState } from "~/features/canvas-engine";
 import type {
   ChannelStatus,
+  MessageOf,
   Player,
   RoomErrorCode,
   RoomPhase,
@@ -9,7 +8,9 @@ import type {
   ServerMessage,
   Standing,
   Turn,
-} from "../room-protocol";
+} from "@repo/shared/contract";
+import { validateDrawing } from "@repo/shared/contract";
+import { applyOp, createRemoteState, type RemoteState } from "~/features/canvas-engine";
 
 const CHAT_KEEP = 50;
 
@@ -42,7 +43,7 @@ export interface ResultView {
 
 export interface EndView {
   matchId: string;
-  reason: "last_standing" | "max_points" | "pool_exhausted";
+  reason: MessageOf<ServerMessage, "match_end">["reason"];
   winnerId: string | null;
   standings: Standing[];
   /** Points credited per linked player; null until the server sends `match_credited`. */
@@ -241,7 +242,7 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
     case "match_end":
       return {
         ...state,
-        phase: "results",
+        phase: "ended",
         end: {
           matchId: message.matchId,
           reason: message.reason,
@@ -252,13 +253,35 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
       };
     case "match_credited":
       return state.end?.matchId === message.matchId
-        ? { ...state, end: { ...state.end, credited: message.credited } }
+        ? {
+            ...state,
+            end: {
+              ...state.end,
+              credited: Object.fromEntries(message.credited.map((c) => [c.playerId, c.points])),
+            },
+          }
         : state;
+    case "power_up_applied":
+      return state.turn?.turnId === message.turnId && state.turn.endedAt === null
+        ? {
+            ...state,
+            turn: {
+              ...state.turn,
+              fuseMs: message.fuseMs,
+              seq: message.seq,
+              powerUpUsed: true,
+              startedAt: at,
+            },
+          }
+        : state;
+    case "power_up_rejected":
+      return state;
     case "error":
       return {
         ...state,
         error: message.code,
-        phase: message.code === "room_gone" || message.code === "room_full" ? "gone" : state.phase,
+        phase:
+          message.code === "room_closed" || message.code === "room_full" ? "gone" : state.phase,
       };
   }
 }

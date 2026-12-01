@@ -189,7 +189,7 @@
   - Owner step, no Proof: both owners read the `preview-checks.yml` run on the pull request against the Vercel and Worker previews, then record the result
   - _Requirements: 6.1, 6.2_
 
-- [ ] 14. (Both) Remove the Supabase-shaped ghost-rooms code
+- [x] 14. (Both) Remove the Supabase-shaped ghost-rooms code
   - Files, deleted (transport and host-authority code the Room Durable Object and the ghost-rooms frontend plan replace): `src/features/ghost-rooms/schemas/messages.ts` and `messages.test.ts`; `realtime/{channel,room-channel,lobby-channel,room-session,host-controller,drawer-controller,player-controller,topics}.ts` and their tests; `testing/fake-channel.ts`, `testing/fake-channel.test.ts`, `testing/fixtures.ts`, `testing/arbitraries.ts`
   - Files, deleted (logic that `packages/shared/contract/match/` and the Room Durable Object own): `lib/{fuse,turn-order,rarity-bonus,standings,match-end,match-state,election,profanity,themes,card,slots,start-rules,grace}.ts` and their tests
   - Files, kept and modified: `lib/throttle.ts` keeps `createRateGate`, loses `GATES` and reads its intervals from the contract rates; `lib/throttle.test.ts` follows. `lib/handle.ts`, `lib/sync-strokes.ts`, `realtime/clock.ts` and `testing/fake-clock.ts` stay as they are

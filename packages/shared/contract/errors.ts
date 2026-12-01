@@ -26,6 +26,9 @@ export const ROOM_ERROR_CODES = [
   "room_full",
   "not_host",
   "settings_locked",
+  "invalid_settings",
+  "cannot_start",
+  "pool_too_small",
   "public_rooms_full",
   "room_closed",
 ] as const;

@@ -1,6 +1,12 @@
+import type {
+  ChannelStatus,
+  ClientMessage,
+  MessageOf,
+  RoomChannel,
+  RoomSettings,
+} from "@repo/shared/contract";
 import { CHAT_MIN_INTERVAL_MS, GUESS_BROADCAST_MS, STROKE_BATCH_MS } from "@repo/shared/contract";
 import type { CanvasOp } from "~/features/canvas-engine";
-import type { ChannelStatus, RoomChannel, RoomSettings } from "../room-protocol";
 import type { Clock } from "./clock";
 import { initialRoomState, type RoomEvent, type RoomState, roomReducer } from "./room-state";
 
@@ -60,8 +66,10 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     const id = turnId();
     const ops = opBuffer;
     opBuffer = [];
-    if (id && ops.length > 0)
-      channel.send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops });
+    if (id && ops.length > 0) {
+      const wire = ops as MessageOf<ClientMessage, "stroke">["ops"];
+      channel.send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops: wire });
+    }
   };
 
   const sendGuess = (guess: { label: string; confidence: number } | null) => {

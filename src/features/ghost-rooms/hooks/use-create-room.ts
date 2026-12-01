@@ -1,8 +1,8 @@
 "use client";
 
+import type { RoomSettings } from "@repo/shared/contract";
 import { useCallback, useState } from "react";
 import { RoomRateLimitedError } from "../realtime/room-directory";
-import type { RoomSettings } from "../room-protocol";
 import { browserRoomDirectory } from "./browser-channels";
 
 export type CreateRoomState =

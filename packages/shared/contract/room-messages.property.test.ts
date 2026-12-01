@@ -4,6 +4,7 @@ import {
   type ClientMessage,
   clientMessageSchema,
   defaultSettings,
+  FIXTURE_THEME_POOL,
   type LobbyCard,
   type LobbyMessage,
   lobbyMessageSchema,
@@ -94,7 +95,7 @@ const stroke = fc.record({
   seq: count,
   ops: fc.array(op, { minLength: 1, maxLength: 4 }),
 });
-const settings = fc.constant(defaultSettings());
+const settings = fc.constant(defaultSettings(FIXTURE_THEME_POOL));
 
 const clientMessage: fc.Arbitrary<ClientMessage> = fc.oneof(
   fc.record({ type: fc.constant("ready" as const), ready: fc.boolean() }),

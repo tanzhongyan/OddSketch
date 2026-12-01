@@ -1,3 +1,4 @@
+import type { RoomSettings } from "@repo/shared/contract";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -5,7 +6,6 @@ import { cn } from "~/shared/lib/utils";
 import type { RoomCategory } from "../lib/categories";
 import { startBlockerText } from "../lib/lobby-rules";
 import type { RoomState, selectRole } from "../realtime/room-state";
-import type { RoomSettings } from "../room-protocol";
 import { ChatPanel } from "./chat-panel";
 import { InviteLink } from "./invite-link";
 import { PlayerSlot } from "./player-slot";

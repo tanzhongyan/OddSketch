@@ -20,6 +20,7 @@ const reasonText: Record<EndView["reason"], string> = {
   last_standing: "Last one with hearts wins.",
   max_points: "Someone hit the points cap.",
   pool_exhausted: "The categories ran out of answers.",
+  nobody_left: "Every ghost ran out of hearts.",
 };
 
 /** The end of a match: the winner, the podium, points saved for linked players and a link prompt for guests. */

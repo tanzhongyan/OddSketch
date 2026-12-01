@@ -10,7 +10,7 @@ Ghost Rooms talk to a Cloudflare Worker. Until the Worker is deployed, `make moc
 2. Set `NEXT_PUBLIC_ROOMS_URL="ws://localhost:8787"` in `.env`, then run `make dev`.
 3. Open `/rooms`. Room `ABCD` exists on start. Create more from the page.
 
-The server speaks the room protocol in `src/features/ghost-rooms/room-protocol.ts`, so the real transport and screens run unchanged.
+The server speaks the room protocol of `packages/shared/contract/room-messages.ts`, so the real transport and screens run unchanged.
 
 - `/lobby` sends the public room cards. Two of them (`WXYZ`, `QRST`) are static and show a full room and a gone room.
 - `/rooms/<CODE>` runs a small simulation: a bot named Bix joins every new room, the fuse runs, hearts drop on a burnt turn, and the match ends with a credit message.

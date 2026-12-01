@@ -1,8 +1,7 @@
-import { TURN_PAUSE_MS } from "@repo/shared/contract";
-import type { Clock } from "../realtime/clock";
 import {
   type ClientMessage,
   type LobbyCard,
+  type MessageOf,
   type Player,
   PROTOCOL_VERSION,
   type RoomErrorCode,
@@ -11,8 +10,10 @@ import {
   roomSettingsSchema,
   type ServerMessage,
   type Standing,
+  TURN_PAUSE_MS,
   type Turn,
-} from "../room-protocol";
+} from "@repo/shared/contract";
+import type { Clock } from "../realtime/clock";
 import { makeSettings } from "./room-fixtures";
 
 /** Themes the mock deals from; the real Worker reads the committed prompt data instead. */
@@ -30,6 +31,7 @@ const MOCK_THEMES = [
 ] as const;
 
 const BOT_THINK_MS = 2500;
+const BOT_ID = "b0b0b0b0-0000-4000-8000-00000000b0b0";
 const RESULTS_HOLD_MS = 6000;
 
 export interface MockConnection {
@@ -68,10 +70,10 @@ export function createMockRoom(options: {
   let hostId = "";
   let phase: RoomPhase = "lobby";
   let tombstones: string[] = [];
-  let turn: (Turn & { ended: boolean }) | null = null;
+  let turn: (Turn & { ended: boolean }) | null = null as (Turn & { ended: boolean }) | null;
   let turnNo = 0;
   let order: string[] = [];
-  let opLog: unknown[] = [];
+  let opLog: MessageOf<ClientMessage, "stroke">["ops"] = [];
   let fuseStarted = 0;
   let matchNo = 0;
   const cancels: (() => void)[] = [];
@@ -96,6 +98,7 @@ export function createMockRoom(options: {
   const snapshot = (): ServerMessage => ({
     type: "snapshot",
     code,
+    name: settings.visibility === "public" ? "Creaky Attic" : null,
     phase,
     hostId,
     settings,
@@ -123,7 +126,7 @@ export function createMockRoom(options: {
   const living = () => order.filter((id) => (slot(id)?.hearts ?? 0) > 0);
 
   const endMatch = (reason: "last_standing" | "max_points" | "pool_exhausted") => {
-    phase = "results";
+    phase = "ended";
     const table = standings();
     const matchId = `match-${++matchNo}`;
     broadcast({
@@ -134,9 +137,9 @@ export function createMockRoom(options: {
       standings: table,
     });
     later(() => {
-      const credited = Object.fromEntries(
-        slots.filter((s) => s.linked && !s.bot).map((s) => [s.id, s.points]),
-      );
+      const credited = slots
+        .filter((s) => s.linked && !s.bot)
+        .map((s) => ({ playerId: s.id, points: Math.floor(s.points / 10) }));
       broadcast({ type: "match_credited", matchId, credited });
     }, 300);
     later(() => {
@@ -220,6 +223,7 @@ export function createMockRoom(options: {
       lap,
       fuseMs,
       seq: turnNo,
+      powerUpUsed: false,
       ended: false,
     };
     opLog = [];
@@ -274,9 +278,11 @@ export function createMockRoom(options: {
           id: connection.id,
           handle,
           character: "ghost",
+          pen: "plain-crayon",
           hearts: settings.startingLives,
           points: 0,
           answers: 0,
+          joinedAt: clock.now(),
           ready: false,
           out: false,
           connected: true,
@@ -287,9 +293,11 @@ export function createMockRoom(options: {
       if (!hostId) hostId = connection.id;
       if (slots.length === 1) {
         slots.push({
-          id: "bot-bix",
+          id: BOT_ID,
           handle: "Bix",
           character: "ghost",
+          pen: "plain-crayon",
+          joinedAt: clock.now(),
           hearts: settings.startingLives,
           points: 0,
           answers: 0,
@@ -390,6 +398,7 @@ export function createMockRoom(options: {
     card() {
       return {
         code,
+        name: "Creaky Attic",
         hostHandle: slot(hostId)?.handle ?? "Host",
         playerCount: slots.filter((s) => s.connected).length,
         maxPlayers: settings.maxPlayers,

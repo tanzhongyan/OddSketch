@@ -62,7 +62,7 @@ describe("mock room server", () => {
     expect(cards.map((c) => c.code)).toContain("ABCD");
   });
 
-  it("creates a room that can then be joined, and reports an unknown room as gone", async () => {
+  it("creates a room that can then be joined, and answers 404 for an unknown room", async () => {
     const created = await fetch(`http://${BASE}/rooms`, {
       method: "POST",
       body: JSON.stringify({ categoryPool: ["spk-witch"] }),
@@ -70,8 +70,7 @@ describe("mock room server", () => {
     const { code } = (await created.json()) as { code: string };
     expect(code).toMatch(/^[A-Z]{4}$/);
     expect((await fetch(`http://${BASE}/rooms/${code}`)).status).toBe(200);
-    const gone = await collect("/rooms/ZZZZ", (f) => f.length > 0);
-    expect(gone[0]).toEqual({ type: "error", code: "room_gone" });
+    expect((await fetch(`http://${BASE}/rooms/ZZZZ`)).status).toBe(404);
   });
 
   it("rejects invalid settings", async () => {

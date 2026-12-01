@@ -1,5 +1,6 @@
 "use client";
 
+import { defaultSettings, type RoomSettings } from "@repo/shared/contract";
 import { useState } from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import {
@@ -12,7 +13,6 @@ import {
 } from "~/shared/components/ui/dialog";
 import type { CreateRoomState } from "../hooks/use-create-room";
 import type { RoomCategory } from "../lib/categories";
-import { defaultRoomSettings, type RoomSettings } from "../room-protocol";
 import { RoomSettingsForm } from "./room-settings-form";
 
 export interface CreateRoomDialogProps {
@@ -29,7 +29,7 @@ export function CreateRoomDialog({
   onCreate,
   defaultOpen,
 }: CreateRoomDialogProps) {
-  const [settings, setSettings] = useState(() => defaultRoomSettings(categories.map((c) => c.id)));
+  const [settings, setSettings] = useState(() => defaultSettings(categories.map((c) => c.id)));
   const pending = state.status === "pending";
   return (
     <Dialog defaultOpen={defaultOpen}>

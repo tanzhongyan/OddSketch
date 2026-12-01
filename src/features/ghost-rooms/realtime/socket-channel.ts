@@ -1,10 +1,10 @@
-import type { z } from "zod";
 import {
   type ChannelLike,
   type ChannelStatus,
   PROTOCOL_VERSION,
   parseMessage,
-} from "../room-protocol";
+} from "@repo/shared/contract";
+import type { z } from "zod";
 import type { Clock } from "./clock";
 import { backoffMs } from "./reconnect";
 

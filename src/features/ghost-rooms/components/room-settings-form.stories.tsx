@@ -1,7 +1,7 @@
+import type { RoomSettings } from "@repo/shared/contract";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { roomCategories } from "../lib/categories";
-import type { RoomSettings } from "../room-protocol";
 import { makeSettings } from "../testing/room-fixtures";
 import { RoomSettingsForm } from "./room-settings-form";
 

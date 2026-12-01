@@ -15,6 +15,7 @@ import type { drawingSchema } from "../drawing";
 import { defaultSettings } from "../room-settings";
 import { FIXTURE_IDS } from "./ids";
 import { purchaseProofFixture } from "./purchase-proof";
+import { FIXTURE_THEME_POOL } from "./room-themes";
 
 const USER_A = FIXTURE_IDS.userA;
 const USER_B = FIXTURE_IDS.userB;
@@ -428,7 +429,7 @@ export const matchResultBodyFixture: MatchResultBody = {
 };
 /** The Worker bodies the app sends and reads. */
 export const workerBodyFixtures = {
-  roomInit: { hostId: USER_A, settings: defaultSettings() },
+  roomInit: { hostId: USER_A, settings: defaultSettings(FIXTURE_THEME_POOL) },
   roomInitResponse: { code: "ABCD" },
   roomInitConflict: { code: "public_rooms_full" },
   roomKick: { userId: USER_B },
@@ -449,7 +450,7 @@ export const workerBodyFixtures = {
     code: "ABCD",
     name: "Creaky Attic",
     hostId: USER_A,
-    settings: defaultSettings(),
+    settings: defaultSettings(FIXTURE_THEME_POOL),
     phase: "playing",
     players: [
       { id: USER_A, handle: "Moody Teapot 4821", hearts: 2, linked: true },

@@ -1,10 +1,10 @@
+import type { LobbyCard } from "@repo/shared/contract";
 import Link from "next/link";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
-import type { LobbyCard } from "../room-protocol";
 
 export interface RoomCardProps {
   card: LobbyCard;

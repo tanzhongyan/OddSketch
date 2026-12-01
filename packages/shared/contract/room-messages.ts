@@ -180,7 +180,7 @@ export type MessageOf<M extends { type: string }, T extends M["type"]> = Extract
  */
 export const MESSAGE_SIZE_CAPS = {
   ready: 256,
-  settings: 1024,
+  settings: 2048,
   start: 256,
   stroke: 8192,
   guess: 512,
