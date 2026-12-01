@@ -1,203 +1,300 @@
 # Design: Doodle Requests and Billboard
 
-Requirements: `.kiro/specs/ad-bounties/requirements.md`. Numbers like 5.3 refer to it. Platform and canvas-engine names come from `.kiro/specs/platform/design.md` and `.kiro/specs/canvas-engine/design.md` (both drafts). Paths marked (planned) do not exist yet.
+Requirements: `.kiro/specs/ad-bounties/requirements.md`. Numbers like 5.3 refer to it. `ABD` means `src/features/ad-bounties`.
 
 ## Approaches
 
-The brainstorming skill asks the owner to pick. This draft could not ask, so each pick is a drafter pick (assumptions A1 to A13 in requirements.md) and the owner can overrule it.
-
 ### Request lifecycle: who moves the status
 
-| Approach                                                                                                                  | Trade-off                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. Derive status from the clock only (no status column)                                                                   | No cron and nothing to drift, but Draft and an admin-published start cannot be expressed, and "Closed then Pinned" has no place to record that pinning happened. |
-| B. Stored status, advanced only by cron                                                                                   | Simple and testable, but T12 parks the scheduler, so the demo could not move a campaign.                                                                         |
-| C. Stored status; a pure `nextCampaignStatus(campaign, now)` used by a cron route and by `admin.advanceCampaign` (chosen) | Costs one column and one extra admin route. The same function serves both callers and unit tests, and the demo can advance by hand.                              |
+| Approach                                                                                                          | Trade-off                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| A. Derive status from the clock only                                                                              | Nothing to drift, but Draft and a staff-published start cannot be expressed                    |
+| B. Stored status, moved only by cron                                                                              | Simple, but no scheduler is registered, so the demo could not move a Request                   |
+| C. Stored status; one pure `nextCampaignStatus(campaign, now)` used by the cron route and `admin.advanceCampaign` | One column and one admin route. Both callers and the unit tests share one function. **Chosen** |
 
-Picked **C**. The pin step runs inside the `voting` to `closed` transition so a Request is never `closed` without its drawings pinned or the pin step rolled back (1.11).
+The close step runs inside the `voting` to `closed` transition, so a Request is never `closed` without its winners pinned (1.14).
 
-### Elo: when ratings change
+### Ratings: when they change
 
-| Approach                                                                   | Trade-off                                                                                                                                                                        |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A. Recompute all ratings from the vote log at close                        | Order-independent and easy to audit, but ratings cannot be stored per drawing while voting runs, and votes are deleted 30 days after voting ends (T6), so a late audit is lossy. |
-| B. Update both ratings in the same transaction as the vote insert (chosen) | One write path, matches the platform's `ad_entries.elo` column, and the unique vote constraint makes a repeated vote a no-op. Needs row locks (5.6).                             |
+| Approach                                                                                 | Trade-off                                                                                                              |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A. Update stored ratings on every vote and rank from them                                | One write path, but a one-sided voter's dropped votes (7.1) are already baked into the ratings and cannot be taken out |
+| B. Replay the vote log on every duel request                                             | One source of truth, but each `votes.duel` replays thousands of votes                                                  |
+| C. Update a cached mu and σ on every vote for pairing; replay the counted votes at close | Pairing stays one cheap query. The final ranking comes from the log, so dropped votes never count. **Chosen**          |
 
-Picked **B**. Rounding is done once, on the winner's gain, and the loser loses exactly the same integer, so the sum is conserved without any clamp (6.2, 6.5).
+Both paths call the same pure `rateDuel`. It uses the library's default Plackett-Luce model with `tau: 0`, because a drawing's quality does not drift, so σ only shrinks.
 
-### Duel selection
+An online rating weighs early duels most, because σ is large then. A drawing that wins its first 3 duels by luck keeps much of that lift, even after 200 duels. So `replayVotes` replays the counted votes in `REPLAY_ORDERS` (10) shuffled orders and averages mu and σ. The shuffles are seeded by the Request id, so the result is repeatable. A prototype run of the lucky-win simulation below moved the lucky drawing from as high as 8th of 20 to never above 12th.
 
-Picked "least-voted first": choose the eligible drawing with the fewest votes (random among ties), then its closest-rated eligible opponent the voter has not paired with. Alternatives (pure random, full pairing schedule) are left out: random gives a long tail of unseen drawings; a schedule needs state that T6 has no table for. The exact query is the builder's (4.9).
+### Knowing which side won
+
+The one-sided rule (7.1) needs the side the winner sat on, and the client must not supply it (5.4).
+
+| Approach                                                        | Trade-off                                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A. The client sends the side with the vote                      | No server state, but a client can report any side                                           |
+| B. Store every issued duel and look it up on cast               | Exact, but one more table and a cleanup job for unanswered duels                            |
+| C. Signed duel token returned by `votes.duel`                   | Exact and stateless, but a new secret and a contract change to `votes.cast`                 |
+| D. Sides from a hash of the voter id and the pair (`duelSides`) | No table, no secret, no contract change. The server recomputes the side on cast. **Chosen** |
+
+The hash is not secret. A script that reads the source can predict sides, but such a script can vote at random anyway. The rule targets button mashing, and a masher's taps all land on one computed side.
+
+### Duel pairing
+
+Picked a two-phase rule. While any approved drawing sits below `VOTE_MIN_DUELS`, every duel holds at least one such drawing (4.5). After that, pairing favours high σ and close mu, which is where a duel teaches the ranking most. A pure random pick is left out: it leaves a long tail of unseen drawings. A full schedule is left out: it needs per-voter state.
+
+## Dependency: `openskill`
+
+- Package: `openskill` (openskill.js by Philihp Busby), MIT licence, version 5. It implements the Weng-Lin Bayesian rating, a TrueSkill-style model without the TrueSkill patent.
+- Why: it gives each drawing a mean and an uncertainty, so few votes still give an order. σ steers pairing, and mu − 2σ resists lucky streaks (S62).
+- Size: about 190 KB unpacked, with `ramda`, `sort-unwind` and two `@stdlib` math packages. It runs on the server only, so it adds nothing to the browser bundle.
+- Alternatives: a hand-written Elo has no uncertainty; a hand-written Glicko or TrueSkill is more code to test than one maintained package.
+- The pull request that adds it repeats this rationale (AGENTS.md dependency rule). Renovate keeps it current.
 
 ## Where the code goes
 
-Routers per platform requirement 4.1 stay thin; rules sit in pure files that the unit project can test without a database.
+Routers stay thin. Rules sit in pure files that the unit project tests without a database.
 
-| Path                                                                                                              | Responsibility                                                                                                                                                                        | DB? |
-| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| `src/features/ad-bounties/lib/elo.ts` (planned)                                                                   | `K`, `START_ELO`, `expectedScore`, `applyVote`                                                                                                                                        | no  |
-| `src/features/ad-bounties/lib/lifecycle.ts` (planned)                                                             | `CampaignStatus`, `nextCampaignStatus`, `canAdvance`                                                                                                                                  | no  |
-| `src/features/ad-bounties/lib/ranking.ts` (planned)                                                               | `rankAds`, `pickPinned`                                                                                                                                                               | no  |
-| `src/features/ad-bounties/lib/pairing.ts` (planned)                                                               | `pairKey`, `canonicalPair`, `pickDuel`                                                                                                                                                | no  |
-| `src/features/ad-bounties/lib/client-rules.ts` (planned)                                                          | `appendSkipKey`, `castOutcome`, `slotSizeForRank` (pure rules the frontend hooks call)                                                                                                | no  |
-| `src/features/ad-bounties/schemas/ad-bounties.ts` (planned)                                                       | zod inputs for every route, `MAX_AD_DURATION_MS`, `MAX_SLOTS`, `REQUEST_DESCRIPTION_MAX_CHARS`, `REFERENCE_ALT_MAX_CHARS`, `REFERENCE_IMAGE_MAX_BYTES`, `REFERENCE_IMAGE_MAX_SIDE_PX` | no  |
-| `src/features/ad-bounties/server/moderation.ts` (planned)                                                         | `moderateAd` (render PNG, omni-moderation call), `moderateImage` (omni-moderation call on a reference picture), `REPORT_AUTO_HIDE_THRESHOLD`                                          | no  |
-| `src/features/ad-bounties/server/campaigns.ts` (planned)                                                          | `seedCampaign` (validates, moderates the picture, then inserts the Request and its image in one transaction), `advanceCampaign`, `runCampaignTransitions`, `pinCampaign`              | yes |
-| `src/features/ad-bounties/lib/request-fields.ts` (planned)                                                        | `parseDescription`, `sniffImage` (content type and pixel size read from the file's own bytes), `REFERENCE_TYPES`                                                                      | no  |
-| `src/app/api/requests/[id]/reference/route.ts` (planned)                                                          | `GET`: streams the stored picture with its content type, 404 for a draft, unknown or picture-less Request                                                                             | yes |
-| `src/features/ad-bounties/server/ads.ts` (planned)                                                                | `listBillboard`, `submitAd`, `reportAd`                                                                                                                                               | yes |
-| `src/features/ad-bounties/server/votes.ts` (planned)                                                              | `getDuel`, `castVote`                                                                                                                                                                 | yes |
-| `src/features/ad-bounties/server/admin.ts` (planned)                                                              | `approveAd`, `rejectAd`, `hideAd`, `reviewReports`                                                                                                                                    | yes |
-| `src/features/ad-bounties/server/ads-router.ts`, `votes-router.ts`, `admin-router.ts` (stubs planned by platform) | Replace the `NOT_IMPLEMENTED` stub bodies with calls to the files above. Auth level and `limits.<class>` are untouched.                                                               | no  |
-| `src/app/api/cron/campaigns/route.ts` (planned)                                                                   | `GET`, `cronAuthorized` guard, calls `runCampaignTransitions`                                                                                                                         | yes |
-| `src/features/ad-bounties/index.ts` (planned)                                                                     | Barrel of types the UI needs: `CampaignStatus`, `BillboardAd`, `Duel`, input types                                                                                                    | no  |
-
-No UI files. The billboard, Request, draw-drawing, duel and admin screens are separate work and import the barrel and canvas-engine.
+| Path                                           | Responsibility                                                                                                               | DB? |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --- |
+| `ABD/lib/lifecycle.ts`                         | `CampaignStatus`, `STATUS_ORDER`, `canAdvance`, `nextCampaignStatus`                                                         | no  |
+| `ABD/lib/ratings.ts`                           | `START_RATING`, `CONSERVATIVE_SIGMAS`, `REPLAY_ORDERS`, `rateDuel`, `replayVotes`, `conservativeScore` (imports `openskill`) | no  |
+| `packages/shared/contract/random.ts`           | `fnv1a32`, `seededRandom`, moved from daily-dig `run/view.ts` so pairing, replay and daily-dig share one generator           | no  |
+| `ABD/lib/side-bias.ts`                         | `oneSidedVoters`, `countedDuels`                                                                                             | no  |
+| `ABD/lib/pairing.ts`                           | `canonicalPair`, `pairKey`, `duelSides`, `pickDuel`                                                                          | no  |
+| `ABD/lib/ranking.ts`                           | `rankEntries`, `pickWinners`                                                                                                 | no  |
+| `ABD/lib/request-fields.ts`                    | `parseDescription`, `sniffImage`                                                                                             | no  |
+| `ABD/lib/client-rules.ts`                      | `appendSkipKey`, `castOutcome`, `slotSizeForRank`, `formatPrizes`                                                            | no  |
+| `ABD/server/moderation.ts`                     | `moderateAd`, `moderateImage`, `REPORT_AUTO_HIDE_THRESHOLD`                                                                  | no  |
+| `ABD/server/campaigns.ts`                      | `seedCampaign`, `advanceCampaign`, `runCampaignTransitions`, `closeCampaign`                                                 | yes |
+| `ABD/server/ads.ts`                            | `listBillboard`, `submitAd`, `reportAd`                                                                                      | yes |
+| `ABD/server/votes.ts`                          | `getDuel`, `castVote`                                                                                                        | yes |
+| `ABD/server/admin.ts`                          | `approveAd`, `rejectAd`, `hideAd`, `reviewReports`                                                                           | yes |
+| `ABD/server/{ads,votes,admin}-router.ts`       | Route bodies calling the services above                                                                                      | no  |
+| `src/app/api/cron/campaigns/route.ts`          | `GET`, guarded by `cronAuthorized`, calls `runCampaignTransitions`                                                           | yes |
+| `src/app/api/requests/[id]/reference/route.ts` | `GET`, serves the stored picture                                                                                             | yes |
+| `scripts/seed-campaign.ts`                     | The demo Request with drawings and votes                                                                                     | yes |
+| `ABD/index.ts`                                 | Barrel: pure client-safe names above `// UI exports`, screens below. Never `ratings.ts` or anything in `server/`             | no  |
 
 ## Lifecycle
 
 ```mermaid
 stateDiagram-v2
     [*] --> draft: admin.seedCampaign
-    draft --> live: admin.advanceCampaign (publish)
-    live --> voting: draw end passes (cron) or admin.advanceCampaign
-    voting --> closed: voting end passes (cron) or admin.advanceCampaign
-    closed --> pinned: same transaction, pinCampaign
+    draft --> live: admin.advanceCampaign
+    live --> voting: draw end passes, or admin.advanceCampaign
+    voting --> closed: voting end passes, or admin.advanceCampaign
+    closed --> pinned: same transaction, closeCampaign
     pinned --> [*]
 ```
 
-`nextCampaignStatus(campaign, now): CampaignStatus | null` returns the next status only when the clock allows it and never for `draft`. `canAdvance(from, to)` is true only for the next step. `pinCampaign(tx, campaignId)` ranks, pins, awards 500 points and sets `pinned`, and `closed` exists only as the first half of that transaction. The cron route calls `nextCampaignStatus` for every non-draft, non-pinned campaign. Each Request is its own transaction, so one failure leaves the others advancing (the response lists failures, as in platform 8.5).
+`nextCampaignStatus` returns the next status only when the clock allows it, and never for `draft`. `closed` is never stored on its own. Each Request moves in its own transaction, so one failure does not stop the others.
 
-## Data flow
+## Voting flow
 
 ```mermaid
 sequenceDiagram
-    participant P as Linked player
-    participant S as tRPC ads / votes
-    participant D as Postgres (platform schema)
-    participant L as points ledger
-    P->>S: ads.submit {campaignId, strokes}
-    S->>S: linked + adSubmit limit, drawingSchema, 35 s check
-    S->>D: insert ad_entries (unique campaign+player), moderateAd()
-    P->>S: votes.duel {campaignId, skip}
-    S->>D: pickDuel over approved, not own, not voted
-    P->>S: votes.cast {campaignId, winnerId, loserId}
-    S->>D: tx: insert vote (unique), lock 2 ads by id, applyVote, update elo
-    Note over S,D: cron or admin: voting end passes
-    S->>D: tx: closed, rankAds, pick top slots, set pinned + rank
-    S->>L: earnPoints ad_pinned +500 (ref key ad id)
-    S->>D: insert inventory row, source campaign (reward cosmetic)
+    participant V as Linked voter
+    participant S as votes router
+    participant D as Postgres
+    V->>S: votes.duel {campaignId, skip}
+    S->>D: Request, approved entries (mu, sigma), this Request's votes (voter, pair, side)
+    S->>S: oneSidedVoters, countedDuels, pickDuel, duelSides
+    S-->>V: {left, right, description, referenceImage, requesterName}
+    V->>S: votes.cast {campaignId, winnerId, loserId}
+    S->>D: tx: Request for share, check entries, insert vote with winner_side
+    S->>D: lock both entries by id, rateDuel, update mu and sigma
+    Note over S,D: voting end passes
+    S->>D: tx: replayVotes over counted votes, rankEntries, pickWinners
+    S->>D: pin ranks, set places, inventory rows, earnPoints ad_place
 ```
 
-## Interfaces
+## Pairing rule
 
-Names and signatures are the contract between tasks. Bodies are the builder's.
+`pickDuel` takes every approved, unhidden entry with its counted duels and cached mu and σ. It also takes the voter's voted pair keys, the skip keys and an injected `random`.
 
-```ts
-// lib/elo.ts
-export const K = 32;
-export const START_ELO = 1000;
-export function expectedScore(own: number, other: number): number;          // 1 / (1 + 10 ** ((other - own) / 400))
-export function applyVote(winner: number, loser: number): { winner: number; loser: number };
+1. Eligible entries: not drawn by the voter. Allowed pairs: two different eligible entries whose pair key the voter has not voted.
+2. Phase: some approved entry, the voter's own included, may have fewer than `VOTE_MIN_DUELS` counted duels. Then keep only pairs that hold such an entry (4.5).
+3. Skips: drop skipped pairs unless no pair would remain (4.11). No pair left gives `null`, which the router returns as `{ done: true }`.
+4. First entry: sort the entries in the remaining pairs by below-minimum first, unseen by this voter first, fewest counted duels, highest σ, then `random`.
+5. Opponent: among the first entry's partners, sort by the same keys, then smallest gap in mu, then `random` (4.6 to 4.9).
+6. Sides: `duelSides(voterId, first, opponent)`.
 
-// lib/lifecycle.ts
-export type CampaignStatus = "draft" | "live" | "voting" | "closed" | "pinned";
-export const STATUS_ORDER: readonly CampaignStatus[];
-export function canAdvance(from: CampaignStatus, to: CampaignStatus): boolean;
-export function nextCampaignStatus(c: { status: CampaignStatus; endsAt: Date; votingEndsAt: Date }, now: Date): CampaignStatus | null;
+`duelSides` hashes `${voterId}:${low}:${high}` with `fnv1a32` from the contract. The top bit decides whether `low` sits on the left. The same voter and pair always get the same sides, in either argument order.
 
-// lib/ranking.ts
-export type RankableAd = { id: string; elo: number; createdAt: Date };
-export function rankAds<T extends RankableAd>(ads: readonly T[]): T[];     // elo desc, createdAt asc, id asc; does not mutate
-export function pickPinned<T extends RankableAd & { votes: number }>(ads: readonly T[], slots: number): T[]; // all ads when ads.length < slots, else the first `slots` of rankAds among ads with votes >= 1 (7.2)
+`oneSidedVoters` groups the Request's votes by voter. A voter with at least `ONE_SIDED_MIN_VOTES` votes and one distinct `winner_side` is dropped. `countedDuels` counts each entry's votes from the remaining voters. Pools are small (dozens to a few hundred entries), so the router loads the Request's votes and runs both in memory.
 
-// lib/client-rules.ts (pure, called by the frontend hooks)
-export function appendSkipKey(keys: readonly string[], key: string): string[]; // keeps the MAX_SKIP_KEYS newest, no duplicate
-export function castOutcome(errorCode: string | undefined): "next" | "error"; // CONFLICT counts as already voted
-export function slotSizeForRank(rank: number): "1x1" | "2x1" | "2x2";        // default 1 -> 2x2, 2-3 -> 2x1, else 1x1 (2.10, UI may change)
+## Ranking and close
 
-// lib/pairing.ts
-export function canonicalPair(a: string, b: string): { low: string; high: string };
-export function pairKey(a: string, b: string): string;                      // `${low}:${high}`
-export function pickDuel(input: {
-  ads: readonly { id: string; playerId: string; votes: number; elo: number }[];
-  voterId: string;
-  voted: ReadonlySet<string>;     // pair keys
-  skip: ReadonlySet<string>;      // pair keys, avoided unless nothing else is eligible
-  random: () => number;           // injected so tests are repeatable
-}): { left: string; right: string } | null;
+- `conservativeScore(r) = r.mu - CONSERVATIVE_SIGMAS * r.sigma`, with `CONSERVATIVE_SIGMAS = 2`.
+- `rankEntries` keeps entries with at least `VOTE_MIN_DUELS` counted duels and orders them by score descending, `createdAt` ascending, id ascending. Ids compare with `<` to match Postgres byte order.
+- `pickWinners(ranked, slots, places)` returns the first `min(slots, ranked.length)` as pinned, and pairs place n with the ranked entry n while one exists.
+- `closeCampaign(tx, id)` locks the Request `for update`, loads entries and votes, runs `oneSidedVoters`, `replayVotes` and `rankEntries`, then writes final mu, σ, `pinned`, `pin_rank` and `place`. It inserts inventory rows `on conflict do nothing`, pays place points with `earnPoints` (ref key = ad id, so a rerun adds nothing), and sets `pinned`.
 
-// server/moderation.ts
-export type ModerationVerdict = "approved" | "pending" | "rejected";
-export function moderateAd(entry: { strokes: unknown; playerId: string; campaignId: string }): Promise<ModerationVerdict>; // approved, rejected, or pending when the call fails (8.2)
-export const REPORT_AUTO_HIDE_THRESHOLD = 3;
-```
+## Prizes
 
-`pickPinned` takes only drawings the caller already filtered to `approved` and not hidden; filtering belongs in the SQL that loads them (7.1), so the pure function stays free of moderation states. The caller passes each drawing's vote count, so the zero-vote rule of 7.2 lives in the pure function.
+| Prize          | Stored as                                            | Paid when                                  | Ledger                                     |
+| -------------- | ---------------------------------------------------- | ------------------------------------------ | ------------------------------------------ |
+| Entry points   | `campaigns.entry_points` (0 to 500, form default 50) | A drawing first becomes `approved`         | `ad_approved`, ref key ad id, skipped at 0 |
+| Place cosmetic | `campaign_places.cosmetic_id` for places 1 to 3      | Close, to the drawing ranked at that place | none; one inventory row, source `campaign` |
+| Place points   | `campaign_places.points`, nullable                   | Close, with the place cosmetic             | `ad_place`, ref key ad id                  |
 
-## Decisions
-
-- `advanceCampaign(db, campaignId, expectedStatus?)`: one step per call; with `expectedStatus` given and different from the stored status it changes nothing and returns the stored status (1.9, 1.10); `pinned` is `CONFLICT`. `runCampaignTransitions` moves a Request through every step the clock allows, one transaction per step.
-- `reviewReports` returns reported drawings and `pending` drawings with 0 reports (8.7), so the demo path "submit, approve, vote" needs no report first.
-- A `moderateAd` verdict of `approved` pays the 50 points inside the submit transaction; `rejected` is stored and pays nothing (8.1, 8.4).
-- "Visible" in 8.6 means an `approved` drawing in a `voting` or `pinned` Request; anything else is `NOT_FOUND`. A player may report their own drawing.
-- A deleted artist shows handle `Unknown ghost` and the platform default character `ghost` (2.8).
-- The draw timer starts when the artist presses Start, so a recorded `t` never exceeds the 30-second round (3.7 grace stays as the server bound).
-- `castVote` locks the Request row `for share` so a close (`for update`) serialises with votes.
-- The demo seed converges after `unseed`: a re-run creates the Request again (it was removed as `is_seed`) and re-inserts the players and drawings.
+The wire shape is `prizes: { entryPoints: number; places: { place: number; cosmeticId: string; points: number | null }[] }`. The seeded fictional Requests use the Request rewards of `docs/design/cosmetics.md`. Grave Grounds Coffee gives Espresso Auger, Bonebreak Bikes gives Spoke Pick and Mothball Laundromat gives Suds Scoop. Each gives its reward to places 1 to 3. `formatPrizes(prizes, catalogue)` turns the list into the lines the screens show, such as "50 points for every approved drawing" and "1st: Espresso Auger + 300 points".
 
 ## Description and reference picture
 
-A Request holds a mandatory description and an optional reference picture (requirement 12). Both are Request fields, so they follow the Request through the lifecycle and are public once the Request is `live`.
+| Choice             | Pick                                                                                                                                 | Why                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Description        | `campaigns.description`, parsed by the contract schema and `parseDescription`, rendered as a text node                               | One field, one limit; React escapes it                                       |
+| Picture storage    | `campaign_images` with a `bytea` column, one row per Request                                                                         | Keeps bytes out of list queries; no storage bucket in the stack              |
+| Picture checks     | `sniffImage` reads magic bytes and pixel size from the PNG, JPEG and WebP headers                                                    | The claimed type is untrusted; header parsing is short and pure              |
+| Picture delivery   | `GET /api/requests/[id]/reference`, stored `Content-Type`, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=86400` | First-party URL (adblock-monetisation 1.1); `nosniff` stops content sniffing |
+| Picture moderation | `moderateImage` before the insert; flagged is `moderation_flagged`, a failed call is `moderation_unavailable`                        | Staff can retry at once                                                      |
 
-| Choice             | Pick                                                                                                                                                               | Why                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Description        | Text column `campaigns.description`, parsed by `parseDescription` (trim, one line, code-point count, no control characters) and rendered as a text node            | One field with one limit, `REQUEST_DESCRIPTION_MAX_CHARS`; React escapes it, so nothing renders as markup                |
-| Picture storage    | Separate table `campaign_images` with a `bytea` column, one row per Request                                                                                        | Keeps picture bytes out of every list query (11.6); the stack has no storage bucket and the 256 KiB cap keeps rows small |
-| Picture checks     | `sniffImage` reads the magic bytes and the pixel size from the header of PNG, JPEG and WebP; no new dependency                                                     | The client-sent type is untrusted (12.4); header parsing is short and pure, so it is unit-testable                       |
-| Picture delivery   | `GET /api/requests/[id]/reference` on the app's own domain, `Content-Type` from the row, `X-Content-Type-Options: nosniff`, `Cache-Control: public, max-age=86400` | First-party URL (adblock-monetisation 1.1); `nosniff` keeps the browser from running a mislabelled file                  |
-| Picture moderation | `moderateImage(bytes, contentType)` before the insert; flagged is `BAD_REQUEST`, a failed call is `INTERNAL_SERVER_ERROR`, nothing is stored either way            | A Request has no `pending` state and the caller is staff, so a retry is cheap (A16)                                      |
+`admin.seedCampaign` runs the contract schema, decodes the base64, runs `sniffImage`, runs `moderateImage`, then inserts `campaigns`, `campaign_places` and `campaign_images` in one transaction. Any failure before the transaction leaves no row.
 
-Data flow of `admin.seedCampaign` with a picture: parse the input with zod (base64 string, alt text), run `parseDescription`, decode, run `sniffImage`, run `moderateImage`, then one transaction inserts `campaigns` and `campaign_images`. A failure at any step before the transaction leaves no row.
+## Screens
 
-`ads.list` and `votes.duel` return `referenceImage: { url, alt } | null`, where `url` is the path of the route above. The Draw screen shows the description above the canvas and the picture beside it on 640 px and wider; on a phone the picture sits in a collapsible panel above the canvas so the canvas stays the hero. The picture never enters the recorder, the CNN or `ads.submit` (12.11).
+Every screen uses the draw-mode header (`ModeHeader mode="draw"`) and the crayon primitives. Copy follows S58. The admin Requests screen and the request form belong to admin-console Requirement 4, and the moderation queue to Requirement 5. That spec replaces the `admin-ad-*` components and the `/admin` page in this feature.
 
-## Rules left to the builder
+### `/board`
 
-- The SQL for `pickDuel` inputs (one query returning each eligible drawing with its vote count) and the lock statement for 5.6 (`select ... for update` ordered by id).
-- The paging or caching of `ads.list`. The pinned set is small (slots at most 12 per Request).
-- Error message copy beyond the strings fixed in requirements 3, 4 and 5.
-- Zod details: `z.uuid()` for ids, `z.strictObject` so unknown fields are rejected (3.9, 10.4).
-- Pixel-size reading for `sniffImage` (the header layout of each format) and the exact base64 length bound derived from `REFERENCE_IMAGE_MAX_BYTES`.
-- The link check in 1.4: parse with `new URL`, require protocol `https:`. The UI opens it with `rel="noopener noreferrer"`.
+| Width        | Layout                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| Below 700 px | One column: open Request cards stacked, then the pinned wall                                |
+| 700–1179 px  | Open Request cards in 2 columns, then the pinned wall full width                            |
+| 1180 px up   | Open Request cards in 3 columns inside a 1440 px max width, then the pinned wall full width |
+
+- `RequestCard` (new): the reference picture at 4:3 on a paper frame, filling the card width. Below it: the description as the card heading, `RequesterLine`, the prize lines, the time left and one `CrayonLink` ("Draw it" or "Vote"). Without a picture, the same 4:3 frame shows a crayon "?" doodle and no alt text.
+- `CorkBoard` (new, `src/shared/components/crayon/cork-board.tsx`): the cork panel, wooden frame and posts lifted out of the home page `NoticeBoard`. The home board and the pinned wall both render it, so the look has one source.
+- The pinned wall: `CorkBoard` titled "Pinned on the wall", holding `BillboardGrid`. A place 1 to 3 drawing shows a crayon ribbon with its place. An empty wall renders `<AdSlot slot="board-wall" drawing={null} />` from app-shell-and-comfort, which shows the house card.
+- `RequestScreen` holds the header and a single content column. Delete `CampaignStrip` and `RequestsWorkspace`.
+
+### Request page, draw screen and vote screen
+
+| Width        | Request page                                    | Draw screen                                                                                 | Vote screen                                               |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Below 640 px | Picture full width, then details and the action | Picture above the canvas; after Start it collapses to a 64 px thumbnail with "Show picture" | Picture and description above; drawings stacked           |
+| 640–1023 px  | Same as the phone, picture capped at 560 px     | Picture above the canvas at up to 320 px tall                                               | Picture above; drawings side by side                      |
+| 1024 px up   | Picture left at 480 px, details right           | Picture column left at 360 to 440 px, sticky; canvas right                                  | Picture and description column left at 320 px; duel right |
+
+- `RequestDetail` (replaces `CampaignPanel`): picture, description, requester, prize lines, time left, the phase action, and "Voting opens when drawing closes" while `live`.
+- `ReferencePicture` (new): one component for all three screens, with `size` `large` or `thumb` and the given `alt`. The "Show picture" toggle is a `Button` with `aria-expanded`.
+- `HowVotingWorks` (new): a disclosure on the vote screen. It is open on the first visit, remembered in `localStorage` under `oddsketch.howVotingWorks.seen`. Copy, with the number from `VOTE_MIN_DUELS`:
+  - "Sides are shuffled, and you never see your own drawing or the same pair twice."
+  - "Every drawing gets 10 duels before any drawing gets more."
+  - "The ranking counts steady wins, so a few lucky wins cannot reach the top."
+  - "If someone taps the same side every time, none of their votes count."
+
+## Interfaces
+
+```ts
+// packages/shared/contract/api/requests.ts (additions)
+export const VOTE_MIN_DUELS = 10;
+export const ONE_SIDED_MIN_VOTES = 10;
+export const PRIZE_PLACES_MAX = 3;
+export const REQUEST_ENTRY_POINTS_DEFAULT = 50;
+export const REQUEST_ENTRY_POINTS_MAX = 500;
+export const REQUEST_PLACE_POINTS_MAX = 5000;
+export const requestPrizesSchema: z.ZodType<{
+  entryPoints: number;
+  places: { place: number; cosmeticId: string; points: number | null }[];
+}>; // places 1..n without gaps, n in 1..PRIZE_PLACES_MAX
+// requestSchema: rewardCosmeticId is replaced by prizes. pinnedDrawingSchema: rewardCosmeticId is replaced by place (1..3 | null).
+// admin.ts seedCampaignInputSchema: rewardCosmeticId is replaced by prizes, refined so places.length <= slots.
+
+// ABD/lib/ratings.ts
+export type Rating = { mu: number; sigma: number };
+export const START_RATING: Rating;              // openskill rating(): mu 25, sigma 25 / 3
+export const CONSERVATIVE_SIGMAS = 2;
+export function rateDuel(winner: Rating, loser: Rating): { winner: Rating; loser: Rating }; // rate([[winner], [loser]], { tau: 0 })
+export const REPLAY_ORDERS = 10;
+export function replayVotes(
+  entryIds: readonly string[],
+  votes: readonly { id: number; winnerId: string; loserId: string }[],
+  seed: string,                                 // the Request id
+): Map<string, Rating>;                         // sorts by id, then averages REPLAY_ORDERS seeded shuffles
+export function conservativeScore(r: Rating): number;
+
+// ABD/lib/side-bias.ts
+export type SidedVote = { voterId: string; adLowId: string; adHighId: string; winnerSide: "left" | "right" };
+export function oneSidedVoters(votes: readonly SidedVote[]): Set<string>;
+export function countedDuels(votes: readonly SidedVote[], dropped: ReadonlySet<string>): Map<string, number>;
+
+// ABD/lib/pairing.ts
+export function canonicalPair(a: string, b: string): { low: string; high: string };
+export function pairKey(a: string, b: string): string; // `${low}:${high}`
+export function duelSides(voterId: string, a: string, b: string): { left: string; right: string };
+export function pickDuel(input: {
+  entries: readonly { id: string; playerId: string; duels: number; mu: number; sigma: number }[];
+  voterId: string;
+  voted: ReadonlySet<string>;   // pair keys this voter voted, dropped votes included
+  skip: ReadonlySet<string>;
+  minDuels: number;             // VOTE_MIN_DUELS
+  random: () => number;
+}): { left: string; right: string } | null;
+
+// ABD/lib/ranking.ts
+export type RankableEntry = { id: string; mu: number; sigma: number; duels: number; createdAt: Date };
+export function rankEntries<T extends RankableEntry>(entries: readonly T[], minDuels: number): T[];
+export function pickWinners<T extends RankableEntry>(
+  ranked: readonly T[],
+  slots: number,
+  places: readonly { place: number; cosmeticId: string; points: number | null }[],
+): { pinned: T[]; placed: { entry: T; place: number; cosmeticId: string; points: number | null }[] };
+
+// ABD/server/moderation.ts
+export type ModerationVerdict = "approved" | "pending" | "rejected";
+export function moderateAd(entry: { strokes: Drawing }, deps?: ModerationDeps): Promise<ModerationVerdict>;
+export function moderateImage(image: { bytes: Uint8Array; contentType: string }, deps?: ModerationDeps): Promise<"clean" | "flagged">; // throws when the call fails
+export const REPORT_AUTO_HIDE_THRESHOLD = 3;
+```
+
+## Decisions
+
+- `advanceCampaign(db, campaignId, expectedStatus?)` moves one step per call. A different stored status returns it unchanged; `pinned` is `CONFLICT`.
+- `castVote` locks the Request `for share`, so a close (`for update`) serialises with votes.
+- "Visible" for a report means an approved drawing in a `voting` or `pinned` Request. Anything else is `NOT_FOUND`.
+- A deleted artist shows `Unknown ghost` and the default character `ghost`.
+- The draw timer starts when the player presses Start, so a recorded time never passes 30 000 ms.
+- The seed inserts 10 fictional voters who each vote all 15 pairs of the 6 drawings. Winners follow a fixed order with two upsets, and sides come from `duelSides`. Each drawing gets 50 counted duels.
 
 ## Security notes
 
-- Blind duels: `votes.duel` and `votes.cast` return no artist, Elo or counts, so nobody can vote for a friend by name or watch a rating move (4.7, 5.7).
-- Every write takes the voter or artist from the session, never from input (3.9).
-- `ads.list` is the only public route. Its select list is explicit (2.4, 2.5); a test asserts the exact key set, so a later column cannot leak by accident.
-- `ads.report` is linked-only (8.6, 10.1): guest accounts are free, so three of them could otherwise auto-hide any drawing (8.8).
-- `scripts/seed-campaign.ts` (required, 1.12) is the only writer of `players.is_seed` and `campaigns.is_seed` (1.13). No Doodle Requests app code reads it (1.14); `scripts/unseed.ts` (platform) removes seed data.
-- Seeded links must be `https` (1.4) so a Request cannot hold a `javascript:` URL.
-- The in-memory rate limiter is per process (platform A10). This is acceptable while there is one instance.
+- Blind duels: `votes.duel` and `votes.cast` return no artist, rating or count (4.14, 5.10).
+- Every write takes the voter or artist from the session (3.8). The side comes from the server (5.4).
+- `ads.list` is the only public route. Its select list is explicit, and a test asserts the exact key set (2.5, 2.6).
+- `ads.report` is linked-only, so free guest accounts cannot auto-hide a drawing (10.6).
+- Seeded links must be `https`, so a Request cannot hold a `javascript:` URL. The UI opens links with `rel="noopener noreferrer"`.
 
 ## Correctness properties
 
-Each becomes a property-based test with `fast-check` (T10; `.kiro/steering/testing.md`). Properties marked db run in the db project against compose Postgres.
+Each becomes a property-based test with `fast-check`. Properties marked db run against compose Postgres with `numRuns` 25.
 
-- **P1. Elo conserves the total and stays sane (T10).** For any starting ratings 1 to 4000 and any winner/loser order, `applyVote` returns integers whose sum equals the input sum, and the winner's gain is between 0 and K. Over any sequence of up to 500 votes among 2 to 12 drawings starting at 1000, every rating is a finite integer, the sum is `1000 * n`, and each rating is within `K * votesInvolved` of 1000. _Validates: 6.2, 6.3, 6.4._
-- **P2. Elo is monotonic in the upset.** For any ratings `a <= b`, a win by the lower-rated drawing gains at least as much as a win by the higher-rated drawing against the same opponent pair (`gain(a over b) >= gain(b over a)`). _Validates: 6.3._
-- **P3. Ranking is a total, repeatable order.** For any list of drawings (random Elo with many ties, random times and ids, any input order), `rankAds` returns the same sequence for every permutation of the input, never mutates its input, and is sorted by Elo descending then time ascending then id ascending. _Validates: 6.6._
-- **P4. Pinning takes exactly the top slots.** For any drawings (with vote counts) and any `slots` from 1 to 12: when `ads.length < slots`, `pickPinned` returns every drawing; otherwise it returns `min(slots, voted)` distinct drawings with at least one vote, each ranking at or above every voted drawing not returned, and no zero-vote drawing. _Validates: 7.1, 7.2._
-- **P5. Duels respect eligibility.** For any pool, voter, voted set and skip set, `pickDuel` returns null or two different drawings, neither authored by the voter, whose pair key is not in `voted`; and returns a skipped pair only when every eligible pair is skipped. _Validates: 4.4, 4.5, 4.8._
-- **P6. Pair keys are order-free.** For any two different ids, `canonicalPair(a, b)` equals `canonicalPair(b, a)`, `low < high`, and `pairKey` is identical for both orders. _Validates: 5.2, 5.3._
-- **P7. Lifecycle only moves forward by one step.** For any two statuses, `canAdvance(from, to)` is true exactly when `to` is the next in `STATUS_ORDER`; for any Request dates and any `now`, `nextCampaignStatus` returns null for `draft` and `pinned`, never skips a status, and is null before the relevant end time. _Validates: 1.2, 1.5, 1.6, 1.7._
-- **P8. Duplicate votes change Elo once (db).** For any pair and any number n of 1 to 8 simultaneous `castVote` calls by the same voter with the same pair, exactly one vote row exists, exactly one call succeeds, the others return `CONFLICT`, and the two ratings equal `applyVote` applied once. _Validates: 5.2, 5.3, 5.6._
-- **P9. Pinning pays once (db).** For any Request with random approved drawings, running `pinCampaign` or `runCampaignTransitions` n times (1 to 4) leaves exactly `min(slots, ads)` pinned drawings, one `ad_pinned` ledger row per pinned artist, and the second and later runs change nothing. _Validates: 1.10, 7.3, 7.4._
-- **P10. Public billboard never leaks (db).** For any mix of Requests, drawings, states and votes, `ads.list` called with no session returns objects whose keys are a subset of the allowed set in 2.4, and never a drawing that is hidden, not pinned, or in a `draft` campaign. _Validates: 2.4, 2.5._
+- **P1. Ratings stay finite.** Take any sequence of up to 500 duels among 2 to 40 entries from `START_RATING`. Every mu and σ is finite, and every σ is above 0. _Validates: 6.4._
+- **P2. A duel moves ratings the right way.** For any two ratings, `rateDuel` never lowers the winner's mu or raises the loser's. It never grows either σ. _Validates: 6.3._
+- **P3. Replay is repeatable.** For any votes and seed, `replayVotes` returns the same ratings whatever the input order. Every rating is finite with σ above 0. _Validates: 6.5._
+- **P4. Ranking is total and filtered.** For any entries, `rankEntries` returns only entries with at least `minDuels` duels. It sorts by score, time and id, gives one order for every input permutation, and never mutates its input. _Validates: 6.7, 6.8, 6.9._
+- **P5. Winners are the top of the ranking.** Take any ranked list, 1 to 12 slots and 1 to 3 places. `pickWinners` pins the first `min(slots, n)` entries. It gives place k to entry k only when that entry exists. _Validates: 9.2, 9.3, 9.4._
+- **P6. Pairing respects eligibility.** For any pool, `pickDuel` returns null or two different entries, neither the voter's, with an unvoted pair key. It returns a skipped pair only when no other pair is allowed. _Validates: 4.3, 4.4, 4.11, 4.12._
+- **P7. Pairing holds the minimum.** For any pool where some entry is below `minDuels`, every returned pair holds at least one such entry. _Validates: 4.5._
+- **P8. Sides are stable and fair.** `duelSides(v, a, b)` equals `duelSides(v, b, a)` and returns `a` and `b` once each. It puts `low` on the left for 45% to 55% of 10 000 random pairs. _Validates: 4.10._
+- **P9. The one-sided rule is exact.** For any votes, a voter is in `oneSidedVoters` exactly when they have `ONE_SIDED_MIN_VOTES` or more votes, all on one side. _Validates: 7.1, 7.2._
+- **P10. Pair keys are order-free.** `canonicalPair(a, b)` equals `canonicalPair(b, a)` with `low < high`. _Validates: 5.3._
+- **P11. Lifecycle moves forward by one.** `canAdvance` is true exactly for the next status. `nextCampaignStatus` is null for `draft`, `closed` and `pinned`, and before each end time. _Validates: 1.2, 1.7, 1.8, 1.9._
+- **P12. Duplicate votes rate once (db).** Run 1 to 8 simultaneous casts of one pair by one voter. One vote row exists and one call succeeds; the rest get `CONFLICT`. The cache equals one `rateDuel`. _Validates: 5.5, 5.6, 5.9._
+- **P13. Close pays once (db).** Running the close step 1 to 4 times leaves the same pins and places. Each placed artist has one inventory row, and each paid place one `ad_place` row. _Validates: 9.5, 9.6, 9.7._
+- **P14. The public wall never leaks (db).** For any mix of Requests, entries and votes, `ads.list` with no session returns only the keys of 2.5. It never returns a hidden, unpinned or draft-Request drawing. _Validates: 2.5, 2.6._
+- **P15. Description parsing is bounded.** For any string, `parseDescription` returns an error or a trimmed single line. That line has 1 to 140 code points and no control characters. _Validates: 11.1._
+- **P16. Image sniffing ignores the claimed type.** For any bytes, `sniffImage` returns a type only on matching magic bytes within the size limit. _Validates: 11.4._
+- **P17. A rejected Request leaves nothing (db).** Take any seed input with one invalid field, or a moderation stub that flags or throws. No `campaigns`, `campaign_places` or `campaign_images` row is added. _Validates: 1.4, 1.5, 1.6, 8.5, 11.5, 11.7, 11.8._
 
-- **P11. Description parsing is total and bounded.** For any string, `parseDescription` either returns a trimmed, single-line string of 1 to `REQUEST_DESCRIPTION_MAX_CHARS` code points with no control characters, or an error; a string of exactly the limit passes and one code point more fails, whatever mix of emoji and combining marks it holds. _Validates: 12.1._
-- **P12. Image sniffing ignores the claimed type.** For any bytes, `sniffImage` returns a type only when the magic bytes match PNG, JPEG or WebP and the header size is within `REFERENCE_IMAGE_MAX_SIDE_PX`; for bytes of a valid PNG, JPEG or WebP the result is the same whatever type the client claimed. _Validates: 12.4, 12.5._
-- **P13. A rejected Request leaves nothing (db).** For any seed input with one invalid field (description, link, dates, slots, picture type, size or alt text) or a moderation stub that flags or fails, `seedCampaign` rejects and the `campaigns` and `campaign_images` row counts are unchanged. _Validates: 1.4, 12.5, 12.6, 12.7._
+## Voting simulations
 
-Examples that stay as plain tests, not properties: the exact error codes and messages, the picture route's headers and 404 cases, the auth levels, the rate-limit class of each route, the 35 s check at 35 000 and 35 001 ms, and the `https` link check.
+Plain unit tests in `ABD/lib/voting-simulation.test.ts`. They drive `pickDuel`, `rateDuel`, `oneSidedVoters`, `countedDuels` and `rankEntries` with no database. Randomness comes from `seededRandom` with a fixed seed, so every run is the same. Each entry has a hidden true strength, and an honest voter picks the stronger drawing with Bradley-Terry odds.
+
+- **Late entries reach the minimum.** 30 entries and 30 voters with up to 15 duels each; 8 entries are approved after 40% of the voters. Every entry ends with at least `VOTE_MIN_DUELS` counted duels. While any entry is below the minimum, every duel holds one.
+- **Lucky wins do not lift a drawing.** 20 entries have strengths spread evenly over 4 logistic units. The weakest wins its first 3 duels by force. After 200 voters with 10 duels each, it ranks in the bottom half. An entry with 3 wins and no losses is not ranked at all.
+- **Side bias is caught.** 40 honest voters and 6 voters who always tap left, 12 duels each, over 20 entries. All 6 are in `oneSidedVoters`, no honest voter is, and the final ratings equal a replay of the honest votes alone.
+
+These stay plain examples, not properties: error codes and messages, the picture route's headers and 404 cases, and auth levels. So do limit classes, the 35 000 and 35 001 ms edges and the `https` link check.
