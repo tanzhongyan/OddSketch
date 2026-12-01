@@ -9,6 +9,7 @@ import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { guessText } from "~/shared/components/crayon/submit-state";
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
+import { useDockHidden } from "~/shared/hooks/use-floating-dock";
 import { cn } from "~/shared/lib/utils";
 import { ROUND_MS } from "../round";
 import { ROUNDS_PER_RUN, type RunResult, type RunTheme, type RunToday } from "../run/model";
@@ -199,6 +200,7 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
   const classes = theme?.classes ?? [];
   const playing = phase === "drawing" || phase === "submitting";
+  useDockHidden(playing);
   const digging = phase === "dig" && last !== null;
   const shownRound = digging || phase === "others" ? (last?.round ?? round) : round;
   const shownLabel = practice ? roundLabel : `Round ${shownRound} of ${ROUNDS_PER_RUN}`;

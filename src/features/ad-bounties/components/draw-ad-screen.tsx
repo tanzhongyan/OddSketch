@@ -108,7 +108,7 @@ export function DrawAdScreen({ campaignId }: { campaignId: string }) {
       onSubmit={send}
       isSubmitting={submit.isPending}
       error={linkNeeded ? null : describeError(submit.error)}
-      linkMessage={linkNeeded && submit.error ? submit.error.message : null}
+      linkNeeded={linkNeeded}
       submitted={submit.data ?? null}
     />
   );

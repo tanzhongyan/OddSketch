@@ -51,15 +51,6 @@ function Band({
         vectorEffect="non-scaling-stroke"
         filter="url(#home-wob-land)"
       />
-      <path
-        d={crest}
-        transform="translate(0 4)"
-        fill="none"
-        className="hidden stroke-border dark:inline"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
     </>
   );
 }

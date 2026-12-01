@@ -59,11 +59,17 @@ export function BrandLink({ name }: { name: string }) {
   );
 }
 
-/** The top tabs on tablets and desktops: brush lettering, an icon each, a crayon underline. */
+/**
+ * The top tabs: an icon over the short label from 700 px, then brush lettering with the icon
+ * beside it from 1180 px. Each wears a crayon underline when current.
+ */
 export function NavLinks({ items }: { items: PrimaryNavLink[] }) {
   const isActive = useIsActive();
   return (
-    <nav aria-label="Main" className="ml-3 hidden items-center gap-1 min-[700px]:flex">
+    <nav
+      aria-label="Main"
+      className="hidden items-center gap-2 min-[700px]:ml-3 min-[700px]:flex min-[1180px]:gap-1"
+    >
       {items.map((item) => {
         const Icon = ICONS[item.key];
         return (
@@ -72,15 +78,19 @@ export function NavLinks({ items }: { items: PrimaryNavLink[] }) {
             href={item.href}
             aria-current={isActive(item.href) ? "page" : undefined}
             className={cn(
-              "relative isolate inline-flex min-h-11 items-center gap-1.5 px-2 font-heading text-2xl text-foreground transition-transform duration-100 min-[1180px]:px-3.5 min-[1180px]:text-[26px]",
+              "relative isolate inline-flex h-[52px] w-16 flex-col items-center justify-center gap-0.5 text-[13px] leading-none font-bold text-foreground transition-transform duration-100",
+              "min-[1180px]:h-auto min-[1180px]:min-h-11 min-[1180px]:w-auto min-[1180px]:flex-row min-[1180px]:gap-1.5 min-[1180px]:px-3 min-[1180px]:font-heading min-[1440px]:px-3.5 min-[1180px]:text-[26px] min-[1180px]:font-normal",
               "hover:-translate-y-0.5 hover:-rotate-2 motion-reduce:transition-none motion-reduce:hover:translate-none motion-reduce:hover:rotate-none",
-              "aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-2.5 aria-[current=page]:after:bottom-1 aria-[current=page]:after:-z-10 aria-[current=page]:after:h-2 aria-[current=page]:after:rounded-[8px_3px_9px_4px] aria-[current=page]:after:content-['']",
+              "aria-[current=page]:after:absolute aria-[current=page]:after:-z-10 aria-[current=page]:after:rounded-[8px_3px_9px_4px] aria-[current=page]:after:content-['']",
+              "aria-[current=page]:after:inset-x-3 aria-[current=page]:after:top-[26px] aria-[current=page]:after:h-1.5",
+              "min-[1180px]:aria-[current=page]:after:inset-x-2.5 min-[1180px]:aria-[current=page]:after:top-auto min-[1180px]:aria-[current=page]:after:bottom-1 min-[1180px]:aria-[current=page]:after:h-2",
               UNDERLINE[item.key],
               focusOutline,
             )}
           >
             <Icon aria-hidden="true" className="size-6 shrink-0" strokeWidth={2.2} />
-            {item.label}
+            <span className="min-[1180px]:hidden">{item.short}</span>
+            <span className="hidden min-[1180px]:inline">{item.label}</span>
           </Link>
         );
       })}

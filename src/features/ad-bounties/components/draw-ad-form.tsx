@@ -7,7 +7,7 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { AD_ROUND_MS } from "../schemas/ad-bounties";
 import type { SubmitAdResult } from "../types";
-import { LinkRequiredNotice } from "./link-required-notice";
+import { LinkPrompt } from "./link-required-notice";
 import { RequesterLine } from "./requester-line";
 
 const moderationText: Record<SubmitAdResult["moderationState"], string> = {
@@ -29,9 +29,8 @@ export interface DrawAdFormProps {
   isSubmitting: boolean;
   /** A server message to show above the buttons. */
   error: string | null;
-  /** Set when a guest hit a linked-only action; shown through the link notice. */
-  linkMessage?: string | null;
-  onLink?: () => void;
+  /** True when a guest tried to send; shows the sign-in body. */
+  linkNeeded?: boolean;
   submitted: SubmitAdResult | null;
 }
 
@@ -48,8 +47,7 @@ export function DrawAdForm({
   onSubmit,
   isSubmitting,
   error,
-  linkMessage,
-  onLink,
+  linkNeeded = false,
   submitted,
 }: DrawAdFormProps) {
   const timeUp = started && msLeft <= 0;
@@ -95,7 +93,7 @@ export function DrawAdForm({
 
       <ToolDock controller={controller} />
 
-      {linkMessage ? <LinkRequiredNotice message={linkMessage} onLink={onLink} /> : null}
+      {linkNeeded ? <LinkPrompt note="Sending a drawing needs a linked account." /> : null}
       {error ? (
         <p role="alert" className="m-0 font-bold text-destructive">
           {error}

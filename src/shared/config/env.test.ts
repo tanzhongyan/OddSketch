@@ -92,3 +92,46 @@ describe("Supabase boot guard", () => {
     expect(envSource).not.toContain("TRUST_IDENTITY_HEADER");
   });
 });
+
+describe("site URL boot guard", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const production = {
+    NODE_ENV: "production",
+    NEXT_BUILDING: "",
+    NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+  };
+
+  it("throws in production when neither site variable is set", async () => {
+    await expect(
+      loadEnv({
+        ...production,
+        NEXT_PUBLIC_SITE_URL: undefined,
+        NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: undefined,
+      }),
+    ).rejects.toThrow("Set NEXT_PUBLIC_SITE_URL or deploy on Vercel");
+  });
+
+  it("boots in production with either site variable", async () => {
+    await expect(
+      loadEnv({ ...production, NEXT_PUBLIC_SITE_URL: "https://a.example" }),
+    ).resolves.toBeDefined();
+    await expect(
+      loadEnv({ ...production, NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: "b.example" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("does not throw during next build", async () => {
+    await expect(
+      loadEnv({
+        ...production,
+        NEXT_BUILDING: "1",
+        NEXT_PUBLIC_SITE_URL: undefined,
+        NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: undefined,
+      }),
+    ).resolves.toBeDefined();
+  });
+});

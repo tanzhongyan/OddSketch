@@ -1,9 +1,7 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { linkProvider } from "~/features/auth";
 import { Chip } from "~/shared/components/crayon/chip";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -11,7 +9,7 @@ import { Skeleton } from "~/shared/components/ui/skeleton";
 import { itemCopy, sponsorTierLabel } from "../item-copy";
 import type { Cosmetic, CosmeticKind } from "../ports";
 import { appCodeOf } from "../ports";
-import { buyErrorMessage, PROFILE_KEY, useMe, useShop } from "../use-shop";
+import { buyErrorMessage, useMe, useShop } from "../use-shop";
 import {
   equippedOf,
   type ItemAction,
@@ -52,7 +50,6 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
   const { announce, region } = useStatusRegion();
   const { list, buy, equip } = useShop({ onAnnounce: announce });
   const me = useMe();
-  const client = useQueryClient();
   const [confirming, setConfirming] = useState<Cosmetic | null>(null);
   const [linking, setLinking] = useState<Cosmetic | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
@@ -110,14 +107,6 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
         },
       },
     );
-  };
-
-  const onLinked = () => {
-    const item = linking;
-    void client.invalidateQueries({ queryKey: PROFILE_KEY }).then(() => {
-      setLinking(null);
-      if (item) setConfirming(item);
-    });
   };
 
   const catalogue = data?.catalogue ?? [];
@@ -250,12 +239,9 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
       <LinkDialog
         open={linking !== null}
         onClose={() => setLinking(null)}
-        link={(provider) =>
-          linkProvider(provider, {
-            redirectTo: `${window.location.origin}/shop${linking ? `?buy=${encodeURIComponent(linking.id)}` : ""}`,
-          })
+        redirectTo={() =>
+          `${window.location.origin}/shop${linking ? `?buy=${encodeURIComponent(linking.id)}` : ""}`
         }
-        onLinked={onLinked}
       />
     </main>
   );

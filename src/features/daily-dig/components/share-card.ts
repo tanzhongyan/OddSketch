@@ -5,9 +5,9 @@ import {
   indexBufferToRgba,
   rasterizeStrokes,
 } from "~/features/canvas-engine";
+import { site } from "~/shared/config/site";
 import { layerById, layerOf, type RunSummary, type Tier } from "../run/model";
 import { cumulativeDepths } from "../run/view";
-import { SHARE_URL } from "../share";
 import { SHAFT_EXTRA_METRES } from "./motion";
 
 export const SHARE_CARD_WIDTH = 1080;
@@ -52,7 +52,7 @@ export function buildCard(
     totalMetres,
     layerName: layerById(layerOf(totalMetres).id).name,
     variant: options.variant,
-    url: SHARE_URL,
+    url: site.host,
     ...(options.accountName ? { accountName: options.accountName } : {}),
   };
 }

@@ -70,10 +70,7 @@ export {
   type Today,
   todaySchema,
 } from "./schemas/daily";
-export {
-  buildShareText,
-  SHARE_URL,
-} from "./share";
+export { buildShareText } from "./share";
 export {
   currentStreak,
   STREAK_BONUS,

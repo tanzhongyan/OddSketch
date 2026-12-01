@@ -1,18 +1,8 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { linkProvider } from "~/features/auth";
-import {
-  lookOf,
-  PROFILE_KEY,
-  SHOP_KEY,
-  useMe,
-  useProfilePort,
-  useShop,
-  useStatusRegion,
-} from "~/features/shop";
+import { useQuery } from "@tanstack/react-query";
+import { lookOf, useMe, useProfilePort, useShop, useStatusRegion } from "~/features/shop";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
-import { LinkCta } from "~/shared/components/crayon/link-cta";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { statsOf, weekOf } from "../view-model";
@@ -46,7 +36,6 @@ const metres = (value: number) => `${value.toLocaleString("en")} m`;
 export function ProfileClient() {
   const { announce, region } = useStatusRegion();
   const port = useProfilePort();
-  const client = useQueryClient();
   const me = useMe();
   const { list } = useShop({ onAnnounce: announce });
   const history = useQuery({
@@ -59,12 +48,6 @@ export function ProfileClient() {
     queryFn: () => port.streak(),
     retry: 1,
   });
-
-  const refetchAll = () => {
-    void client.invalidateQueries({ queryKey: PROFILE_KEY });
-    void client.invalidateQueries({ queryKey: SHOP_KEY });
-    void client.invalidateQueries({ queryKey: ["profile"] });
-  };
 
   const profile = me.data;
   const shop = list.data;
@@ -134,11 +117,12 @@ export function ProfileClient() {
                 </p>
               </StickerCard>
             ) : (
-              <LinkCta
-                link={linkProvider}
-                onLinked={refetchAll}
-                note="Room wins are not stored for guests."
-              />
+              <StickerCard variant="dashed" className="py-3">
+                <p className="m-0">
+                  You are playing as a guest. Sign in at the top right to keep your points,
+                  cosmetics and streak.
+                </p>
+              </StickerCard>
             )
           ) : null}
         </div>

@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { useDockRaise } from "~/shared/hooks/use-floating-dock";
 import { cn } from "~/shared/lib/utils";
 import { itemCopy } from "../item-copy";
 import type { Cosmetic } from "../ports";
@@ -73,10 +75,29 @@ export function TryItOn({
 }
 
 /** The phone bar above the tabs: the selected item and its action, always in reach. */
+/** The height of an element while it shows, 0 while it is hidden. */
+function useShownHeight<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setHeight(node.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, height] as const;
+}
+
 export function BuyBar(props: SelectedItemProps) {
   const { item, action } = props;
+  const [ref, height] = useShownHeight<HTMLDivElement>();
+  useDockRaise(height > 0 ? height + 8 : 0);
   return (
     <StickerCard
+      ref={ref}
       role="region"
       aria-label="Selected item"
       className="fixed inset-x-2 bottom-[76px] z-30 flex-row items-center gap-2.5 py-2 pr-2 pl-2.5 min-[700px]:hidden"

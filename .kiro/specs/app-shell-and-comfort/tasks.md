@@ -57,41 +57,41 @@
 
 ## Tasks
 
-- [ ] 1. (FE, non-UI) Site URL from env
+- [x] 1. (FE, non-UI) Site URL from env
   - Files: modify `src/shared/config/env.js`, `src/shared/config/site.ts`, `src/features/daily-dig/share.ts`, `src/features/daily-dig/components/share-card.ts`, `src/features/daily-dig/index.ts`; create `src/shared/config/site.test.ts` and a no-domain scan test in `src/shared/config/`
   - Files, tests changed for the named contract change (`SHARE_URL` removed): `src/features/daily-dig/share.test.ts`, `src/features/daily-dig/share.property.test.ts`, `src/features/daily-dig/components/share-card.test.ts`
   - Produces: `resolveSiteUrl`, `site.url`, `site.host`; `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` in the client schema and `runtimeEnv`; the production boot error "Set NEXT_PUBLIC_SITE_URL or deploy on Vercel"; the share text and card print `site.host`; `SHARE_URL` and `SITE_URL_FALLBACK` gone; property P6; the scan test fails on the product domain written anywhere under `src/` or `packages/`
   - Proof: `bun run test:unit src/shared/config src/features/daily-dig`
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6_
 
-- [ ] 2. (FE, Opus 5.5) Plain-language legal copy
+- [x] 2. (FE, Opus 5.5) Plain-language legal copy
   - Files: modify `src/shared/config/site.ts` (`site.legal.terms`, `privacy`, `refund`, `effectiveDate`); create a legal copy test in `src/shared/config/`
   - Produces: the Terms, Privacy and Refunds drafts of the design, word for word; the test fails on a file name with an extension, "subscription" or "billing portal" in any legal string
   - Proof: `bun run test:unit src/shared/config`
   - Check: at 375 and 1440, in Light and Dark, open `/terms`, `/privacy` and `/refund`; read every section, including the Age line with 13 or older and the parent or guardian rule; see no age gate screen anywhere; follow the contact address link; tab through the page and see each focus ring; run axe on all three
   - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9_
 
-- [ ] 3. (FE, Opus 5.5) Dark palette and scribble tokens
+- [x] 3. (FE, Opus 5.5) Dark palette and scribble tokens
   - Files: modify `packages/shared/tokens.ts`, `packages/shared/tokens.test.ts`, `docs/design/DESIGN.md` (section 1 Dark row, section 2 Dark columns, the Dark contrast column, the Home world row's Dark values, a new "Scribble crayons" table, the section 4 phone row); regenerate `src/styles/generated/tokens.css` with `make tokens`
   - Produces: the Dark values of the design table; tokens `scribble-1` to `scribble-5`; the tokens test checks the Dark surface chroma ceiling of 0.03 and the 12:1 to 16:1 band for Dark body text on paper, and still checks DESIGN.md against `tokens.ts`
   - Proof: `make verify`
   - Check: in Dark at 375 and 1440, scribble on the home sky; play one Daily round to its dig; open the shop, pick an item and equip it; join a room from `/rooms`; open the Account_Panel. Repeat the same path in Light and confirm nothing changed there. Use the Dark path for five minutes at 1440 and record in the pull request whether any purple surface is larger than a button or anything glares. Run axe on each screen
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 15.4_
 
-- [ ] 4. (FE, non-UI) Auth client: switch player, sign out and the return URL
+- [x] 4. (FE, non-UI) Auth client: switch player, sign out and the return URL
   - Files: modify `src/features/auth/client.ts`, `src/features/auth/index.ts`, `src/features/auth/client.test.ts`; create the planned `use-sign-in.ts` in `src/features/auth/`
   - Produces: `signInWithProvider` (keeps the Guest's access token under `oddsketch-guest-merge` first), `takeGuestMergeToken`, `signOut`, `readAuthReturn`, `clearAuthReturn`, `useSignIn` (calls `account.mergeGuest` once on a `linked` return with a kept token and shows the merge toasts); `linkProvider` stores the attempted provider in sessionStorage; property P8; unit cases for every row of the `readAuthReturn` table and for a kept token removed on every return
   - Proof: `bun run test:unit src/features/auth`
   - _Requirements: 1.3, 1.5, 1.6, 1.7, 1.8, 2.5, 16.1, 16.11, 16.12_
 
-- [ ] 5. (FE, Opus 5.5) One sign-in body for every prompt
+- [x] 5. (FE, Opus 5.5) One sign-in body for every prompt
   - Files: modify `src/shared/components/crayon/link-cta.tsx` and `link-cta.stories.tsx`; create `src/shared/components/crayon/link-cta.test.tsx`; modify `src/features/shop/components/link-dialog.tsx`, `src/features/shop/components/shop-client.tsx`, `src/features/ad-bounties/components/link-required-notice.tsx` and its story, `src/features/ad-bounties/components/draw-ad-form.tsx`, `src/features/ad-bounties/components/vote-duel-view.tsx`, `src/features/profile/components/profile-client.tsx`
   - Produces: `LinkCtaView` with the conflict step and `density`; the connected `LinkCta` wrapper deleted; the shop Redeem prompt and the Request draw and vote prompts render `LinkCtaView` with `useSignIn` and keep their own note; the Profile "Save your bones" card replaced by the guest line; the admin queue keeps its message-only notice
   - Proof: `bun run test:unit src/shared/components/crayon/link-cta.test.tsx`
   - Check: at 375 and 1440, in Light and Dark: as a guest on `/shop?scenario=guest`, pick Big Spoon and press Redeem, see "Save your bones" with Google and Discord; on a Request press "Draw it" as a guest and see the same body; open a vote screen as a guest and see it too; open `/profile` as a guest and read the guest line; open the conflict story and press "Stay a guest"; run axe on each
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 1.6_
 
-- [ ] 6. (FE, Opus 5.5) Account menu in the header
+- [x] 6. (FE, Opus 5.5) Account menu in the header
   - Files: run `make new-feature name=account`; create in `src/features/account/` the planned `use-account.ts`, `components/account-menu.tsx`, `components/account-panel.tsx`, a story for each state and a static markup test of `AccountPanelView`; modify `src/shared/components/site-header.tsx`, `src/shared/components/nav-links.tsx` (compact tabs from 700 to 1179 px), `src/app/layout.tsx`; create the planned `e2e/shell.spec.ts`
   - Produces: `AccountMenu`, `AccountPanelView`, `useAccount`; `SiteHeader` takes `account`; the header layouts per width of the design; the sign-in, conflict, failure and sign-out toasts; stories for loading, guest, linked, conflict and error; the e2e spec covers the guest panel, the linked panel on the shop fixture scenarios, Escape returning focus, no sideways scroll from 360 to 1920 px, and axe at 375 and 1440 in both themes
   - Proof: `bunx playwright test e2e/shell.spec.ts` with `make dev` running
@@ -106,7 +106,7 @@
   - _Requirements: 6.6_
   - Done: the feature copy `src/features/feedback/schemas/feedback.ts` is deleted rather than changed; the router reads `submitFeedbackSchema` from `@repo/shared/contract` (fe-be-contract K7).
 
-- [ ] 8. (FE, Opus 5.5) Feedback dock on every page
+- [x] 8. (FE, Opus 5.5) Feedback dock on every page
   - Files: create the planned `use-floating-dock.ts` in `src/shared/hooks/` and its test; create `src/features/feedback/components/feedback-dock.tsx` and its story; modify `src/features/feedback/components/feedback-dialog.tsx` (trigger prop and copy), `src/features/feedback/index.ts`, `src/app/layout.tsx`, `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/refund/page.tsx`, `src/shared/components/site-footer.tsx` (the `action` prop goes)
   - Files, one hook call each: `src/features/daily-dig/components/daily-round.tsx` (`useDockHidden` while the timer runs), `src/features/ghost-rooms/components/room-screen.tsx` (`useDockHidden` while playing), `src/features/shop/components/try-it-on.tsx` (`useDockRaise` for the phone buy bar)
   - Produces: `FeedbackDock` in the root layout; `useDockHidden`, `useDockRaise`, `useDockState`; the new dialog copy; the legal pages without a feedback button; `e2e/shell.spec.ts` sends a Bug note from home and from `/terms`
@@ -136,7 +136,7 @@
   - Check: at 375 and 1440, in Light and Dark: open the story with a pinned drawing, hover it and see it replay; block the drawing request in DevTools and see the House_Card take the same box after 10 seconds; run axe on both states
   - _Requirements: 7.3, 7.9_
 
-- [ ] 12. (FE, Opus 5.5) Scribble layer
+- [x] 12. (FE, Opus 5.5) Scribble layer
   - Files: create the planned `scribble.ts` and `scribble.test.ts` in `src/features/home-hill/`, and `components/scribble-layer.tsx`; modify `src/features/home-hill/components/home-modes.tsx` (`data-paper` markers, mount the layer), `src/features/home-hill/copy.ts` (intro line), `src/features/home-hill/copy.test.ts`; create the planned `e2e/home.spec.ts`
   - Produces: `ScribbleLayer`, `strokeAlpha`, `rasterize`, `grainSkips`, `addStroke`, `canStart`; properties P3 and P4; the e2e spec drags on the sky and finds crayon pixels, drags from the Daily button and finds none, and swipes up with touch emulation and sees the page scroll
   - Proof: `bun run test:unit src/features/home-hill`

@@ -1,10 +1,7 @@
 "use client";
 
-import {
-  LinkCta,
-  type LinkProviderName,
-  type LinkResult,
-} from "~/shared/components/crayon/link-cta";
+import { useSignIn } from "~/features/auth";
+import { LinkCtaView } from "~/shared/components/crayon/link-cta";
 import {
   Dialog,
   DialogContent,
@@ -16,13 +13,12 @@ import {
 export function LinkDialog({
   open,
   onClose,
-  link,
-  onLinked,
+  redirectTo,
 }: {
   open: boolean;
   onClose: () => void;
-  link: (provider: LinkProviderName) => Promise<LinkResult>;
-  onLinked: () => void;
+  /** Where the sign-in returns to, so the buy can resume. */
+  redirectTo: () => string;
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
@@ -31,14 +27,20 @@ export function LinkDialog({
         <DialogDescription className="sr-only">
           Buying needs a linked account. Your points stay with you.
         </DialogDescription>
-        <LinkCta
-          link={link}
-          onLinked={onLinked}
-          headingLevel={3}
-          note="Cosmetics are bought with a linked account."
-          className="border-0 shadow-none"
-        />
+        {open ? <LinkBody redirectTo={redirectTo()} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LinkBody({ redirectTo }: { redirectTo: string }) {
+  const signIn = useSignIn({ redirectTo });
+  return (
+    <LinkCtaView
+      {...signIn}
+      headingLevel={3}
+      note="Cosmetics are bought with a linked account."
+      className="border-0 shadow-none"
+    />
   );
 }

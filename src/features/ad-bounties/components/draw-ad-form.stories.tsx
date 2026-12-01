@@ -94,8 +94,7 @@ export const LinkRequired: Story = {
     started: true,
     msLeft: 0,
     controller: stubController(drawn, true),
-    linkMessage: "Link your account to do this",
-    onLink: noop,
+    linkNeeded: true,
   },
 };
 export const NoLink: Story = { args: { requesterLink: null } };
