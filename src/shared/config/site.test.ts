@@ -1,6 +1,6 @@
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
-import { resolveSiteUrl, site } from "./site";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveContactEmails, resolveSiteUrl, site } from "./site";
 
 describe("resolveSiteUrl", () => {
   it("prefers NEXT_PUBLIC_SITE_URL and drops the trailing slash", () => {
@@ -40,8 +40,43 @@ describe("resolveSiteUrl", () => {
   });
 });
 
+describe("resolveContactEmails", () => {
+  it("uses NEXT_PUBLIC_CONTACT_EMAIL when provided", () => {
+    expect(
+      resolveContactEmails({ contactEmail: "hello@example.com", siteHost: "app.vercel.app" }),
+    ).toEqual({
+      contactEmail: "hello@example.com",
+      supportEmail: "hello@example.com",
+      ownerEmail: "hello@example.com",
+    });
+  });
+
+  it("derives role addresses from siteHost when contactEmail is unset", () => {
+    expect(resolveContactEmails({ siteHost: "example.com" })).toEqual({
+      contactEmail: "privacy@example.com",
+      supportEmail: "support@example.com",
+      ownerEmail: "owner@example.com",
+    });
+  });
+});
+
 describe("site", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("exposes the url and its host", () => {
     expect(site.host).toBe(new URL(site.url).host);
+  });
+
+  it("uses NEXT_PUBLIC_CONTACT_EMAIL on legal and refund copy when set", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "team@example.com");
+    const { site: configured } = await import("./site");
+    expect(configured.legal.contactEmail).toBe("team@example.com");
+    expect(configured.legal.supportEmail).toBe("team@example.com");
+    expect(configured.ownerEmail).toBe("team@example.com");
+    expect(configured.legal.privacy.flatMap((s) => s.body).join(" ")).toContain("team@example.com");
+    expect(configured.legal.refund.flatMap((s) => s.body).join(" ")).toContain("team@example.com");
   });
 });
