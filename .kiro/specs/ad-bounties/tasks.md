@@ -90,13 +90,13 @@
   - Proof: `bun run test:unit src/features/ad-bounties/lib/pairing.test.ts`
   - _Requirements: 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.11, 4.12_
 
-- [ ] 10. Ranking and winners
+- [x] 10. Ranking and winners
   - Files: modify `ABD/lib/ranking.ts`, `ABD/lib/ranking.test.ts`
   - Produces: `rankEntries(entries, minDuels)` and `pickWinners(ranked, slots, places)`, replacing `rankAds` and `pickPinned`; properties P4 and P5
   - Proof: `bun run test:unit src/features/ad-bounties/lib/ranking.test.ts`
   - _Requirements: 6.8, 6.9, 9.2, 9.3, 9.4_
 
-- [ ] 11. Voting simulations
+- [x] 11. Voting simulations
   - Files: create `ABD/lib/voting-simulation.test.ts`, `ABD/testing/voting-simulation.ts` (the simulated voters, honest and one-sided)
   - Produces: the three simulations of the design. Late entries reach `VOTE_MIN_DUELS`, and a lucky drawing ends in the bottom half. Side bias is caught, with no honest voter dropped.
   - Proof: `bun run test:unit src/features/ad-bounties/lib/voting-simulation.test.ts`
