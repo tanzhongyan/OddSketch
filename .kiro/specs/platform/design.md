@@ -110,7 +110,9 @@ export const limits = {
   adSubmit: rateLimit({ limit: 5, windowMs: 3_600_000, keyPrefix: "ad.submit" }),
   roomCreate: rateLimit({ limit: 10, windowMs: 600_000, keyPrefix: "room.create" }),
   read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read" }),
+  shop: rateLimit({ limit: 20, windowMs: 3_600_000, keyPrefix: "shop" }),
   write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
+  admin: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "admin" }),
 } as const;
 ```
 
@@ -120,13 +122,13 @@ A route declares `linkedProcedure.use(limits.vote).input(...)`. Order matters: t
 
 ## Router skeleton
 
-Each router file exports its router built with `createTRPCRouter`, at the paths in requirement 4.1: `daily` in `src/features/daily-dig/server/router.ts`, `rooms` in `src/features/ghost-rooms/server/router.ts`, `ads`, `votes` and `admin` in `src/features/ad-bounties/server/{ads,votes,admin}-router.ts`, `points` in `src/features/points/server/router.ts`. `root.ts` imports and registers all six under the export names `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` and `pointsRouter` (4.1); pillars keep those names and never edit `root.ts`. A skeleton route is:
+Each router file exports its router built with `createTRPCRouter`, at the paths in requirement 4.1: `daily` in `src/features/daily-dig/server/router.ts`, `rooms` in `src/features/ghost-rooms/server/router.ts`, `ads` and `votes` in `src/features/ad-bounties/server/{ads,votes}-router.ts`, `admin` in `src/features/admin/server/router.ts` (admin-console design), `points` in `src/features/points/server/router.ts`. `root.ts` imports and registers all six under the export names `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` and `pointsRouter` (4.1); pillars keep those names and never edit `root.ts`. A skeleton route is:
 
 ```ts
 today: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig")),
 ```
 
-`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. The table in requirements 4.2 is the contract (22 routes, 20 of them stubs). The stubs of `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` is a stub in `adminRouter` whose body belongs to admin-console. `points.balance` (protected) and `points.spend` (linked) are real (below). The template's `_example` and `feedback` routers stay registered.
+`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. `routeContract` is the route list (4.2). The stubs of `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` is a stub in `adminRouter` whose body belongs to admin-console. `points.balance` (protected) is real (below). The template's `_example` and `feedback` routers stay registered.
 
 ## Schema and RLS
 
@@ -209,10 +211,9 @@ export async function spendPoints(
 
 - `earnPoints` throws on a non-positive or non-integer `amount`. With a `refKey` it uses `on conflict do nothing` on the unique index, so a retry is a no-op (9.4).
 - `spendPoints` runs `select id from players where id = $1 for update`, then `balanceOf`, then inserts `delta = -cost` only if `balance >= cost`. Callers pass the same `tx` so inventory and ledger commit together (9.8). Throws on a non-positive or non-integer `cost`.
-- `points.balance` (protected, so guests can read it) returns `{ balance }`. `points.spend` takes `{ item: z.string() }`, looks up `catalog[item]` (unknown: `BAD_REQUEST`), runs one transaction calling `spendPoints` then inserting `inventory`; unique violation maps to `CONFLICT` (9.8, 9.9); insufficient balance maps to `BAD_REQUEST` with message `Not enough points`.
-- `LEDGER_REASONS` is a `const` tuple exported from `ledger.ts` and is exactly `daily`, `daily_streak`, `ad_pinned`, `ad_approved`, `room_answer`, `room_win`, `shop_purchase` (9.11); `points.spend` uses `shop_purchase`. `earnPoints` and `spendPoints` throw on a reason outside it.
+- `points.balance` (protected, so guests can read it) returns `{ balance }`. Purchase routes (`cosmetics.buy`, `powerups.buy`) call `spendPoints` and write their grant in the same `tx`, reading the price from the server-side catalogue (9.8, 9.9).
+- `LEDGER_REASONS` is a `const` tuple exported from `ledger.ts`: the reasons of 9.11 (`daily`, `daily_streak`, `ad_approved`, `ad_place`, `room_answer`, `room_win`, `shop_purchase`, `powerup_purchase`, `powerup_refund`, `sponsor_bonus`, `sponsor_bonus_revoke`, `admin_adjust`). Each owning spec's ticket adds its own reasons to the tuple; `cosmetics.buy` uses `shop_purchase`. `earnPoints` and `spendPoints` throw on a reason outside it.
 - `pointsEarnedOn(tx: Tx | Db, playerId, reasons: readonly LedgerReason[], utcDate: string): Promise<number>` is exported beside `earnPoints`: `select coalesce(sum(delta), 0)` from `points_ledger` where `player_id` matches, `reason` is in `reasons` and `created_at >= utcDate 00:00Z and < next day 00:00Z`. Read-only, no lock (9.12). Ghost-rooms caps room points at 3000 per player per UTC day with it.
-- `catalog.ts` is `Record<string, { price: number }>` with two placeholder entries (Q4) named from `docs/design/cosmetics.md`: `lil-cloud` (character) at 300 and `crumbs` (pen) at 350.
 - `src/features/points/index.ts` (planned) is the feature barrel: it re-exports `earnPoints`, `spendPoints`, `balanceOf`, `pointsEarnedOn`, `LEDGER_REASONS`, `type Tx` and `type LedgerReason` from `server/ledger.ts` (9.13). Pillar code under `src/features/**` imports `~/features/points`; `src/server/**` and `scripts/` may import the ledger module directly.
 
 ## Seed-player marker (13)
@@ -229,17 +230,90 @@ export async function spendPoints(
 
 ## Environment and local development
 
-Env: no new variables. The three Supabase variables already exist with correct client and server placement; the new test (10.3) asserts the service role key is not in the `client` block.
+Every variable is read through `src/shared/config/env.js` (10.1). The test of 10.3 asserts the service role key is not in the `client` block. The full local stack (`make dev-all`) is in the [fe-be-contract design](../fe-be-contract/design.md), "Local development".
 
 Local ports and databases:
 
-| What                    | Where                                                     | Used for                        |
-| ----------------------- | --------------------------------------------------------- | ------------------------------- |
-| Local Supabase Postgres | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` | dev server and `make smoke-rls` |
-| Local Supabase API      | `http://127.0.0.1:54321`                                  | browser client, smoke tests     |
-| Compose Postgres        | `postgresql://postgres:password@localhost:5432/OddSketch` | `make test`, `*.db.test.ts`     |
+| What                    | Where                                                     | Used for                               |
+| ----------------------- | --------------------------------------------------------- | -------------------------------------- |
+| Local Supabase Postgres | `postgresql://postgres:postgres@127.0.0.1:54322/postgres` | dev server and `make smoke-rls`        |
+| Local Supabase API      | `http://127.0.0.1:54321`                                  | browser client, smoke tests            |
+| Compose Postgres        | `postgresql://postgres:password@localhost:5432/OddSketch` | `make test`, `*.db.test.ts`            |
+| Worker                  | `http://127.0.0.1:8787`                                   | `wrangler dev` or the mock room server |
 
-Make targets that exist and are used by this spec: `setup`, `dev`, `test`, `test-unit`, `lint`, `typecheck`, `db-generate`, `db-migrate`, `db-check`, `policy`, `anti-slop`, `knip`, `verify`, `check`. New: `smoke-rls`, added to `.PHONY`. The `supabase/smoke/*.mjs` globs in the knip config of `package.json` already cover `rls-smoke.mjs`.
+Make targets that exist and are used by this spec: `setup`, `dev`, `test`, `test-unit`, `lint`, `typecheck`, `db-generate`, `db-migrate`, `db-check`, `policy`, `anti-slop`, `knip`, `verify`, `check`, `smoke-rls`.
+
+## Environments
+
+"Req" marks a variable the boot guard of 14.2 demands in that environment. Secrets are never committed; `.env.example` holds names and local placeholders only.
+
+| Variable                                                                                                    | Read by                                | Local                                                              | Preview                                  | Production                                  |
+| ----------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------- | ------------------------------------------- |
+| `DATABASE_URL`                                                                                              | app server                             | local Supabase Postgres; tests use compose Postgres                | Req: preview project, transaction pooler | Req: production project, transaction pooler |
+| `DATABASE_DIRECT_URL`                                                                                       | CI migrate only                        | unset                                                              | CI secret: preview direct URL            | CI secret: production direct URL            |
+| `NEXT_PUBLIC_SUPABASE_URL`                                                                                  | browser, app server                    | `http://127.0.0.1:54321`                                           | Req: preview project URL                 | Req: production project URL                 |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`                                                                             | browser, app server                    | from `supabase status`                                             | Req: preview publishable key             | Req: production publishable key             |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                                                 | app server                             | from `supabase status`, optional                                   | unset                                    | unset                                       |
+| `SUPER_ADMIN_USER_IDS`                                                                                      | app server                             | your local user id                                                 | Req: comma list of Supabase user ids     | Req: comma list of Supabase user ids        |
+| `ADMIN_SESSION_SECRET`                                                                                      | app server                             | random, at least 32 characters                                     | Req: random, preview only                | Req: random, production only                |
+| `WORKER_URL`                                                                                                | app server                             | `http://127.0.0.1:8787`                                            | Req: preview Worker URL                  | Req: production Worker URL                  |
+| `WORKER_SECRET`                                                                                             | app server, Worker                     | random, same as `workers/.dev.vars`                                | Req: random, preview only                | Req: random, production only                |
+| `POWERUP_PROOF_SECRET`                                                                                      | app server, Worker                     | random, same as `workers/.dev.vars`                                | Req: random, preview only                | Req: random, production only                |
+| `NEXT_PUBLIC_ROOMS_URL`                                                                                     | browser                                | `ws://127.0.0.1:8787`                                              | Req: `wss://` preview Worker host        | Req: `wss://` production Worker host        |
+| `OPENAI_API_KEY`                                                                                            | app server                             | optional; without it Request submits fail `moderation_unavailable` | Req                                      | Req                                         |
+| `EDGE_CONFIG`                                                                                               | app server                             | unset (flags read `FEATURE_FLAGS_OVERRIDE`)                        | Req: preview Edge Config                 | Req: production Edge Config                 |
+| `FEATURE_FLAGS_OVERRIDE`                                                                                    | app server                             | for example `cosmetics_shop=true,sponsor_page=true`                | unset                                    | unset                                       |
+| `PAYMENT_PROVIDER`                                                                                          | app server                             | `stripe`                                                           | `stripe`                                 | `stripe` (decision A22)                     |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                                                | app server                             | test key; secret from `stripe listen`                              | Req: test-mode key and endpoint secret   | Req: live key and endpoint secret           |
+| `ADYEN_API_KEY`, `ADYEN_MERCHANT_ACCOUNT`, `ADYEN_HMAC_KEY`, `ADYEN_ENVIRONMENT`, `ADYEN_LIVE_URL_PREFIX`   | app server                             | unset unless testing Adyen                                         | test values, set when testing Adyen      | unset while `PAYMENT_PROVIDER` is `stripe`  |
+| `NEXT_PUBLIC_SITE_URL`                                                                                      | browser, app server                    | unset; `http://localhost:3000` is used (S65)                       | unset; the production URL is used        | Req: canonical `https://` URL               |
+| `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL`                                                                 | browser, app server                    | unset                                                              | set by Vercel                            | set by Vercel                               |
+| `VERCEL_ENV`                                                                                                | app server                             | unset                                                              | set by Vercel                            | set by Vercel                               |
+| `CRON_SECRET`                                                                                               | app server                             | any value                                                          | Req: random                              | Req: random                                 |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `_SECRET`, `SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID`, `_SECRET` | local Supabase, `supabase config push` | test OAuth apps                                                    | preview OAuth apps                       | production OAuth apps                       |
+| `SUPABASE_URL`, `APP_URL`                                                                                   | Worker vars                            | `http://127.0.0.1:54321`, `http://localhost:3000`                  | preview project URL, preview app URL     | production project URL, production app URL  |
+| `SUPABASE_JWT_SECRET`                                                                                       | Worker secret                          | local JWT secret from `supabase status`                            | unset (JWKS)                             | unset (JWKS)                                |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`       | CI only                                | unset                                                              | GitHub environment `preview`             | GitHub environment `production`             |
+
+The template's optional observability variables (`POSTHOG_*`, `SENTRY_DSN`, `RESEND_API_KEY`, `EMAIL_FROM`) keep their current optional status in every environment. The moderation key name follows ad-bounties and the Adyen names follow payments-provider-port Requirement 1.8.
+
+## Deploy
+
+| Piece            | How it deploys                                                                                                                                      | Settings                                                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App              | Pull requests: Vercel Git integration builds a preview. `main`: `.github/workflows/deploy.yml` runs `vercel deploy --prod`                          | `vercel.json`: `regions: ["sin1"]`, `git.deploymentEnabled.main: false`, the retention cron. Deployment protection on previews. Vercel spend cap on |
+| Database         | `deploy.yml` runs `make db-migrate` against the production `DATABASE_DIRECT_URL` first; `preview-checks.yml` migrates the preview project first     | Drizzle migrations only (7.1); no `supabase db push` of public tables                                                                               |
+| Supabase Auth    | `supabase config push --project-ref <ref>` per project, from `[remotes.preview]` and `[remotes.production]` in `supabase/config.toml`               | anonymous sign-in, manual linking, Google, Discord, TOTP enrol and verify, site URL and redirect URLs per environment, asymmetric signing keys      |
+| Worker           | `deploy.yml` runs `wrangler deploy --env production` after the migration; pull requests run `wrangler deploy --env preview` in `preview-checks.yml` | `ROOM` and `LOBBY` bindings, `new_sqlite_classes` migration, vars `SUPABASE_URL` and `APP_URL` per env, secrets by `wrangler secret put`            |
+| Cloudflare spend | Once, by `cf billing spend-policies create` for `durable_objects` and `workers`                                                                     | One `usage_block` limit and one `notification` alert per product (Q12)                                                                              |
+
+`deploy.yml` stops at the first failing step, so the app never runs against an unmigrated database (14.7). The Cloudflare token has the Workers Scripts edit permission only. Content about Cloudflare spend policies was rephrased from the [spend management CLI docs](https://developers.cloudflare.com/billing/manage/spend-management/cli/) for compliance with licensing restrictions.
+
+## Launch checklist
+
+`RUNBOOK.md` holds these lines in this order (15.1). `$SITE` is the production site URL, `$ROOMS` the production Worker host.
+
+| Check                       | Command                                                                                                                                                                                                            | Pass when                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Gates                       | `make check`                                                                                                                                                                                                       | exit 0                                                                  |
+| Licences and security       | `make licenses security`                                                                                                                                                                                           | exit 0                                                                  |
+| Template debt               | `make template-debt brand-check`                                                                                                                                                                                   | exit 0                                                                  |
+| Env matrix matches the code | `bun run test:unit scripts/env-matrix.test.ts`                                                                                                                                                                     | exit 0                                                                  |
+| Production app variables    | `vercel env ls production`                                                                                                                                                                                         | every production "Req" variable of the matrix is listed                 |
+| Worker secrets              | `cd workers && bunx wrangler secret list --env production`                                                                                                                                                         | `WORKER_SECRET` and `POWERUP_PROOF_SECRET` are listed                   |
+| Supabase Auth config        | `supabase config push --project-ref <production ref>`                                                                                                                                                              | reports no change                                                       |
+| Auth providers live         | `curl -fsS "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/settings" -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY"`                                                                                                               | `google`, `discord` and `anonymous_users` are `true`                    |
+| Migrations applied          | `gh run list --workflow deploy.yml --branch main --limit 1`                                                                                                                                                        | the latest run succeeded                                                |
+| RLS on every table          | `psql "$DATABASE_DIRECT_URL" -Atc "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity"`                         | `0`                                                                     |
+| No public policies          | `psql "$DATABASE_DIRECT_URL" -Atc "select count(*) from pg_policies where schemaname = 'public'"`                                                                                                                  | `0`                                                                     |
+| App health                  | `curl -fsS "$SITE/api/health"`                                                                                                                                                                                     | `{"ok":true}`                                                           |
+| Worker health               | `curl -fsS "https://$ROOMS/health"`                                                                                                                                                                                | `{"ok":true}`                                                           |
+| Socket refuses a bad token  | `curl --http1.1 -s -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' "https://$ROOMS/lobby?token=x"` | `401`                                                                   |
+| Admin hidden                | `curl -s -o /dev/null -w '%{http_code}' "$SITE/admin"`                                                                                                                                                             | `404`                                                                   |
+| No hard-coded domain        | `bun run test:unit src/shared/config`                                                                                                                                                                              | exit 0 (app-shell-and-comfort site URL test)                            |
+| Cloudflare spend policies   | `cf billing spend-policies list`                                                                                                                                                                                   | one enabled limit and one alert for `workers` and for `durable_objects` |
+| Spike S2 on production      | `bun workers/scripts/load.ts --url "wss://$ROOMS" --minutes 5`                                                                                                                                                     | exit 0 (median under 150 ms)                                            |
+| Restore drill               | `BACKUP_FILE=./latest.dump make restore-drill`                                                                                                                                                                     | exit 0                                                                  |
 
 ## What is left to the builder
 

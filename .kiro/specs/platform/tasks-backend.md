@@ -2,11 +2,30 @@
 
 Owner: Weishen. Order across specs: `.kiro/specs/fe-be-contract/tasks-backend.md`.
 
-- [ ] P1. Update the route table (requirements 4.2): remove `rooms.recordMatch` and `points.spend` (K1, K2); add `rooms.lookup`, `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me`, `admin.whoami`. The contract `routeContract` is now the table; platform 4.2 should say so and link it.
-- [ ] P2. Add the `shop` limit class (20 an hour per user) to `src/server/api/rate-limit.ts`.
-- [ ] P3. Carry `data.appCode` and `data.retryAfterSeconds` in the tRPC error formatter (`src/server/api/trpc.ts`).
-- [ ] P4. `adminProcedure` answers `NOT_FOUND` with no message hint for every non-admin caller and for AAL1; add `admin.whoami` on top of it.
-- [ ] P5. Add the internal route `POST /api/internal/rooms/match-result` guarded by `WORKER_SECRET` in the `x-worker-secret` header (constant-time compare). Add `WORKER_SECRET` to `src/shared/config/env.js` and `DEVELOPMENT.md` if it is not there.
-- [ ] P6. Timestamps in routers are ISO strings at the boundary (K12); drop `z.date()` outputs.
+- [ ] P1. (BE) `shop` limit class
+  - Files: `src/server/api/rate-limit.ts`, `src/server/api/limits.test.ts`
+  - Produces: `limits.shop` at 20 an hour per user, listed in the "limit values match the spec" case
+  - Proof: `bun run test:unit src/server/api/limits.test.ts`
+  - _Requirements: 5.1, 5.3_
 
-Proof: `make verify`, then `make check`.
+- [ ] P2. (BE) App codes in the error formatter
+  - Files: `src/server/api/trpc.ts`, `src/server/api/limits.test.ts`
+  - Produces: the tRPC error formatter copies `data.appCode` and `data.retryAfterSeconds` from the error cause; one "error formatter" case for each field
+  - Proof: `bun run test:unit src/server/api/limits.test.ts -t "error formatter"`
+  - _Requirements: 5.4_
+
+- [ ] P3. (BE) Admin levels and the gate probe
+  - Files: as admin-access backend task 4, which builds this ticket
+  - Produces: `adminProcedure` answers `NOT_FOUND` with no message hint to every non-admin caller and to any caller below AAL2. `admin.whoami` sits on the separate `gate` middleware, not on `adminProcedure`. It answers a Listed_User below AAL2 with `{ step: "verify" }`, so the TOTP step-up can start. An admin gets `{ step: "ready", role }`, and everyone else gets `NOT_FOUND` (admin-access design "Procedures", fe-be-contract design "Admin gate")
+  - Proof: `bun run test src/server/api/admin-gate.db.test.ts`
+  - _Requirements: 3.1, 3.3, 3.6_
+
+- [ ] P4. (BE) ISO timestamps at the router boundary
+  - Files: `src/features/daily-dig/schemas/daily.ts`, `src/features/ad-bounties/schemas/ad-bounties.ts`, `packages/shared/contract/api/api.test.ts`
+  - Produces: `nextPromptAt`, `startsAt`, `endsAt` and `votingEndsAt` use `timestampSchema` (K12); no router output uses `z.date()`; a contract case parses an ISO string and rejects a `Date`
+  - Proof: `bun run test:unit packages/shared/contract`
+  - _Requirements: 4.2_
+
+The match result route and `WORKER_SECRET` belong to the room work (ghost-rooms task 10, fe-be-contract task 26). The deploy tasks are 24 to 31 of `tasks.md`.
+
+Gates: `make verify` while working, `make check` before merging.

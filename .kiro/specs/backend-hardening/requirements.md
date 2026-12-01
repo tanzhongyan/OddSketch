@@ -14,7 +14,7 @@ The backend plans (platform, canvas-engine, daily-dig, ghost-rooms, ad-bounties)
 
 - No new feature, route, table, column, migration, environment variable or dependency.
 - No frontend work and no edit below any barrel's `// UI exports` line.
-- No change to the Elo, rarity, points or lifecycle rules.
+- No change to the vote rating, rarity, points or lifecycle rules.
 
 ## Constraints
 

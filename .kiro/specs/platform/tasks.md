@@ -1,6 +1,6 @@
 # Implementation Plan: Platform (backend)
 
-**Goal:** Build the shared backend every pillar stands on: verified Supabase identity, a guarded tRPC route skeleton, the T6 schema with RLS, retention cleanup, an honest points ledger, and local verification of all of it.
+**Goal:** Build the shared backend every pillar stands on: verified Supabase identity, a guarded tRPC route skeleton, the T6 schema with RLS, retention cleanup, an honest points ledger, and local verification of all of it, plus the environment matrix, the deploy path to Vercel, hosted Supabase and Cloudflare, and a launch checklist.
 
 **Architecture:** `getServerSession` verifies a bearer token with `supabase-js` `auth.getClaims()` and maps claims to `{ id, linked, provider }`. Procedure levels plus one shared set of rate-limit classes guard stub routers that the pillar specs fill in. Drizzle owns tables, triggers and `.enableRLS()`; `supabase/migrations/` holds no table statement. Spending locks the player's row inside one transaction.
 
@@ -15,9 +15,9 @@
 - Test commands. Unit project (no database, no Supabase): `make test-unit`. One database test file: `bun run test --project=db <file>` (needs `docker-compose up -d postgres` and `make db-migrate` first, with `DATABASE_URL=postgresql://postgres:password@localhost:5432/OddSketch`). Everything with coverage: `make test`. Gates: `make lint`, `make typecheck`, `make policy`, `make anti-slop`, `make knip`, `make db-check`.
 - `*.test.ts` is the unit project, `*.db.test.ts` the db project (`vitest.config.ts`). No Playwright, no `*.test.tsx`, no jsdom: browser-side code is tested as plain functions in node with the Supabase client mocked.
 - Identity never comes from a request header (1.3). `SUPABASE_SERVICE_ROLE_KEY` never appears under `client` in `src/shared/config/env.js` (10.3).
-- Rate limits exactly: dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10 per 10 min, read 120/min, write 30/min (5.1, 5.3).
+- Rate limits exactly: dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10 per 10 min, read 120/min, shop 20/hour, write 30/min (5.1, 5.3); admin-access adds admin 60/min.
 - Retention exactly: strokes 30 days, rooms 24 h after `last_activity_at`, `match_results` 30 days after `ended_at`, unpinned ads 90 days, votes 30 days after the campaign's `voting_ends_at`; cut-offs are strict, a row exactly on the cut-off stays (8.1).
-- Every `public` table has RLS on and no policy (6.2). Only the platform edits `src/server/db/schema.ts` and `drizzle/`; migrations are `0001_*` core schema, `0002_points_ledger_append_only`, `0003_seed_markers`, `0004_daily_rounds`, in that order, and are never edited after they are applied.
+- Every `public` table has RLS on and no policy (6.2). Only Backend_Owner tickets edit `src/server/db/schema.ts` and `drizzle/` (6.11); the platform migrations are `0001_*` core schema, `0002_points_ledger_append_only`, `0003_seed_markers`, `0004_daily_rounds`, in that order, and are never edited after they are applied.
 - This plan does not edit `packages/shared/analytics.ts`; ad-bounties task 12 alone adds the `vote` server event there.
 - Feature barrels: `src/features/points/index.ts` (task 10) is the only path pillar code under `src/features/**` uses for the ledger. Server code imports only pure names from any barrel.
 - Only new direct dependency: `fast-check` (dev), with its rationale in the pull request description (10.5).
@@ -172,7 +172,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 - [x] 10. Points ledger functions
   - Files: create `src/features/points/server/ledger.ts` (planned), `src/features/points/server/ledger.db.test.ts` (planned), `src/features/points/index.ts` (planned), `src/features/points/index.test.ts` (planned)
   - Consumes: `pointsLedger`, `players` (task 4), trigger (task 6)
-  - Produces: `type Tx`, `balanceOf(tx: Tx | Db, playerId: string): Promise<number>`, `earnPoints(tx: Tx, a: { playerId: string; amount: number; reason: LedgerReason; refKey?: string }): Promise<{ inserted: boolean }>`, `spendPoints(tx: Tx, a: { playerId: string; cost: number; reason: LedgerReason; refKey?: string }): Promise<{ ok: true; balance: number } | { ok: false; balance: number }>`, `LEDGER_REASONS` as a `const` tuple `["daily", "daily_streak", "ad_pinned", "ad_approved", "room_answer", "room_win", "shop_purchase"] as const` and `type LedgerReason`; the barrel `src/features/points/index.ts` re-exporting `earnPoints`, `spendPoints`, `balanceOf`, `LEDGER_REASONS`, `type Tx`, `type LedgerReason` (task 11 adds `pointsEarnedOn`). Pillar plans import these as `~/features/points` (the `feature-no-deep-imports` anti-slop rule rejects `~/features/points/server/ledger` inside `src/features/**`); `src/server/**` and `scripts/` may deep-import (9.13).
+  - Produces: `type Tx`, `balanceOf(tx: Tx | Db, playerId: string): Promise<number>`, `earnPoints(tx: Tx, a: { playerId: string; amount: number; reason: LedgerReason; refKey?: string }): Promise<{ inserted: boolean }>`, `spendPoints(tx: Tx, a: { playerId: string; cost: number; reason: LedgerReason; refKey?: string }): Promise<{ ok: true; balance: number } | { ok: false; balance: number }>`, `LEDGER_REASONS` as a `const` tuple `["daily", "daily_streak", "ad_approved", "room_answer", "room_win", "shop_purchase"] as const` (the schema tickets of 6.11 append their own reasons) and `type LedgerReason`; the barrel `src/features/points/index.ts` re-exporting `earnPoints`, `spendPoints`, `balanceOf`, `LEDGER_REASONS`, `type Tx`, `type LedgerReason` (task 11 adds `pointsEarnedOn`). Pillar plans import these as `~/features/points` (the `feature-no-deep-imports` anti-slop rule rejects `~/features/points/server/ledger` inside `src/features/**`); `src/server/**` and `scripts/` may deep-import (9.13).
   - Step 1: write failing db tests, each using a fresh random player (insert into `players`; ledger rows cannot be deleted, so rows stay and player ids are unique): `it("balance is the sum of deltas and 0 for a new player")`, `it.each([0, -1, 1.5, Number.NaN])("earn rejects amount %s")`, `it("earn with a refKey twice records one row; the second call returns inserted false")` (9.4), `it("earn without a refKey records every call")`, `it("rejects a reason outside LEDGER_REASONS")` for both earn and spend, `it("spend of exactly the whole balance succeeds and leaves 0")`, `it("spend one over the balance inserts nothing and returns ok false with the balance")`, `it.each([0, -1, 1.5])("spend rejects cost %s")`, `it("LEDGER_REASONS contains every reason the pillars use")` asserting the seven values above; unit test `index.test.ts`: `it("the barrel exports the ledger functions")` asserting `earnPoints`, `spendPoints`, `balanceOf` and `LEDGER_REASONS` are properties of `await import("./index")` (the unit project sets a dummy `DATABASE_URL` and `~/server/db` builds a lazy client, so the import needs no database)
   - Step 2: run `bun run test --project=db src/features/points/server/ledger.db.test.ts`; expected FAIL
   - Step 3: implement. `earnPoints`: `insert ... on conflict do nothing` on the partial unique index, `inserted` from the returned row count. `spendPoints`: `select id from players where id = $1 for update`, then `balanceOf`, then insert `delta = -cost` only when `balance >= cost`.
@@ -203,22 +203,23 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(points): add pointsEarnedOn for the daily room cap`
   - _Requirements: 9.12_
 
-- [ ] 12. `points` router: balance and spend
-  - Files: create `src/features/points/server/catalog.ts` (planned), `src/features/points/server/router.ts` (planned), `src/features/points/server/router.db.test.ts` (planned); modify `src/server/api/root.ts`
-  - Consumes: `balanceOf`, `spendPoints`, `earnPoints` (task 10), `inventory` (task 4), `protectedProcedure`, `linkedProcedure` (task 8), `limits` (task 9)
-  - Produces: `catalog: Record<string, { price: number }>` with two placeholder items named from `docs/design/cosmetics.md` (`lil-cloud` price 300, `crumbs` price 350); `pointsRouter` with `balance: protectedProcedure.use(limits.read).query` returning `{ balance: number }` and `spend: linkedProcedure.use(limits.write).input(z.object({ item: z.string() })).mutation` returning `{ balance: number }`; registered in `root.ts` as `points`
-  - Step 1: write failing db tests with `callerAs`: `it("a guest can read their balance")` (9.4/4.7), `it("a guest cannot spend: FORBIDDEN")`, `it("spend charges the catalog price and records ledger and inventory together")` with reason `shop_purchase`, `it("an unknown item is BAD_REQUEST and spends nothing")`, `it("a client-supplied price is ignored")` (extra `price: 1` key in input is stripped or rejected, balance drops by the catalog price), `it("too little balance is BAD_REQUEST 'Not enough points' and writes no inventory row")`, `it("a second buy of the same item is CONFLICT and the balance is unchanged")` (9.8; Drizzle wraps Postgres errors, so map `error.cause?.code === "23505"` and run both inserts inside one `db.transaction` so the ledger row rolls back), `it("the points router has exactly balance and spend")` (9.10: no conversion route)
-  - Step 2: run `bun run test --project=db src/features/points/server/router.db.test.ts`; expected FAIL
-  - Step 3: implement, calling `spendPoints(tx, { playerId, cost: catalog[item].price, reason: "shop_purchase" })` then inserting `inventory` in the same `tx`
-  - Step 4: run the file; expected PASS
-  - Step 5: commit `feat(points): balance and spend routes with a placeholder catalog`
-  - _Requirements: 4.7, 9.8, 9.9, 9.10_
+- [ ] 12. `points` router: balance only
+  - Files: modify `src/features/points/server/router.ts`, `src/features/points/server/router.db.test.ts`; delete `src/features/points/server/catalog.ts`
+  - Consumes: `balanceOf` (task 10), `protectedProcedure` (task 8), `limits` (task 9), `routeContract["points.balance"]`
+  - Produces: `pointsRouter` with `balance` only, on the contract schemas; no `spend` procedure and no catalogue constant. Purchases live in `cosmetics.buy` and `powerups.buy` (sponsor-and-cosmetics S4 and power-ups backend B4)
+  - Step 1: write failing db tests with `callerAs`: `it("a guest can read their balance")`, `it("the points router has exactly balance")` (no `spend`, no conversion route, 9.10)
+  - Step 2: run the proof; expected FAIL
+  - Step 3: implement and delete `catalog.ts` and every test of `spend`
+  - Step 4: run the proof and `make knip`; expected PASS
+  - Step 5: commit `refactor(points): keep only the balance route`
+  - Proof: `bun run test --project=db src/features/points/server/router.db.test.ts`
+  - _Requirements: 4.5, 4.7, 9.10_
 
 - [ ] 13. Router skeleton for the other five routers
-  - Files: create `src/features/daily-dig/server/router.ts`, `src/features/ghost-rooms/server/router.ts`, `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/ad-bounties/server/admin-router.ts`, `src/server/api/not-implemented.ts`, `src/server/api/routes.test.ts` (all planned); modify `src/server/api/root.ts`
+  - Files: create `src/features/daily-dig/server/router.ts`, `src/features/ghost-rooms/server/router.ts`, `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/admin/server/router.ts`, `src/server/api/not-implemented.ts`, `src/server/api/routes.test.ts` (all planned); modify `src/server/api/root.ts`
   - Consumes: all procedure levels (task 8), `limits` (task 9), `pointsRouter` (task 12)
-  - Produces: `notImplemented(owner: string): never` (throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`); the 20 stub routes of the table in requirement 4.2 (22 routes minus `points.balance` and `points.spend`), each `<level>Procedure.use(limits.<class>)` then `.query/.mutation(() => notImplemented("<owner>"))`; `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` sits in `adminRouter` with owner `admin-console`; the routers exported by name: `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` (and `pointsRouter` from task 12); `root.ts` registers `daily`, `rooms`, `ads`, `votes`, `points`, `admin` from those names and keeps `feedback` and `example`. These files are what the pillar specs replace; they keep the export name, must not add a second router and never edit `root.ts` (4.1). `routes.test.ts` holds an exported-for-test `unbuilt` array of route paths that still answer `NOT_IMPLEMENTED`; it starts as all 20 stubs, and each pillar router task removes its own routes from it (each such task lists `src/server/api/routes.test.ts` in its files).
-  - Step 1: write the failing unit test `routes.test.ts`. Mock `~/server/auth/players` so `ensurePlayer` is a no-op (no database). Define the expected table as data (path, kind, level, class) copied from 4.2 and assert: `it("the router has exactly the 22 routes plus feedback and example")` comparing `Object.keys(appRouter._def.procedures)` (so `daily.rarity`, `daily.labelRarity` and `rooms.recordResult` are absent, 4.5, and nothing like `rooms.stroke` or `rooms.guess` exists, 4.4); `it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list")`; `it("guest is FORBIDDEN with the link message on every linked route, including ads.report")` (4.8); `it("every admin route answers NOT_FOUND to a guest and to a linked non-admin")`; `it.each(routes)("%s: a permitted caller gets no guard error")` asserting the error, if any, is not `UNAUTHORIZED`, `FORBIDDEN` or `TOO_MANY_REQUESTS` (a built route may also answer `BAD_REQUEST` for the empty test input, which is fine); `it.each(unbuilt)("%s: still answers NOT_IMPLEMENTED")`, so a pillar that builds a route shrinks the list instead of breaking the test; `it("the limit applies before the body")`: calling `daily.today` 121 times as one player gives `TOO_MANY_REQUESTS` on call 121 while `ads.list` shares the `read` bucket per caller (use a fresh player id per test)
+  - Produces: `notImplemented(owner: string): never` (throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`); a stub for every `routeContract` key whose owning spec has not built it, each `<level>Procedure.use(limits.<class>)` then `.query/.mutation(() => notImplemented("<owner>"))`; `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` sits in `adminRouter` with owner `admin-console`; the routers exported by name: `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` (and `pointsRouter` from task 12); `root.ts` registers `daily`, `rooms`, `ads`, `votes`, `points`, `admin` from those names and keeps `feedback` and `example`. These files are what the pillar specs replace; they keep the export name, must not add a second router and never edit `root.ts` (4.1). `routes.test.ts` holds an exported-for-test `unbuilt` array of route paths that still answer `NOT_IMPLEMENTED`; it starts as every stub, and each pillar router task removes its own routes from it (each such task lists `src/server/api/routes.test.ts` in its files).
+  - Step 1: write the failing unit test `routes.test.ts`. Mock `~/server/auth/players` so `ensurePlayer` is a no-op (no database). Read the expected table (path, kind, level, class) from `routeContract` and assert: `it("the router has exactly the routeContract keys plus example")` comparing `Object.keys(appRouter._def.procedures)` (so `daily.rarity`, `daily.labelRarity`, `rooms.recordResult`, `rooms.recordMatch` and `points.spend` are absent, 4.5, and nothing like `rooms.stroke` or `rooms.guess` exists, 4.4); `it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list")`; `it("guest is FORBIDDEN with the link message on every linked route, including ads.report")` (4.8); `it("every admin route answers NOT_FOUND to a guest and to a linked non-admin")`; `it.each(routes)("%s: a permitted caller gets no guard error")` asserting the error, if any, is not `UNAUTHORIZED`, `FORBIDDEN` or `TOO_MANY_REQUESTS` (a built route may also answer `BAD_REQUEST` for the empty test input, which is fine); `it.each(unbuilt)("%s: still answers NOT_IMPLEMENTED")`, so a pillar that builds a route shrinks the list instead of breaking the test; `it("the limit applies before the body")`: calling `daily.today` 121 times as one player gives `TOO_MANY_REQUESTS` on call 121 while `ads.list` shares the `read` bucket per caller (use a fresh player id per test)
   - Step 2: run `make test-unit`; expected FAIL
   - Step 3: implement the five router files and `not-implemented.ts`, update `root.ts`
   - Step 4: run `make test-unit`, `make typecheck`, `make anti-slop`, `make knip`; expected PASS (knip may flag unused stub exports; the routers are used through `root.ts`)
@@ -338,3 +339,52 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 4: run `make test-unit`, `make lint`; expected PASS
   - Step 5: commit `chore(cron): schedule retention nightly`
   - _Requirements: 8.6_
+
+- [ ] 24. Environment matrix and its drift test
+  - Files: modify `DEVELOPMENT.md` (an "Environments" table with the rows and columns of design "Environments"), `.env.example`; create `scripts/env-matrix.test.ts`
+  - Consumes: the variables the owning tasks add to `env.js`: `SUPER_ADMIN_USER_IDS` and `ADMIN_SESSION_SECRET` (admin-access), `WORKER_URL` and `WORKER_SECRET` (fe-be-contract task 26), `POWERUP_PROOF_SECRET` (power-ups backend B8), `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` (app-shell-and-comfort task 1), `OPENAI_API_KEY` (ad-bounties), `EDGE_CONFIG` (feature-flags), the Adyen keys (payments-provider-port)
+  - Produces: a test that reads the `server` and `client` keys of `env.js`, the names in `.env.example` and the first column of the `DEVELOPMENT.md` table, and fails on any difference; `ADMIN_USER_IDS` appears in none of them
+  - Proof: `bun run test:unit scripts/env-matrix.test.ts`
+  - _Requirements: 10.1, 10.2, 10.4, 14.1_
+
+- [ ] 25. Boot guard for preview and production
+  - Files: modify `src/shared/config/env.js`, `src/shared/config/env.test.ts`
+  - Produces: when `VERCEL_ENV` is `production` or `preview` (outside `next build`), boot fails naming the first unset variable marked "Req" for that environment in design "Environments"; `NEXT_PUBLIC_SITE_URL` is required in production only
+  - Proof: `bun run test:unit src/shared/config/env.test.ts`
+  - _Requirements: 14.2_
+
+- [ ] 26. Remove the Docker production stack
+  - Files: delete `Dockerfile`, `.dockerignore`, `docker-compose.prod.yml`; modify `scripts/repo-policy.json` (drop the `docker-compose.prod.yml` version source), `RUNBOOK.md` (drop the Docker exit and `docker compose logs` lines), `next.config.js` (drop `output: "standalone"` when a repository search finds no other consumer)
+  - Also closes repo-cleanup Requirement 1.3, which points here
+  - Proof: `test ! -e Dockerfile && test ! -e docker-compose.prod.yml && test -e compose.yaml && make policy`
+  - _Requirements: 14.10_
+
+- [ ] 27. Production deploy workflow
+  - Files: create `.github/workflows/deploy.yml`, `scripts/deploy-workflow.test.ts`; delete `.github/workflows/migrate.yml`; modify `vercel.json` (`git.deploymentEnabled.main: false`, keeping `regions` and `crons`)
+  - Produces: on push to `main`, in the GitHub environment `production`: `make db-migrate` with `DATABASE_DIRECT_URL`, then `wrangler deploy --env production` in `workers/`, then `vercel deploy --prod`, each step gated on the one before; actions pinned by SHA like the other workflows
+  - Proof: `bun run test:unit scripts/deploy-workflow.test.ts` (step order, `needs` chain, environment name, `vercel.json` keys)
+  - _Requirements: 14.4, 14.7, 14.8_
+
+- [ ] 28. Preview database and Worker in preview checks
+  - Files: modify `.github/workflows/preview-checks.yml`, `scripts/deploy-workflow.test.ts`
+  - Produces: before the existing checks, in the GitHub environment `preview`: `make db-migrate` against the preview direct URL and `wrangler deploy --env preview`; the checks then run against the Vercel preview and the preview Worker
+  - Proof: `bun run test:unit scripts/deploy-workflow.test.ts`
+  - _Requirements: 14.7, 14.8_
+
+- [ ] 29. Hosted Supabase Auth from config
+  - Files: modify `supabase/config.toml` (`[remotes.preview]` and `[remotes.production]` with project refs, site URL and redirect URLs), `scripts/supabase-config.test.ts` (created by fe-be-contract task 27)
+  - Produces: anonymous sign-in, manual linking, Google, Discord and TOTP on for both remotes; `supabase config push --project-ref <ref>` applies them; the JWT signing keys are switched to asymmetric in each project's dashboard once
+  - Proof: `bun run test:unit scripts/supabase-config.test.ts`
+  - _Requirements: 14.5, 14.6_
+
+- [ ] 30. Cloudflare spending limits and alerts
+  - Files: modify `RUNBOOK.md` ("Spend & Load" rows for Workers and Durable Objects with the two `cf billing spend-policies create` commands and the Q12 amounts)
+  - Produces: one `usage_block` limit and one `notification` alert each for `workers` and `durable_objects` on the team account
+  - Proof: `cf billing spend-policies list` shows four enabled policies, two per product
+  - _Requirements: 14.9_
+
+- [ ] 31. Launch checklist in the runbook
+  - Files: modify `RUNBOOK.md` ("Deploy" section for `deploy.yml`, "Rotate secrets" with `WORKER_SECRET` and `POWERUP_PROOF_SECRET` rotated in the app and the Worker together, "Launch checklist" with the lines of design "Launch checklist"); create `scripts/runbook.test.ts`
+  - Produces: every checklist line has one command in backticks and a pass condition; no line mentions Docker
+  - Proof: `bun run test:unit scripts/runbook.test.ts`
+  - _Requirements: 14.3, 15.1, 15.2, 15.3_

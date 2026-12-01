@@ -25,9 +25,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rooms ru
 
 1. THE Dev_Compose SHALL define only the local PostgreSQL service and no application service.
 2. THE Dev_Compose SHALL carry a header comment stating that production runs on Vercel, hosted Supabase and Cloudflare Workers with Durable Objects.
-3. WHEN this spec is implemented, THE repository SHALL contain no `docker-compose.prod.yml`.
-4. WHEN `docker-compose.prod.yml` is removed, THE Repo_Policy SHALL drop its entry from the `postgres` version sources in `scripts/repo-policy.json`.
-5. WHEN `docker-compose.prod.yml` is removed, THE `RUNBOOK.md` SHALL drop its "Docker exit" deploy line and the `docker compose logs` references.
+3. THE removal of `docker-compose.prod.yml`, `Dockerfile` and `.dockerignore`, with their Repo_Policy, `RUNBOOK.md` and `next.config.js` edits, SHALL follow platform Requirement 14 (14.10), built by platform task 26.
 
 ### Requirement 2: Deploy and template files by necessity
 
@@ -37,24 +35,22 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rooms ru
 
 1. THE repository SHALL remove the files marked Remove in the table below and update every reference to them.
 2. THE repository SHALL keep the files marked Keep in the table below.
-3. WHEN `Dockerfile` is removed, THE `next.config.js` SHALL drop `output: "standalone"` if no other consumer of the standalone build exists, checked with a repository search before the edit.
-4. WHEN a workflow file is removed, THE `.github/rulesets/main.json` SHALL list no required check that the removed workflow produced.
-5. WHEN the removals are done, THE `make check` gate SHALL pass.
+3. WHEN a workflow file is removed, THE `.github/rulesets/main.json` SHALL list no required check that the removed workflow produced.
+4. WHEN the removals are done, THE `make check` gate SHALL pass.
 
-| File                                                                                      | Decision | Reason                                                                                                     |
-| ----------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
-| `docker-compose.prod.yml`                                                                 | Remove   | No Docker production; Dev_Compose is the only compose file                                                 |
-| `Dockerfile`, `.dockerignore`                                                             | Remove   | Vercel builds the app                                                                                      |
-| `compose.yaml`                                                                            | Keep     | Local test database                                                                                        |
-| `vercel.json`                                                                             | Keep     | Sets the `sin1` region                                                                                     |
-| `.github/workflows/ci.yml`, `codeql.yml`, `dast.yml`, `preview-checks.yml`, `migrate.yml` | Keep     | Verification and migration on merge                                                                        |
-| `.github/workflows/init.yml`, `self-test.yml`                                             | Remove   | Template bootstrap and template self-test, not product work                                                |
-| `.github/workflows/backup.yml`                                                            | Remove   | Targets an S3 bucket from the template; hosted Supabase provides database backups                          |
-| `scripts/restore-drill.mjs` and its Make target                                           | Remove   | Pairs with the S3 backup workflow                                                                          |
-| `.claude/`, `.gemini/` settings                                                           | Keep     | Agent settings read by the team's tools                                                                    |
-| `docs/recipes/`                                                                           | Keep     | Opt-in recipes named by the steering files                                                                 |
-| `supabase/smoke/realtime-smoke.mjs`, `make smoke-realtime`                                | Remove   | Rooms run on Cloudflare (see room-realtime-do)                                                             |
-| `supabase/migrations/20261126094711_ghost_room_realtime_channels.sql`                     | Keep     | Applied migrations never change; a later migration drops its policies (see room-realtime-do Requirement 7) |
+| File                                                                                      | Decision | Reason                                                                                   |
+| ----------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `docker-compose.prod.yml`, `Dockerfile`, `.dockerignore`                                  | Remove   | No Docker production; removed by platform task 26                                        |
+| `compose.yaml`                                                                            | Keep     | Local test database                                                                      |
+| `vercel.json`                                                                             | Keep     | Sets the `sin1` region                                                                   |
+| `.github/workflows/ci.yml`, `codeql.yml`, `dast.yml`, `preview-checks.yml`, `migrate.yml` | Keep     | Verification and migration on merge                                                      |
+| `.github/workflows/init.yml`, `self-test.yml`                                             | Remove   | Template bootstrap and template self-test, not product work                              |
+| `.github/workflows/backup.yml`                                                            | Remove   | Targets an S3 bucket from the template; hosted Supabase provides database backups        |
+| `scripts/restore-drill.mjs` and its Make target                                           | Remove   | Pairs with the S3 backup workflow                                                        |
+| `.claude/`, `.gemini/` settings                                                           | Keep     | Agent settings read by the team's tools                                                  |
+| `docs/recipes/`                                                                           | Keep     | Opt-in recipes named by the steering files                                               |
+| `supabase/smoke/realtime-smoke.mjs`, `make smoke-realtime`                                | Remove   | Rooms run on Cloudflare; removed by fe-be-contract task 29                               |
+| `supabase/migrations/20261126094711_ghost_room_realtime_channels.sql`                     | Remove   | No Supabase Realtime (room-realtime-do Requirement 7); deleted by fe-be-contract task 29 |
 
 ### Requirement 3: README and DEVELOPMENT.md
 
