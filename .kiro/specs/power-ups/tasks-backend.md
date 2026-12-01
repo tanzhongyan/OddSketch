@@ -43,7 +43,7 @@
   - Proof: `make db-check`
   - _Requirements: 1.2, 1.4, 2.6, 11.3_
 
-- [ ] B3. (BE) Service: buy, use and free grants
+- [x] B3. (BE) Service: buy, use and free grants
   - Files: create `src/features/power-ups/server/service.ts`, `server/service.db.test.ts`
   - Produces: `buyPowerUp`, `usePowerUp`, `freeGrantsOf`, `heldOf`, `dailyUsesOf`, each in one transaction with the player row locked; payment order free, held, points; errors `insufficient_points`, `power_up_not_allowed`, `power_up_limit`, `power_up_daily_limit`, `held_limit`, `round_closed`; idempotent by key; room uses store a nonce and `issued_at` and return a signed proof through `server/proof.ts`
   - Proof: `bun run test src/features/power-ups/server/service.db.test.ts`
