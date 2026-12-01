@@ -161,11 +161,12 @@ describe("redeemPowerUpUse", () => {
     await db.insert(dailySubmissions).values({
       playerId: id,
       date: today,
+      round: 1,
       label: "cat",
       confidence: 0.9,
       valid: true,
+      tier: 1,
       depth: 4,
-      stratum: "lawn",
     });
     expect(await appCodeOf(use(id, ranked(1)))).toBe("round_closed");
   });

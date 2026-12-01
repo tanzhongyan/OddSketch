@@ -318,7 +318,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - README also states that `make test-unit` needs no database or Supabase and that `*.db.test.ts` need only compose Postgres (11.2, 11.3); every unit test in this plan mocks the database and Supabase.
   - _Requirements: 8.6, 10.2, 10.4, 11.1, 11.2, 11.3, 11.5, 12.9, 12.10, 12.11_
 
-- [ ] 22. Daily rounds schema, migration `0004`
+- [x] 22. Daily rounds schema, migration `0004`
   - Files: modify `src/server/db/schema.ts`, `src/server/db/schema.db.test.ts`; create `drizzle/0004_daily_rounds.sql` (generated with `bunx drizzle-kit generate --name daily_rounds`), `drizzle/meta/*` (generated)
   - Consumes: the schema from tasks 4 and 18
   - Produces: `daily_prompts` with `theme_ids` (`text[]`, check that its length is 7) and `challenge`, and without `theme_id`, `prompt` and `classes`; `daily_submissions` with `round` (`smallint` not null, check between 1 and 7), `tier` (`smallint` null, check between 1 and 6) and `depth` (integer, 0 for a fail round), without `stratum`, with unique `(player_id, date, round)` in place of unique `(player_id, date)`, and with the indexes `(date, round, label)` where `valid` and `(date, round)`; the migration alters the existing tables and keeps `ENABLE ROW LEVEL SECURITY` on both. No class-pool table and no per-class counter table exist (6.10).

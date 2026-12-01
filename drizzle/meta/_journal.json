@@ -99,6 +99,13 @@
       "when": 1796119302961,
       "tag": "0013_request_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796126352669,
+      "tag": "0014_daily_rounds",
+      "breakpoints": true
     }
   ]
 }

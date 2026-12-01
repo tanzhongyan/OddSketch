@@ -131,45 +131,81 @@ describe("core schema", () => {
     }
   });
 
-  it("daily_submissions stores one row per player and date", async () => {
+  it("daily_submissions allows one row per player, date and round and rejects a repeat", async () => {
     const playerId = await newPlayer();
     const row = {
       playerId,
       date: "2026-02-01",
+      round: 1,
+      label: "cat",
       confidence: 0.9,
       valid: true,
-      depth: 120,
-      stratum: "shallow",
+      tier: 3,
+      depth: 15,
     };
     await db.insert(dailySubmissions).values(row);
     await expectPgError(db.insert(dailySubmissions).values(row), "23505");
   });
 
-  it("daily_submissions.stratum is not null", async () => {
+  it("daily_submissions accepts rounds 1 to 7 for one player and day and rejects round 0 and 8", async () => {
     const playerId = await newPlayer();
+    const base = {
+      playerId,
+      date: "2026-02-02",
+      label: "cat",
+      confidence: 0.8,
+      valid: true,
+      tier: 1,
+      depth: 4,
+    };
+    for (let round = 1; round <= 7; round++) {
+      await db.insert(dailySubmissions).values({ ...base, round });
+    }
+    await expectPgError(db.insert(dailySubmissions).values({ ...base, round: 0 }), "23514");
+    await expectPgError(db.insert(dailySubmissions).values({ ...base, round: 8 }), "23514");
+  });
+
+  it("daily_submissions rejects tier 0 and 7 and accepts a null tier", async () => {
+    const playerId = await newPlayer();
+    const base = {
+      playerId,
+      date: "2026-02-03",
+      confidence: 0.5,
+      valid: false,
+      depth: 0,
+    };
+    await db.insert(dailySubmissions).values({ ...base, round: 1, tier: null });
     await expectPgError(
-      db.insert(dailySubmissions).values({
-        playerId,
-        date: "2026-02-02",
-        confidence: 0.5,
-        valid: false,
-        depth: 10,
-        stratum: null as unknown as string,
-      }),
-      "23502",
+      db.insert(dailySubmissions).values({ ...base, round: 2, tier: 0 }),
+      "23514",
+    );
+    await expectPgError(
+      db.insert(dailySubmissions).values({ ...base, round: 3, tier: 7 }),
+      "23514",
     );
   });
 
-  it("daily_submissions has partial indexes on (date, label) and (label) where valid", async () => {
-    const indexes = await db.execute<{ indexdef: string }>(sql`
-      select indexdef from pg_indexes
+  it("daily_submissions has no stratum column", async () => {
+    const cols = await db.execute<{ column_name: string }>(sql`
+      select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = 'daily_submissions'
+    `);
+    expect(cols.map((c) => c.column_name)).not.toContain("stratum");
+  });
+
+  it("daily_submissions has the two round indexes", async () => {
+    const indexes = await db.execute<{ indexname: string; indexdef: string }>(sql`
+      select indexname, indexdef from pg_indexes
       where schemaname = 'public' and tablename = 'daily_submissions'
-        and indexname in ('daily_submissions_date_label_valid_idx', 'daily_submissions_label_valid_idx')
+        and indexname in ('daily_submissions_date_round_label_valid_idx', 'daily_submissions_date_round_idx')
     `);
     expect(indexes).toHaveLength(2);
-    for (const row of indexes) {
-      expect(row.indexdef).toMatch(/WHERE \(?valid/);
-    }
+    const validIdx = indexes.find(
+      (i) => i.indexname === "daily_submissions_date_round_label_valid_idx",
+    );
+    const roundIdx = indexes.find((i) => i.indexname === "daily_submissions_date_round_idx");
+    expect(validIdx?.indexdef).toMatch(/WHERE \(?valid/);
+    expect(roundIdx?.indexdef).toContain("(date, round)");
   });
 
   it("rooms.code is unique and matches four capital letters", async () => {
@@ -182,18 +218,40 @@ describe("core schema", () => {
     await expectPgError(db.insert(rooms).values({ ...row, code: "abc1" }), "23514");
   });
 
-  it("daily_prompts keeps one row per date", async () => {
+  it("daily_prompts holds 7 theme ids and rejects 6", async () => {
     const date = "2099-01-01";
-    created.dailyPrompts.push(date);
-    const row = {
-      date,
-      themeId: "theme",
-      prompt: "draw a cat",
-      challenge: false,
-      classes: ["cat"],
-    };
+    const badDate = "2099-01-02";
+    created.dailyPrompts.push(date, badDate);
+    const seven = ["t1", "t2", "t3", "t4", "t5", "t6", "t7"];
+    const row = { date, themeIds: seven, challenge: false };
     await db.insert(dailyPrompts).values(row);
     await expectPgError(db.insert(dailyPrompts).values(row), "23505");
+    await expectPgError(
+      db
+        .insert(dailyPrompts)
+        .values({ date: badDate, themeIds: seven.slice(0, 6), challenge: false }),
+      "23514",
+    );
+  });
+
+  it("daily_prompts has no theme_id, prompt or classes column", async () => {
+    const cols = await db.execute<{ column_name: string }>(sql`
+      select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = 'daily_prompts'
+    `);
+    const names = cols.map((c) => c.column_name);
+    expect(names).not.toContain("theme_id");
+    expect(names).not.toContain("prompt");
+    expect(names).not.toContain("classes");
+    expect(names).toContain("theme_ids");
+  });
+
+  it("no class_pool or class_outcomes_daily table exists", async () => {
+    const tables = await db.execute<{ table_name: string }>(sql`
+      select table_name from information_schema.tables
+      where table_schema = 'public' and table_name in ('class_pool', 'class_outcomes_daily')
+    `);
+    expect(tables).toHaveLength(0);
   });
 
   it("inventory keeps one row per player and cosmetic", async () => {
