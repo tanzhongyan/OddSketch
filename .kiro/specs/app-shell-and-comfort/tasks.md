@@ -78,7 +78,7 @@
   - Check: in Dark at 375 and 1440, scribble on the home sky; play one Daily round to its dig; open the shop, pick an item and equip it; join a room from `/rooms`; open the Account_Panel. Repeat the same path in Light and confirm nothing changed there. Use the Dark path for five minutes at 1440 and record in the pull request whether any purple surface is larger than a button or anything glares. Run axe on each screen
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 15.4_
 
-- [ ] 4. (FE, non-UI) Auth client: switch player, sign out and the return URL
+- [x] 4. (FE, non-UI) Auth client: switch player, sign out and the return URL
   - Files: modify `src/features/auth/client.ts`, `src/features/auth/index.ts`, `src/features/auth/client.test.ts`; create the planned `use-sign-in.ts` in `src/features/auth/`
   - Produces: `signInWithProvider` (keeps the Guest's access token under `oddsketch-guest-merge` first), `takeGuestMergeToken`, `signOut`, `readAuthReturn`, `clearAuthReturn`, `useSignIn` (calls `account.mergeGuest` once on a `linked` return with a kept token and shows the merge toasts); `linkProvider` stores the attempted provider in sessionStorage; property P8; unit cases for every row of the `readAuthReturn` table and for a kept token removed on every return
   - Proof: `bun run test:unit src/features/auth`
