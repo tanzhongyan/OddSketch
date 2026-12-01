@@ -1,0 +1,35 @@
+import { notFoundResponse } from "~/server/api/not-found";
+import { getServerSession } from "~/server/auth";
+import { ADMIN_SESSION_MS, adminStep, listedRole } from "~/server/auth/admin";
+import { adminCookieHeader, clearAdminCookieHeader } from "~/server/auth/admin-cookie";
+import { db } from "~/server/db";
+import { logError, requestIdFrom } from "~/server/log";
+
+/** Opens the console for an admin at AAL2: sets the signed admin cookie until the admin session ends. */
+export async function POST(request: Request) {
+  const session = await getServerSession(request.headers);
+  const now = Date.now();
+  const role = await listedRole(db, session);
+  if (!session || !role || session.totpAt === null || adminStep(session, now) !== "ready") {
+    logError({
+      requestId: requestIdFrom(request.headers),
+      event: "admin.session_denied",
+      userId: session?.id ?? null,
+      error: role ? "step_up" : "not_listed",
+    });
+    return notFoundResponse();
+  }
+  const cookie = { userId: session.id, expiresAtMs: session.totpAt + ADMIN_SESSION_MS };
+  return new Response(null, {
+    status: 204,
+    headers: { "Set-Cookie": adminCookieHeader(cookie, now), "Cache-Control": "no-store" },
+  });
+}
+
+/** Leaves the console: clears the admin cookie. */
+export function DELETE() {
+  return new Response(null, {
+    status: 204,
+    headers: { "Set-Cookie": clearAdminCookieHeader, "Cache-Control": "no-store" },
+  });
+}

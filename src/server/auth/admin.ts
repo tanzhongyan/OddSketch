@@ -25,11 +25,16 @@ export function adminStep(session: SessionUser, now: number): "verify" | "ready"
  */
 export async function listedRole(db: Db, session: SessionUser | null): Promise<AdminRole | null> {
   if (!session?.linked) return null;
-  if (superAdminIds().includes(session.id)) return "super_admin";
+  return roleOfUser(db, session.id);
+}
+
+/** The admin role of a user id, read fresh from env and the allowlist. */
+export async function roleOfUser(db: Db, userId: string): Promise<AdminRole | null> {
+  if (superAdminIds().includes(userId)) return "super_admin";
   const [row] = await db
     .select({ role: adminAllowlist.role })
     .from(adminAllowlist)
-    .where(eq(adminAllowlist.userId, session.id))
+    .where(eq(adminAllowlist.userId, userId))
     .limit(1);
   return row ? "staff" : null;
 }

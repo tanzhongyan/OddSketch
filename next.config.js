@@ -3,7 +3,7 @@
  * for Docker builds.
  */
 import "./src/shared/config/env.js";
-import { securityHeaders } from "./src/shared/config/security-headers.js";
+import { adminHeaders, securityHeaders } from "./src/shared/config/security-headers.js";
 
 /** @type {import("next").NextConfig} */
 const config = {
@@ -13,7 +13,12 @@ const config = {
     formats: ["image/avif", "image/webp"],
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/admin", headers: adminHeaders },
+      { source: "/admin/:path*", headers: adminHeaders },
+      { source: "/api/admin/:path*", headers: adminHeaders },
+    ];
   },
 };
 

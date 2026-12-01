@@ -69,7 +69,7 @@
   - Proof: `bun run test src/server/api/admin-gate.db.test.ts`
   - _Requirements: 1.1, 1.2, 1.4, 4.6, 4.7, 6.4, 6.5, 6.6, 6.7, 6.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 10.1, 10.2, 10.3, 10.4, 10.5, 10.7_
 
-- [ ] 5. (BE) Console session cookie, headers and robots
+- [x] 5. (BE) Console session cookie, headers and robots
   - Files: create `src/server/auth/admin-cookie.ts`, `src/server/auth/admin-cookie.test.ts`, `src/app/api/admin/session/route.ts`, `src/app/api/admin/session/route.db.test.ts`; `next.config.ts`; `src/app/robots.ts`; `src/app/sitemap.ts` (check only)
   - Produces: `signAdminCookie`, `readAdminCookie`, `requireSuperAdmin`; `POST` sets `__Host-os_admin` until the window ends, `DELETE` clears it, any refusal is the plain JSON 404; `X-Robots-Tag` and `Cache-Control: no-store` on `/admin` and `/api/admin`; robots disallows `/admin`
   - Proof: `bun run test src/server/auth/admin-cookie.test.ts src/app/api/admin/session`
