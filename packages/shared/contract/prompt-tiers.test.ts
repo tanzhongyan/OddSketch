@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { CLASS_NAMES } from "./model-labels";
 import { THEMES } from "./prompt-data";
 import {
+  CLASS_MIN_RECOGNISED_RATE,
   CREDIT_LINE,
   EXCLUDED_CLASSES,
+  ROOM_CATEGORY_MIN_UNUSED,
   roomEligible,
   type Theme,
   TIER_METRES,
@@ -24,6 +26,11 @@ describe("tier tables", () => {
   it("holds the six depths and room bonuses", () => {
     expect(Object.values(TIER_METRES)).toEqual([4, 8, 15, 28, 45, 70]);
     expect(Object.values(TIER_ROOM_BONUS)).toEqual([0, 40, 80, 120, 160, 200]);
+  });
+
+  it("holds the room and pipeline thresholds", () => {
+    expect(ROOM_CATEGORY_MIN_UNUSED).toBe(3);
+    expect(CLASS_MIN_RECOGNISED_RATE).toBe(0.8);
   });
 
   it("exports the credit line", () => {

@@ -79,7 +79,7 @@
   - Check: T1b and the Q4 notes each list, for the vector and the raster input, the top-1 and top-3 accuracy, the median and 95th percentile inference time and the model size. Each pass bar of Requirement 1.5 is marked passed or failed.
   - _Requirements: 1.4, 1.5, 1.6_
 
-- [ ] 10. (BE) Prompt data and label export
+- [x] 10. (BE) Prompt data and label export
   - Files: contract package prompt data module and `MODEL_LABELS` export (R5.5)
   - Blocked on: daily-dig task 1. The frontend keeps `DR/model-labels.ts` until the contract exports the list, then switches the import.
   - Proof: `bun run test:unit packages/shared/contract`

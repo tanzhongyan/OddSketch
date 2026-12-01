@@ -57,6 +57,11 @@ export const THEME_MIN_CLASSES = 5;
 /** Themes with fewer classes than this stay out of rooms of 3 or more players. */
 const ROOM_MIN_CLASSES = 8;
 
+/** A room theme is picked only while it has this many classes nobody has buried yet. */
+export const ROOM_CATEGORY_MIN_UNUSED = 3;
+/** The offline pipeline drops a class whose share of recognised QuickDraw drawings is below this. */
+export const CLASS_MIN_RECOGNISED_RATE = 0.8;
+
 export const CREDIT_LINE = "Quick, Draw! data CC BY 4.0";
 
 /** Model labels no theme lists. The CNN can still answer them; such an answer is off-theme. */
