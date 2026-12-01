@@ -238,3 +238,14 @@ describe("Request prizes", () => {
     expect(update.safeParse({ ...draft, requesterName: null }).success).toBe(false);
   });
 });
+
+describe("account.mergeGuest", () => {
+  it("takes one guest token of 1 to 4096 characters and nothing else", () => {
+    const input = routeContract["account.mergeGuest"].input;
+    expect(input.safeParse({ guestToken: "eyJ" }).success).toBe(true);
+    expect(input.safeParse({ guestToken: "" }).success).toBe(false);
+    expect(input.safeParse({ guestToken: "x".repeat(4097) }).success).toBe(false);
+    expect(input.safeParse({ guestToken: "eyJ", guestId: "x" }).success).toBe(false);
+    expect(routeContract["account.mergeGuest"].level).toBe("linked");
+  });
+});

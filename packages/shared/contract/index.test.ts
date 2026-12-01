@@ -27,6 +27,8 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   requestDetailSchema: "schema",
   updateDraftInputSchema: "schema",
   pageSchema: "function",
+  mergeGuestInputSchema: "schema",
+  mergeGuestOutputSchema: "schema",
   PRIZE_PLACES_MAX: "number",
   ONE_SIDED_MIN_VOTES: "number",
   adminScheduleInputSchema: "schema",

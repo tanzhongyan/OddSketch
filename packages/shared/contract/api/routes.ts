@@ -1,4 +1,5 @@
 import { type ZodType, z } from "zod";
+import { mergeGuestInputSchema, mergeGuestOutputSchema } from "./account";
 import {
   adminAdInputSchema,
   adminDailyClearOverrideInputSchema,
@@ -260,6 +261,13 @@ export const routeContract = {
     limit: "read",
     input: none,
     output: flagsSchema,
+  },
+  "account.mergeGuest": {
+    kind: "mutation",
+    level: "linked",
+    limit: "write",
+    input: mergeGuestInputSchema,
+    output: mergeGuestOutputSchema,
   },
   "admin.whoami": {
     kind: "query",

@@ -1,3 +1,4 @@
+export * from "./api/account";
 export * from "./api/admin";
 export * from "./api/common";
 export * from "./api/cosmetics";

@@ -293,6 +293,7 @@ export const routeFixtures = {
   },
   "sponsor.checkout": { url: "https://checkout.example.com/session/cs_test_123" },
   "flags.get": { cosmetics_shop: true, sponsor_page: false },
+  "account.mergeGuest": { merged: true, points: 120, items: 1 },
   "admin.whoami": { role: "staff" },
   "admin.hideAd": { ok: true },
   "admin.approveAd": { ok: true },

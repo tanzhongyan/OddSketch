@@ -17,6 +17,7 @@ export const APP_ERROR_CODES = [
   "round_closed",
   "feature_disabled",
   "public_rooms_full",
+  "guest_token_invalid",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -134,6 +135,10 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
   public_rooms_full: {
     trpc: "CONFLICT",
     when: "rooms.create for a public room while PUBLIC_ROOMS_MAX public rooms are listed",
+  },
+  guest_token_invalid: {
+    trpc: "BAD_REQUEST",
+    when: "account.mergeGuest with a token that is invalid, expired, not anonymous or the caller's own",
   },
 };
 

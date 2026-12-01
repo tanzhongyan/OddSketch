@@ -247,7 +247,7 @@
   - Proof: `bun run test:unit src/features/doodle-recognition/benchmark.test.ts`, and `make build` with no TF.js in any route's first-load chunks
   - The real-device run against the pass bars is still open (T1b).
 
-- [ ] 19. (Both) Contract additions from the other specs
+- [x] 19. (Both) Contract additions from the other specs
   - Each sub-task is one contract pull request that registers its specs' routes and messages as design "Route table" lists them, with one fixture per new output or message
   - _Requirements: 1.1, 1.3, 2.7, 3.1, 3.4, 7.1, 7.2, 7.3_
 
@@ -289,7 +289,7 @@
   - Produces: `DAILY_POINTS_CAP` (1000), `ROOM_POINTS_RATE` (10), `ROOM_WIN_BONUS` (25), `ROOM_POINTS_DAILY_MAX` (300), `VOTE_POINTS` (2), `VOTE_POINTS_DAILY_MAX` (40), `POWERUP_DAILY_USES_MAX` (3), `POWERUP_HELD_MAX` (10), each with a one-line reason comment (A21, A33 to A35); the test pins each value and checks that `ROOM_POINTS_DAILY_MAX` and `VOTE_POINTS_DAILY_MAX` are each below `DAILY_POINTS_CAP`
   - Proof: `bun run test:unit packages/shared/contract`
 
-- [ ] 19.9 (Both) Account: guest merge
+- [x] 19.9 (Both) Account: guest merge
   - Files: create `packages/shared/contract/api/account.ts`; modify `api/routes.ts`, `errors.ts` (`guest_token_invalid`), `fixtures/routes.ts`
   - Needs: app-shell-and-comfort design "Guest merge"
   - Produces: `account.mergeGuest` in `routeContract` (linked, `write`): input `{ guestToken: string, 1 to 4096 characters }`, output `{ merged: boolean, points: int >= 0, items: int >= 0 }`; app code `guest_token_invalid` (`BAD_REQUEST`); one output fixture
