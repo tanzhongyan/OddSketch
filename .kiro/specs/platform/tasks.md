@@ -383,7 +383,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `cf billing spend-policies list` shows four enabled policies, two per product
   - _Requirements: 14.9; room-realtime-do 7.7_
 
-- [ ] 31. Launch checklist in the runbook
+- [x] 31. Launch checklist in the runbook
   - Files: modify `RUNBOOK.md` ("Deploy" section for `deploy.yml`, "Rotate secrets" with `WORKER_SECRET` and `POWERUP_PROOF_SECRET` rotated in the app and the Worker together, "Launch checklist" with the lines of design "Launch checklist"); create `scripts/runbook.test.ts`
   - Produces: every checklist line has one command in backticks and a pass condition; no line mentions Docker
   - Proof: `bun run test:unit scripts/runbook.test.ts`
