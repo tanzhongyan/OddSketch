@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { THEMES, type Tier, themeById, tierOf } from "@repo/shared/contract";
+import { DAILY_POINTS_CAP, THEMES, type Tier, themeById, tierOf } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
-import { balanceOf } from "~/features/points";
+import { balanceOf, earnPlayPoints } from "~/features/points";
 import { type Db, db } from "~/server/db";
 import {
   dailyPrompts,
@@ -15,7 +15,7 @@ import {
 } from "~/server/db/schema";
 import { roundDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
-import { addDays, nextPromptAt } from "../schedule";
+import { addDays, nextPromptAt, utcDate } from "../schedule";
 import type { SubmitInput } from "../schemas/daily";
 import {
   clearOverride,
@@ -1022,6 +1022,39 @@ describe("submit service", { timeout: 30_000 }, () => {
     const testDrawing: Drawing = makeFakeDrawing(1);
     expect(testDb).toBeDefined();
     expect(testDrawing).toBeDefined();
+  });
+
+  it("caps credited depth + streak points at DAILY_POINTS_CAP and reports the capped ledger credit", async () => {
+    const playerId = await newPlayer();
+    const now = new Date();
+    const date = utcDate(now);
+    const prompt = await ensurePrompt(db, date);
+    const moonstone = pickClass(prompt.themeIds[0] ?? "", 6);
+
+    await db.transaction(async (tx) => {
+      await earnPlayPoints(tx, {
+        playerId,
+        source: "ad_approved",
+        amount: DAILY_POINTS_CAP - 10,
+        refKey: `pre-cap:${playerId}`,
+      });
+    });
+
+    const result = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: moonstone.label,
+      confidence: 0.9,
+    });
+
+    expect(result.metres).toBe(70);
+    expect(result.points.depth + result.points.streakBonus).toBe(10);
+    expect(result.points).toEqual({ depth: 10, streakBonus: 0 });
+    expect(await balanceOf(db, playerId)).toBe(DAILY_POINTS_CAP);
+
+    const today = await getToday(db, now, playerId);
+    expect(today.rounds[0]?.points).toEqual(result.points);
   });
 });
 

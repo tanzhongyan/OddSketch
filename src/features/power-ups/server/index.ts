@@ -1,3 +1,3 @@
 export { seedPowerUps } from "./seed";
-export { assistedOn, powerUpsByRound } from "./service";
+export { assistedDates, assistedOn, powerUpsByRound } from "./service";
 export { voidPowerUpUse } from "./void";

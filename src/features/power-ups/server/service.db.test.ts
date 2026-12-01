@@ -169,6 +169,7 @@ describe("redeemPowerUpUse", () => {
       depth: 4,
     });
     expect(await appCodeOf(use(id, ranked(1)))).toBe("round_closed");
+    expect((await use(id, ranked(2))).paidWith).toBe("points");
   });
 
   it("refuses the fourth use of a day, counts a free use and not a voided one", async () => {

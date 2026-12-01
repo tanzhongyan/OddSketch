@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { db } from "~/server/db";
 import { powerUpUses } from "~/server/db/schema";
-import { assistedOn, powerUpsByRound } from "./index";
+import { assistedDates, assistedOn, powerUpsByRound } from "./index";
 
 const use = (playerId: string, extra: Partial<typeof powerUpUses.$inferInsert>) =>
   db.insert(powerUpUses).values({
@@ -45,5 +45,42 @@ describe("Dug with help reads", () => {
       .set({ voidedAt: new Date() })
       .where(and(eq(powerUpUses.playerId, id), eq(powerUpUses.idempotencyKey, key)));
     expect(await assistedOn(db, id, "2026-12-01")).toBe(false);
+  });
+
+  it("assistedDates batches live ranked dates and ignores empty, non-ranked, other players and voided rows", async () => {
+    const id = randomUUID();
+    expect(await assistedDates(db, id, [])).toEqual(new Set());
+
+    await use(id, { date: "2026-12-01", useDay: "2026-12-01", round: 1 });
+    await use(id, { date: "2026-12-03", useDay: "2026-12-03", round: 2 });
+    await use(id, {
+      date: "2026-12-04",
+      useDay: "2026-12-04",
+      mode: "practice",
+      round: null,
+    });
+    await use(randomUUID(), { date: "2026-12-05", useDay: "2026-12-05", round: 1 });
+    const voidedKey = randomUUID();
+    await use(id, {
+      date: "2026-12-06",
+      useDay: "2026-12-06",
+      round: 1,
+      idempotencyKey: voidedKey,
+    });
+    await db
+      .update(powerUpUses)
+      .set({ voidedAt: new Date() })
+      .where(and(eq(powerUpUses.playerId, id), eq(powerUpUses.idempotencyKey, voidedKey)));
+
+    expect(
+      await assistedDates(db, id, [
+        "2026-12-01",
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06",
+      ]),
+    ).toEqual(new Set(["2026-12-01", "2026-12-03"]));
   });
 });

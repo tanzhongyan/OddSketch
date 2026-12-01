@@ -10,8 +10,6 @@
 import { ROUNDS_PER_RUN, themeById, themeLabels, tierOf } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import { addDays, isValidAnswer, roundDepth } from "~/features/daily-dig";
-import { ensurePrompt, insertSubmission, overridePrompt } from "~/features/daily-dig/server";
 import type { Db } from "~/server/db";
 import { players } from "~/server/db/schema";
 import { assertNotProductionEnv } from "./unseed";
@@ -117,6 +115,10 @@ export async function seedDailyDemo(
   db: Db,
   opts: SeedDailyDemoOptions,
 ): Promise<{ players: number; submissions: number }> {
+  const [
+    { ensurePrompt, insertSubmission, overridePrompt },
+    { addDays, isValidAnswer, roundDepth },
+  ] = await Promise.all([import("~/features/daily-dig/server"), import("~/features/daily-dig")]);
   const playerCount = opts.players ?? 60;
 
   // 1. Set recordingDay themes through overridePrompt before inserting rounds (R16.6)
@@ -235,14 +237,15 @@ export async function seedDailyDemo(
 // CLI entry point
 if ((import.meta as unknown as { main?: boolean }).main) {
   try {
-    assertNotProductionEnv(process.env);
+    assertNotProductionEnv(process.env, "seed daily demo");
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
   }
 
+  const { isValidDateString } = await import("~/features/daily-dig");
   const recordingDay = process.argv[2];
-  if (!recordingDay) {
+  if (!recordingDay || !isValidDateString(recordingDay)) {
     process.stderr.write(
       "Usage: bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [themeId1 ... themeId7]\n",
     );

@@ -9,7 +9,7 @@ import {
   type PowerUpsUseOutput,
 } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { balanceOf, spendPoints, type Tx } from "~/features/points";
 import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
@@ -377,4 +377,25 @@ export async function powerUpsByRound(
 /** True when any ranked round of that Daily date used a power-up: the "Dug with help" mark. */
 export async function assistedOn(db: Executor, playerId: string, date: string): Promise<boolean> {
   return (await powerUpsByRound(db, playerId, date)).size > 0;
+}
+
+/** UTC dates on which the player has at least one live (non-voided) ranked power-up use. */
+export async function assistedDates(
+  db: Executor,
+  playerId: string,
+  dates: readonly string[],
+): Promise<Set<string>> {
+  if (dates.length === 0) return new Set();
+  const rows = await db
+    .selectDistinct({ date: powerUpUses.date })
+    .from(powerUpUses)
+    .where(
+      and(
+        eq(powerUpUses.playerId, playerId),
+        eq(powerUpUses.mode, "ranked"),
+        inArray(powerUpUses.date, [...dates]),
+        isNull(powerUpUses.voidedAt),
+      ),
+    );
+  return new Set(rows.map((r) => r.date).filter((d): d is string => d !== null));
 }

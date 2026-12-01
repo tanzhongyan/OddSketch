@@ -276,6 +276,7 @@ describe("seedDailyDemo", { timeout: 60_000 }, () => {
         timeout: 15_000,
       });
       expect(res.status).toBe(1);
+      expect(res.stderr).toMatch(/Refusing to seed daily demo:/);
     }
 
     const seedPlayers = await db.select().from(players).where(eq(players.isSeed, true));

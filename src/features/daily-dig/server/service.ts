@@ -1,9 +1,9 @@
 import { ROUNDS_PER_RUN, type Tier, themeById, themeLabels, tierOf } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPlayPoints, type Tx } from "~/features/points";
-import { assistedOn, powerUpsByRound } from "~/features/power-ups/server";
+import { assistedDates, powerUpsByRound } from "~/features/power-ups/server";
 import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
 import { layerOf, roundDepth, totalDepth } from "../layers";
@@ -188,14 +188,17 @@ export async function scheduleView(
       coalesce(p.date, s.date)::text as date,
       p.theme_ids as theme_ids,
       coalesce(s.cnt, 0)::int as rounds_count
-    from daily_prompts p
+    from (
+      select date, theme_ids
+      from daily_prompts
+      where date >= ${input.from} and date <= ${input.to}
+    ) p
     full outer join (
       select date, count(*)::int as cnt
       from daily_submissions
       where date >= ${input.from} and date <= ${input.to}
       group by date
     ) s on s.date = p.date
-    where coalesce(p.date, s.date) >= ${input.from} and coalesce(p.date, s.date) <= ${input.to}
   `);
 
   const byDate = new Map<string, { themeIds: string[] | null; roundsCount: number }>();
@@ -473,7 +476,62 @@ export async function getToday(db: Db, now: Date, playerId: string): Promise<Tod
     .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)))
     .orderBy(asc(dailySubmissions.round));
 
-  const rounds = await Promise.all(rows.map((row) => resultFromRow(db, now, row)));
+  let rounds: Result[] = [];
+  const firstRow = rows[0];
+  if (firstRow) {
+    const totalMetres = totalDepth(rows.map((r) => r.depth));
+    const layer = layerOf(totalMetres);
+    const firstId = rows.reduce((min, r) => Math.min(r.id, min), firstRow.id);
+    const dayNum = Math.max(1, dayNumber(date));
+    const roundRefKeys = rows.map((r) => `${date}#${r.round}`);
+
+    const [streak, ledgerRows] = await Promise.all([
+      streakAsOf(db, playerId, date),
+      db
+        .select({
+          reason: pointsLedger.reason,
+          refKey: pointsLedger.refKey,
+          delta: pointsLedger.delta,
+        })
+        .from(pointsLedger)
+        .where(
+          and(
+            eq(pointsLedger.playerId, playerId),
+            or(
+              and(eq(pointsLedger.reason, "daily"), inArray(pointsLedger.refKey, roundRefKeys)),
+              and(eq(pointsLedger.reason, "daily_streak"), eq(pointsLedger.refKey, date)),
+            ),
+          ),
+        ),
+    ]);
+
+    const depthByRefKey = new Map<string, number>();
+    let streakBonusPoints = 0;
+    for (const entry of ledgerRows) {
+      if (entry.reason === "daily" && entry.refKey !== null) {
+        depthByRefKey.set(entry.refKey, entry.delta);
+      } else if (entry.reason === "daily_streak" && entry.refKey === date) {
+        streakBonusPoints = entry.delta;
+      }
+    }
+
+    rounds = rows.map((row) => ({
+      date: row.date,
+      dayNumber: dayNum,
+      round: row.round,
+      valid: row.valid,
+      label: row.label,
+      tier: (row.tier as Tier | null) ?? null,
+      metres: row.depth,
+      totalMetres,
+      layer,
+      streak,
+      points: {
+        depth: depthByRefKey.get(`${row.date}#${row.round}`) ?? 0,
+        streakBonus: row.id === firstId ? streakBonusPoints : 0,
+      },
+    }));
+  }
 
   return {
     date: prompt.date,
@@ -654,14 +712,18 @@ export async function getHistory(db: Db, playerId: string, limit = 30): Promise<
     .orderBy(desc(dailySubmissions.date))
     .limit(safeLimit);
 
-  const assistedFlags = await Promise.all(rows.map((r) => assistedOn(db, playerId, r.date)));
+  const assisted = await assistedDates(
+    db,
+    playerId,
+    rows.map((r) => r.date),
+  );
 
-  return rows.map((r, i) => ({
+  return rows.map((r) => ({
     date: r.date,
     totalMetres: r.totalMetres,
     layer: layerOf(r.totalMetres),
     roundsPlayed: r.roundsPlayed,
-    assisted: assistedFlags[i] ?? false,
+    assisted: assisted.has(r.date),
   }));
 }
 
