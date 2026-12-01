@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  CONFIRM_CONFIDENCE_MIN,
   GUESS_BROADCAST_MS,
   INFERENCE_INTERVAL_MS,
   PUBLIC_ROOMS_MAX,
@@ -20,10 +19,5 @@ describe("contract rates", () => {
 
   it("lists at most 20 public rooms", () => {
     expect(PUBLIC_ROOMS_MAX).toBe(20);
-  });
-
-  it("keeps the confidence minimum a probability", () => {
-    expect(CONFIRM_CONFIDENCE_MIN).toBeGreaterThan(0);
-    expect(CONFIRM_CONFIDENCE_MIN).toBeLessThan(1);
   });
 });

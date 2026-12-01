@@ -296,7 +296,7 @@
   - Produces: `account.mergeGuest` in `routeContract` (linked, `write`): input `{ guestToken: string, 1 to 4096 characters }`, output `{ merged: boolean, points: int >= 0, items: int >= 0 }`; app code `guest_token_invalid` (`BAD_REQUEST`); one output fixture
   - Proof: `bun run test:unit packages/shared/contract`
 
-- [ ] 20. (Both) Check that `CONFIRM_CONFIDENCE_MIN` is gone
+- [x] 20. (Both) Check that `CONFIRM_CONFIDENCE_MIN` is gone
   - Needs: recognition-and-confirm task 7, which deletes the constant from `rates.ts` and from every importer, including `mock-room.ts`
   - Files: none; this ticket is the contract owners' review of that pull request
   - Proof: `! git grep -n CONFIRM_CONFIDENCE_MIN -- src packages scripts workers`
