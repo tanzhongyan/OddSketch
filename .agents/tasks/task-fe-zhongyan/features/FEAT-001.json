@@ -1,0 +1,15 @@
+{
+  "id": "FEAT-001",
+  "type": "chore",
+  "description": "Baseline: bun install, make doctor, make verify on clean main (efc1dfa). Record which gates pass; confirm Playwright browser availability and that make stories-build works. Read all mandatory docs listed in context.relevant_files.",
+  "status": "completed",
+  "steps": [
+    "bun install; make doctor",
+    "make verify; note any pre-existing failure in findings",
+    "Check whether `bunx playwright --version` and an installed Chromium exist for e2e smoke checks"
+  ],
+  "acceptance_criteria": ["make verify exits 0 or pre-existing failures are recorded in findings"],
+  "verification": ["make verify"],
+  "blocked_reason": null,
+  "findings": "Baseline on main efc1dfa. bun install ok; make doctor ok (Postgres 127.0.0.1:5433 reachable, migrations match). make verify exits 2 ONLY at lint: biome format errors (9) on untracked .agents/tasks/*.json (planner files not formatted); no source file fails. Fix: run `node_modules/.bin/biome format --write .agents` or ignore it, do not commit .agents. markdownlint-cli2: 0 issues. With make -k verify every other gate passes: typecheck, test-unit (114 files, 884 tests pass; cargo/other suite 25 passed), anti-slop, policy, tokens, contrast, brand-check, db-check. make stories-build fails with the shell default env (NEXT_PUBLIC_SUPABASE_URL must be set in production; env.js treats NODE_ENV=production as runtime prod) but passes with `NODE_ENV=development make stories-build`; storybook-static is gitignored. Playwright: bunx playwright --version 1.65.1; ~/.cache/ms-playwright has chromium_headless_shell-1255 and ffmpeg-1013 (no full chromium, no system chrome), so headless e2e works with the installed shell. Docs listed in context were not all re-read in this baseline task."
+}

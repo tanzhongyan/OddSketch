@@ -1,0 +1,22 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "Build /shop, /profile and the crayon-hill home page per FEAT-003 plans, in the style of docs/design/prototypes/dir-2.html and DESIGN.md. Scaffold with make new-feature name=shop and name=profile if a feature slice is needed (or put in existing points/auth features via their public index). Create ports (ShopPort, ProfilePort) with fixture implementations from contract fixtures, provider per request/useState (no module singleton), presentational components with plain props and stories, reuse crayon components (StickerCard, LabelTag, ModeTape, ModeHeader, CrayonButton, CrayonLink, Chip, ModeCard). Add pages src/app/shop and src/app/profile with metadata, loading.tsx, error.tsx; nav tabs link to them (T31). Replace the home page with the crayon hill (new component under src/shared/components/crayon or src/features/home as appropriate; hill SVG/CSS with tokens only, no raw hex; honour prefers-reduced-motion with existing hook). Add unit/component tests, stories, and Playwright smoke + axe specs for /, /shop, /profile. Keep TF.js out of first-load JS. Follow AGENTS.md layer boundaries and tokens.",
+  "status": "completed",
+  "steps": [
+    "Implement ports+fixtures",
+    "Implement components and stories",
+    "Implement pages and nav",
+    "Implement hill home page",
+    "Add tests and e2e",
+    "Commit per slice: feat(shop): ..., feat(profile): ..., feat(home): ..."
+  ],
+  "acceptance_criteria": [
+    "make verify passes",
+    "make stories-build passes",
+    "Playwright specs for /, /shop, /profile pass including axe (run against next dev with --workers=1)"
+  ],
+  "verification": ["make verify", "make stories-build"],
+  "blocked_reason": null,
+  "findings": "Hand-built slices (no make new-feature, it registers tRPC routers). Both ports and fixtures live in src/features/shop (PortsProvider, useShop, useMe); profile imports them via ~/features/shop. LinkCta is shared in crayon/. Flag stand-in src/features/shop/server/flag.ts reads FEATURE_FLAGS_OVERRIDE (added to env.js); ?flag=off and ?scenario= work outside production. Home streak is not wired (HomeModes streak prop, page passes none) until F8. No streakOf: ports.streak covers it. Cosmetic art is generated SVG in public/cosmetics. Playwright: 16 new specs pass (incl axe light/dark) with --workers=1 against next dev; make verify and stories-build pass. F8 stays blocked on Weishen. .env.example was already modified before this task and left unstaged."
+}

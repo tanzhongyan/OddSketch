@@ -1,0 +1,20 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "canvas-engine frontend: execute .kiro/specs/canvas-engine/tasks-frontend.md tasks 1-6 in order (useDrawingCanvas, useShortcuts, replay and remote-canvas hooks, DrawingCanvas, ToolDock, StaticCanvas, ReplayCanvas, stories, UI exports in barrel below '// UI exports', final gates). Components must be reusable (props-only, no page coupling), accessible (44px targets, aria-pressed, focus ring), and use crayon/shared primitives. Add component tests (*.test.tsx) where the repo already has a DOM test setup (see crayon/*.test.tsx), even though the plan says none.",
+  "status": "completed",
+  "steps": [
+    "Follow each task of the plan file, committing per task with the plan's commit messages",
+    "Read CE/index.ts, geometry.ts, live/, recorder.ts to use the real exports",
+    "Stories for DrawingCanvas, ToolDock, StaticCanvas, ReplayCanvas on makeFakeDrawing",
+    "Pointer-capture, second-finger, disabled-mid-stroke, limit hit behaviours per Review Focus"
+  ],
+  "acceptance_criteria": [
+    "All 4 canvas components exported from ~/features/canvas-engine UI exports",
+    "make verify and make stories-build pass",
+    "Stories render in Storybook build"
+  ],
+  "verification": ["make verify", "make stories-build"],
+  "blocked_reason": null,
+  "findings": "Commits 8d51f5e hooks, b016158 replay/remote, 99f9271 components+stories+tests, plus barrel commit. Additions beyond plan: DrawingController.disabled (dock disables controls), ReplayCanvas showControl prop with built-in Replay button (reduced-motion replay control), hooks/use-fit-scale.ts and components/canvas-frame.tsx shared by all canvases, tool-dock.test.tsx and canvases.test.tsx (renderToStaticMarkup, no jsdom). Verified in storybook-static with Playwright: draw, release outside canvas, undo, 201-dot limit message and undo clearing it, replay and remote-ops paint. Storybook shows a 'script tag' React console error on every story (not from canvas-engine). Gates green: typecheck, lint, test-unit, anti-slop, policy, knip, dupes, NODE_ENV=development make stories-build."
+}

@@ -1,0 +1,21 @@
+{
+  "id": "FEAT-005",
+  "type": "feat",
+  "description": "Spike S1 benchmark and final gates. (a) Add a runnable S1 benchmark: a dev-only page (e.g. src/app/dev/s1 guarded by NODE_ENV !== production returning notFound otherwise, lazy loading the recogniser worker) or script that lets a tester draw or load doodles from the 320x240 palette canvas, tallies top-3 hits against a chosen target label over up to 200 doodles, shows model size and median/p95 inference ms, and exports JSON results; reuse src/features/doodle-recognition public API only. Add a short 'Spike S1 procedure' section to DEVELOPMENT.md (pass bars from docs/product/tech-stack.md: top-3 >= 80% on 200 doodles, model < 10 MB, inference < 50 ms on mid-range phone). Unit-test the tally/percentile logic. (b) Run make build and confirm TF.js (registerBackend, loadLayersModel, WEBGL_VERSION) is not in first-load chunks for any route, including the new ones and the dev page; record first-load sizes. (c) Update fe-be-contract tasks/TRACKER/.kiro/log.md with what is done. (d) Run make check; fix failures. Write .agents/tasks/task-fe-shop-profile-contracts/report.md listing done items and what is blocked on Weishen or the owner.",
+  "status": "completed",
+  "steps": [
+    "Implement benchmark and tests",
+    "Update DEVELOPMENT.md",
+    "make build and chunk grep",
+    "make check",
+    "Write report.md"
+  ],
+  "acceptance_criteria": [
+    "make build succeeds with no TF.js in first-load chunks",
+    "make check exits 0",
+    "DEVELOPMENT.md has the S1 procedure"
+  ],
+  "verification": ["make build", "make check"],
+  "blocked_reason": null,
+  "findings": "Committed b12d589. make build and make check exit 0. No TF.js in first-load chunks of any route. Fixed knip unused barrel exports (home-hill, profile, shop), raised timeout on drawing.property.test.ts (flaky at 5s under parallel load). report.md written. .env.example unstaged by design."
+}

@@ -1,0 +1,18 @@
+{
+  "id": "FEAT-006",
+  "type": "feat",
+  "description": "Remaining FE-owned plans: platform/tasks-frontend.md F1 (guest sign-in and bearer header in src/trpc/react.tsx) and ad-bounties/tasks-frontend.md F1-F7 (Doodle Requests screens: /board billboard, request, draw, vote duel, admin queue). Also add the shell: app navigation (tabs Daily, Rooms, Draw, Board, Shop, Profile as the specs name them) in layout using crayon mode header/tape, home page copy, and theme switch placement per frontend-design-direction default (settings popover). Add /shop and /profile pages only if their specs have FE tasks; otherwise list them as not planned. Respect S58 copy rules.",
+  "status": "completed",
+  "steps": [
+    "Wire guest sign-in with ~/features/auth only, never Supabase directly",
+    "Skip anything depending on unanswered K1-K3 and record it in findings",
+    "Pages: RSC + loading.tsx + error.tsx + metadata"
+  ],
+  "acceptance_criteria": [
+    "All routes in scope render with fixtures",
+    "make verify, make build, make stories-build pass"
+  ],
+  "verification": ["make verify", "make build", "make stories-build"],
+  "blocked_reason": null,
+  "findings": "Commits 4a63e9c..467f3f5. Platform F1 done: src/trpc/react.tsx uses buildTrpcHeaders(getAccessToken) per request and runs ensureGuestSession once in useEffect (backend task 14 modules existed). ad-bounties F1-F6 done on a RequestsPort (src/features/ad-bounties/lib/requests-port.ts) with an in-memory fixture port (lib/fixture-port.ts, unit-tested, fictional requesters S18) read through hooks/use-requests-port.ts; swap in a tRPC-backed port there once K1-K3 land (contract tasks 6-8 blocked). Hooks keep the planned names (useBillboard, useDuel, useSubmitAd, useAdminQueue, useCountdown). Routes: /board, /board/[campaign], /board/[campaign]/draw, /board/[campaign]/vote, /admin, each RSC page + metadata; loading.tsx/error.tsx at /board and /admin. Contract gap: current types.ts still uses brand/brief/prize and has no referenceImage, requesterName or description fields (backend tasks 6/8 not updated to S58), so the reference-picture panel and the WithPicture stories are not built; UI copy reads 'Requested by <name>' and 'Reward'. Revisit when types change. LinkRequiredNotice has no onLink wiring (no link-account modal spec). Shell: site.ts name OddSketch, primary nav Daily, Multiplayer, Draw; theme switch stays in the existing settings popover (design D1). Shop and Profile tabs and pages are NOT planned: sponsor-and-cosmetics and admin-console have no tasks-frontend.md. Home (src/app/page.tsx) is a simple three ModeCard entry, not the full crayon hill (no FE task for screen 1); e2e/smoke.spec.ts updated for the new brand and links. New shared pieces: crayon/crayon-link.tsx, crayon/mode-card.tsx, shared/components/route-error.tsx, crayonButtonClassName export. e2e/board.spec.ts adds smoke + axe at 375/1280 for board, request, draw, vote, admin; axe caught a label-content-name mismatch, fixed. Env note: next start fails locally without NEXT_PUBLIC_SUPABASE_URL (instrumentation fails closed), so e2e ran against next dev -p 3100 with PREVIEW_URL. I also stopped an earlier next dev on :3000 by pkill; restart make dev if you rely on it. Gates: make verify, make build, NODE_ENV=development make stories-build all pass."
+}
