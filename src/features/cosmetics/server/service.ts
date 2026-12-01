@@ -17,7 +17,7 @@ type CosmeticRow = typeof cosmetics.$inferSelect;
 type InventoryRow = typeof inventory.$inferSelect;
 
 /** The contract view of a catalogue row. */
-function cosmeticOut(row: CosmeticRow): Cosmetic {
+export function cosmeticOut(row: CosmeticRow): Cosmetic {
   return {
     id: row.id,
     kind: row.kind as CosmeticKind,
@@ -185,4 +185,23 @@ export async function equipCosmetic(
       set: { cosmeticId },
     });
   return equippedOf(db, playerId);
+}
+
+/** Puts the starter back in the slot of an item that was just revoked or suspended. */
+export async function reequipStarter(tx: Tx, playerId: string, cosmeticId: string): Promise<void> {
+  const [item] = await tx
+    .select({ kind: cosmetics.kind })
+    .from(cosmetics)
+    .where(eq(cosmetics.id, cosmeticId));
+  if (!item) return;
+  await tx
+    .update(playerEquipped)
+    .set({ cosmeticId: STARTER_SET[item.kind as CosmeticKind] })
+    .where(
+      and(
+        eq(playerEquipped.playerId, playerId),
+        eq(playerEquipped.kind, item.kind),
+        eq(playerEquipped.cosmeticId, cosmeticId),
+      ),
+    );
 }

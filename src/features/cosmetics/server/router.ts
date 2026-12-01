@@ -1,7 +1,6 @@
 import { routeContract } from "@repo/shared/contract";
 import { currentFlags } from "~/features/shop/server";
 import { appError } from "~/server/api/app-error";
-import { notImplemented } from "~/server/api/not-implemented";
 import { limits } from "~/server/api/rate-limit";
 import {
   createTRPCRouter,
@@ -10,6 +9,7 @@ import {
   publicProcedure,
 } from "~/server/api/trpc";
 import { buyCosmetic, equipCosmetic, listFor } from "./service";
+import { sponsorTiersFor, startSponsorCheckout } from "./sponsor";
 
 const utcToday = () => new Date().toISOString().slice(0, 10);
 
@@ -43,8 +43,24 @@ export const cosmeticsRouter = createTRPCRouter({
 });
 
 export const sponsorRouter = createTRPCRouter({
-  tiers: publicProcedure.use(limits.read).query(() => notImplemented("sponsor-and-cosmetics")),
+  tiers: publicProcedure
+    .use(limits.read)
+    .output(routeContract["sponsor.tiers"].output)
+    .query(async ({ ctx }) => {
+      const view = await sponsorTiersFor(ctx.db, ctx.session?.id ?? null);
+      return { ...view, open: view.open && currentFlags().sponsor_page };
+    }),
+
   checkout: linkedProcedure
     .use(limits.shop)
-    .mutation(() => notImplemented("sponsor-and-cosmetics")),
+    .input(routeContract["sponsor.checkout"].input)
+    .output(routeContract["sponsor.checkout"].output)
+    .mutation(({ ctx, input }) => {
+      if (!currentFlags().sponsor_page) throw appError("feature_disabled", "Sponsoring is closed");
+      return startSponsorCheckout(ctx.db, {
+        playerId: ctx.ownerId,
+        tier: input.tier,
+        now: Date.now(),
+      });
+    }),
 });

@@ -54,7 +54,7 @@
   - Proof: `bun run test src/features/points/server/sources.db.test.ts`
   - _Requirements: 5.1 to 5.10_
 
-- [ ] S7. (BE) Sponsor tiers and entitlement hook
+- [x] S7. (BE) Sponsor tiers and entitlement hook
   - Files: create `src/features/cosmetics/sponsor-tiers.ts`, `server/entitlement.ts`, `server/entitlement.db.test.ts`; register the hook with the payment port (payments-provider-port)
   - Produces: `sponsor.tiers`, `sponsor.checkout` that refuses a call without `ageConfirmed: true`, and the grant, refund, dispute and partial-refund table of the design, idempotent per order
   - Proof: `bun run test src/features/cosmetics/server/entitlement.db.test.ts`
