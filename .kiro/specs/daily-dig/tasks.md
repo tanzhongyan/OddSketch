@@ -366,7 +366,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): pending submit storage over an injected store`
   - _Requirements: 12.1, 12.2_
 
-- [ ] 12. Pure barrel and purity check
+- [x] 12. Pure barrel and purity check
   - Files: create `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`, `src/features/daily-dig/purity.test.ts`
   - Consumes: every pure module (tasks 2 to 11) and `CREDIT_LINE` from `packages/shared/contract` (task 1)
   - Produces: `index.ts` re-exporting the public names of `schedule.ts`, `rotation.ts`, `validity.ts`, `hints.ts`, `layers.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts` and `schemas/daily.ts` (all names listed in those tasks' Produces lines), plus `export { CREDIT_LINE } from "packages/shared/contract"`, and nothing from `server/`. The prompt data itself is imported from the contract package, not from this barrel. Its last line, when this task commits it, is the comment `// UI exports`; the frontend plan adds only lines under that comment, so no test may assert the file ends with it (assert the line exists and nothing above it re-exports from `components/`).

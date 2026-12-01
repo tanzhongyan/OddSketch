@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as dailyDig from "./index";
 
 describe("daily-dig index barrel", () => {
-  it("exports every name the frontend and ghost-rooms import", () => {
+  it("exports every name the frontend imports", () => {
     const expectedNames = [
       "scheduleForDate",
       "validDay",
@@ -14,11 +14,8 @@ describe("daily-dig index barrel", () => {
       "nextPromptAt",
       "dayNumber",
       "isValidAnswer",
-      "answerFromGuesses",
       "outcomeOf",
-      "STRATA",
-      "stratumName",
-      "rarityToDepth",
+      "answerFromGuesses",
       "thingsThatCount",
       "LAYERS",
       "layerOf",
@@ -27,6 +24,9 @@ describe("daily-dig index barrel", () => {
       "MAX_TOTAL_METRES",
       "currentStreak",
       "buildShareText",
+      "buildShareCard",
+      "TIER_SQUARE",
+      "FAIL_SQUARE",
       "roundReducer",
       "initialRound",
       "COUNTDOWN_MS",
@@ -38,12 +38,14 @@ describe("daily-dig index barrel", () => {
       "roundClock",
       "savePending",
       "loadPending",
+      "removePending",
       "clearPending",
       "PENDING_KEY",
       "submitInputSchema",
       "resultSchema",
       "todaySchema",
       "distributionSchema",
+      "summarySchema",
       "historySchema",
       "CREDIT_LINE",
     ] as const;
@@ -56,6 +58,7 @@ describe("daily-dig index barrel", () => {
   it("does not export server code", () => {
     expect(dailyDig).not.toHaveProperty("submitDaily");
     expect(dailyDig).not.toHaveProperty("ensurePrompt");
+    expect(dailyDig).not.toHaveProperty("themeFailRates");
     expect(dailyDig).not.toHaveProperty("dailyRouter");
   });
 
