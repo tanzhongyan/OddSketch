@@ -1,6 +1,5 @@
 /**
- * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially useful
- * for Docker builds.
+ * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation in tooling.
  */
 import "./src/shared/config/env.js";
 import { adminHeaders, securityHeaders } from "./src/shared/config/security-headers.js";
@@ -8,7 +7,6 @@ import { adminHeaders, securityHeaders } from "./src/shared/config/security-head
 /** @type {import("next").NextConfig} */
 const config = {
   poweredByHeader: false,
-  output: "standalone",
   images: {
     formats: ["image/avif", "image/webp"],
   },

@@ -353,7 +353,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test:unit src/shared/config/env.test.ts`
   - _Requirements: 14.2_
 
-- [ ] 26. Remove the Docker production stack
+- [x] 26. Remove the Docker production stack
   - Files: delete `Dockerfile`, `.dockerignore`, `docker-compose.prod.yml`; modify `scripts/repo-policy.json` (drop the `docker-compose.prod.yml` version source), `RUNBOOK.md` (drop the Docker exit and `docker compose logs` lines), `next.config.js` (drop `output: "standalone"` when a repository search finds no other consumer)
   - Also closes repo-cleanup Requirement 1.3, which points here
   - Proof: `test ! -e Dockerfile && test ! -e docker-compose.prod.yml && test -e compose.yaml && make policy`

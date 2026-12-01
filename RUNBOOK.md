@@ -6,7 +6,6 @@ Operations for this product. Fill the bracketed slots when you go live.
 
 - Push to `main`. `.github/workflows/migrate.yml` runs `make db-migrate` over `DATABASE_DIRECT_URL`, then Vercel deploys.
 - Preview per pull request. `.github/workflows/preview-checks.yml` runs `make e2e`, `make crawl`, `make a11y`, `make lighthouse`, and `make static-routes` against the preview URL.
-- Docker exit: `docker compose -f docker-compose.prod.yml up --build` serves the standalone build with its own Postgres. The container needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` at runtime; it fails to boot without them.
 - TEMPLATE-TODO(deploy): set your target Vercel region in `vercel.json` (defaults to `sin1`).
 
 ## Endpoints
@@ -24,10 +23,10 @@ Operations for this product. Fill the bracketed slots when you go live.
 
 | Signal        | Home                                                                  |
 | ------------- | --------------------------------------------------------------------- |
-| App logs      | Vercel runtime logs, or `docker compose logs app` on self-host        |
+| App logs      | Vercel runtime logs                                                   |
 | Request trail | JSON lines with `requestId` (`x-request-id` header & error responses) |
 | Errors        | `src/instrumentation.ts` logs + Sentry project when `SENTRY_DSN` set  |
-| Database      | Supabase/managed Postgres logs, or `docker compose logs postgres`     |
+| Database      | Supabase/managed Postgres logs                                        |
 | Webhooks      | Gateway dashboard + `webhook_events` table                            |
 | Email         | Resend dashboard                                                      |
 | Analytics     | PostHog project (server events + optional replay/heatmaps/flags)      |
@@ -35,7 +34,7 @@ Operations for this product. Fill the bracketed slots when you go live.
 
 ## Rollback
 
-- **App:** Instant rollback on Vercel to the previous deployment, or redeploy the prior container image on self-host.
+- **App:** Instant rollback on Vercel to the previous deployment.
 - **Database:** Forward-fix only. Never edit or roll back an applied migration; generate a new forward migration with `make db-generate`.
 - **Feature kill-switches:** Gate risky features behind feature flags (`getFeatureFlag` / `useFeatureFlag`) or environment flags defaulting to off.
 
