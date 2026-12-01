@@ -15,6 +15,7 @@ export default defineConfig({
     env: {
       ADMIN_SESSION_SECRET: "test-admin-session-secret-0123456789",
       CRON_SECRET: "test-cron-secret",
+      POWERUP_PROOF_SECRET: "test-powerup-proof-secret-0123456789",
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
       STRIPE_WEBHOOK_SECRET: "whsec_test_secret",

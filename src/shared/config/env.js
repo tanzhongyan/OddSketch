@@ -37,6 +37,8 @@ export const env = createEnv({
       .pipe(z.array(z.uuid({ error: "SUPER_ADMIN_USER_IDS entries must be UUIDs" }))),
     /** Signs the admin console cookie. Required in production and preview. */
     ADMIN_SESSION_SECRET: z.string().min(32).optional(),
+    /** Signs power-up Purchase_Proofs. The Worker holds the same value as a secret binding. */
+    POWERUP_PROOF_SECRET: z.string().min(32).optional(),
     /** Override PostgreSQL prepared statement behaviour. Defaults to false for pooler URLs. */
     DB_PREPARE_STATEMENTS: z.stringbool().optional(),
     /** Maximum connections in the Postgres pool per server process. */
@@ -102,6 +104,7 @@ export const env = createEnv({
     VERCEL_ENV: process.env.VERCEL_ENV,
     SUPER_ADMIN_USER_IDS: process.env.SUPER_ADMIN_USER_IDS,
     ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
+    POWERUP_PROOF_SECRET: process.env.POWERUP_PROOF_SECRET,
     DB_PREPARE_STATEMENTS: process.env.DB_PREPARE_STATEMENTS,
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
@@ -175,6 +178,9 @@ if (typeof window === "undefined") {
     }
     if (!env.ADMIN_SESSION_SECRET) {
       throw new Error("ADMIN_SESSION_SECRET must be set in production and preview environments.");
+    }
+    if (!env.POWERUP_PROOF_SECRET) {
+      throw new Error("POWERUP_PROOF_SECRET must be set in production and preview environments.");
     }
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {

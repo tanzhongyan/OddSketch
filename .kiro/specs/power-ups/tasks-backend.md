@@ -73,7 +73,7 @@
   - Proof: `bun run test:unit scripts/select-peek-doodles.test.ts`
   - _Requirements: 8.3, 8.4, 8.6, 8.7_
 
-- [ ] B8. (BE) Proof secret and signing adapter
+- [x] B8. (BE) Proof secret and signing adapter
   - Files: `src/shared/config/env.js` (`POWERUP_PROOF_SECRET`, server-only, at least 32 characters), `.env.example`, create `src/features/power-ups/server/proof.ts`, `server/proof.test.ts`
   - Produces: `proofKey(secret)` over Web Crypto HMAC-SHA256 and `issueProof(claims)`; the platform env matrix lists the variable, and the Worker gets the same value as a secret binding
   - Proof: `bun run test:unit src/features/power-ups/server/proof.test.ts`

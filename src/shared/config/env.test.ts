@@ -148,7 +148,11 @@ describe("admin session secret", () => {
 
   it("boots in production with a 32-character secret", async () => {
     await expect(
-      loadEnv({ ...production, ADMIN_SESSION_SECRET: "s".repeat(32) }),
+      loadEnv({
+        ...production,
+        ADMIN_SESSION_SECRET: "s".repeat(32),
+        POWERUP_PROOF_SECRET: "p".repeat(32),
+      }),
     ).resolves.toBeDefined();
   });
 
@@ -156,5 +160,32 @@ describe("admin session secret", () => {
     const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
     expect(clientBlock?.[1]).not.toContain("ADMIN_SESSION_SECRET");
     expect(clientBlock?.[1]).not.toContain("SUPER_ADMIN_USER_IDS");
+  });
+});
+
+describe("power-up proof secret", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("fails boot in production when unset", async () => {
+    await expect(
+      loadEnv({
+        NODE_ENV: "production",
+        NEXT_BUILDING: "",
+        NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+        ADMIN_SESSION_SECRET: "s".repeat(32),
+        POWERUP_PROOF_SECRET: undefined,
+      }),
+    ).rejects.toThrow(/POWERUP_PROOF_SECRET/);
+  });
+
+  it("rejects a secret shorter than 32 characters and stays server-only", async () => {
+    await expect(loadEnv({ POWERUP_PROOF_SECRET: "short" })).rejects.toThrow(
+      /POWERUP_PROOF_SECRET/,
+    );
+    const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
+    expect(clientBlock?.[1]).not.toContain("POWERUP_PROOF_SECRET");
   });
 });

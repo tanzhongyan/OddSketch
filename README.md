@@ -147,6 +147,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `DB_PREPARE_STATEMENTS`         | No       | auto     | Override prepared statements (defaults to `false` for transaction poolers)                                         |
 | `SUPER_ADMIN_USER_IDS`          | No       | none     | Comma-separated Supabase user UUIDs of the super-admins; a bad entry fails boot                                    |
 | `ADMIN_SESSION_SECRET`          | Prod     | none     | Signs the admin console cookie, at least 32 characters. Boot fails in prod/preview when unset                      |
+| `POWERUP_PROOF_SECRET`          | Prod     | none     | Signs power-up purchase proofs, at least 32 characters; the Worker holds the same value                            |
 | `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                         |
 | `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                         |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key for browser auth; shown by `supabase status`. Boot fails in prod/preview when unset              |
