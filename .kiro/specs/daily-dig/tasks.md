@@ -179,7 +179,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): tier depth, nine layers and totals` with the new and deleted paths
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.7_
 
-- [ ] 5.1 Property test: Property 1, depth follows the fixed tier, adds up and maps to one layer
+- [x] 5.1 Property test: Property 1, depth follows the fixed tier, adds up and maps to one layer
   - For any tiers `t1 <= t2` in 1 to 6, `roundDepth(t1) <= roundDepth(t2)`; for any list of up to 7 values that are a tier or null, `totalDepth(list.map(roundDepth))` equals the sum of the round depths and is at most 490; for any integer total from 0 to 490, `layerOf(total)` is the layer whose `fromMetres` is at most the total and whose next layer starts above it (compare with a naive reference), and a total equal to a boundary gives the deeper layer. Property test in `src/features/daily-dig/layers.property.test.ts`; run `bun run test:unit src/features/daily-dig/layers.property.test.ts`; commit `test(daily-dig): depth and layer properties`
   - _Validates: 7.1, 7.2, 7.3, 7.4, 7.6_
 
