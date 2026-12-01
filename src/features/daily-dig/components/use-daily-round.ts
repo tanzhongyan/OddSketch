@@ -23,6 +23,12 @@ export interface DailyRoundView extends RunSnapshot {
   practise(): void;
   exitPractice(): void;
   refetchToday(): void;
+  /** The power-ups hook callbacks (`onOpen`, `onCancel`, `onApplied`), already bound to the round. */
+  powerUpCallbacks: {
+    onOpen(): void;
+    onCancel(): void;
+    onApplied(powerUpId: string, roundMs: number): void;
+  };
 }
 
 export interface UseDailyRoundOptions {
@@ -96,5 +102,10 @@ export function useDailyRound({
     practise: engine.practise,
     exitPractice: engine.exitPractice,
     refetchToday: () => void engine.refetchToday(),
+    powerUpCallbacks: {
+      onOpen: engine.powerUpOpen,
+      onCancel: engine.powerUpCancel,
+      onApplied: engine.powerUpApplied,
+    },
   };
 }

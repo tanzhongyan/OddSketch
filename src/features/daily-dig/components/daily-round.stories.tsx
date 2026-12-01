@@ -58,6 +58,7 @@ function Harness({ phase, round = 1, challenge = false, ...overrides }: Props) {
     practise: () => {},
     exitPractice: () => {},
     refetchToday: () => {},
+    powerUpCallbacks: { onOpen: () => {}, onCancel: () => {}, onApplied: () => {} },
     ...overrides,
   };
   return <DailyRound view={view} today={{ ...today, challenge }} tool={tool} />;
@@ -95,6 +96,11 @@ export const DrawingOffPrompt: Story = {
     canSubmit: true,
   },
 };
+/** A power-up dialog is open: the clock is frozen and the submit is gone. */
+export const Paused: Story = {
+  args: { phase: "paused", secondsLeft: ROUND_MS / 1000 - 12 },
+};
+
 export const Submitting: Story = {
   args: { phase: "submitting", secondsLeft: ROUND_MS / 1000 - 11 },
 };

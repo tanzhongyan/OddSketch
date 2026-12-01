@@ -29,6 +29,8 @@ export interface DailyRoundProps {
   view: DailyRoundScreenView;
   today: Pick<RunToday, "date" | "themes" | "challenge">;
   tool: DigTool;
+  /** Where the power-up button goes, beside the submit button while drawing. */
+  powerUpSlot?: ReactNode;
   className?: string;
 }
 
@@ -204,7 +206,7 @@ const SUPPORTER_HREF = "/shop";
  * The daily board, one view per phase of the run: the shaft on the left, the round header and
  * the stage in the middle, and today's prompts with the billboard on the right.
  */
-export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
+export function DailyRound({ view, today, tool, powerUpSlot, className }: DailyRoundProps) {
   const { phase, round, theme, practice } = view;
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
@@ -371,16 +373,23 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
             <p role="status" className="m-0 min-h-15 text-center font-heading text-2xl">
               Burying your dig...
             </p>
+          ) : phase === "paused" ? (
+            <p role="status" className="m-0 min-h-15 text-center font-heading text-2xl">
+              Paused. The clock waits while you pick.
+            </p>
           ) : (
-            <RecognitionControls
-              guess={view.guess}
-              canvasEmpty={view.guess === null}
-              status="ready"
-              verb="Bury it"
-              offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
-              onSubmit={() => view.submit()}
-              className="min-h-15"
-            />
+            <>
+              <RecognitionControls
+                guess={view.guess}
+                canvasEmpty={view.guess === null}
+                status="ready"
+                verb="Bury it"
+                offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
+                onSubmit={() => view.submit()}
+                className="min-h-15"
+              />
+              {powerUpSlot ? <div className="flex justify-center">{powerUpSlot}</div> : null}
+            </>
           )}
           <ToolDock controller={view.controller} />
         </>
