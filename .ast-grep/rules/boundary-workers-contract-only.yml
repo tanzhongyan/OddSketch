@@ -15,4 +15,4 @@ rule:
     has:
       field: source
       kind: string
-      regex: "^.(@repo/shared/contract|jose|cloudflare:[a-z]+|@cloudflare/vitest-plugin|vitest|vitest/config|node:path|\\./|\\.\\./[^.])"
+      regex: "^.(@repo/shared/contract|jose|cloudflare:[a-z]+|@cloudflare/vitest-plugin|vitest|vitest/config|node:path|node:fs|\\./|\\.\\./[^.])"

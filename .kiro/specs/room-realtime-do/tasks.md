@@ -97,4 +97,5 @@
   - Files: create `workers/scripts/load.ts`; modify `docs/product/tech-stack.md` (spike result next to the cost table)
   - Produces: an 8-client, 5-minute run against `make workers-dev` and the preview Worker, printing median and p95 relay latency and incoming message count
   - Proof: `bun workers/scripts/load.ts --url ws://127.0.0.1:8787 --minutes 5` exits 0 only when the median is under 150 ms
+  - Local half done: the `wrangler dev` run passed (median 1.3 ms, numbers in `docs/product/tech-stack.md`). The preview Worker run waits for the wave 4 deploy.
   - _Requirements: 4.5, 7.4, 7.5_
