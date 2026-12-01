@@ -62,9 +62,12 @@ describe("message unions", () => {
       "submit",
       "chat",
       "sync_request",
+      "power_up",
     ]);
     expect(typesOf(serverMessageSchema)).toContain("submit_rejected");
     expect(typesOf(serverMessageSchema)).toContain("match_credited");
+    expect(typesOf(serverMessageSchema)).toContain("power_up_applied");
+    expect(typesOf(serverMessageSchema)).toContain("power_up_rejected");
   });
 });
 

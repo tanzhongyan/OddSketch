@@ -31,6 +31,13 @@ import {
 } from "./daily";
 import { feedbackItemSchema, feedbackSubmitResultSchema, submitFeedbackSchema } from "./feedback";
 import { pointsBalanceSchema } from "./points";
+import {
+  powerUpsBuyInputSchema,
+  powerUpsBuyOutputSchema,
+  powerUpsListOutputSchema,
+  powerUpsUseInputSchema,
+  powerUpsUseOutputSchema,
+} from "./power-ups";
 import { profileSchema } from "./profile";
 import {
   adsListInputSchema,
@@ -195,6 +202,27 @@ export const routeContract = {
     limit: "read",
     input: none,
     output: profileSchema,
+  },
+  "powerups.list": {
+    kind: "query",
+    level: "protected",
+    limit: "read",
+    input: none,
+    output: powerUpsListOutputSchema,
+  },
+  "powerups.buy": {
+    kind: "mutation",
+    level: "linked",
+    limit: "shop",
+    input: powerUpsBuyInputSchema,
+    output: powerUpsBuyOutputSchema,
+  },
+  "powerups.use": {
+    kind: "mutation",
+    level: "linked",
+    limit: "shop",
+    input: powerUpsUseInputSchema,
+    output: powerUpsUseOutputSchema,
   },
   "admin.whoami": {
     kind: "query",

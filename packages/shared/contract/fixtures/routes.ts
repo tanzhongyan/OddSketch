@@ -4,6 +4,7 @@ import type { MatchResultBody, MatchResultResponse } from "../api/rooms";
 import type { RouteOutput, RoutePath } from "../api/routes";
 import type { drawingSchema } from "../drawing";
 import { FIXTURE_IDS } from "./ids";
+import { purchaseProofFixture } from "./purchase-proof";
 
 const USER_A = FIXTURE_IDS.userA;
 const USER_B = FIXTURE_IDS.userB;
@@ -206,6 +207,41 @@ export const routeFixtures = {
     wins: 3,
     matches: 9,
   },
+  "powerups.list": {
+    powerUps: [
+      {
+        id: "peek",
+        name: "Peek",
+        effect: "See how real people drew the deepest answer.",
+        modes: ["ranked", "practice", "room"],
+        pricePoints: 150,
+        held: 1,
+        freeToday: 0,
+      },
+      {
+        id: "hint",
+        name: "Depth hint",
+        effect: "See how deep every answer in this theme digs.",
+        modes: ["ranked", "practice", "room"],
+        pricePoints: 100,
+        held: 0,
+        freeToday: 1,
+      },
+      {
+        id: "extra_time",
+        name: "Extra time",
+        effect: "Get 10 more seconds this round.",
+        modes: ["practice"],
+        pricePoints: 50,
+        held: 0,
+        freeToday: 0,
+      },
+    ],
+    balance: 420,
+    usesLeftToday: 3,
+  },
+  "powerups.buy": { balance: 270, held: 2 },
+  "powerups.use": { balance: 420, held: 0, paidWith: "held", proof: purchaseProofFixture.token },
   "admin.whoami": { role: "staff" },
   "admin.hideAd": { ok: true },
   "admin.approveAd": { ok: true },

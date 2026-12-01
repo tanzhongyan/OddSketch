@@ -22,7 +22,8 @@ export const LAYER_IDS = [
 ] as const;
 export const layerIdSchema = z.enum(LAYER_IDS);
 
-const roundSchema = z.number().int().min(1).max(ROUNDS_PER_RUN);
+/** Round number in a ranked run, 1 to 7. */
+export const roundSchema = z.number().int().min(1).max(ROUNDS_PER_RUN);
 const metresSchema = z.number().int().min(0);
 
 export const dailyResultSchema = z.strictObject({

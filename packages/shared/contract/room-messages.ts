@@ -2,6 +2,7 @@ import { z } from "zod";
 import { canvasOpSchema } from "./drawing";
 import { ROOM_ERROR_CODES, SUBMIT_REJECT_REASONS } from "./errors";
 import { labelSchema, roomCodeSchema, themeIdSchema, userIdSchema } from "./ids";
+import { POWER_UP_REJECT_REASONS, POWERUP_PROOF_MAX_CHARS, powerUpIdSchema } from "./power-ups";
 import { roomSettingsSchema } from "./room-settings";
 import {
   CHAT_MAX_CHARS,
@@ -67,6 +68,12 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("chat"), text: z.string().min(1).max(CHAT_MAX_CHARS) }),
   z.strictObject({ type: z.literal("sync_request"), fromSeq: count }),
+  z.strictObject({
+    type: z.literal("power_up"),
+    turnId: turnIdSchema,
+    /** The Purchase_Proof that `powerups.use` returned for this turn. */
+    proof: z.string().min(1).max(POWERUP_PROOF_MAX_CHARS),
+  }),
 ]);
 
 export const MATCH_END_REASONS = [
@@ -133,6 +140,20 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
     matchId: z.uuid(),
     credited: z.array(z.strictObject({ playerId: userIdSchema, points: count })).max(8),
   }),
+  z.strictObject({
+    type: z.literal("power_up_applied"),
+    turnId: turnIdSchema,
+    playerId: userIdSchema,
+    powerUpId: powerUpIdSchema,
+    /** The refilled fuse, counted from `seq`. */
+    fuseMs: z.number().int().min(1),
+    seq: count,
+  }),
+  z.strictObject({
+    type: z.literal("power_up_rejected"),
+    turnId: turnIdSchema,
+    reason: z.enum(POWER_UP_REJECT_REASONS),
+  }),
   z.strictObject({ type: z.literal("error"), code: z.enum(ROOM_ERROR_CODES) }),
 ]);
 
@@ -162,6 +183,7 @@ export const MESSAGE_SIZE_CAPS = {
   submit: 512,
   chat: 1024,
   sync_request: 256,
+  power_up: 1024,
   hello: 512,
   snapshot: 196_608,
   presence: 8192,
@@ -171,6 +193,8 @@ export const MESSAGE_SIZE_CAPS = {
   category_change: 8192,
   match_end: 4096,
   match_credited: 2048,
+  power_up_applied: 512,
+  power_up_rejected: 512,
   error: 256,
   lobby_cards: 65_536,
   lobby_card: 2048,

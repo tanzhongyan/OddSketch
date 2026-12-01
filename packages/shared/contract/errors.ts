@@ -10,6 +10,11 @@ export const APP_ERROR_CODES = [
   "moderation_unavailable",
   "request_not_open",
   "room_not_found",
+  "power_up_not_allowed",
+  "power_up_limit",
+  "power_up_daily_limit",
+  "held_limit",
+  "round_closed",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -60,11 +65,14 @@ export const TRPC_HTTP_STATUS: Record<TrpcErrorCode, number> = {
 export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: string }> = {
   insufficient_points: {
     trpc: "BAD_REQUEST",
-    when: "cosmetics.buy and the balance is below the price",
+    when: "cosmetics.buy, powerups.buy or powerups.use and the balance is below the price",
   },
   sold_out: { trpc: "CONFLICT", when: "cosmetics.buy and the stock is zero" },
   already_owned: { trpc: "CONFLICT", when: "cosmetics.buy and an inventory row exists" },
-  link_required: { trpc: "FORBIDDEN", when: "a guest calls a linked procedure" },
+  link_required: {
+    trpc: "FORBIDDEN",
+    when: "a guest calls a linked procedure, including powerups.buy and powerups.use",
+  },
   round_already_submitted: {
     trpc: "CONFLICT",
     when: "daily.submit for a round that has a stored result with a different payload",
@@ -86,6 +94,26 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
     when: "ads.submit or votes.cast outside the draw or voting period",
   },
   room_not_found: { trpc: "NOT_FOUND", when: "rooms.lookup for a code with no live room" },
+  power_up_not_allowed: {
+    trpc: "BAD_REQUEST",
+    when: "powerups.buy or powerups.use for a power-up that is switched off or not allowed in the mode",
+  },
+  power_up_limit: {
+    trpc: "CONFLICT",
+    when: "powerups.use when a use exists for this ranked round or room turn",
+  },
+  power_up_daily_limit: {
+    trpc: "CONFLICT",
+    when: "powerups.use when the player has used POWERUP_DAILY_USES_MAX power-ups today",
+  },
+  held_limit: {
+    trpc: "CONFLICT",
+    when: "powerups.buy when the player already holds POWERUP_HELD_MAX of that power-up",
+  },
+  round_closed: {
+    trpc: "CONFLICT",
+    when: "powerups.use with a ranked context for another date or a submitted round",
+  },
 };
 
 /** Codes without an app code: raised by the platform. `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`. */

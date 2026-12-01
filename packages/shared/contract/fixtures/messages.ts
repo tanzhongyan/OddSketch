@@ -2,6 +2,7 @@ import type { ClientMessage, LobbyMessage, MessageOf, ServerMessage } from "../r
 import { defaultSettings, type RoomSettings } from "../room-settings";
 import type { LobbyCard, Player, Standing, Turn } from "../room-state";
 import { FIXTURE_IDS } from "./ids";
+import { purchaseProofFixture } from "./purchase-proof";
 import { fixtureDrawing } from "./routes";
 
 const { userA, userB, userC, match } = FIXTURE_IDS;
@@ -118,6 +119,7 @@ export const clientMessageFixtures: ByType<ClientMessage> = {
   submit: { type: "submit", turnId: "turn-7", label: "flower", confidence: 0.62 },
   chat: { type: "chat", text: "that is a lovely snail" },
   sync_request: { type: "sync_request", fromSeq: 38 },
+  power_up: { type: "power_up", turnId: "turn-7", proof: purchaseProofFixture.token },
 };
 
 /** The cleared form of `guess`: the Holder wiped the canvas. */
@@ -192,6 +194,15 @@ export const serverMessageFixtures: ByType<ServerMessage> = {
       { playerId: userC, points: 4 },
     ],
   },
+  power_up_applied: {
+    type: "power_up_applied",
+    turnId: "turn-7",
+    playerId: userA,
+    powerUpId: "hint",
+    fuseMs: 13_000,
+    seq: 44,
+  },
+  power_up_rejected: { type: "power_up_rejected", turnId: "turn-7", reason: "expired" },
   error: { type: "error", code: "not_host" },
 };
 

@@ -10,6 +10,8 @@ import {
   MATCH_END_REASONS,
   type MessageOf,
   type Player,
+  POWER_UP_IDS,
+  POWER_UP_REJECT_REASONS,
   parseMessage,
   ROOM_ERROR_CODES,
   type ServerMessage,
@@ -104,6 +106,11 @@ const clientMessage: fc.Arbitrary<ClientMessage> = fc.oneof(
     text: fc.string({ minLength: 1, maxLength: 140 }),
   }),
   fc.record({ type: fc.constant("sync_request" as const), fromSeq: count }),
+  fc.record({
+    type: fc.constant("power_up" as const),
+    turnId,
+    proof: fc.string({ minLength: 1, maxLength: 512 }),
+  }),
 );
 
 const snapshot: fc.Arbitrary<MessageOf<ServerMessage, "snapshot">> = fc.record({
@@ -176,6 +183,19 @@ const serverMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
     type: fc.constant("match_credited" as const),
     matchId: id,
     credited: fc.array(fc.record({ playerId: id, points: count }), { maxLength: 3 }),
+  }),
+  fc.record({
+    type: fc.constant("power_up_applied" as const),
+    turnId,
+    playerId: id,
+    powerUpId: fc.constantFrom(...POWER_UP_IDS),
+    fuseMs: fc.integer({ min: 1, max: 30_000 }),
+    seq: count,
+  }),
+  fc.record({
+    type: fc.constant("power_up_rejected" as const),
+    turnId,
+    reason: fc.constantFrom(...POWER_UP_REJECT_REASONS),
   }),
   fc.record({ type: fc.constant("error" as const), code: fc.constantFrom(...ROOM_ERROR_CODES) }),
 );

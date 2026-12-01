@@ -251,11 +251,12 @@
   - Each sub-task is one contract pull request that registers its specs' routes and messages as design "Route table" lists them, with one fixture per new output or message
   - _Requirements: 1.1, 1.3, 2.7, 3.1, 3.4, 7.1, 7.2, 7.3_
 
-- [ ] 19.2 (Both) Register power-ups
+- [x] 19.2 (Both) Register power-ups
   - Files: create `packages/shared/contract/fixtures/purchase-proof.ts`; modify `room-messages.ts`, `room-messages.protocol.json`, `errors.ts`, `api/routes.ts`, `fixtures/routes.ts`, `fixtures/messages.ts`
   - Needs: power-ups backend B1 (`power-ups.ts` and `api/power-ups.ts` with the proof functions and route schemas)
   - Produces: `powerups.list`, `powerups.buy`, `powerups.use` in `routeContract`; the `power_up`, `power_up_applied` and `power_up_rejected` messages; the app codes `power_up_not_allowed`, `power_up_limit`, `power_up_daily_limit`, `held_limit` and `round_closed`; `usesLeftToday` on the `powerups.list` output; `turnIdSchema`; one secret, claims object and token in `fixtures/purchase-proof.ts`
   - Proof: `bun run test:unit packages/shared/contract`
+  - Done: power-ups backend B1 was built here, since it is contract-only. `turnIdSchema` sits in `room-state.ts`; `PROTOCOL_VERSION` stays 1 because no client has shipped.
 
 - [ ] 19.3 (Both) Sponsor and flags
   - Files: create `packages/shared/contract/api/sponsor.ts`, `api/flags.ts`; modify `api/routes.ts`, `errors.ts` (`feature_disabled`), `fixtures/routes.ts`
