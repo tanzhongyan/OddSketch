@@ -52,12 +52,17 @@ export class RoomDO extends DurableObject<Env> {
     });
   }
 
-  /** After a restart that dropped every socket, the players leave and a running turn starts over. */
+  /**
+   * After a restart that dropped every socket, deadlines that came due run first, the players
+   * leave, and a turn still running starts over.
+   */
   private async recover() {
-    const state = this.state;
-    if (!state || this.ctx.getWebSockets().length > 0) return;
+    if (!this.state || this.ctx.getWebSockets().length > 0) return;
     const now = Date.now();
-    for (const conn of Object.keys(state.conns)) await this.apply({ kind: "leave", conn, now });
+    await this.runDue(now);
+    for (const conn of Object.keys(this.state?.conns ?? {})) {
+      await this.apply({ kind: "leave", conn, now });
+    }
     await this.apply({ kind: "restart", now });
   }
 
@@ -67,6 +72,10 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async init(code: string, body: RoomInitBody): Promise<InitOutcome> {
+    return this.ctx.blockConcurrencyWhile(() => this.initOnce(code, body));
+  }
+
+  private async initOnce(code: string, body: RoomInitBody): Promise<InitOutcome> {
     if (this.state) return { status: 409, code: "room_exists" };
     let name: string | null = null;
     if (body.settings.visibility === "public") {
@@ -126,7 +135,9 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
-    const { conn } = ws.deserializeAttachment() as Attachment;
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    if (!attachment) return;
+    const { conn } = attachment;
     const now = Date.now();
     const read = readMessage(clientMessageSchema, data);
     if (!read.ok) return this.apply({ kind: "bad_frame", conn, reason: read.reason, now });
@@ -153,6 +164,13 @@ export class RoomDO extends DurableObject<Env> {
 
   async alarm(): Promise<void> {
     const now = Date.now();
+    await this.runDue(now);
+    await this.deliverDue(now);
+    await this.schedule();
+  }
+
+  /** Fires every machine deadline at or before `now`, earliest first. */
+  private async runDue(now: number) {
     for (;;) {
       const due = Object.entries(this.state?.timers ?? {})
         .filter(([, at]) => at !== undefined && at <= now)
@@ -160,8 +178,6 @@ export class RoomDO extends DurableObject<Env> {
       if (!due) break;
       await this.apply({ kind: "deadline", timer: due[0] as TimerKind, now });
     }
-    await this.deliverDue(now);
-    await this.schedule();
   }
 
   /** Sends the stored result and void calls that are due, keeping failures for a later retry. */

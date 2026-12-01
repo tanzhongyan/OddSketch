@@ -51,6 +51,17 @@ describe("POST /rooms/<CODE>/init", () => {
     for (let i = 0; i < 20; i++) await lobby.remove(`FUL${String.fromCharCode(65 + i)}`);
   });
 
+  it("creates a room once when two inits race", async () => {
+    const settings = roomSettings({ visibility: "public" });
+    const answers = await Promise.all([
+      initRoom("RACE", USERS.a, settings),
+      initRoom("RACE", USERS.b, settings),
+    ]);
+    expect(answers.map((r) => r.status).sort()).toEqual([201, 409]);
+    const cards = await env.LOBBY.getByName("lobby").cards();
+    expect(cards.filter((c) => c.code === "RACE")).toHaveLength(1);
+  });
+
   it("lists a public room on the Lobby with its Room_Name", async () => {
     await initRoom("PUBL", USERS.a, roomSettings({ visibility: "public" }));
     const cards = await env.LOBBY.getByName("lobby").cards();
@@ -135,6 +146,25 @@ describe("a match on the Room object", () => {
     expect(snapshot.turn?.turnId).toBe(turn.turnId);
     expect(snapshot.fuseRemainingMs).toBe(20_000);
     expect(snapshot.strokes).toEqual([]);
+  });
+
+  it("burns a fuse that came due while the object was down instead of restarting it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await initRoom("DUEF", USERS.a, roomSettings({ fuseSeconds: 20 }));
+    const a = await connect("DUEF", USERS.a);
+    const b = await connect("DUEF", USERS.b);
+    b.send({ type: "ready", ready: true });
+    await tick();
+    a.send({ type: "start" });
+    const turn = await a.waitFor("turn_start");
+    const lives = (await a.waitFor("snapshot")).settings.startingLives;
+    vi.setSystemTime(Date.now() + 21_000);
+    await evictDurableObject(env.ROOM.getByName("DUEF"), { webSockets: "close" });
+    await tick();
+    const c = await connect("DUEF", USERS.a);
+    const snapshot = await c.waitFor("snapshot");
+    const holder = snapshot.players.find((p) => p.id === turn.holderId);
+    expect(holder?.hearts).toBe(lives - 1);
   });
 });
 
