@@ -20,6 +20,9 @@ const siteUrl = resolveSiteUrl({
   vercelHost: env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
 });
 const siteHost = new URL(siteUrl).hostname;
+const company = "The OddSketch team";
+const contactEmail = `privacy@${siteHost}`;
+const supportEmail = `support@${siteHost}`;
 
 export interface NavLink {
   label: string;
@@ -68,59 +71,126 @@ export const site = {
   },
   legal: {
     // TEMPLATE-BRAND(legal): the registered company behind the product.
-    company: "The OddSketch team",
+    company,
     // TEMPLATE-BRAND(contact): the address users write to about their data.
-    contactEmail: `privacy@${siteHost}`,
-    supportEmail: `support@${siteHost}`,
-    effectiveDate: "2026-10-29",
+    contactEmail,
+    supportEmail,
+    effectiveDate: "2026-12-01",
     privacy: [
       {
         heading: "What we collect",
         body: [
-          "We collect the account data you give us (name, email), the content you create, and service data we need to run the product (logs, error reports, usage counts).",
-          "Analytics runs on PostHog with autocapture off; only the events in packages/shared/analytics.ts are recorded.",
+          "A guest id for your device. If you sign in: your name, email address and profile picture from Google or Discord. Your handle, cosmetics, points, daily results, Request drawings, votes and feedback notes.",
         ],
       },
       {
-        heading: "How we use it",
+        heading: "What we do not keep",
         body: [
-          "We use your data to run your account, send transactional email, prevent abuse, and measure whether the product works.",
-          "We disclose Google user data use here for OAuth verification: Sign in with Google shares your name, email address and profile picture so we can create your account. We do not share it with any other party.",
+          "Room drawings and room chat are not stored after a match. We never see your card details.",
         ],
       },
       {
-        heading: "Sub-processors",
+        heading: "Why",
         body: [
-          "Hosting, database, email, analytics and error tracking run on third-party vendors. Each sees only the data its job needs.",
+          "To run your account, show scores and the billboard, keep the game fair and learn what to fix.",
         ],
       },
       {
-        heading: "Your rights",
+        heading: "Google sign-in",
         body: [
-          "You can export your data as JSON and delete your account from Settings. Billing records stay for tax. Write to the contact address above for anything else.",
+          "Sign in with Google shares your name, email address and profile picture. We use them only to run your account, and we never sell or share them.",
+        ],
+      },
+      {
+        heading: "Who helps us",
+        body: [
+          "Hosting, the database and sign-in, the room servers, usage counts, error reports, payments, and an image safety check on Request drawings and pictures. Each service sees only what its job needs.",
+        ],
+      },
+      {
+        heading: "Analytics",
+        body: [
+          "We count page views and a short list of game events with an anonymous id. We use no advertising trackers.",
+        ],
+      },
+      {
+        heading: "How long",
+        body: [
+          "Daily drawings, room results and votes for 30 days. Request drawings for 90 days. Your account until you ask us to delete it. Payment records as long as tax law requires.",
+        ],
+      },
+      {
+        heading: "Your choices",
+        body: [
+          `Write to ${contactEmail} for a copy of your data or to delete your account. We reply within 30 days.`,
         ],
       },
     ] satisfies LegalSection[],
     terms: [
       {
-        heading: "The service",
+        heading: "The game",
         body: [
-          "We provide the product as-is and keep your data available under the backup policy in RUNBOOK.md.",
+          `OddSketch is a free doodle game run by ${company}. You can play as a guest, or sign in with Google or Discord to keep your progress.`,
         ],
       },
       {
-        heading: "Acceptable use",
+        heading: "Your drawings",
         body: [
-          "Do not abuse the service, probe other tenants, or send spam through it. We may suspend accounts that do.",
+          "You keep the rights to what you draw. When you send a drawing to a Doodle Request, you let us show it in the game and in posts about the game.",
+        ],
+      },
+      {
+        heading: "Fair play",
+        body: [
+          "Do not draw or write anything hateful, sexual or violent. Do not cheat, spam or attack the service. We remove drawings that break these rules and may block accounts that keep breaking them.",
+        ],
+      },
+      {
+        heading: "Points and cosmetics",
+        body: [
+          "Points come from playing. You redeem them for power-ups and cosmetics in the game. Points and cosmetics have no cash value, are never sold on their own and never turn into money. There are no real prizes.",
+        ],
+      },
+      {
+        heading: "Sponsor purchases",
+        body: [
+          "A sponsor purchase is a one-off payment that gives an exclusive cosmetic and bonus points. Nothing renews. Our payment provider takes the payment and sends your receipt.",
+        ],
+      },
+      {
+        heading: "Age",
+        body: [
+          "You need to be 13 or older to play. If you are under 18, a parent or guardian must agree before you make a sponsor purchase.",
+        ],
+      },
+      {
+        heading: "Changes",
+        body: [
+          "The game may change or stop at any time. When these terms change, we update this page and its date.",
         ],
       },
     ] satisfies LegalSection[],
     refund: [
       {
-        heading: "Refund policy",
+        heading: "One-off",
+        body: ["Sponsor purchases are one-off payments. Nothing renews."],
+      },
+      {
+        heading: "How",
         body: [
-          "Subscriptions renew each billing period and can be cancelled in the billing portal; cancellation stops the next charge.",
-          "We refund the current period when you write to support within 14 days of the charge.",
+          `To ask for a refund, write to ${supportEmail} within 14 days of the purchase. The payment provider returns the money the way you paid.`,
+        ],
+      },
+      {
+        heading: "What it removes",
+        body: [
+          "A refund removes the supporter item and the bonus points from that purchase that you have not spent yet.",
+        ],
+      },
+      {
+        heading: "Points",
+        body: [
+          "Points and anything bought with points cannot be refunded, because they have no cash value.",
         ],
       },
     ] satisfies LegalSection[],

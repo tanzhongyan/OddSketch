@@ -64,7 +64,7 @@
   - Proof: `bun run test:unit src/shared/config src/features/daily-dig`
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6_
 
-- [ ] 2. (FE, Opus 5.5) Plain-language legal copy
+- [x] 2. (FE, Opus 5.5) Plain-language legal copy
   - Files: modify `src/shared/config/site.ts` (`site.legal.terms`, `privacy`, `refund`, `effectiveDate`); create a legal copy test in `src/shared/config/`
   - Produces: the Terms, Privacy and Refunds drafts of the design, word for word; the test fails on a file name with an extension, "subscription" or "billing portal" in any legal string
   - Proof: `bun run test:unit src/shared/config`
