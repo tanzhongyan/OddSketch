@@ -67,7 +67,7 @@
   - Proof: `bun run test src/features/power-ups/server/marks.db.test.ts`
   - _Requirements: 10.1, 10.2, 10.3, 10.4_
 
-- [ ] B7. (Data) Peek doodle selection and files
+- [x] B7. (Data) Peek doodle selection and files
   - Files: create `scripts/select-peek-doodles.ts`, `scripts/select-peek-doodles.test.ts`, `scripts/peek-skip.json`, `public/peek/<class-slug>.json` for every class in the prompt data
   - Produces: the pure `pickPeekDoodles(lines, className, skip)`; six recognised doodles per class as simplified strokes; a contact sheet the team reviews before the files are committed
   - Proof: `bun run test:unit scripts/select-peek-doodles.test.ts`
