@@ -36,8 +36,8 @@ const stubInputs: Record<string, unknown> = {
   "daily.summary": { date: "2026-12-01" },
 };
 
-/** Old routes the daily-dig and ghost-rooms router rewrites delete. */
-const retiring = ["daily.labelRarity", "rooms.recordMatch"];
+/** Old routes the daily-dig router rewrite deletes. */
+const retiring = ["daily.labelRarity"];
 
 const guest = (id: string): SessionUser => ({
   id,

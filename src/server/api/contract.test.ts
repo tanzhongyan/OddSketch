@@ -15,12 +15,10 @@ const PENDING: readonly RoutePath[] = [
   "daily.submit",
   "daily.distribution",
   "daily.history",
-  "rooms.create",
-  "rooms.lookup",
 ];
 
 /** Old procedures the same rewrites delete. */
-const RETIRING = ["daily.labelRarity", "rooms.recordMatch"];
+const RETIRING = ["daily.labelRarity"];
 
 type ProcedureDef = { _def: { inputs: unknown[]; output?: unknown; type: string } };
 const procedures = appRouter._def.procedures as unknown as Record<string, ProcedureDef>;

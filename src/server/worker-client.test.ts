@@ -90,3 +90,22 @@ describe("workerClient.lobbyCards", () => {
     );
   });
 });
+
+describe("workerClient.roomView", () => {
+  it("reads a live room view with the secret and maps 404 to null", async () => {
+    const fetchFn = reply(200, workerBodyFixtures.adminRoomView);
+    expect(await client(fetchFn).roomView("ABCD")).toEqual(workerBodyFixtures.adminRoomView);
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe("http://worker.test/rooms/ABCD/view");
+    expect(new Headers(init?.headers).get(WORKER_SECRET_HEADER)).toBe("s".repeat(32));
+
+    expect(await client(reply(404, { error: "not_found" })).roomView("ZZZZ")).toBeNull();
+  });
+
+  it("throws WorkerUnavailableError on invalid view payload or 5xx", async () => {
+    await expect(client(reply(200, { bad: true })).roomView("ABCD")).rejects.toThrow(
+      WorkerUnavailableError,
+    );
+    await expect(client(reply(500, {})).roomView("ABCD")).rejects.toThrow(WorkerUnavailableError);
+  });
+});

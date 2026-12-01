@@ -1,12 +1,7 @@
-import {
-  ROOM_THEMES,
-  type RoomSettings,
-  roomCodeSchema,
-  roomSettingsSchema,
-} from "@repo/shared/contract";
+import { ROOM_THEMES, type RoomSettings, routeContract } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
+import { appError } from "~/server/api/app-error";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { rooms } from "~/server/db/schema";
@@ -15,16 +10,19 @@ import { type WorkerClient, WorkerUnavailableError, workerClient } from "~/serve
 import { pickFreeCode } from "./code";
 
 const CODE_TRIES = 5;
+const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
 export function createRoomsRouter(deps?: { random?: () => number; worker?: WorkerClient }) {
   const worker = deps?.worker ?? workerClient;
   return createTRPCRouter({
     create: protectedProcedure
       .use(limits.roomCreate)
-      .input(roomSettingsSchema)
+      .input(routeContract["rooms.create"].input)
+      .output(routeContract["rooms.create"].output)
       .mutation(async ({ ctx, input }) => {
+        const { settings } = input;
         const known = new Set(ROOM_THEMES.map((theme) => theme.id));
-        if (!input.categoryPool.every((id) => known.has(id))) {
+        if (!settings.categoryPool.every((id) => known.has(id))) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Theme not found" });
         }
 
@@ -38,8 +36,8 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
                 .values({
                   code: candidate,
                   hostId: ctx.session.id,
-                  settings: input,
-                  visibility: input.visibility,
+                  settings,
+                  visibility: settings.visibility,
                   lastActivityAt: now,
                 })
                 .onConflictDoNothing()
@@ -48,7 +46,7 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
             });
             if (!inserted) return false;
             const drop = () => ctx.db.delete(rooms).where(eq(rooms.code, candidate));
-            const init = await initOnWorker(worker, candidate, ctx.session.id, input).catch(
+            const init = await initOnWorker(worker, candidate, ctx.session.id, settings).catch(
               async (error: unknown) => {
                 await drop();
                 throw error;
@@ -57,7 +55,7 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
             if (init === "ok") return true;
             await drop();
             if (init === "public_rooms_full") {
-              throw new TRPCError({ code: "CONFLICT", message: "public_rooms_full" });
+              throw appError("public_rooms_full");
             }
             return false;
           },
@@ -72,29 +70,32 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
           });
         }
 
-        return { code, settings: input };
+        return { code };
       }),
 
     lookup: protectedProcedure
       .use(limits.read)
-      .input(z.object({ code: roomCodeSchema }))
+      .input(routeContract["rooms.lookup"].input)
+      .output(routeContract["rooms.lookup"].output)
       .query(async ({ ctx, input }) => {
         const [room] = await ctx.db.select().from(rooms).where(eq(rooms.code, input.code));
 
         const now = new Date();
-        if (!room || room.lastActivityAt.getTime() < now.getTime() - 24 * 60 * 60 * 1000) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Room not found or expired",
-          });
+        if (!room || room.lastActivityAt.getTime() < now.getTime() - ROOM_TTL_MS) {
+          throw appError("room_not_found", "Room not found or expired");
+        }
+
+        const view = await viewOnWorker(worker, input.code);
+        if (!view) {
+          throw appError("room_not_found", "Room not found or expired");
         }
 
         return {
-          code: room.code,
-          hostId: room.hostId,
-          visibility: room.visibility as "public" | "private",
-          settings: room.settings as RoomSettings,
-          expiresAt: new Date(room.lastActivityAt.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+          code: view.code,
+          visibility: view.settings.visibility,
+          phase: view.phase,
+          players: view.players.length,
+          maxPlayers: view.settings.maxPlayers,
         };
       }),
   });
@@ -110,6 +111,21 @@ async function initOnWorker(
   try {
     const result = await worker.initRoom(code, { hostId, settings });
     return result.ok ? "ok" : result.reason;
+  } catch (error) {
+    if (error instanceof WorkerUnavailableError) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Rooms are unavailable",
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
+async function viewOnWorker(worker: WorkerClient, code: string) {
+  try {
+    return await worker.roomView(code);
   } catch (error) {
     if (error instanceof WorkerUnavailableError) {
       throw new TRPCError({
