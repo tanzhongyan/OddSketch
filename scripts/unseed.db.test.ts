@@ -447,7 +447,7 @@ describe("unseed script", () => {
           entry.endsWith(".ts") &&
           !entry.endsWith(".test.ts") &&
           !entry.endsWith(".db.test.ts") &&
-          !full.endsWith("src/server/db/schema.ts")
+          !full.replaceAll("\\", "/").endsWith("src/server/db/schema.ts")
         ) {
           files.push(full);
         }
