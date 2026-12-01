@@ -17,7 +17,7 @@ import { focusOutline } from "~/shared/components/crayon/focus";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/components/ui/popover";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { cn } from "~/shared/lib/utils";
-import { type AccountView, useAccount } from "../use-account";
+import { type AccountView, useAccount, useSessionAccount } from "../use-account";
 import { AccountPanelView, Avatar } from "./account-panel";
 
 const HANDLE_CHARS = 14;
@@ -75,8 +75,7 @@ function AccountButton({ view }: { view: Exclude<AccountView, { status: "loading
   );
 }
 
-function Menu({ fixtures }: { fixtures: boolean }) {
-  const view = useAccount();
+function Menu({ fixtures, view }: { fixtures: boolean; view: AccountView }) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -172,17 +171,31 @@ function Menu({ fixtures }: { fixtures: boolean }) {
 
 /**
  * The Account_Button at the top right and its Account_Panel. Local runs read the shop fixtures,
- * with `?scenario=` picking one, and a fixture merge after a player switch.
+ * with `?scenario=` picking one, and a fixture merge after a player switch. Other builds read the
+ * Supabase session only.
  */
 export function AccountMenu({ fixtures }: { fixtures: boolean }) {
+  return fixtures ? <FixtureMenu /> : <SessionMenu />;
+}
+
+function FixtureMenu() {
   const [scenario] = useState(() =>
-    fixtures && typeof window !== "undefined"
+    typeof window !== "undefined"
       ? parseScenario(new URLSearchParams(window.location.search).get("scenario"))
       : undefined,
   );
   return (
     <PortsProvider scenario={scenario}>
-      <Menu fixtures={fixtures} />
+      <FixtureView />
     </PortsProvider>
   );
+}
+
+function FixtureView() {
+  return <Menu fixtures view={useAccount()} />;
+}
+
+/** Builds without fixtures read only the real Supabase session, never fixture profiles. */
+function SessionMenu() {
+  return <Menu fixtures={false} view={useSessionAccount()} />;
 }

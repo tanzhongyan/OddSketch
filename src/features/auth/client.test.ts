@@ -216,3 +216,17 @@ describe("browser auth functions", () => {
     expect(client).toBeDefined();
   });
 });
+
+describe("safeReturnUrl", () => {
+  const origin = "https://play.example.test";
+
+  it("keeps a return URL on this origin", () => {
+    expect(authModule.safeReturnUrl(`${origin}/shop?buy=x`, origin)).toBe(`${origin}/shop?buy=x`);
+    expect(authModule.safeReturnUrl("/profile", origin)).toBe(`${origin}/profile`);
+  });
+
+  it("refuses a return URL on another origin and falls back to the current page", () => {
+    expect(authModule.safeReturnUrl("https://evil.example.test/steal", origin)).toBeUndefined();
+    expect(authModule.safeReturnUrl("//evil.example.test/x", origin)).toBeUndefined();
+  });
+});

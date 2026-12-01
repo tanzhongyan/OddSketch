@@ -24,6 +24,17 @@ function currentHref(): string | undefined {
   return typeof window !== "undefined" ? window.location.href : undefined;
 }
 
+/** The return URL for a sign-in: `wanted` only when it is on this origin, else the current page. */
+export function safeReturnUrl(wanted: string | undefined, origin?: string): string | undefined {
+  const here = origin ?? (typeof window !== "undefined" ? window.location.origin : undefined);
+  if (!wanted || !here) return currentHref();
+  try {
+    return new URL(wanted, here).origin === here ? new URL(wanted, here).href : currentHref();
+  } catch {
+    return currentHref();
+  }
+}
+
 let browserClient: SupabaseClient | undefined;
 
 /**
@@ -93,7 +104,7 @@ export async function linkProvider(
   const store = sessionStore();
   try {
     const client = getSupabaseBrowserClient();
-    const redirectTo = options?.redirectTo ?? currentHref();
+    const redirectTo = safeReturnUrl(options?.redirectTo);
     store?.setItem(LINK_ATTEMPT_KEY, provider);
     const { error } = await client.auth.linkIdentity({
       provider,
@@ -128,7 +139,7 @@ export async function signInWithProvider(
     const token = await getAccessToken();
     if (token) store?.setItem(GUEST_MERGE_KEY, token);
     store?.setItem(LINK_ATTEMPT_KEY, provider);
-    const redirectTo = options?.redirectTo ?? currentHref();
+    const redirectTo = safeReturnUrl(options?.redirectTo);
     const { error } = await client.auth.signInWithOAuth({
       provider,
       ...(redirectTo ? { options: { redirectTo } } : {}),
