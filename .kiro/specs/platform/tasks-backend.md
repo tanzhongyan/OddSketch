@@ -20,7 +20,7 @@ Owner: Weishen. Order across specs: `.kiro/specs/fe-be-contract/tasks-backend.md
   - Proof: `bun run test src/server/api/admin-gate.db.test.ts`
   - _Requirements: 3.1, 3.3, 3.6_
 
-- [ ] P4. (BE) ISO timestamps at the router boundary
+- [x] P4. (BE) ISO timestamps at the router boundary
   - Files: `src/features/daily-dig/schemas/daily.ts`, `src/features/ad-bounties/schemas/ad-bounties.ts`, `packages/shared/contract/api/api.test.ts`
   - Produces: `nextPromptAt`, `startsAt`, `endsAt` and `votingEndsAt` use `timestampSchema` (K12); no router output uses `z.date()`; a contract case parses an ISO string and rejects a `Date`
   - Proof: `bun run test:unit packages/shared/contract`

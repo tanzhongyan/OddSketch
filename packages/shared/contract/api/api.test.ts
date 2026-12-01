@@ -16,6 +16,7 @@ import {
   requestPrizesSchema,
   routeContract,
   seedCampaignInputSchema,
+  timestampSchema,
   votesCastInputSchema,
 } from "../index";
 
@@ -197,6 +198,16 @@ describe("routeContract", () => {
   it("makes every mutation that spends or writes for a player a linked or protected call", () => {
     expect(routeContract["cosmetics.buy"].level).toBe("linked");
     expect(routeContract["cosmetics.equip"].level).toBe("protected");
+  });
+});
+
+describe("timestamps on the wire", () => {
+  it("parse an ISO string and reject a Date", () => {
+    expect(timestampSchema.safeParse("2026-12-02T00:00:00.000Z").success).toBe(true);
+    expect(timestampSchema.safeParse(new Date("2026-12-02T00:00:00Z")).success).toBe(false);
+    const input = routeContract["admin.seedCampaign"].input;
+    expect(input.safeParse(seed).success).toBe(true);
+    expect(input.safeParse({ ...seed, startsAt: new Date(seed.startsAt) }).success).toBe(false);
   });
 });
 

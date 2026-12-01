@@ -125,9 +125,9 @@ describe("ad-bounties schemas and types", () => {
       brief: "Brief",
       link,
       prize: "$100",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-02T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+      startsAt: "2026-01-01T00:00:00Z",
+      endsAt: "2026-01-02T00:00:00Z",
+      votingEndsAt: "2026-01-03T00:00:00Z",
       slots: 6,
     };
     expect(seedCampaignInput.safeParse(validSeed).success).toBe(false);
@@ -139,9 +139,9 @@ describe("ad-bounties schemas and types", () => {
       brief: "Brief",
       link: "https://brand.test/path?x=1",
       prize: "$100",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-02T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+      startsAt: "2026-01-01T00:00:00Z",
+      endsAt: "2026-01-02T00:00:00Z",
+      votingEndsAt: "2026-01-03T00:00:00Z",
       slots: 6,
     };
     expect(seedCampaignInput.safeParse(validSeed).success).toBe(true);
@@ -153,9 +153,9 @@ describe("ad-bounties schemas and types", () => {
       brief: "Brief",
       link: "https://brand.test",
       prize: "$100",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-02T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+      startsAt: "2026-01-01T00:00:00Z",
+      endsAt: "2026-01-02T00:00:00Z",
+      votingEndsAt: "2026-01-03T00:00:00Z",
       slots: 6,
     };
     expect(seedCampaignInput.safeParse({ ...base, brand: "" }).success).toBe(false);
@@ -170,35 +170,35 @@ describe("ad-bounties schemas and types", () => {
       brief: "Brief",
       link: "https://brand.test",
       prize: "$100",
-      startsAt: new Date("2026-01-02T00:00:00Z"),
-      endsAt: new Date("2026-01-03T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-04T00:00:00Z"),
+      startsAt: "2026-01-02T00:00:00Z",
+      endsAt: "2026-01-03T00:00:00Z",
+      votingEndsAt: "2026-01-04T00:00:00Z",
       slots: 6,
     };
 
     expect(
       seedCampaignInput.safeParse({
         ...base,
-        endsAt: new Date("2026-01-02T00:00:00Z"),
+        endsAt: "2026-01-02T00:00:00Z",
       }).success,
     ).toBe(false);
     expect(
       seedCampaignInput.safeParse({
         ...base,
-        endsAt: new Date("2026-01-01T00:00:00Z"),
+        endsAt: "2026-01-01T00:00:00Z",
       }).success,
     ).toBe(false);
 
     expect(
       seedCampaignInput.safeParse({
         ...base,
-        votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+        votingEndsAt: "2026-01-03T00:00:00Z",
       }).success,
     ).toBe(false);
     expect(
       seedCampaignInput.safeParse({
         ...base,
-        votingEndsAt: new Date("2026-01-02T12:00:00Z"),
+        votingEndsAt: "2026-01-02T12:00:00Z",
       }).success,
     ).toBe(false);
   });
@@ -209,9 +209,9 @@ describe("ad-bounties schemas and types", () => {
       brief: "Brief",
       link: "https://brand.test",
       prize: "$100",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-02T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+      startsAt: "2026-01-01T00:00:00Z",
+      endsAt: "2026-01-02T00:00:00Z",
+      votingEndsAt: "2026-01-03T00:00:00Z",
     };
     expect(seedCampaignInput.safeParse({ ...base, slots: 0 }).success).toBe(false);
     expect(seedCampaignInput.safeParse({ ...base, slots: 13 }).success).toBe(false);
@@ -307,9 +307,9 @@ describe("ad-bounties schemas and types", () => {
       brief: "Brief",
       link: "https://brand.test",
       prize: "$100",
-      startsAt: new Date(),
-      endsAt: new Date(),
-      votingEndsAt: new Date(),
+      startsAt: new Date().toISOString(),
+      endsAt: new Date().toISOString(),
+      votingEndsAt: new Date().toISOString(),
       slots: 6,
     };
     const dummyCampaign: BillboardCampaign = {

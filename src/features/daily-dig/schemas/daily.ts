@@ -1,4 +1,4 @@
-import { drawingSchema } from "@repo/shared/contract";
+import { drawingSchema, timestampSchema } from "@repo/shared/contract";
 import { z } from "zod";
 import { isValidDateString } from "../schedule";
 
@@ -52,7 +52,7 @@ export const todaySchema = z.object({
   prompt: z.string(),
   classes: z.array(z.string()),
   challenge: z.boolean(),
-  nextPromptAt: z.date(),
+  nextPromptAt: timestampSchema,
   played: resultSchema.nullable(),
 });
 

@@ -648,7 +648,7 @@ describe("read services", () => {
     const now = new Date(`${date}T15:23:45Z`);
 
     const today = await getToday(db, now, playerId);
-    expect(today.nextPromptAt).toEqual(nextPromptAt(now));
+    expect(today.nextPromptAt).toBe(nextPromptAt(now).toISOString());
     expect(today.date).toBe(date);
     expect(today.dayNumber).toBeGreaterThanOrEqual(1);
   });

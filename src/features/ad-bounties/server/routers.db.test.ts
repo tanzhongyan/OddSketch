@@ -207,9 +207,9 @@ describe("ad-bounties routers db tests", () => {
         brief: "Brief",
         link: "https://example.test",
         prize: "$50",
-        startsAt: new Date("2026-01-01T00:00:00Z"),
-        endsAt: new Date("2026-01-02T00:00:00Z"),
-        votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+        startsAt: "2026-01-01T00:00:00Z",
+        endsAt: "2026-01-02T00:00:00Z",
+        votingEndsAt: "2026-01-03T00:00:00Z",
         slots: 1,
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -241,9 +241,9 @@ describe("ad-bounties routers db tests", () => {
         brief: "Brief",
         link: "https://example.test",
         prize: "$50",
-        startsAt: new Date("2026-01-01T00:00:00Z"),
-        endsAt: new Date("2026-01-02T00:00:00Z"),
-        votingEndsAt: new Date("2026-01-03T00:00:00Z"),
+        startsAt: "2026-01-01T00:00:00Z",
+        endsAt: "2026-01-02T00:00:00Z",
+        votingEndsAt: "2026-01-03T00:00:00Z",
         slots: 1,
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -446,9 +446,9 @@ describe("ad-bounties routers db tests", () => {
       brief: "Draw a cosmic can",
       link: "https://orbitsoda.example.test",
       prize: "$250",
-      startsAt: new Date(Date.now() - 60_000),
-      endsAt: new Date(Date.now() + 3600_000),
-      votingEndsAt: new Date(Date.now() + 7200_000),
+      startsAt: new Date(Date.now() - 60_000).toISOString(),
+      endsAt: new Date(Date.now() + 3600_000).toISOString(),
+      votingEndsAt: new Date(Date.now() + 7200_000).toISOString(),
       slots: 2,
     });
     tracked.campaigns.push(seeded.id);
@@ -473,7 +473,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(caller.admin.hideAd({ adId: pendingAd.id })).resolves.toEqual({ ok: true });
   });
 
-  it("admin.seedCampaign preserves Date timestamps through superjson", async () => {
+  it("admin.seedCampaign stores the ISO timestamps it is given", async () => {
     const adminId = await createPlayer();
     await grantStaffForTest(adminId);
     const caller = callerAs(adminUser(adminId));
@@ -487,9 +487,9 @@ describe("ad-bounties routers db tests", () => {
       brief: "Draw a clockwork can",
       link: "https://datecheck.example.test",
       prize: "$150",
-      startsAt,
-      endsAt,
-      votingEndsAt,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      votingEndsAt: votingEndsAt.toISOString(),
       slots: 2,
     });
     tracked.campaigns.push(seeded.id);

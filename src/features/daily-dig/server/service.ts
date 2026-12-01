@@ -327,7 +327,7 @@ export async function getToday(db: Db, now: Date, playerId: string): Promise<Tod
     prompt: prompt.prompt,
     classes: prompt.classes,
     challenge: prompt.challenge,
-    nextPromptAt: nextPromptAt(now),
+    nextPromptAt: nextPromptAt(now).toISOString(),
     played,
   };
 }

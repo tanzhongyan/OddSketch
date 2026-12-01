@@ -95,10 +95,13 @@ describe("daily schemas", () => {
       prompt: "Stormy night",
       classes: ["moon", "star"],
       challenge: false,
-      nextPromptAt: new Date("2026-12-02T00:00:00Z"),
+      nextPromptAt: "2026-12-02T00:00:00.000Z",
       played: null,
     };
     expect(todaySchema.safeParse(today).success).toBe(true);
+    expect(
+      todaySchema.safeParse({ ...today, nextPromptAt: new Date("2026-12-02T00:00:00Z") }).success,
+    ).toBe(false);
   });
 
   it("distributionSchema and labelRaritySchema validate payloads", () => {
