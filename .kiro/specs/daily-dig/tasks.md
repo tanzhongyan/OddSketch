@@ -144,7 +144,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/rotation.test.ts`
   - _Requirements: 1.2, 2.4, 2.6, 2.9, 2.10, 2.11, 2.12_
 
-- [ ] 3.1 Property tests: rotation properties 2 to 4
+- [x] 3.1 Property tests: rotation properties 2 to 4
   - Files: create `src/features/daily-dig/rotation.property.test.ts`
   - Produces: design properties 2, 3 and 4 over dates from `SCHEDULE_EPOCH` to 2040-12-31, sampled with `fc.integer` over the day offset, plus one full pass that checks the cycle rule and the gap rule for every pool
   - Proof: `bun run test:unit src/features/daily-dig/rotation.property.test.ts`
