@@ -15,7 +15,12 @@ afterEach(async () => {
   await rows.cleanup();
 });
 
-const clean = vi.fn(async () => "clean" as const);
+type ModerateImage = (image: {
+  bytes: Uint8Array;
+  contentType: string;
+}) => Promise<"clean" | "flagged">;
+
+const clean = vi.fn<ModerateImage>(async () => "clean");
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
 const input = (extra: Partial<SeedCampaignInput> = {}): SeedCampaignInput => ({
   description: "Draw a cup of coffee for a skeleton",
@@ -35,7 +40,7 @@ const input = (extra: Partial<SeedCampaignInput> = {}): SeedCampaignInput => ({
   slots: 4,
   ...extra,
 });
-const seed = async (body: SeedCampaignInput, moderateImage = clean) => {
+const seed = async (body: SeedCampaignInput, moderateImage: ModerateImage = clean) => {
   const result = await seedCampaign(db, body, { moderateImage });
   rows.track(result.campaignId);
   return result;
@@ -91,7 +96,7 @@ describe("seedCampaign", () => {
     expect(moderate).not.toHaveBeenCalled();
   });
 
-  const failures: [string, SeedCampaignInput, typeof clean, string][] = [
+  const failures: [string, SeedCampaignInput, ModerateImage, string][] = [
     [
       "an SVG picture",
       input({ referenceImage: { base64: base64Of(new TextEncoder().encode("<svg/>")), alt: "x" } }),
