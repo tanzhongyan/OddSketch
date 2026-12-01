@@ -340,7 +340,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `chore(cron): schedule retention nightly`
   - _Requirements: 8.6_
 
-- [ ] 24. Environment matrix and its drift test
+- [x] 24. Environment matrix and its drift test
   - Files: modify `DEVELOPMENT.md` (an "Environments" table with the rows and columns of design "Environments"), `.env.example`; create `scripts/env-matrix.test.ts`
   - Consumes: the variables the owning tasks add to `env.js`: `SUPER_ADMIN_USER_IDS` and `ADMIN_SESSION_SECRET` (admin-access), `WORKER_URL` and `WORKER_SECRET` (fe-be-contract task 26), `POWERUP_PROOF_SECRET` (power-ups backend B8), `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` (app-shell-and-comfort task 1), `OPENAI_API_KEY` (ad-bounties), `EDGE_CONFIG` (feature-flags), the Adyen keys (payments-provider-port)
   - Produces: a test that reads the `server` and `client` keys of `env.js`, the names in `.env.example` and the first column of the `DEVELOPMENT.md` table, and fails on any difference; `ADMIN_USER_IDS` appears in none of them
