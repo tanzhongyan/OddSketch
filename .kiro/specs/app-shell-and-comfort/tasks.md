@@ -164,7 +164,7 @@
   - Check: at 375 and 1440, in Light and Dark, with `make mock-rooms` and local Supabase running: open home and see the live rooms; create a public room in another tab and see its house appear with its name; play one Daily round and see the dig tag move to round 2; see the open Request on the board and its pinned drawing in the slot; run axe on home
   - _Requirements: 8.9, 8.10, 10.1_
 
-- [ ] 16. (BE) Guest merge route
+- [x] 16. (BE) Guest merge route
   - Files: modify `src/server/db/schema.ts` (`players.merged_into`, `players.merged_at`) and run `make db-generate`; `src/features/points/server/ledger.ts` (`LEDGER_REASONS` gains `guest_merge`); create `src/features/auth/server/merge-guest.ts`, `src/features/auth/server/account-router.ts`, `src/features/auth/server/merge-guest.db.test.ts`; add `account` to `src/server/api/root.ts`
   - Produces: `account.mergeGuest` (linked, `write`) with `.input` and `.output` from `routeContract`; `mergeGuest` of the design: token check, both rows locked in id order, one `guest_merge` row pair, items moved without duplicates or starters, `merged_into` set, the anonymous user deleted after commit; property P9; db tests for two racing calls, a repeat, a missing Guest row, daily rounds left behind and `guest_token_invalid` for a linked, expired or own token
   - Proof: `bun run test src/features/auth/server/merge-guest.db.test.ts`

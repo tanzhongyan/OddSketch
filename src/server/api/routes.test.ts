@@ -22,7 +22,6 @@ const playerRoutes = routes.filter((r) => ["public", "protected", "linked"].incl
 /** Contract routes whose owning spec has not built them yet. Each pillar removes its own. */
 const unbuilt: string[] = [
   "daily.summary",
-  "account.mergeGuest",
   "admin.requests.list",
   "admin.requests.get",
   "admin.requests.updateDraft",
@@ -35,7 +34,6 @@ const unbuilt: string[] = [
 /** A valid input for an unbuilt route that takes one, so the call reaches its body. */
 const stubInputs: Record<string, unknown> = {
   "daily.summary": { date: "2026-12-01" },
-  "account.mergeGuest": { guestToken: "x".repeat(40) },
 };
 
 /** Old routes the daily-dig and ghost-rooms router rewrites delete. */

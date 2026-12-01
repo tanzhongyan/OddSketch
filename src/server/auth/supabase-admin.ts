@@ -36,3 +36,9 @@ export async function deleteTotpFactors(userId: string): Promise<number> {
   }
   return totp.length;
 }
+
+/** Deletes a Supabase user. Used to remove an anonymous guest after a merge. */
+export async function deleteAuthUser(userId: string): Promise<void> {
+  const { error } = await adminClient().auth.admin.deleteUser(userId);
+  if (error) throw new Error(`Supabase deleteUser failed: ${error.message}`);
+}

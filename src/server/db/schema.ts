@@ -56,6 +56,9 @@ export const players = pgTable("players", (d) => ({
   linkedProvider: d.varchar("linked_provider", { length: 64 }),
   createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   isSeed: d.boolean("is_seed").notNull().default(false),
+  /** The player a merged guest's rows were moved to. Set once, then never played again. */
+  mergedInto: d.uuid("merged_into"),
+  mergedAt: d.timestamp("merged_at", { withTimezone: true }),
 })).enableRLS();
 
 /** One prompt per UTC day for daily-dig. */
