@@ -43,6 +43,7 @@ describe("GET /api/cron/retention", () => {
       adsDeleted: 0,
       votesDeleted: 4,
       auditDeleted: 0,
+      productEventsDeleted: 0,
       errors: {},
     };
     vi.mocked(runRetention).mockResolvedValue(mockReport);
@@ -65,6 +66,7 @@ describe("GET /api/cron/retention", () => {
       adsDeleted: 0,
       votesDeleted: 0,
       auditDeleted: 0,
+      productEventsDeleted: 0,
       errors: { strokes: "database timeout" },
     };
     vi.mocked(runRetention).mockResolvedValue(failedReport);

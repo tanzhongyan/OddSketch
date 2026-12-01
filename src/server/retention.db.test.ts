@@ -15,6 +15,7 @@ import {
   matchResults,
   players,
   pointsLedger,
+  productEvents,
   rooms,
   votes,
 } from "~/server/db/schema";
@@ -22,6 +23,7 @@ import {
   ADMIN_AUDIT_RETENTION_MS,
   ADS_RETENTION_MS,
   MATCH_RESULTS_RETENTION_MS,
+  PRODUCT_EVENTS_RETENTION_MS,
   type RetentionReport,
   ROOM_EXPIRY_MS,
   releaseExpiredRoomCode,
@@ -758,6 +760,7 @@ describe("runRetention", () => {
       adsDeleted: 1,
       votesDeleted: 0,
       auditDeleted: 0,
+      productEventsDeleted: 0,
       errors: {},
     });
   });
@@ -807,6 +810,7 @@ describe("runRetention", () => {
       adsDeleted: 0,
       votesDeleted: 0,
       auditDeleted: 0,
+      productEventsDeleted: 0,
       errors: {},
     });
   });
@@ -960,6 +964,24 @@ describe("admin audit retention", () => {
     expect(report.auditDeleted).toBeGreaterThanOrEqual(1);
     const left = await db.select().from(adminAudit).where(eq(adminAudit.requestId, requestId));
     expect(left.map((row) => row.at.getTime())).toEqual([cutoff + 60_000]);
+  });
+});
+
+describe("product events retention", () => {
+  it("deletes product_events older than 400 days and keeps younger ones", async () => {
+    const now = new Date();
+    const playerId = randomUUID();
+    const cutoff = now.getTime() - PRODUCT_EVENTS_RETENTION_MS;
+    await db.insert(productEvents).values([
+      { name: "share_copied", playerId, createdAt: new Date(cutoff - 60_000) },
+      { name: "share_copied", playerId, createdAt: new Date(cutoff + 60_000) },
+    ]);
+    const report = await runRetention(db, now);
+    expect(report.errors).toEqual({});
+    expect(report.productEventsDeleted).toBeGreaterThanOrEqual(1);
+    const left = await db.select().from(productEvents).where(eq(productEvents.playerId, playerId));
+    expect(left.map((row) => row.createdAt.getTime())).toEqual([cutoff + 60_000]);
+    await db.delete(productEvents).where(eq(productEvents.playerId, playerId));
   });
 });
 
@@ -1285,6 +1307,7 @@ describe("Property P6: retention touches exactly the expired rows", () => {
               adsDeleted: 0,
               votesDeleted: 0,
               auditDeleted: 0,
+              productEventsDeleted: 0,
               errors: {},
             });
           } finally {
