@@ -51,6 +51,12 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   routeContract: "record",
   MATCH_RESULT_PATH: "string",
   WORKER_SECRET_HEADER: "string",
+  routeFixtures: "record",
+  clientMessageFixtures: "record",
+  serverMessageFixtures: "record",
+  lobbyMessageFixtures: "record",
+  scriptedMatch: "list",
+  createFakeChannel: "function",
 };
 
 const kindOf = (value: unknown): Kind | "other" => {

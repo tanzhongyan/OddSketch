@@ -118,12 +118,12 @@
   - _Requirements: 1.1, 1.7, 1.8_
   - Contract half done: `api/{daily,rooms,requests,points,cosmetics,profile,admin,feedback,common,routes}.ts` with `routeContract` (28 routes, each with kind, level and limit class), the error tables, tests in `api/api.test.ts` and `errors.test.ts`. K1 to K3 default answers are applied. The feature `schemas/` moves and the router switch are task 11 (BE) with `tasks-backend.md` B4, B5 and B8; feedback moves with app-shell-and-comfort task 7. The admin level, limit and `whoami` changes are admin-access backend task 1.
 
-- [ ] 7. (Both) Fixtures, scripted match and fake channel
+- [x] 7. (Both) Fixtures, scripted match and fake channel
   - Files: create `packages/shared/contract/fixtures/routes.ts`, `fixtures/messages.ts`, `fixtures/scripted-match.ts`, `fixtures/fixtures.test.ts`, `testing/fake-channel.ts`, `testing/fake-channel.test.ts`
   - Produces: one fixture per route output (admin and feedback included) and message type, the Request variants of R3.6, `scriptedMatch`, `createFakeChannel(script, clock)`; property P3
   - Proof: `bun run test:unit packages/shared/contract/fixtures packages/shared/contract/testing`
   - _Requirements: 3.1, 3.2, 3.4, 3.6_
-  - Partly done: `fixtures/routes.ts` (one output fixture per route, the Request variants, the match-result body) and `fixtures/fixtures.test.ts`. Message fixtures, `scriptedMatch` and the fake channel wait for task 4.
+  - Done: `fixtures/messages.ts` (one fixture per type of each union plus the cleared guess), `fixtures/ids.ts` (ids shared by route and message fixtures), `scriptedMatch` (lives 1, 500-point cap: a timed-out turn, a category change, a rejected then confirmed submit, `match_end` and `match_credited`) and `createFakeChannel(script, clock)`, whose clock has the ghost-rooms `Clock.setTimeout` shape.
 
 - [ ] 8. (Both) Ownership and policy
   - Files: modify `.github/CODEOWNERS` (the block of the design, including the `frontend-design-direction/tasks.md` line of D6 and the Room_Owner lines for `workers/`, `src/features/ghost-rooms/`, `src/app/api/internal/rooms/`, `.kiro/specs/ghost-rooms/` and `.kiro/specs/room-realtime-do/`, and the Backend_Owner line for `src/app/api/internal/powerups/`), `.github/rulesets/main.json` (`require_code_owner_review: true`, `required_approving_review_count: 1`), `scripts/repo-policy.json` (allow `workers`); create `scripts/ownership.test.ts`

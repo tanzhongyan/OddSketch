@@ -3,12 +3,13 @@ import type { DoodleRequest, ReferenceImage } from "../api/requests";
 import type { MatchResultBody, MatchResultResponse } from "../api/rooms";
 import type { RouteOutput, RoutePath } from "../api/routes";
 import type { drawingSchema } from "../drawing";
+import { FIXTURE_IDS } from "./ids";
 
-const USER_A = "11111111-1111-4111-8111-111111111111";
-const USER_B = "22222222-2222-4222-8222-222222222222";
-const CAMPAIGN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const AD_LEFT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const AD_RIGHT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const USER_A = FIXTURE_IDS.userA;
+const USER_B = FIXTURE_IDS.userB;
+const CAMPAIGN_ID = FIXTURE_IDS.campaign;
+const AD_LEFT = FIXTURE_IDS.adLeft;
+const AD_RIGHT = FIXTURE_IDS.adRight;
 
 /** A short valid drawing: one diagonal stroke. */
 export const fixtureDrawing: z.output<typeof drawingSchema> = [
@@ -230,7 +231,7 @@ export const routeFixtures = {
 
 /** The body the Room object posts to `MATCH_RESULT_PATH`, and the answer. */
 export const matchResultBodyFixture: MatchResultBody = {
-  matchId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  matchId: FIXTURE_IDS.match,
   roomCode: "ABCD",
   endedAt: "2026-11-20T12:30:00.000Z",
   winnerId: USER_A,
