@@ -1,7 +1,5 @@
+import { ROOM_CATEGORY_MIN_UNUSED } from "../prompt-tiers";
 import type { RoomTheme } from "./room-themes";
-
-/** A theme stays in play while it has at least this many unused classes. */
-export const ROOM_CATEGORY_MIN_UNUSED = 3;
 
 /** Below this many classes a theme runs dry too fast for 3 or more players. */
 export const ROOM_SMALL_THEME_CLASSES = 8;

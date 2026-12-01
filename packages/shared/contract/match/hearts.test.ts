@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import type { Tier } from "../prompt-tiers";
 import { addPoints, applyTurnResult, type HeartsState } from "./hearts";
-import type { Tier } from "./room-themes";
 
 const player = (over: Partial<HeartsState> = {}): HeartsState => ({
   hearts: 2,

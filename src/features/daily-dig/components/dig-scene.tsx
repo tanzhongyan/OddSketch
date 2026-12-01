@@ -1,5 +1,6 @@
 "use client";
 
+import { seededRandom } from "@repo/shared/contract";
 import { Shovel } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { StaticCanvas, type Stroke } from "~/features/canvas-engine";
@@ -10,7 +11,7 @@ import { Button } from "~/shared/components/ui/button";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { cn } from "~/shared/lib/utils";
 import type { RunResult } from "../run/model";
-import { FAIL_LINES, resultAnnouncement, seededRandom } from "../run/view";
+import { FAIL_LINES, resultAnnouncement } from "../run/view";
 import { digAt, planDig } from "./dig-plan";
 import {
   BADGE_TILT_DEG,

@@ -7,9 +7,10 @@
  * Usage: bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [spookyThemeId]
  */
 
+import { themeById, themeLabels } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import { addDays, isValidAnswer, rarityToDepth, themeById } from "~/features/daily-dig";
+import { addDays, isValidAnswer, rarityToDepth } from "~/features/daily-dig";
 import { ensurePrompt, insertSubmission } from "~/features/daily-dig/server";
 import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players } from "~/server/db/schema";
@@ -83,7 +84,7 @@ export async function seedDailyDemo(
         date: opts.recordingDay,
         themeId: spookyTheme.id,
         prompt: spookyTheme.prompt,
-        classes: [...spookyTheme.classes],
+        classes: themeLabels(spookyTheme),
         challenge: false,
       })
       .onConflictDoNothing();

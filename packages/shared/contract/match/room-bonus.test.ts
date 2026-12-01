@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ANSWER_POINTS, roomBonus, TIER_ROOM_BONUS } from "./room-bonus";
+import { TIER_ROOM_BONUS } from "../prompt-tiers";
+import { ANSWER_POINTS, roomBonus } from "./room-bonus";
 
 describe("roomBonus", () => {
   it("pays the six tier bonuses on top of 100 base points", () => {

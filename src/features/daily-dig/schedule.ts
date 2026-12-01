@@ -1,5 +1,3 @@
-import { HAUNTED_WEEK, ROTATION, themeById, WILDCARDS } from "./themes";
-
 /** The Kiroween deadline day; the deploy-date constant (O1). Day 1 of the rotation. */
 export const LAUNCH_DATE = "2026-12-04";
 
@@ -67,56 +65,4 @@ export function isSubmittableDate(date: string, now: Date): boolean {
 /** The next 00:00:00.000 UTC strictly after `now`. */
 export function nextPromptAt(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-}
-
-export interface ScheduledPrompt {
-  themeId: string;
-  prompt: string;
-  classes: string[];
-  challenge: boolean;
-}
-
-/**
- * Deterministic prompt picker for a given UTC calendar date.
- * Precedence: Haunted week (Oct 25-31), then wildcard (third Thursday), then 30-day rotation.
- */
-export function promptForDate(date: string, launch: string = LAUNCH_DATE): ScheduledPrompt {
-  const ms = requireUtcMs(date);
-  requireUtcMs(launch);
-
-  const d = new Date(ms);
-  const month = d.getUTCMonth() + 1;
-  const day = d.getUTCDate();
-  const weekday = d.getUTCDay();
-
-  let selectedThemeId: string | undefined;
-  let challenge = false;
-
-  if (month === 10 && day >= 25 && day <= 31) {
-    selectedThemeId = HAUNTED_WEEK[day - 25];
-    challenge = false;
-  } else if (weekday === 4 && day >= 15 && day <= 21) {
-    selectedThemeId = WILDCARDS[(month - 1) % 4];
-    challenge = true;
-  } else {
-    const rotIndex = (((dayNumber(date, launch) - 1) % 30) + 30) % 30;
-    selectedThemeId = ROTATION[rotIndex];
-    challenge = false;
-  }
-
-  if (!selectedThemeId) {
-    throw new Error(`No theme found for date: ${date}`);
-  }
-
-  const theme = themeById(selectedThemeId);
-  if (!theme) {
-    throw new Error(`Unknown theme id: ${selectedThemeId}`);
-  }
-
-  return {
-    themeId: theme.id,
-    prompt: theme.prompt,
-    classes: [...theme.classes],
-    challenge,
-  };
 }

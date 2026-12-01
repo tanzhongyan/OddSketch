@@ -1,6 +1,6 @@
+import type { Tier } from "../prompt-tiers";
 import type { RoomSettings } from "../room-settings";
 import { ANSWER_POINTS, roomBonus } from "./room-bonus";
-import type { Tier } from "./room-themes";
 
 /** Points each living player gets for surviving a full lap. */
 export const SURVIVAL_POINTS_PER_LAP = 50;

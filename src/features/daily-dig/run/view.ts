@@ -1,13 +1,5 @@
-import {
-  layerById,
-  layerOf,
-  MAX_TOTAL_METRES,
-  type RunResult,
-  type RunSummaryRound,
-  TIER_METRES,
-  TIER_NAMES,
-  type Tier,
-} from "./model";
+import { layerById, layerOf, MAX_TOTAL_METRES } from "../layers";
+import { type RunResult, type RunSummaryRound, TIER_METRES, TIER_NAMES, type Tier } from "./model";
 
 const TIER_SQUARE: Record<Tier, string> = {
   crumb: "🟫",
@@ -57,7 +49,7 @@ export function resultAnnouncement(result: RunResult): string {
 }
 
 export function shaftLabel(totalMetres: number): string {
-  return `Dug to ${totalMetres} metres, ${layerOf(totalMetres).name}`;
+  return `Dug to ${totalMetres} metres, ${layerById(layerOf(totalMetres)).name}`;
 }
 
 /** Cumulative depth at the end of each round; a failed round stays at the previous depth. */
@@ -94,23 +86,6 @@ export function formatCountdown(targetMs: number, nowMs: number): string {
   const s = total % 60;
   const two = (n: number) => String(n).padStart(2, "0");
   return `${h}h ${two(m)}m ${two(s)}s`;
-}
-
-/** Deterministic 0..1 generator from a string seed (mulberry32 over an FNV-1a hash). */
-export function seededRandom(seed: string): () => number {
-  let h = 2166136261;
-  for (const ch of seed) {
-    h ^= ch.charCodeAt(0);
-    h = Math.imul(h, 16777619);
-  }
-  let a = h >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 export const FAIL_LINES = [

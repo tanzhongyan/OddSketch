@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cache } from "react";
-import { DailyPage, fixtureToday, utcDate } from "~/features/daily-dig";
+import { DailyPage, fixtureToday, ROUND_MS, utcDate } from "~/features/daily-dig";
 import { site } from "~/shared/config/site";
 
 const loadToday = cache(async () => {
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const today = await loadToday();
   return {
     title: `Daily Dig #${today.dayNumber}`,
-    description: `Seven 20-second doodles. See how deep you dig on ${site.name}.`,
+    description: `Seven ${ROUND_MS / 1000}-second doodles. See how deep you dig on ${site.name}.`,
     alternates: { canonical: "/daily" },
   };
 }

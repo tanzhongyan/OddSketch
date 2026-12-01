@@ -149,6 +149,22 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   FLAG_REGISTRY: "record",
   FLAG_NAMES: "list",
   flagsSchema: "schema",
+  THEMES: "list",
+  TIER_NAMES: "record",
+  TIER_METRES: "record",
+  MOONSTONE: "number",
+  THEME_MIN_CLASSES: "number",
+  CLASS_MIN_RECOGNISED_RATE: "number",
+  CREDIT_LINE: "string",
+  EXCLUDED_CLASSES: "list",
+  tierForRank: "function",
+  themeById: "function",
+  tierOf: "function",
+  themeLabels: "function",
+  themesInPool: "function",
+  roomEligible: "function",
+  fnv1a32: "function",
+  seededRandom: "function",
 };
 
 const kindOf = (value: unknown): Kind | "other" => {

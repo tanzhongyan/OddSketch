@@ -6,11 +6,9 @@ import * as dailyDig from "./index";
 describe("daily-dig index barrel", () => {
   it("exports every name the frontend and ghost-rooms import", () => {
     const expectedNames = [
-      "THEMES",
-      "themeById",
-      "roomEligible",
-      "EXCLUDED_CLASSES",
-      "promptForDate",
+      "scheduleForDate",
+      "validDay",
+      "dayLayout",
       "isSubmittableDate",
       "utcDate",
       "nextPromptAt",
@@ -21,6 +19,12 @@ describe("daily-dig index barrel", () => {
       "STRATA",
       "stratumName",
       "rarityToDepth",
+      "thingsThatCount",
+      "LAYERS",
+      "layerOf",
+      "roundDepth",
+      "totalDepth",
+      "MAX_TOTAL_METRES",
       "currentStreak",
       "buildShareText",
       "roundReducer",

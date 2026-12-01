@@ -1,12 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import {
-  nextCategory,
-  pickNextTheme,
-  poolProblem,
-  ROOM_CATEGORY_MIN_UNUSED,
-  unusedClasses,
-} from "./category";
+import { ROOM_CATEGORY_MIN_UNUSED } from "../prompt-tiers";
+import { nextCategory, pickNextTheme, poolProblem, unusedClasses } from "./category";
 import type { RoomTheme } from "./room-themes";
 
 const theme = (id: string, labels: string[]): RoomTheme => ({

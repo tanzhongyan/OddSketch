@@ -95,7 +95,7 @@ Each line has its test in the task named.
 
 ## Tasks
 
-- [ ] 1. Prompt data module
+- [x] 1. Prompt data module
   - Files: create `packages/shared/contract/prompt-tiers.ts`, `packages/shared/contract/prompt-tiers.test.ts`; `packages/shared/contract/prompt-data.ts` is written by task 1.1 and committed with it; modify the contract package's index to re-export both modules; delete `src/features/daily-dig/themes.ts` and `themes.test.ts` and point their importers at the contract (`rg "from \"\.\./themes\"|/themes\"" src`)
   - Consumes: `.kiro/specs/daily-dig/prompt-themes.md` sections 0 to 3; the 345 class names from `src/features/daily-dig/fixtures/class-names.ts` until the contract exports `MODEL_LABELS` (O4)
   - Produces: `type Pool = "main" | "spooky" | "wildcard"`; `type Mood = "spooky" | "cosy" | "silly" | "trivia" | "shapes"`; `type Difficulty = "easy" | "medium" | "hard"`; `type Tier = 1 | 2 | 3 | 4 | 5 | 6`; `interface ThemeClass { label: string; tier: Tier }`; `interface Theme { id: string; pool: Pool; mood: Mood; prompt: string; difficulty: Difficulty; use: "D" | "DG"; classes: readonly ThemeClass[] }` (classes in rank order); `TIER_METRES`; `TIER_ROOM_BONUS`; `tierForRank(rank, classCount): Tier` (throws `RangeError` for a rank outside 1 to `classCount` or a count under 5); `tierOf(themeId, label): Tier | null`; `themeById(id): Theme | undefined`; `themesInPool(pool): readonly Theme[]` (sorted by id); `roomEligible(theme, playerCount): boolean`; `EXCLUDED_CLASSES` (17); `CREDIT_LINE = "Quick, Draw! data CC BY 4.0"`; and, from `prompt-data.ts`, `THEMES: readonly Theme[]`. The module reads no database, no clock and no file at runtime.
@@ -136,7 +136,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): UTC date helpers and the yesterday grace window`
   - _Requirements: 1.1, 1.6, 6.2, 8.1, 13.5_
 
-- [ ] 3. Rotation
+- [x] 3. Rotation
   - Files: create `src/features/daily-dig/rotation.ts`, `src/features/daily-dig/rotation.test.ts`; modify `src/features/daily-dig/schedule.ts` (delete `promptForDate` and `ScheduledPrompt`), `src/features/daily-dig/schedule.test.ts`, `src/features/daily-dig/schedule.property.test.ts` (move its schedule properties to task 3.1), `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`; every caller of `promptForDate` (`rg promptForDate src scripts`) switches to `scheduleForDate`
   - Consumes: `THEMES`, `themeById`, `themesInPool` (task 1); `isValidDateString`, `addDays` (task 2); `seededRandom` from `@repo/shared/contract` (ad-bounties task 4 owns the move of the generator into `packages/shared/contract/random.ts`; this ticket waits for it and writes no generator of its own)
   - Produces: `SCHEDULE_EPOCH`, `DAY_MAX_SHARED_CLASSES`, `DAY_MAX_HARD`, `ROTATION_MIN_GAP_DAYS`, `ROTATION_MAX_SALT`; `type ScheduledSlot = { themeId: string; pool: Pool; cycle: number }`; `type ScheduledDay = { challenge: boolean; slots: readonly ScheduledSlot[] }`; `dayLayout(date)`; `validDay(themeIds)` with the reasons of the design; `scheduleForDate(date): ScheduledDay`, the algorithm of design "Rotation", memoised in module scope, reading no database and no clock
@@ -144,7 +144,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/rotation.test.ts`
   - _Requirements: 1.2, 2.4, 2.6, 2.9, 2.10, 2.11, 2.12_
 
-- [ ] 3.1 Property tests: rotation properties 2 to 4
+- [x] 3.1 Property tests: rotation properties 2 to 4
   - Files: create `src/features/daily-dig/rotation.property.test.ts`
   - Produces: design properties 2, 3 and 4 over dates from `SCHEDULE_EPOCH` to 2040-12-31, sampled with `fc.integer` over the day offset, plus one full pass that checks the cycle rule and the gap rule for every pool
   - Proof: `bun run test:unit src/features/daily-dig/rotation.property.test.ts`
@@ -157,7 +157,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/validity.test.ts`
   - _Requirements: 4.6, 4.13, 5.1, 5.2, 5.3, 5.5_
 
-- [ ] 5. Tier, depth and layer
+- [x] 5. Tier, depth and layer
   - Files: create `src/features/daily-dig/layers.ts`, `src/features/daily-dig/layers.test.ts`
   - Consumes: `TIER_METRES`, `Tier` from `packages/shared/contract` (task 1)
   - Produces: `type LayerId = "sunny-lawn" | "wormy-soil" | "root-tangle" | "junk-drawer" | "clay-cellar" | "bone-attic" | "gem-pocket" | "gold-vein" | "candy-core"`; `LAYERS: readonly { id: LayerId; name: string; fromMetres: number }[]` (nine rows in depth order, names `Sunny Lawn`, `Wormy Soil`, `Root Tangle`, `Junk Drawer`, `Clay Cellar`, `Bone Attic`, `Gem Pocket`, `Gold Vein`, `Candy Core`, `fromMetres` 0, 10, 40, 80, 130, 190, 250, 310, 400); `MAX_TOTAL_METRES = 490`; `roundDepth(tier: Tier | null): number` (`TIER_METRES[tier]`, 0 for null); `totalDepth(depths: readonly number[]): number` (the sum; throws `RangeError` for more than 7 depths or a negative depth); `layerOf(totalMetres: number): LayerId` (the last layer whose `fromMetres` is at most the total, so a boundary total is the deeper layer; throws `RangeError` for a negative or non-integer total). The layer is derived and never stored as the only record of a total (R7.7).
@@ -179,7 +179,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): tier depth, nine layers and totals` with the new and deleted paths
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.7_
 
-- [ ] 5.1 Property test: Property 1, depth follows the fixed tier, adds up and maps to one layer
+- [x] 5.1 Property test: Property 1, depth follows the fixed tier, adds up and maps to one layer
   - For any tiers `t1 <= t2` in 1 to 6, `roundDepth(t1) <= roundDepth(t2)`; for any list of up to 7 values that are a tier or null, `totalDepth(list.map(roundDepth))` equals the sum of the round depths and is at most 490; for any integer total from 0 to 490, `layerOf(total)` is the layer whose `fromMetres` is at most the total and whose next layer starts above it (compare with a naive reference), and a total equal to a boundary gives the deeper layer. Property test in `src/features/daily-dig/layers.property.test.ts`; run `bun run test:unit src/features/daily-dig/layers.property.test.ts`; commit `test(daily-dig): depth and layer properties`
   - _Validates: 7.1, 7.2, 7.3, 7.4, 7.6_
 
@@ -262,7 +262,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): share card data`
   - _Requirements: 11.2, 11.3, 11.4, 11.5, 11.7, 11.8_
 
-- [ ] 8. Round reducer
+- [x] 8. Round reducer
   - Files: modify `src/features/daily-dig/round.ts`, `src/features/daily-dig/round.test.ts`
   - Consumes: nothing; results are typed `unknown` so this task stays independent of the schemas; the frontend narrows them to `Result`
   - Produces: `COUNTDOWN_MS = 3000`, `ROUND_MS = 30000`, `GUESS_INTERVAL_MS = 250`; `RoundState` with the phases of design "Round reducer" (including `paused`), `round`, `practice`, `startPressed`, `startedAtMs`, `drawStartMs`, `roundMs`, `pausedAtMs`, `powerUp: string | null`, `results` and `message`; `RoundEvent` with the events of the design's table, including `POWER_UP_OPEN { nowMs }`, `POWER_UP_CANCEL { nowMs }` and `POWER_UP_APPLIED { powerUpId, roundMs, nowMs }`; `initialRound(opts?: { practice?; nextRound?; results? })`; `roundReducer(state, event)`, pure, never mutating; `roundClock(state, nowMs): { countdownStep: 3 | 2 | 1 | null; secondsLeft: number }`
@@ -270,13 +270,13 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/round.test.ts`
   - _Requirements: 1.7, 1.8, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.11, 4.12, 4.14, 12.3, 12.5, 17.2, 17.3, 17.4, 17.6, 17.7_
 
-- [ ] 8.1 Property test: Property 8, a pause never adds drawing time
+- [x] 8.1 Property test: Property 8, a pause never adds drawing time
   - Files: create `src/features/daily-dig/round.property.test.ts`
   - Produces: design property 8 over random sequences of `TICK`, `POWER_UP_OPEN`, `POWER_UP_CANCEL` and `POWER_UP_APPLIED` with non-decreasing times
   - Proof: `bun run test:unit src/features/daily-dig/round.property.test.ts`
   - _Requirements: 17.9_
 
-- [ ] 8.2 Things that count rows
+- [x] 8.2 Things that count rows
   - Files: create `src/features/daily-dig/hints.ts`, `src/features/daily-dig/hints.test.ts`; modify `src/features/daily-dig/index.ts`
   - Produces: `thingsThatCount(classes, guessLabel): HintRow[]` of design "Things that count"
   - Tests: rows are sorted by readable text (`hot_dog` as "hot dog"); exactly one row is current when the guess is in the list and none otherwise; the input order does not change the output; no row carries a tier.

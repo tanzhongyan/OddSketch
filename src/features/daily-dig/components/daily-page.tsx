@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { CREDIT_LINE } from "@repo/shared/contract";
+import { type ReactNode, useMemo, useState } from "react";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { createFixtureRunPort } from "../run/fixture-port";
 import type { RunToday } from "../run/model";
 import { browserStore } from "../run/pending-queue";
-import { CREDIT_LINE } from "../themes";
 import { DailyRound } from "./daily-round";
 import { DailySummary } from "./daily-summary";
 import { NextDigCountdown } from "./next-dig-countdown";
@@ -26,7 +26,14 @@ const STARTER_TOOL = {
  * The /daily screen: the seven-round run, then the end-of-day summary. The server page passes
  * today's rounds; the port is the only link to a backend.
  */
-export function DailyPage({ initialToday }: { initialToday: RunToday }) {
+export function DailyPage({
+  initialToday,
+  bottomSlot,
+}: {
+  initialToday: RunToday;
+  /** Below the whole board at every width, never between the canvas and the submit button. */
+  bottomSlot?: ReactNode;
+}) {
   const [port] = useState(() => createFixtureRunPort({ store: browserStore() }));
   const view = useDailyRound({ today: initialToday, port, syncOnMount: true });
   const nextPromptAt = useMemo(() => new Date(initialToday.nextPromptAt), [initialToday]);
@@ -64,6 +71,7 @@ export function DailyPage({ initialToday }: { initialToday: RunToday }) {
           <DailyRound view={view} today={initialToday} tool={STARTER_TOOL} />
         )}
       </div>
+      {bottomSlot ? <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div> : null}
       {view.recognizerNeeded ? <RecognizerBridge key={view.recognizerAttempt} view={view} /> : null}
       <p className="m-0 px-3 text-sm text-muted-foreground min-[700px]:px-6">{CREDIT_LINE}</p>
     </main>

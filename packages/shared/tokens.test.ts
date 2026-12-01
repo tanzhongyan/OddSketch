@@ -195,3 +195,42 @@ describe("brand tokens", () => {
     expect(ratio).toBeLessThanOrEqual(16);
   });
 });
+
+/** CIELAB (D65) of a token colour. */
+function lab(color: string): [number, number, number] {
+  const { r, g, b } = oklchToSrgb(color);
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const [R, G, B] = [lin(r), lin(g), lin(b)];
+  const x = (0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047;
+  const y = 0.2126729 * R + 0.7151522 * G + 0.072175 * B;
+  const z = (0.0193339 * R + 0.119192 * G + 0.9503041 * B) / 1.08883;
+  const f = (t: number) => (t > (6 / 29) ** 3 ? Math.cbrt(t) : t / (3 * (6 / 29) ** 2) + 4 / 29);
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))];
+}
+
+function deltaE76(a: string, b: string): number {
+  const [l1, a1, b1] = lab(a);
+  const [l2, a2, b2] = lab(b);
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
+}
+
+describe("shaft strata", () => {
+  const strata = Array.from({ length: 9 }, (_, i) => `stratum-${i + 1}` as TokenName);
+
+  it.each(["light", "dark"] as const)("in %s, every stratum stands apart from the sky", (theme) => {
+    const sky = tokens["sky-scene"][theme];
+    for (const name of strata) {
+      expect(deltaE76(tokens[name][theme], sky), name).toBeGreaterThanOrEqual(15);
+    }
+  });
+
+  it.each(["light", "dark"] as const)("in %s, neighbouring strata stand apart", (theme) => {
+    for (let i = 1; i < strata.length; i += 1) {
+      const [upper, lower] = [strata[i - 1] as TokenName, strata[i] as TokenName];
+      expect(
+        deltaE76(tokens[upper][theme], tokens[lower][theme]),
+        `${upper}/${lower}`,
+      ).toBeGreaterThanOrEqual(10);
+    }
+  });
+});

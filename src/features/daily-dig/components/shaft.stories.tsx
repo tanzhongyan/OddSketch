@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { makeFakeDrawing, StaticCanvas } from "~/features/canvas-engine";
 import { SAMPLE_DATE } from "../run/fixtures";
+import { SHAFT_FLOOR_METRES } from "./motion";
 import { Shaft } from "./shaft";
+import { ShaftView } from "./shaft-column";
 
 const meta: Meta<typeof Shaft> = {
   title: "Daily dig/Shaft",
@@ -32,6 +34,24 @@ export const GoldVeinTop = at(310);
 export const GoldVeinBottom = at(399);
 export const CandyCoreTop = at(400);
 export const CandyCoreDeep = at(490);
+
+/** The scrolling view draws the whole world down to the heart rock floor. */
+const floor = (totalMetres: number): Story => ({
+  args: { totalMetres, floorMetres: SHAFT_FLOOR_METRES },
+});
+export const FloorAt280 = floor(280);
+export const FloorAt400 = floor(400);
+export const FloorAt450 = floor(450);
+export const FloorAt490 = floor(490);
+
+/** A view taller than the world at 0 m: ground and heart rock fill it to the bottom. */
+export const TallViewAtZero: Story = {
+  render: () => (
+    <div className="flex h-[1400px] w-[300px]">
+      <ShaftView metres={0} seed={SAMPLE_DATE} />
+    </div>
+  ),
+};
 
 const depths = [4, 12, 40, 68, 120, 190, 240];
 

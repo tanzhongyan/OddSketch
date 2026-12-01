@@ -1,9 +1,23 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
 
+export { CREDIT_LINE } from "@repo/shared/contract";
 // UI exports
 export { DailyPage } from "./components/daily-page";
 export { Shaft } from "./components/shaft";
 export { ShareButton } from "./components/share-button";
+export { ThingsThatCount } from "./components/things-that-count";
+export { type HintRow, thingsThatCount } from "./hints";
+export {
+  CORE_METRES,
+  LAYERS,
+  type Layer,
+  type LayerId,
+  layerById,
+  layerOf,
+  MAX_TOTAL_METRES,
+  roundDepth,
+  totalDepth,
+} from "./layers";
 export {
   clearPending,
   type KeyValueStore,
@@ -19,6 +33,19 @@ export {
   type StratumId,
   stratumName,
 } from "./rarity";
+export {
+  DAY_MAX_HARD,
+  DAY_MAX_SHARED_CLASSES,
+  dayLayout,
+  ROTATION_MAX_SALT,
+  ROTATION_MIN_GAP_DAYS,
+  SCHEDULE_EPOCH,
+  type ScheduledDay,
+  type ScheduledSlot,
+  scheduleForDate,
+  type ValidDayResult,
+  validDay,
+} from "./rotation";
 export {
   COUNTDOWN_MS,
   GUESS_INTERVAL_MS,
@@ -38,8 +65,6 @@ export {
   isValidDateString,
   LAUNCH_DATE,
   nextPromptAt,
-  promptForDate,
-  type ScheduledPrompt,
   utcDate,
   YESTERDAY_GRACE_END_UTC_HOUR,
 } from "./schedule";
@@ -83,17 +108,4 @@ export {
   retryDelayMs,
   type SubmitOutcome,
 } from "./submit-outcome";
-export {
-  CREDIT_LINE,
-  type Difficulty,
-  EXCLUDED_CLASSES,
-  HAUNTED_WEEK,
-  type Mood,
-  ROTATION,
-  roomEligible,
-  THEMES,
-  type Theme,
-  themeById,
-  WILDCARDS,
-} from "./themes";
 export { answerFromGuesses, isValidAnswer, type Outcome, outcomeOf } from "./validity";

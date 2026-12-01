@@ -1,4 +1,6 @@
+import { TIER_METRES as FIXED_TIER_METRES, type PowerUpId } from "@repo/shared/contract";
 import type { Drawing } from "~/features/canvas-engine";
+import type { LayerId } from "../layers";
 
 // The seven-round run as the frontend reads it (spec daily-dig, design "Data flow of one run").
 // The backend `daily` router still serves the earlier single-round shape, so these types are the
@@ -10,12 +12,12 @@ export const TIERS = ["crumb", "pebble", "nugget", "crystal", "relic", "moonston
 export type Tier = (typeof TIERS)[number];
 
 export const TIER_METRES: Record<Tier, number> = {
-  crumb: 4,
-  pebble: 8,
-  nugget: 15,
-  crystal: 28,
-  relic: 45,
-  moonstone: 70,
+  crumb: FIXED_TIER_METRES[1],
+  pebble: FIXED_TIER_METRES[2],
+  nugget: FIXED_TIER_METRES[3],
+  crystal: FIXED_TIER_METRES[4],
+  relic: FIXED_TIER_METRES[5],
+  moonstone: FIXED_TIER_METRES[6],
 };
 
 export const TIER_NAMES: Record<Tier, string> = {
@@ -26,57 +28,6 @@ export const TIER_NAMES: Record<Tier, string> = {
   relic: "Relic",
   moonstone: "Moonstone",
 };
-
-/** Largest possible total: seven Moonstones. */
-export const MAX_TOTAL_METRES = ROUNDS_PER_RUN * TIER_METRES.moonstone;
-
-const LAYER_IDS = [
-  "sunny-lawn",
-  "wormy-soil",
-  "root-tangle",
-  "junk-drawer",
-  "clay-cellar",
-  "bone-attic",
-  "gem-pocket",
-  "gold-vein",
-  "candy-core",
-] as const;
-export type LayerId = (typeof LAYER_IDS)[number];
-
-export interface Layer {
-  id: LayerId;
-  name: string;
-  /** 1 to 9: picks the `stratum-n` colour tokens. */
-  index: number;
-  fromMetres: number;
-}
-
-export const LAYERS: readonly Layer[] = [
-  { id: "sunny-lawn", name: "Sunny Lawn", index: 1, fromMetres: 0 },
-  { id: "wormy-soil", name: "Wormy Soil", index: 2, fromMetres: 10 },
-  { id: "root-tangle", name: "Root Tangle", index: 3, fromMetres: 40 },
-  { id: "junk-drawer", name: "Junk Drawer", index: 4, fromMetres: 80 },
-  { id: "clay-cellar", name: "Clay Cellar", index: 5, fromMetres: 130 },
-  { id: "bone-attic", name: "Bone Attic", index: 6, fromMetres: 190 },
-  { id: "gem-pocket", name: "Gem Pocket", index: 7, fromMetres: 250 },
-  { id: "gold-vein", name: "Gold Vein", index: 8, fromMetres: 310 },
-  { id: "candy-core", name: "Candy Core", index: 9, fromMetres: 400 },
-];
-
-/** The metres at which the core starts and the tool breaks. */
-export const CORE_METRES = 400;
-
-export function layerOf(totalMetres: number): Layer {
-  let found = LAYERS[0] as Layer;
-  for (const layer of LAYERS) {
-    if (totalMetres >= layer.fromMetres) found = layer;
-  }
-  return found;
-}
-
-export function layerById(id: LayerId): Layer {
-  return LAYERS.find((layer) => layer.id === id) ?? (LAYERS[0] as Layer);
-}
 
 export interface RunResult {
   date: string;
@@ -132,6 +83,8 @@ export interface RunSummaryRound {
   label: string | null;
   tier: Tier | null;
   metres: number;
+  /** The power-up used in this round, if any. */
+  powerUp: PowerUpId | null;
 }
 
 export interface RunSummary {
@@ -141,6 +94,8 @@ export interface RunSummary {
   totalMetres: number;
   layer: LayerId;
   streak: number;
+  /** True when any round used a power-up: the run is "Dug with help". */
+  assisted: boolean;
   beatPercent: number | null;
 }
 

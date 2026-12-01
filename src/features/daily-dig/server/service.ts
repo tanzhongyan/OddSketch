@@ -1,3 +1,4 @@
+import { themeById, themeLabels } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
@@ -5,7 +6,8 @@ import { earnPlayPoints, type Tx } from "~/features/points";
 import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, pointsLedger } from "~/server/db/schema";
 import { FOG, rarityToDepth } from "../rarity";
-import { dayNumber, isSubmittableDate, nextPromptAt, promptForDate, utcDate } from "../schedule";
+import { scheduleForDate } from "../rotation";
+import { dayNumber, isSubmittableDate, nextPromptAt, utcDate } from "../schedule";
 import type {
   Distribution,
   HistoryItem,
@@ -33,15 +35,17 @@ export type SubmissionRow = typeof dailySubmissions.$inferSelect;
  * Returns the stored prompt row.
  */
 export async function ensurePrompt(dbOrTx: Db | Tx, date: string): Promise<PromptRow> {
-  const scheduled = promptForDate(date);
+  const day = scheduleForDate(date);
+  const theme = themeById(day.slots[0]?.themeId ?? "");
+  if (!theme) throw new Error(`No scheduled theme for date: ${date}`);
   await dbOrTx
     .insert(dailyPrompts)
     .values({
       date,
-      themeId: scheduled.themeId,
-      prompt: scheduled.prompt,
-      classes: scheduled.classes,
-      challenge: scheduled.challenge,
+      themeId: theme.id,
+      prompt: theme.prompt,
+      classes: themeLabels(theme),
+      challenge: day.challenge,
     })
     .onConflictDoNothing();
 

@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 describe("pure modules", () => {
   it("pure modules import no React, DOM or database code", () => {
     const pureFiles = [
-      "themes.ts",
       "schedule.ts",
+      "rotation.ts",
+      "layers.ts",
+      "hints.ts",
       "validity.ts",
       "rarity.ts",
       "streak.ts",

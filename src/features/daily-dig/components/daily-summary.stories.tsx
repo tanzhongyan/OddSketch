@@ -28,6 +28,28 @@ export const GoldVein = run(["relic", "relic", "crystal", "crystal", "relic", "n
 export const CandyCore = run(Array(7).fill("moonstone"));
 export const OneFailRound = run(["crystal", "relic", null, "crystal", "nugget", "pebble", "crumb"]);
 
+const helped = sampleRun([
+  "nugget",
+  "crystal",
+  "relic",
+  "pebble",
+  "crumb",
+  "nugget",
+  "pebble",
+]).summary;
+
+/** A peek in round 2: "Dug with help" by the total and the percentile, the icon on round 2. */
+export const Assisted: Story = {
+  args: {
+    summary: {
+      ...helped,
+      assisted: true,
+      rounds: helped.rounds.map((r) => (r.round === 2 ? { ...r, powerUp: "peek" } : r)),
+    },
+  },
+};
+export const Unassisted: Story = { args: { summary: helped } };
+
 export const BeatPercentHidden: Story = {
   args: {
     summary: {

@@ -218,7 +218,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 5: if a gate forced a change, commit `fix(daily-dig): satisfy frontend final gates` with the exact changed paths; otherwise no commit.
   - _Requirements: 15.3, 15.8_
 
-- [ ] F12. (FE, Opus 5.5) 30-second rounds everywhere
+- [x] F12. (FE, Opus 5.5) 30-second rounds everywhere
   - Files: modify `src/features/daily-dig/components/daily-round.tsx` (both copy lines), `src/app/daily/page.tsx` (page description), `src/features/home-hill/copy.ts` (the Daily line), `src/features/daily-dig/components/daily-round.stories.tsx`, `src/shared/components/crayon/timer-bar.stories.tsx`, `src/features/daily-dig/run/engine.test.ts`, `e2e/daily.spec.ts`
   - Consumes: `ROUND_MS` (backend task 8)
   - Produces: every line of design "Copy that names the round length" reads `ROUND_MS / 1000`; `rg -n "20 s|20-second|20 seconds" src` prints nothing for the Daily
@@ -226,7 +226,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bun run test:unit src/features/daily-dig/run/engine.test.ts`
   - _Requirements: 4.1, 4.2, 4.6_
 
-- [ ] F13. (FE, Opus 5.5) Rotation in the fixture run
+- [x] F13. (FE, Opus 5.5) Rotation in the fixture run
   - Files: modify `src/features/daily-dig/run/fixture-port.ts` (`fixtureToday` reads `scheduleForDate(date)` instead of seven consecutive dates; tiers from `tierOf` once task 1 lands), `src/features/daily-dig/run/fixtures.ts`, `src/features/daily-dig/run/engine.test.ts`, `src/features/daily-dig/components/daily-page.tsx` (credit line from the contract)
   - Consumes: `scheduleForDate`, `themeById`, `tierOf` (backend tasks 1, 3)
   - Produces: the fixture `today` holds the 7 themes of `scheduleForDate(today)`; the next date shares none of them
@@ -234,7 +234,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bun run test:unit src/features/daily-dig/run`
   - _Requirements: 1.2, 2.4_
 
-- [ ] F14. (FE, Opus 5.5) Things that count
+- [x] F14. (FE, Opus 5.5) Things that count
   - Files: create `src/features/daily-dig/components/things-that-count.tsx`, `things-that-count.stories.tsx`; modify `src/features/daily-dig/components/daily-round.tsx`, `src/features/daily-dig/index.ts` (UI exports), `e2e/daily.spec.ts`
   - Consumes: `thingsThatCount` (backend task 8.2), the round theme's classes, the live guess
   - Produces: `ThingsThatCount(props: { classes: readonly string[]; guessLabel: string | null; collapsible: boolean })` with the layout of design "Things that count"; the current entry has a crayon tick and `aria-current="true"`
@@ -242,7 +242,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bunx playwright test e2e/daily.spec.ts`
   - _Requirements: 4.15, 4.16, 4.17_
 
-- [ ] F15. (FE, Opus 5.5) Shaft down to the core floor
+- [x] F15. (FE, Opus 5.5) Shaft down to the core floor
   - Files: modify `src/features/daily-dig/components/shaft.tsx` (`floorMetres` replaces `extraMetres`; the heart rock floor below 490 m), `shaft-column.tsx` (draw to `SHAFT_FLOOR_METRES`; the container background is the heart rock colour, not `bg-sky-scene`; clamp the camera), `motion.ts` (`SHAFT_FLOOR_METRES`; delete `GROUND_BELOW_METRES` from `shaft-column.tsx`), `daily-summary.tsx`, `shaft.stories.tsx` (stories at 280, 400, 450 and 490 m, and a tall view at 0 m), `dig-scene.stories.tsx`, `packages/shared/tokens.test.ts` (the ΔE check of design "Shaft"), `e2e/daily.spec.ts` (a fixture run at 420 m and a probe that the view's bottom never shows the container colour)
   - Consumes: `MAX_TOTAL_METRES`, `CORE_METRES`, `LAYERS` (backend task 5); the Dark `sky-scene` of app-shell-and-comfort (A31), with which every Dark stratum passes the check
   - Produces: design "Shaft"; the ΔE check passes in Light and Dark
@@ -259,7 +259,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bunx playwright test e2e/daily.spec.ts`
   - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.10_
 
-- [ ] F17. (FE, Opus 5.5) "Dug with help" on the summary
+- [x] F17. (FE, Opus 5.5) "Dug with help" on the summary
   - Files: modify `src/features/daily-dig/components/daily-summary.tsx`, `daily-summary.stories.tsx` (assisted and unassisted runs), `src/features/daily-dig/run/model.ts` and `run/fixture-port.ts` (`assisted` and `powerUp` per round from the fixture's use records), `e2e/daily.spec.ts`
   - Consumes: `summarySchema` with `assisted` and `powerUp` (backend task 10)
   - Produces: design "Dug with help" mark: the tag beside the total and the percentile line, and the power-up icon on each assisted round marker, each with an accessible name
