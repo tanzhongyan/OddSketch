@@ -84,7 +84,7 @@
   - Proof: `bun run test:unit src/features/ad-bounties/lib/side-bias.test.ts`
   - _Requirements: 4.10, 6.6, 7.1, 7.2, 7.4, 7.5_
 
-- [ ] 9. Duel pairing
+- [x] 9. Duel pairing
   - Files: modify `ABD/lib/pairing.ts`, `ABD/lib/pairing.test.ts`
   - Produces: `pickDuel` with the two-phase rule of the design (entries with `duels`, `mu`, `sigma`; `minDuels`; injected `random`). Examples: own drawing never offered; voted pair never offered; a below-minimum pair beats a mixed pair. Unseen drawings come first, then fewest duels, highest σ and closest mu. Properties P6, P7 and P10.
   - Proof: `bun run test:unit src/features/ad-bounties/lib/pairing.test.ts`

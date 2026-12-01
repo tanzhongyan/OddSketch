@@ -3,11 +3,17 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { canonicalPair, duelSides, pairKey, pickDuel } from "./pairing";
 
-type Pool = { id: string; playerId: string; votes: number; elo: number }[];
+type Entry = { id: string; playerId: string; duels: number; mu: number; sigma: number };
 
-const ad = (id: string, playerId: string, votes = 0, elo = 1000) => ({ id, playerId, votes, elo });
-const noRandom = () => 0;
+const entry = (id: string, playerId: string, duels = 0, mu = 25, sigma = 25 / 3): Entry => ({
+  id,
+  playerId,
+  duels,
+  mu,
+  sigma,
+});
 const none = new Set<string>();
+const MIN = 10;
 
 describe("pair keys", () => {
   it("canonicalPair puts the lower id first in either order", () => {
@@ -20,8 +26,7 @@ describe("pair keys", () => {
     expect(pairKey("y", "x")).toBe("x:y");
   });
 
-  // P6: pair keys are order-free (5.2, 5.3)
-  it("P6: canonicalPair and pairKey ignore argument order and put the lower id first", () => {
+  it("P10: canonicalPair and pairKey ignore argument order and put the lower id first", () => {
     fc.assert(
       fc.property(fc.uuid(), fc.uuid(), (a, b) => {
         fc.pre(a !== b);
@@ -62,108 +67,153 @@ describe("duelSides", () => {
 });
 
 describe("pickDuel", () => {
-  const input = (ads: Pool, voterId = "voter", voted = none, skip = none, random = noRandom) => ({
-    ads,
-    voterId,
-    voted,
-    skip,
-    random,
+  const pick = (
+    entries: Entry[],
+    options: { voted?: Set<string>; skip?: Set<string>; random?: () => number } = {},
+  ) =>
+    pickDuel({
+      entries,
+      voterId: "voter",
+      voted: options.voted ?? none,
+      skip: options.skip ?? none,
+      minDuels: MIN,
+      random: options.random ?? (() => 0),
+    });
+  const pair = (duel: { left: string; right: string } | null) =>
+    duel === null ? null : [duel.left, duel.right].sort();
+
+  it("returns null with no allowed pair", () => {
+    expect(pick([])).toBeNull();
+    expect(pick([entry("a", "p1")])).toBeNull();
+    expect(pick([entry("a", "voter"), entry("b", "p2")])).toBeNull();
   });
 
-  it("returns null for 0 ads, 1 ad, and 2 ads where one is the voter's own", () => {
-    expect(pickDuel(input([]))).toBeNull();
-    expect(pickDuel(input([ad("a", "p1")]))).toBeNull();
-    expect(pickDuel(input([ad("a", "voter"), ad("b", "p2")]))).toBeNull();
-  });
-
-  it("never offers the voter's own ad", () => {
-    const ads = [ad("mine", "voter"), ad("a", "p1"), ad("b", "p2")];
-    const duel = pickDuel(input(ads));
-    expect(duel).not.toBeNull();
-    expect([duel?.left, duel?.right]).not.toContain("mine");
+  it("never offers the voter's own drawing", () => {
+    const duel = pick([entry("mine", "voter"), entry("a", "p1"), entry("b", "p2")]);
+    expect(pair(duel)).toEqual(["a", "b"]);
   });
 
   it("never offers a voted pair, in either order", () => {
-    const ads = [ad("a", "p1"), ad("b", "p2")];
-    expect(pickDuel(input(ads, "voter", new Set([pairKey("a", "b")])))).toBeNull();
+    const entries = [entry("a", "p1"), entry("b", "p2")];
+    expect(pick(entries, { voted: new Set([pairKey("b", "a")]) })).toBeNull();
   });
 
-  it("starts from the ad with the fewest votes", () => {
-    const ads = [ad("busy1", "p1", 5), ad("fresh", "p2", 0), ad("busy2", "p3", 5)];
-    const duel = pickDuel(input(ads));
+  it("answers null when every drawing below the minimum is the voter's own", () => {
+    const entries = [entry("mine", "voter", 2), entry("a", "p1", MIN), entry("b", "p2", MIN)];
+    expect(pick(entries)).toBeNull();
+  });
+
+  it("prefers a pair of two drawings below the minimum over a mixed pair", () => {
+    const entries = [entry("full", "p1", MIN, 25, 1), entry("x", "p2", 3), entry("y", "p3", 8)];
+    expect(pair(pick(entries))).toEqual(["x", "y"]);
+  });
+
+  it("holds a late drawing in every duel until it reaches the minimum", () => {
+    const entries = [
+      entry("a", "p1", 20),
+      entry("b", "p2", 20),
+      entry("c", "p3", 20),
+      entry("late", "p4", 0),
+    ];
+    expect(pick(entries)?.left === "late" || pick(entries)?.right === "late").toBe(true);
+  });
+
+  it("starts from drawings the voter has not judged, then fewest duels", () => {
+    const entries = [
+      entry("seen", "p1", 11),
+      entry("fresh", "p2", 30),
+      entry("busy", "p3", 40),
+      entry("other", "p4", 12),
+    ];
+    const voted = new Set([pairKey("seen", "other")]);
+    const duel = pick(entries, { voted });
     expect([duel?.left, duel?.right]).toContain("fresh");
   });
 
-  it("pairs it with the closest-rated eligible opponent", () => {
-    const ads = [ad("x", "p1", 0, 1000), ad("y", "p2", 0, 1100), ad("z", "p3", 0, 1020)];
-    const duel = pickDuel(input(ads));
-    expect([duel?.left, duel?.right].sort()).toEqual(["x", "z"]);
+  it("breaks a duel-count tie by highest sigma", () => {
+    const entries = [
+      entry("sure", "p1", 12, 25, 2),
+      entry("unsure", "p2", 12, 25, 6),
+      entry("mid", "p3", 12, 25, 4),
+    ];
+    expect(pair(pick(entries))).toEqual(["mid", "unsure"]);
   });
 
-  it("avoids a skipped pair while another pair exists", () => {
-    const ads = [ad("x", "p1", 0, 1000), ad("y", "p2", 1, 1010), ad("z", "p3", 1, 1020)];
-    const duel = pickDuel(input(ads, "voter", none, new Set([pairKey("x", "y")])));
-    expect([duel?.left, duel?.right].sort()).toEqual(["x", "z"]);
+  it("pairs the first drawing with the closest mu among equal opponents", () => {
+    const entries = [
+      entry("first", "p1", 11, 25, 5),
+      entry("far", "p2", 12, 40, 3),
+      entry("near", "p3", 12, 26, 3),
+    ];
+    expect(pair(pick(entries))).toEqual(["first", "near"]);
   });
 
-  it("returns a skipped pair when it is the only eligible pair", () => {
-    const ads = [ad("x", "p1"), ad("y", "p2")];
-    const duel = pickDuel(input(ads, "voter", none, new Set([pairKey("x", "y")])));
-    expect([duel?.left, duel?.right].sort()).toEqual(["x", "y"]);
+  it("avoids a skipped pair while another exists, and offers it when it is the only one", () => {
+    const entries = [entry("x", "p1", 0), entry("y", "p2", 1), entry("z", "p3", 1)];
+    const skip = new Set([pairKey("x", "y")]);
+    expect(pair(pick(entries, { skip }))).toEqual(["x", "z"]);
+    const two = [entry("x", "p1"), entry("y", "p2")];
+    expect(pair(pick(two, { skip }))).toEqual(["x", "y"]);
   });
 
-  it("random decides left and right order only, never eligibility", () => {
-    const ads = [ad("x", "p1"), ad("y", "p2")];
-    const low = pickDuel(input(ads, "voter", none, none, () => 0));
-    const high = pickDuel(input(ads, "voter", none, none, () => 0.99));
-    expect([low?.left, low?.right].sort()).toEqual(["x", "y"]);
-    expect([high?.left, high?.right].sort()).toEqual(["x", "y"]);
+  it("places the pair by duelSides", () => {
+    const duel = pick([entry("x", "p1"), entry("y", "p2")]);
+    expect(duel).toEqual(duelSides("voter", "x", "y"));
   });
 
-  // P5: duels respect eligibility (4.4, 4.5, 4.8)
-  it("P5: a duel is two different ads, neither the voter's, never a voted pair; a skipped pair only when all eligible pairs are skipped", () => {
-    const row = fc.record({
-      id: fc.constantFrom("a", "b", "c", "d", "e", "f"),
-      playerId: fc.constantFrom("voter", "p1", "p2", "p3"),
-      votes: fc.integer({ min: 0, max: 3 }),
-      elo: fc.integer({ min: 900, max: 1100 }),
-    });
+  const ids = ["a", "b", "c", "d", "e", "f"];
+  const keys = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => pairKey(a, b)));
+  const poolArb = fc.record({
+    entries: fc.uniqueArray(
+      fc.record({
+        id: fc.constantFrom(...ids),
+        playerId: fc.constantFrom("voter", "p1", "p2", "p3"),
+        duels: fc.integer({ min: 0, max: 14 }),
+        mu: fc.double({ min: 0, max: 50, noNaN: true }),
+        sigma: fc.double({ min: 0.1, max: 25 / 3, noNaN: true }),
+      }),
+      { selector: (x) => x.id, maxLength: 6 },
+    ),
+    voted: fc.subarray(keys),
+    skip: fc.subarray(keys),
+    r: fc.double({ min: 0, max: 0.999999, noNaN: true }),
+  });
+
+  it("P6: returns null or two different eligible drawings with an unvoted key; a skipped pair only when no other is allowed", () => {
     fc.assert(
-      fc.property(
-        fc.uniqueArray(row, { selector: (x) => x.id, minLength: 0, maxLength: 6 }),
-        fc.subarray(["a:b", "a:c", "b:c", "a:d", "b:d", "c:d", "e:f"]),
-        fc.subarray(["a:b", "a:c", "b:c", "a:d", "b:d", "c:d", "e:f"]),
-        fc.double({ min: 0, max: 0.999999, noNaN: true }),
-        (ads, voted, skipped, r) => {
-          const voters = new Set(voted);
-          const skip = new Set(skipped);
-          const duel = pickDuel({
-            ads,
-            voterId: "voter",
-            voted: voters,
-            skip,
-            random: () => r,
-          });
-          const eligible = (a: Pool[number], b: Pool[number]) =>
-            a.id !== b.id &&
-            a.playerId !== "voter" &&
-            b.playerId !== "voter" &&
-            !voters.has(pairKey(a.id, b.id));
-          const pairs: [Pool[number], Pool[number]][] = [];
-          for (const a of ads)
-            for (const b of ads) if (a.id < b.id && eligible(a, b)) pairs.push([a, b]);
-          if (duel === null) {
-            expect(pairs.length).toBe(0);
-            return;
-          }
-          expect(duel.left).not.toBe(duel.right);
-          const left = ads.find((x) => x.id === duel.left);
-          const right = ads.find((x) => x.id === duel.right);
-          expect(left && right && eligible(left, right)).toBeTruthy();
-          const allSkipped = pairs.every(([a, b]) => skip.has(pairKey(a.id, b.id)));
-          if (!allSkipped) expect(skip.has(pairKey(duel.left, duel.right))).toBe(false);
-        },
-      ),
+      fc.property(poolArb, ({ entries, voted, skip, r }) => {
+        const votedSet = new Set(voted);
+        const skipSet = new Set(skip);
+        const duel = pick(entries, { voted: votedSet, skip: skipSet, random: () => r });
+        const allowed = (a: Entry, b: Entry) =>
+          a.id !== b.id &&
+          a.playerId !== "voter" &&
+          b.playerId !== "voter" &&
+          !votedSet.has(pairKey(a.id, b.id));
+        if (duel === null) return true;
+        const left = entries.find((x) => x.id === duel.left);
+        const right = entries.find((x) => x.id === duel.right);
+        if (!left || !right || !allowed(left, right)) return false;
+        if (!skipSet.has(pairKey(left.id, right.id))) return true;
+        const below = entries.some((x) => x.duels < MIN);
+        const pairs = entries.flatMap((a) =>
+          entries.filter((b) => a.id < b.id && allowed(a, b)).map((b) => [a, b] as const),
+        );
+        const phase = below ? pairs.filter(([a, b]) => a.duels < MIN || b.duels < MIN) : pairs;
+        return phase.every(([a, b]) => skipSet.has(pairKey(a.id, b.id)));
+      }),
+    );
+  });
+
+  it("P7: while any drawing is below the minimum, every duel holds one", () => {
+    fc.assert(
+      fc.property(poolArb, ({ entries, voted, skip, r }) => {
+        const duel = pick(entries, { voted: new Set(voted), skip: new Set(skip), random: () => r });
+        if (duel === null || !entries.some((x) => x.duels < MIN)) return true;
+        return [duel.left, duel.right].some(
+          (id) => (entries.find((x) => x.id === id)?.duels ?? MIN) < MIN,
+        );
+      }),
     );
   });
 });
