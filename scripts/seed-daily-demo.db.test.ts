@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { THEMES, themeById, tierOf } from "@repo/shared/contract";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
@@ -262,12 +263,14 @@ describe("seedDailyDemo", { timeout: 60_000 }, () => {
 
   it("the CLI entry exits 1 and writes nothing when NODE_ENV is production or VERCEL_ENV is production or preview", async () => {
     const recordingDay = freshRecordingDay();
-    for (const envOver of [
+    const scriptPath = resolve(import.meta.dirname, "seed-daily-demo.ts");
+    const cases = [
       { NODE_ENV: "production", VERCEL_ENV: "" },
       { NODE_ENV: "development", VERCEL_ENV: "production" },
       { NODE_ENV: "development", VERCEL_ENV: "preview" },
-    ]) {
-      const res = spawnSync("bun", ["scripts/seed-daily-demo.ts", recordingDay], {
+    ] as const;
+    for (const envOver of cases) {
+      const res = spawnSync("bun", [scriptPath, recordingDay], {
         env: { ...process.env, ...envOver },
         encoding: "utf8",
         timeout: 15_000,

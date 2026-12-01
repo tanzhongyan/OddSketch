@@ -621,7 +621,7 @@ export async function getSummary(
     dayNumber: Math.max(1, dayNumber(date)),
     rounds: rows.map((r) => ({
       round: r.round,
-      drawing: (r.strokes as Drawing | null) ?? null,
+      drawing: (r.strokes as Summary["rounds"][number]["drawing"]) ?? null,
       label: r.label,
       tier: (r.tier as Tier | null) ?? null,
       metres: r.depth,
