@@ -359,7 +359,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `test ! -e Dockerfile && test ! -e docker-compose.prod.yml && test -e compose.yaml && make policy`
   - _Requirements: 14.10_
 
-- [ ] 27. Production deploy workflow
+- [x] 27. Production deploy workflow
   - Files: create `.github/workflows/deploy.yml`, `scripts/deploy-workflow.test.ts`; delete `.github/workflows/migrate.yml`; modify `vercel.json` (`git.deploymentEnabled.main: false`, keeping `regions` and `crons`)
   - Produces: on push to `main`, in the GitHub environment `production`: `make db-migrate` with `DATABASE_DIRECT_URL`, then `wrangler deploy --env production` in `workers/`, then `vercel deploy --prod`, each step gated on the one before; actions pinned by SHA like the other workflows
   - Proof: `bun run test:unit scripts/deploy-workflow.test.ts` (step order, `needs` chain, environment name, `vercel.json` keys)

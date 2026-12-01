@@ -4,7 +4,7 @@ Operations for this product. Fill the bracketed slots when you go live.
 
 ## Deploy
 
-- Push to `main`. `.github/workflows/migrate.yml` runs `make db-migrate` over `DATABASE_DIRECT_URL`, then Vercel deploys.
+- Push to `main`. `.github/workflows/deploy.yml` runs `make db-migrate` over `DATABASE_DIRECT_URL`, then deploys the production Worker (`wrangler deploy --env production`), then runs `vercel deploy --prod`.
 - Preview per pull request. `.github/workflows/preview-checks.yml` runs `make e2e`, `make crawl`, `make a11y`, `make lighthouse`, and `make static-routes` against the preview URL.
 - TEMPLATE-TODO(deploy): set your target Vercel region in `vercel.json` (defaults to `sin1`).
 
