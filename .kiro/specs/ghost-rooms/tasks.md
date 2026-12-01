@@ -67,7 +67,7 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
   - Proof: `bun run test:unit packages/shared/contract/match/category.test.ts`
   - _Requirements: 14.1, 14.3, 14.4, 14.5, 14.6_
 
-- [ ] 4. (BE) Submit decision and tombstones
+- [x] 4. (BE) Submit decision and tombstones
   - Files: create `packages/shared/contract/match/answer.ts` and its test
   - Produces: `decideSubmit(state, submit)`: accepts only from the Holder, for the current turn id, undecided, label in the Class_List and not a Tombstone; otherwise a rejection with the reason `off_theme`. It never reads the confidence. There is no final-guess decision and no pick phase. Property P1, plus a test that a confidence of 0 is accepted for a valid label
   - Proof: `bun run test:unit packages/shared/contract/match/answer.test.ts`
