@@ -1,7 +1,9 @@
 import { runDurableObjectAlarm } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
+  CLOSE_CODES,
   createProofKey,
+  MESSAGES_PER_SECOND_MAX,
   newProofNonce,
   POWERUP_PROOF_TTL_MS,
   POWERUP_VOID_PATH,
@@ -189,6 +191,21 @@ describe("power_up on the Room object", () => {
     await t.a.waitFor("power_up_rejected", (m) => m.reason === "power_up_limit");
     await t.flush();
     expect(t.voids.map((v) => (v.body as { reason: string }).reason)).toEqual(["power_up_limit"]);
+  });
+
+  it("closes a power_up flood with too_many_messages and voids each nonce once", async () => {
+    const t = await inTurn();
+    const token = await t.proof({ room: "ZZZZ" });
+    for (let i = 0; i <= MESSAGES_PER_SECOND_MAX; i++) {
+      t.a.send({ type: "power_up", turnId: t.turn.turnId, proof: token });
+    }
+    await tick(100);
+    expect(t.a.closedWith).toBe(CLOSE_CODES.too_many_messages);
+    const rejected = t.a.got.filter((m) => m.type === "power_up_rejected");
+    expect(rejected.length).toBeGreaterThan(1);
+    expect(rejected.length).toBeLessThan(MESSAGES_PER_SECOND_MAX + 1);
+    await t.flush();
+    expect(t.voids).toHaveLength(1);
   });
 
   it("retries a void that answers 500, then stops after a 200", async () => {

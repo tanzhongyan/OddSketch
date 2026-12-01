@@ -41,6 +41,8 @@ export const EMPTY_ROOM_EXPIRE_MS = 24 * 60 * 60_000;
 export const SYNC_MIN_INTERVAL_MS = 2000;
 /** A connection sending more messages than this in one second is closed. */
 export const MESSAGES_PER_SECOND_MAX = 30;
+/** A connection sending this many frames that fail to parse is closed. */
+export const INVALID_FRAMES_MAX = 10;
 /** Ops of the current turn kept for late joiners; past it the replay is cut, never the relay. */
 const OPS_KEPT_MAX = 4000;
 
@@ -59,6 +61,7 @@ interface Connection {
   userId: string;
   windowStart: number;
   windowCount: number;
+  invalidFrames: number;
   lastSyncAt: number;
 }
 
@@ -278,9 +281,7 @@ class Run {
       case "message":
         return this.message(input.conn, input.message, input.now);
       case "bad_frame":
-        if (input.reason === "too_large") this.close(input.conn, CLOSE_CODES.message_too_large);
-        else this.s = { ...this.s, dropped: this.s.dropped + 1 };
-        return;
+        return this.badFrame(input.conn, input.reason, input.now);
       case "proof":
         return this.proof(input.conn, input.turnId, input.proof, input.now);
       case "reserved":
@@ -390,7 +391,13 @@ class Run {
       ...this.s,
       conns: {
         ...this.s.conns,
-        [conn]: { userId: user.id, windowStart: now, windowCount: 0, lastSyncAt: now },
+        [conn]: {
+          userId: user.id,
+          windowStart: now,
+          windowCount: 0,
+          invalidFrames: 0,
+          lastSyncAt: now,
+        },
       },
     };
     if (known) {
@@ -465,18 +472,39 @@ class Run {
 
   // Messages
 
-  message(conn: ConnId, message: ClientMessage, now: number) {
+  /** Counts one inbound frame; false when it closed the connection for going over the window. */
+  counted(conn: ConnId, now: number): boolean {
     const c = this.s.conns[conn];
-    if (!c) return;
+    if (!c) return false;
     const fresh = now - c.windowStart >= 1000;
     const windowCount = fresh ? 1 : c.windowCount + 1;
     const windowStart = fresh ? now : c.windowStart;
     this.s = { ...this.s, conns: { ...this.s.conns, [conn]: { ...c, windowStart, windowCount } } };
-    if (windowCount > MESSAGES_PER_SECOND_MAX) {
-      this.close(conn, CLOSE_CODES.too_many_messages);
-      this.userGone(c.userId, now);
-      return;
-    }
+    if (windowCount <= MESSAGES_PER_SECOND_MAX) return true;
+    this.close(conn, CLOSE_CODES.too_many_messages);
+    this.userGone(c.userId, now);
+    return false;
+  }
+
+  badFrame(conn: ConnId, reason: "too_large" | "invalid", now: number) {
+    const c = this.s.conns[conn];
+    if (!c) return;
+    if (reason === "too_large") return this.close(conn, CLOSE_CODES.message_too_large);
+    if (!this.counted(conn, now)) return;
+    const invalidFrames = c.invalidFrames + 1;
+    this.s = {
+      ...this.s,
+      dropped: this.s.dropped + 1,
+      conns: { ...this.s.conns, [conn]: { ...(this.s.conns[conn] ?? c), invalidFrames } },
+    };
+    if (invalidFrames < INVALID_FRAMES_MAX) return;
+    this.close(conn, CLOSE_CODES.too_many_messages);
+    this.userGone(c.userId, now);
+  }
+
+  message(conn: ConnId, message: ClientMessage, now: number) {
+    const c = this.s.conns[conn];
+    if (!c || !this.counted(conn, now)) return;
     const from = c.userId;
     switch (message.type) {
       case "ready":
@@ -832,7 +860,7 @@ class Run {
 
   proof(conn: ConnId, turnId: string, proof: ProofResult, now: number) {
     const c = this.s.conns[conn];
-    if (!c) return;
+    if (!c || !this.counted(conn, now)) return;
     const reject = (reason: PowerUpRejectReason, nonce: string | null) => {
       this.send(conn, { type: "power_up_rejected", turnId, reason });
       if (nonce && (POWER_UP_VOID_REASONS as readonly string[]).includes(reason)) {

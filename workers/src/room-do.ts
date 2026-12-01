@@ -243,7 +243,7 @@ export class RoomDO extends DurableObject<Env> {
         this.store.enqueue("result", effect.body, Date.now());
         return;
       case "void":
-        this.store.enqueue("void", effect.body, Date.now());
+        this.store.enqueueVoid(effect.body, Date.now());
         return;
       case "destroy":
         this.store.clearRoom();

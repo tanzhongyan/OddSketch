@@ -11,7 +11,7 @@ export interface PendingRow {
   firstTry: number;
 }
 
-/** The Room object's SQLite tables: the machine state in one row, and calls still to deliver. */
+/** The Room object's SQLite tables: the machine state, calls still to deliver, and voided nonces. */
 export class RoomStorage {
   constructor(private readonly sql: SqlStorage) {
     sql.exec(
@@ -20,6 +20,7 @@ export class RoomStorage {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS pending (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, body TEXT NOT NULL, attempts INTEGER NOT NULL, next_try INTEGER NOT NULL, first_try INTEGER NOT NULL)",
     );
+    sql.exec("CREATE TABLE IF NOT EXISTS voided (nonce TEXT PRIMARY KEY)");
   }
 
   load(): RoomState | null {
@@ -46,6 +47,12 @@ export class RoomStorage {
       now,
       now,
     );
+  }
+
+  /** Queues a void call unless this nonce was voided before. */
+  enqueueVoid(body: { nonce: string }, now: number): void {
+    const added = this.sql.exec("INSERT OR IGNORE INTO voided (nonce) VALUES (?)", body.nonce);
+    if (added.rowsWritten > 0) this.enqueue("void", body, now);
   }
 
   due(now: number): PendingRow[] {
@@ -91,5 +98,6 @@ export class RoomStorage {
 
   clearRoom(): void {
     this.sql.exec("DELETE FROM room");
+    this.sql.exec("DELETE FROM voided");
   }
 }

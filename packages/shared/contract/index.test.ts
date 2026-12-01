@@ -118,6 +118,7 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   EMPTY_ROOM_EXPIRE_MS: "number",
   SYNC_MIN_INTERVAL_MS: "number",
   MESSAGES_PER_SECOND_MAX: "number",
+  INVALID_FRAMES_MAX: "number",
   FIXTURE_THEME_POOL: "list",
   CATEGORY_POOL_MAX: "number",
   createFakeChannel: "function",

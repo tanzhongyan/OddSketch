@@ -3,8 +3,10 @@ import type { ClientMessage, ServerMessage } from "../room-messages";
 import { defaultSettings, type RoomSettings } from "../room-settings";
 import {
   checkProof,
+  INVALID_FRAMES_MAX,
   initialRoomState,
   lobbyCardOf,
+  MESSAGES_PER_SECOND_MAX,
   type ProofResult,
   type RoomEffect,
   type RoomInput,
@@ -426,6 +428,39 @@ describe("limits", () => {
     expect(h.state.dropped).toBe(1);
     h.step({ kind: "bad_frame", conn: "b", reason: "too_large", now: h.now });
     expect(h.of("close").at(-1)).toEqual({ kind: "close", conn: "b", code: 4008 });
+  });
+
+  it("counts power-up proofs and invalid frames against the per-second window", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    const turn = h.startMatch("b");
+    const turnId = turn?.turnId ?? "";
+    for (let i = 0; i <= MESSAGES_PER_SECOND_MAX; i++) {
+      h.step({ kind: "proof", conn: "a", turnId, proof: proofFor(turnId), now: h.now });
+    }
+    expect(h.of("close")).toEqual([{ kind: "close", conn: "a", code: 4029 }]);
+    const c = harness();
+    c.join("a", A);
+    for (let i = 0; i < MESSAGES_PER_SECOND_MAX - 5; i++)
+      c.send("a", { type: "ready", ready: true });
+    for (let i = 0; i < 5; i++)
+      c.step({ kind: "bad_frame", conn: "a", reason: "invalid", now: c.now });
+    expect(c.of("close")).toEqual([]);
+    c.step({ kind: "bad_frame", conn: "a", reason: "invalid", now: c.now });
+    expect(c.of("close")).toEqual([{ kind: "close", conn: "a", code: 4029 }]);
+  });
+
+  it("closes a connection after its tenth invalid frame, however slow", () => {
+    const h = harness();
+    h.join("a", A);
+    for (let i = 0; i < INVALID_FRAMES_MAX - 1; i++) {
+      h.advance(2000);
+      h.step({ kind: "bad_frame", conn: "a", reason: "invalid", now: h.now });
+    }
+    expect(h.of("close")).toEqual([]);
+    h.step({ kind: "bad_frame", conn: "a", reason: "invalid", now: h.now });
+    expect(h.of("close")).toEqual([{ kind: "close", conn: "a", code: 4029 }]);
   });
 
   it("answers sync_request at most once per 2 s", () => {
