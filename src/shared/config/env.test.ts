@@ -92,3 +92,69 @@ describe("Supabase boot guard", () => {
     expect(envSource).not.toContain("TRUST_IDENTITY_HEADER");
   });
 });
+
+describe("super-admin list", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const idA = "11111111-1111-4111-8111-111111111111";
+  const idB = "22222222-2222-4222-8222-222222222222";
+
+  it("trims, drops empty entries and duplicates", async () => {
+    const { env } = await loadEnv({ SUPER_ADMIN_USER_IDS: ` ${idA}, ,${idB},${idA} ` });
+    expect(env.SUPER_ADMIN_USER_IDS).toEqual([idA, idB]);
+  });
+
+  it("is empty when unset", async () => {
+    const { env } = await loadEnv({ SUPER_ADMIN_USER_IDS: undefined });
+    expect(env.SUPER_ADMIN_USER_IDS).toEqual([]);
+  });
+
+  it("fails boot naming the variable on an entry that is not a UUID", async () => {
+    await expect(loadEnv({ SUPER_ADMIN_USER_IDS: `${idA},root-user` })).rejects.toThrow(
+      /SUPER_ADMIN_USER_IDS/,
+    );
+  });
+
+  it("env.js has no ADMIN_USER_IDS entry", () => {
+    expect(envSource).not.toMatch(/\bADMIN_USER_IDS\b/);
+  });
+});
+
+describe("admin session secret", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const production = {
+    NODE_ENV: "production",
+    NEXT_BUILDING: "",
+    NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+  };
+
+  it("fails boot in production when unset", async () => {
+    await expect(loadEnv({ ...production, ADMIN_SESSION_SECRET: undefined })).rejects.toThrow(
+      /ADMIN_SESSION_SECRET/,
+    );
+  });
+
+  it("rejects a secret shorter than 32 characters", async () => {
+    await expect(loadEnv({ ADMIN_SESSION_SECRET: "short" })).rejects.toThrow(
+      /ADMIN_SESSION_SECRET/,
+    );
+  });
+
+  it("boots in production with a 32-character secret", async () => {
+    await expect(
+      loadEnv({ ...production, ADMIN_SESSION_SECRET: "s".repeat(32) }),
+    ).resolves.toBeDefined();
+  });
+
+  it("is server-only", () => {
+    const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
+    expect(clientBlock?.[1]).not.toContain("ADMIN_SESSION_SECRET");
+    expect(clientBlock?.[1]).not.toContain("SUPER_ADMIN_USER_IDS");
+  });
+});

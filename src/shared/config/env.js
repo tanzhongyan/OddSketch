@@ -1,6 +1,23 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+/**
+ * Split a comma list into trimmed, distinct, non-empty entries.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export const splitIdList = (value) =>
+  Array.isArray(value)
+    ? value
+    : [
+        ...new Set(
+          String(value ?? "")
+            .split(",")
+            .map((entry) => entry.trim())
+            .filter(Boolean),
+        ),
+      ];
+
 export const env = createEnv({
   /**
    * Server-side variables. Reading one that fails validation stops the build and the server.
@@ -12,8 +29,14 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     /** Set by Vercel; the dev guard reads it. Unset anywhere else. */
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
-    /** Comma-separated user IDs granted the `admin` role in getServerSession. */
-    ADMIN_USER_IDS: z.string().optional(),
+    /** Comma-separated Supabase user ids of the super-admins. Read through `splitIdList`. */
+    SUPER_ADMIN_USER_IDS: z
+      .string()
+      .optional()
+      .transform(splitIdList)
+      .pipe(z.array(z.uuid({ error: "SUPER_ADMIN_USER_IDS entries must be UUIDs" }))),
+    /** Signs the admin console cookie. Required in production and preview. */
+    ADMIN_SESSION_SECRET: z.string().min(32).optional(),
     /** Override PostgreSQL prepared statement behaviour. Defaults to false for pooler URLs. */
     DB_PREPARE_STATEMENTS: z.stringbool().optional(),
     /** Maximum connections in the Postgres pool per server process. */
@@ -77,7 +100,8 @@ export const env = createEnv({
     DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL,
     NODE_ENV: process.env.NODE_ENV,
     VERCEL_ENV: process.env.VERCEL_ENV,
-    ADMIN_USER_IDS: process.env.ADMIN_USER_IDS,
+    SUPER_ADMIN_USER_IDS: process.env.SUPER_ADMIN_USER_IDS,
+    ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
     DB_PREPARE_STATEMENTS: process.env.DB_PREPARE_STATEMENTS,
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
@@ -108,6 +132,20 @@ export const env = createEnv({
    * Treat empty strings as undefined, so `SOME_VAR=''` fails a required variable.
    */
   emptyStringAsUndefined: true,
+  /**
+   * Name every failing variable in the boot error.
+   * @param {readonly { path?: readonly (PropertyKey | { key: PropertyKey })[]; message: string }[]} issues
+   * @returns {never}
+   */
+  onValidationError: (issues) => {
+    const names = issues.map((issue) => {
+      const path = (issue.path ?? []).map((segment) =>
+        String(typeof segment === "object" ? segment.key : segment),
+      );
+      return `${path.join(".") || "?"}: ${issue.message}`;
+    });
+    throw new Error(`Invalid environment variables: ${names.join("; ")}`);
+  },
 });
 
 /**
@@ -134,6 +172,9 @@ if (typeof window === "undefined") {
       throw new Error(
         "NEXT_PUBLIC_SUPABASE_ANON_KEY must be set in production and preview environments.",
       );
+    }
+    if (!env.ADMIN_SESSION_SECRET) {
+      throw new Error("ADMIN_SESSION_SECRET must be set in production and preview environments.");
     }
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {

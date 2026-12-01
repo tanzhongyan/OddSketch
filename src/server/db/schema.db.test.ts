@@ -302,6 +302,8 @@ describe("core schema", () => {
       [
         "ad_entries",
         "ad_reports",
+        "admin_allowlist",
+        "admin_audit",
         "campaigns",
         "daily_prompts",
         "daily_submissions",

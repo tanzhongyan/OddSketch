@@ -140,31 +140,32 @@ To advance campaign lifecycles manually, call `GET /api/cron/campaigns` with `cu
 
 Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/config/env.js`](src/shared/config/env.js)** right alongside `site.ts` and `security-headers.js`.
 
-| Variable                        | Required | Default  | Description                                                                                                                        |
-| ------------------------------- | -------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                  | Yes      | none     | PostgreSQL connection string (supports pooled port `6543` / `pgbouncer=true`)                                                      |
-| `DATABASE_DIRECT_URL`           | No       | none     | Direct (non-pooled) URL for Drizzle migrations; falls back to `DATABASE_URL`                                                       |
-| `DB_PREPARE_STATEMENTS`         | No       | auto     | Override prepared statements (defaults to `false` for transaction poolers)                                                         |
-| `ADMIN_USER_IDS`                | No       | none     | Comma-separated user IDs granted `admin` role in `src/server/auth/index.ts`; replaced by the admin allowlist (spec `admin-access`) |
-| `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                                         |
-| `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                                         |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key for browser auth; shown by `supabase status`. Boot fails in prod/preview when unset                              |
-| `NEXT_PUBLIC_ROOMS_URL`         | No       | none     | Realtime Worker address (`ws://localhost:8787` for `make mock-rooms`). Rooms show an unavailable notice when unset                 |
-| `POSTGRES_PORT`                 | No       | `5432`   | Host port for the local PostgreSQL Docker container                                                                                |
-| `RESEND_API_KEY`                | No       | none     | Resend API key for email. Unset prints to console in local dev only                                                                |
-| `EMAIL_FROM`                    | No       | none     | Sender address. Required when `RESEND_API_KEY` is set                                                                              |
-| `POSTHOG_API_KEY`               | No       | none     | Server PostHog key for tamper-proof `trackServer` & `getFeatureFlag`                                                               |
-| `POSTHOG_HOST`                  | No       | US cloud | PostHog API host (`https://us.i.posthog.com` or `https://eu.i.posthog.com`)                                                        |
-| `NEXT_PUBLIC_POSTHOG_KEY`       | No       | none     | Client PostHog key enabling `<AnalyticsProvider />` (dormant when unset)                                                           |
-| `NEXT_PUBLIC_POSTHOG_HOST`      | No       | US cloud | Client PostHog host                                                                                                                |
-| `NEXT_PUBLIC_POSTHOG_REPLAY`    | No       | `false`  | Enable privacy-masked PostHog session replay when `NEXT_PUBLIC_POSTHOG_KEY` is set                                                 |
-| `NEXT_PUBLIC_POSTHOG_HEATMAPS`  | No       | `false`  | Enable PostHog click heatmaps when `NEXT_PUBLIC_POSTHOG_KEY` is set                                                                |
-| `SENTRY_DSN`                    | No       | none     | Optional Sentry DSN for server error reporting in `src/instrumentation.ts` and tRPC                                                |
-| `CRON_SECRET`                   | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (guards `/api/cron/retention`)                                          |
-| `PAYMENT_PROVIDER`              | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                                                                       |
-| `STRIPE_WEBHOOK_SECRET`         | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                                                               |
-| `STRIPE_SECRET_KEY`             | No       | none     | Stripe secret or restricted key (`sk_` or `rk_`) for checkout and billing portal sessions                                          |
-| `SUPABASE_SERVICE_ROLE_KEY`     | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`                                                |
+| Variable                        | Required | Default  | Description                                                                                                        |
+| ------------------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                  | Yes      | none     | PostgreSQL connection string (supports pooled port `6543` / `pgbouncer=true`)                                      |
+| `DATABASE_DIRECT_URL`           | No       | none     | Direct (non-pooled) URL for Drizzle migrations; falls back to `DATABASE_URL`                                       |
+| `DB_PREPARE_STATEMENTS`         | No       | auto     | Override prepared statements (defaults to `false` for transaction poolers)                                         |
+| `SUPER_ADMIN_USER_IDS`          | No       | none     | Comma-separated Supabase user UUIDs of the super-admins; a bad entry fails boot                                    |
+| `ADMIN_SESSION_SECRET`          | Prod     | none     | Signs the admin console cookie, at least 32 characters. Boot fails in prod/preview when unset                      |
+| `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                         |
+| `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key for browser auth; shown by `supabase status`. Boot fails in prod/preview when unset              |
+| `NEXT_PUBLIC_ROOMS_URL`         | No       | none     | Realtime Worker address (`ws://localhost:8787` for `make mock-rooms`). Rooms show an unavailable notice when unset |
+| `POSTGRES_PORT`                 | No       | `5432`   | Host port for the local PostgreSQL Docker container                                                                |
+| `RESEND_API_KEY`                | No       | none     | Resend API key for email. Unset prints to console in local dev only                                                |
+| `EMAIL_FROM`                    | No       | none     | Sender address. Required when `RESEND_API_KEY` is set                                                              |
+| `POSTHOG_API_KEY`               | No       | none     | Server PostHog key for tamper-proof `trackServer` & `getFeatureFlag`                                               |
+| `POSTHOG_HOST`                  | No       | US cloud | PostHog API host (`https://us.i.posthog.com` or `https://eu.i.posthog.com`)                                        |
+| `NEXT_PUBLIC_POSTHOG_KEY`       | No       | none     | Client PostHog key enabling `<AnalyticsProvider />` (dormant when unset)                                           |
+| `NEXT_PUBLIC_POSTHOG_HOST`      | No       | US cloud | Client PostHog host                                                                                                |
+| `NEXT_PUBLIC_POSTHOG_REPLAY`    | No       | `false`  | Enable privacy-masked PostHog session replay when `NEXT_PUBLIC_POSTHOG_KEY` is set                                 |
+| `NEXT_PUBLIC_POSTHOG_HEATMAPS`  | No       | `false`  | Enable PostHog click heatmaps when `NEXT_PUBLIC_POSTHOG_KEY` is set                                                |
+| `SENTRY_DSN`                    | No       | none     | Optional Sentry DSN for server error reporting in `src/instrumentation.ts` and tRPC                                |
+| `CRON_SECRET`                   | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (guards `/api/cron/retention`)                          |
+| `PAYMENT_PROVIDER`              | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                                                       |
+| `STRIPE_WEBHOOK_SECRET`         | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                                               |
+| `STRIPE_SECRET_KEY`             | No       | none     | Stripe secret or restricted key (`sk_` or `rk_`) for checkout and billing portal sessions                          |
+| `SUPABASE_SERVICE_ROLE_KEY`     | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`                                |
 
 Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent finishes).
 

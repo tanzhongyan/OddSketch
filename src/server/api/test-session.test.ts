@@ -6,7 +6,13 @@ vi.mock("~/server/auth/players", () => ({ ensurePlayer: async () => {} }));
 import { createTRPCRouter, publicProcedure } from "./trpc";
 
 const validFeedback = { kind: "idea" as const, body: "hello", page: "/" };
-const session = (id: string) => ({ id, role: "user" as const, linked: true, provider: null });
+const session = (id: string) => ({
+  id,
+  linked: true,
+  provider: null,
+  aal: "aal1" as const,
+  totpAt: null,
+});
 
 describe("callerAs", () => {
   it("callerAs(null) is rejected as UNAUTHORIZED by a protected route", async () => {

@@ -1,7 +1,7 @@
 import { submitFeedbackSchema } from "@repo/shared/contract";
 import { desc, eq } from "drizzle-orm";
 import { rateLimit } from "~/server/api/rate-limit";
-import { adminProcedure, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { feedback } from "~/server/db/schema";
 
 const submitFeedbackProcedure = protectedProcedure.use(
@@ -26,13 +26,6 @@ export const feedbackRouter = createTRPCRouter({
   listMine: protectedProcedure.query(async ({ ctx }) => {
     return ctx.db.query.feedback.findMany({
       where: eq(feedback.ownerId, ctx.ownerId),
-      orderBy: [desc(feedback.createdAt)],
-      limit: 100,
-    });
-  }),
-
-  listAll: adminProcedure.query(async ({ ctx }) => {
-    return ctx.db.query.feedback.findMany({
       orderBy: [desc(feedback.createdAt)],
       limit: 100,
     });

@@ -4,19 +4,20 @@ import { describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { players } from "~/server/db/schema";
-import { callerAs } from "./test-session";
+import { aal2Session, callerAs, grantStaffForTest } from "./test-session";
 import { adminProcedure, createTRPCRouter, linkedProcedure, protectedProcedure } from "./trpc";
 
-const guest = (id: string): SessionUser => ({ id, role: "user", linked: false, provider: null });
+const guest = (id: string): SessionUser => ({
+  id,
+  linked: false,
+  provider: null,
+  aal: "aal1",
+  totpAt: null,
+});
 const linked = (id: string): SessionUser => ({
   id,
-  role: "user",
-  linked: true,
-  provider: "google",
-});
-const admin = (id: string): SessionUser => ({
-  id,
-  role: "admin",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider: "google",
 });
@@ -54,23 +55,18 @@ describe("procedure levels", () => {
     await expect(callerAs(linked(randomUUID()), router).linkedRoute()).resolves.toBe("ok");
   });
 
-  it("admin: no session is UNAUTHORIZED, guest and linked non-admin are FORBIDDEN", async () => {
-    await expect(callerAs(null, router).adminRoute()).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
-    });
-    // A guest gets the link message, not the admin message: linking comes first.
-    await expect(callerAs(guest(randomUUID()), router).adminRoute()).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Link your account to do this",
-    });
-    await expect(callerAs(linked(randomUUID()), router).adminRoute()).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Admin access required",
-    });
+  it("admin: no session, a guest and a linked non-admin all get NOT_FOUND", async () => {
+    for (const session of [null, guest(randomUUID()), linked(randomUUID())]) {
+      await expect(callerAs(session, router).adminRoute()).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    }
   });
 
-  it("admin: a linked admin passes", async () => {
-    await expect(callerAs(admin(randomUUID()), router).adminRoute()).resolves.toBe("ok");
+  it("admin: Staff at AAL2 passes", async () => {
+    const staff = aal2Session(randomUUID());
+    await grantStaffForTest(staff.id);
+    await expect(callerAs(staff, router).adminRoute()).resolves.toBe("ok");
   });
 
   it("the route body does not run when a guard rejects", async () => {

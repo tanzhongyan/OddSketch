@@ -1,5 +1,6 @@
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
+import { adminAllowlist } from "~/server/db/schema";
 import { appRouter } from "./root";
 import { createCallerFactory } from "./trpc";
 
@@ -25,4 +26,14 @@ export function callerAs(session: SessionUser | null, router: RouterArg = appRou
     headers: new Headers(),
   };
   return createCallerFactory(router)(ctx);
+}
+
+/** A linked session at AAL2 with a TOTP verification `ageMs` ago. Test-only. */
+export function aal2Session(id: string, ageMs = 60_000): SessionUser {
+  return { id, linked: true, provider: "google", aal: "aal2", totpAt: Date.now() - ageMs };
+}
+
+/** Adds an allowlist row so `id` is Staff. Test-only. */
+export async function grantStaffForTest(id: string): Promise<void> {
+  await db.insert(adminAllowlist).values({ userId: id, grantedBy: id }).onConflictDoNothing();
 }

@@ -170,6 +170,7 @@ export const limits = {
   read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read" }),
   write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
   shop: rateLimit({ limit: 20, windowMs: 3_600_000, keyPrefix: "shop" }),
+  admin: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "admin" }),
 } as const;
 
 /** Standard HTTP 429 response carrying Retry-After and the request id. */

@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { appRouter } from "~/server/api/root";
-import { callerAs } from "~/server/api/test-session";
+import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { adEntries, adReports, campaigns, players, votes } from "~/server/db/schema";
@@ -39,24 +39,21 @@ afterEach(async () => {
 
 const guest = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: false,
   provider: null,
 });
 
 const linked = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider: "google",
 });
 
-const adminUser = (id: string): SessionUser => ({
-  id,
-  role: "admin",
-  linked: true,
-  provider: "google",
-});
+const adminUser = (id: string): SessionUser => aal2Session(id);
 
 async function createPlayer(overrides: Partial<typeof players.$inferInsert> = {}): Promise<string> {
   const id = overrides.id ?? randomUUID();
@@ -215,25 +212,25 @@ describe("ad-bounties routers db tests", () => {
         votingEndsAt: new Date("2026-01-03T00:00:00Z"),
         slots: 1,
       }),
-    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(caller.admin.advanceCampaign({ campaignId: id })).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.approveAd({ adId: id })).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.rejectAd({ adId: id })).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.hideAd({ adId: id })).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.reviewReports()).rejects.toMatchObject({
-      code: "UNAUTHORIZED",
+      code: "NOT_FOUND",
     });
   });
 
-  it("every admin route as a linked non-admin is FORBIDDEN", async () => {
+  it("every admin route as a linked non-admin is NOT_FOUND", async () => {
     const playerId = await createPlayer();
     const caller = callerAs(linked(playerId));
     const id = randomUUID();
@@ -249,21 +246,21 @@ describe("ad-bounties routers db tests", () => {
         votingEndsAt: new Date("2026-01-03T00:00:00Z"),
         slots: 1,
       }),
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(caller.admin.advanceCampaign({ campaignId: id })).rejects.toMatchObject({
-      code: "FORBIDDEN",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.approveAd({ adId: id })).rejects.toMatchObject({
-      code: "FORBIDDEN",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.rejectAd({ adId: id })).rejects.toMatchObject({
-      code: "FORBIDDEN",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.hideAd({ adId: id })).rejects.toMatchObject({
-      code: "FORBIDDEN",
+      code: "NOT_FOUND",
     });
     await expect(caller.admin.reviewReports()).rejects.toMatchObject({
-      code: "FORBIDDEN",
+      code: "NOT_FOUND",
     });
   });
 
@@ -406,9 +403,17 @@ describe("ad-bounties routers db tests", () => {
     expect(row?.playerId).toBe(sessionPlayerId);
   });
 
-  it("ads, votes and admin routers together expose exactly the eleven routes and no claim, prize or spend route", () => {
+  it("ads, votes and the Request admin routes are exactly these, with no claim, prize or spend route", () => {
+    const requestAdmin = new Set([
+      "admin.advanceCampaign",
+      "admin.approveAd",
+      "admin.hideAd",
+      "admin.rejectAd",
+      "admin.reviewReports",
+      "admin.seedCampaign",
+    ]);
     const procedures = Object.keys(appRouter._def.procedures)
-      .filter((p) => p.startsWith("ads.") || p.startsWith("votes.") || p.startsWith("admin."))
+      .filter((p) => p.startsWith("ads.") || p.startsWith("votes.") || requestAdmin.has(p))
       .sort();
 
     expect(procedures).toEqual([
@@ -433,6 +438,7 @@ describe("ad-bounties routers db tests", () => {
   it("admin lifecycle and moderation routes execute against services", async () => {
     const adminId = await createPlayer();
     const authorId = await createPlayer();
+    await grantStaffForTest(adminId);
     const caller = callerAs(adminUser(adminId));
 
     const seeded = await caller.admin.seedCampaign({
@@ -469,6 +475,7 @@ describe("ad-bounties routers db tests", () => {
 
   it("admin.seedCampaign preserves Date timestamps through superjson", async () => {
     const adminId = await createPlayer();
+    await grantStaffForTest(adminId);
     const caller = callerAs(adminUser(adminId));
 
     const startsAt = new Date("2026-12-01T10:00:00.000Z");

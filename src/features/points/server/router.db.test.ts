@@ -9,10 +9,17 @@ import { inventory, pointsLedger } from "~/server/db/schema";
 import { earnPoints } from "./ledger";
 import { pointsRouter } from "./router";
 
-const guest = (id: string): SessionUser => ({ id, role: "user", linked: false, provider: null });
+const guest = (id: string): SessionUser => ({
+  id,
+  linked: false,
+  provider: null,
+  aal: "aal1",
+  totpAt: null,
+});
 const linked = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider: "google",
 });

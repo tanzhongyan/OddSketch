@@ -23,13 +23,15 @@ const LIMITS = {
   read: 120,
   write: 30,
   shop: 20,
+  admin: 60,
 } as const;
 
 type ClassName = keyof typeof LIMITS;
 
 const session = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider: null,
 });

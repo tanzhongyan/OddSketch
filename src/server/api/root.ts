@@ -1,7 +1,7 @@
 import { exampleRouter } from "~/features/_example/server/router";
-import { adminRouter } from "~/features/ad-bounties/server/admin-router";
 import { adsRouter } from "~/features/ad-bounties/server/ads-router";
 import { votesRouter } from "~/features/ad-bounties/server/votes-router";
+import { adminRouter } from "~/features/admin/server/router";
 import { dailyRouter } from "~/features/daily-dig/server/router";
 import { feedbackRouter } from "~/features/feedback/server/router";
 import { roomsRouter } from "~/features/ghost-rooms/server/router";

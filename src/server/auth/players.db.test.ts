@@ -17,14 +17,16 @@ afterEach(async () => {
 
 const guest = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: false,
   provider: null,
 });
 
 const linked = (id: string, provider: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider,
 });

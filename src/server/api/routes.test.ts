@@ -55,25 +55,32 @@ const routes: readonly RouteSpec[] = [
   createRoute("admin.advanceCampaign", "mutation", "admin", "write"),
   createRoute("admin.approveAd", "mutation", "admin", "write"),
   createRoute("admin.rejectAd", "mutation", "admin", "write"),
+  createRoute("admin.whoami", "query", "admin", "read"),
+  createRoute("admin.requests.list", "query", "admin", "read"),
+  createRoute("admin.requests.get", "query", "admin", "read"),
+  createRoute("admin.requests.updateDraft", "mutation", "admin", "write"),
+  createRoute("admin.daily.schedule", "query", "admin", "read"),
+  createRoute("admin.daily.override", "mutation", "admin", "write"),
+  createRoute("admin.daily.clearOverride", "mutation", "admin", "write"),
+  createRoute("admin.themeFailRates", "query", "admin", "read"),
+  createRoute("admin.staff.list", "query", "admin", "read"),
+  createRoute("admin.staff.grant", "mutation", "admin", "write"),
+  createRoute("admin.staff.revoke", "mutation", "admin", "write"),
+  createRoute("admin.staff.resetFactor", "mutation", "admin", "write"),
 ];
 
 const guest = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: false,
   provider: null,
 });
 
 const linked = (id: string): SessionUser => ({
   id,
-  role: "user",
-  linked: true,
-  provider: "google",
-});
-
-const admin = (id: string): SessionUser => ({
-  id,
-  role: "admin",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider: "google",
 });
@@ -87,7 +94,7 @@ function permittedCaller(level: RouteSpec["level"], id = randomUUID()) {
     case "linked":
       return callerAs(linked(id));
     case "admin":
-      return callerAs(admin(id));
+      return null;
   }
 }
 
@@ -126,7 +133,7 @@ function assertExpectedScopedRoutes(procedures: string[]) {
     const [namespace] = path.split(".");
     return namespace !== undefined && SCOPED_NAMESPACES.has(namespace);
   });
-  const feedbackProcedures = ["feedback.submit", "feedback.listMine", "feedback.listAll"];
+  const feedbackProcedures = ["feedback.submit", "feedback.listMine"];
   const exampleProcedures = [
     "example.create",
     "example.list",
@@ -160,19 +167,22 @@ describe("tRPC route skeleton", () => {
     assertExpectedScopedRoutes(Object.keys(extendedRouter._def.procedures));
   });
 
-  it.each(routes)("%s: no session is UNAUTHORIZED, except public ads.list", async (route) => {
-    const caller = callerAs(null);
-    if (route.level === "public") {
-      const outcome = await callRoute(caller, route.path).catch((error: unknown) => error);
-      if (outcome && typeof outcome === "object" && "code" in outcome) {
-        expect((outcome as { code?: string }).code).not.toBe("UNAUTHORIZED");
+  it.each(routes.filter((r) => r.level !== "admin"))(
+    "%s: no session is UNAUTHORIZED, except public ads.list",
+    async (route) => {
+      const caller = callerAs(null);
+      if (route.level === "public") {
+        const outcome = await callRoute(caller, route.path).catch((error: unknown) => error);
+        if (outcome && typeof outcome === "object" && "code" in outcome) {
+          expect((outcome as { code?: string }).code).not.toBe("UNAUTHORIZED");
+        }
+      } else {
+        await expect(callRoute(caller, route.path)).rejects.toMatchObject({
+          code: "UNAUTHORIZED",
+        });
       }
-    } else {
-      await expect(callRoute(caller, route.path)).rejects.toMatchObject({
-        code: "UNAUTHORIZED",
-      });
-    }
-  });
+    },
+  );
 
   it("guest is FORBIDDEN with the link message on every linked route, including ads.report", async () => {
     const linkedRoutes = routes.filter((r) => r.level === "linked");
@@ -185,32 +195,23 @@ describe("tRPC route skeleton", () => {
     }
   });
 
-  it("guest on every admin route is FORBIDDEN, linked non-admin is FORBIDDEN", async () => {
-    const adminRoutes = routes.filter((r) => r.level === "admin");
-    for (const route of adminRoutes) {
-      const guestCaller = callerAs(guest(randomUUID()));
-      await expect(callRoute(guestCaller, route.path)).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: "Link your account to do this",
-      });
-      const nonAdminCaller = callerAs(linked(randomUUID()));
-      await expect(callRoute(nonAdminCaller, route.path)).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: "Admin access required",
-      });
-    }
-  });
-
-  it.each(routes)("%s: a permitted caller gets no guard error", async (route) => {
-    const caller = permittedCaller(route.level);
-    const outcome = await callRoute(caller, route.path).catch((error: unknown) => error);
-    if (outcome instanceof Error || (outcome && typeof outcome === "object" && "code" in outcome)) {
-      const code = (outcome as { code?: string }).code;
-      expect(code).not.toBe("UNAUTHORIZED");
-      expect(code).not.toBe("FORBIDDEN");
-      expect(code).not.toBe("TOO_MANY_REQUESTS");
-    }
-  });
+  it.each(routes.filter((r) => r.level !== "admin"))(
+    "%s: a permitted caller gets no guard error",
+    async (route) => {
+      const caller = permittedCaller(route.level);
+      if (!caller) return;
+      const outcome = await callRoute(caller, route.path).catch((error: unknown) => error);
+      if (
+        outcome instanceof Error ||
+        (outcome && typeof outcome === "object" && "code" in outcome)
+      ) {
+        const code = (outcome as { code?: string }).code;
+        expect(code).not.toBe("UNAUTHORIZED");
+        expect(code).not.toBe("FORBIDDEN");
+        expect(code).not.toBe("TOO_MANY_REQUESTS");
+      }
+    },
+  );
 
   it("the limit applies before the body", async () => {
     const playerAId = randomUUID();

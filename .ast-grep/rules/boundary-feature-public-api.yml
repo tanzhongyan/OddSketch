@@ -1,29 +1,41 @@
 id: feature-no-deep-imports
 language: TypeScript
 severity: error
-message: "Import a feature through ~/features/<name> only; use relative paths inside your own feature."
+message: "Import a feature through ~/features/<name>, or its server entry ~/features/<name>/server; use relative paths inside your own feature."
 files:
   - "src/features/**"
 rule:
-  any:
-    - kind: import_statement
-    - kind: export_statement
-  has:
-    field: source
-    kind: string
-    regex: "^.~/features/[^/]+/"
+  all:
+    - any:
+        - kind: import_statement
+        - kind: export_statement
+    - has:
+        field: source
+        kind: string
+        regex: "^.~/features/[^/]+/"
+    - not:
+        has:
+          field: source
+          kind: string
+          regex: "^.~/features/[^/]+/server.$"
 ---
 id: feature-no-deep-imports-tsx
 language: Tsx
 severity: error
-message: "Import a feature through ~/features/<name> only; use relative paths inside your own feature."
+message: "Import a feature through ~/features/<name>, or its server entry ~/features/<name>/server; use relative paths inside your own feature."
 files:
   - "src/features/**"
 rule:
-  any:
-    - kind: import_statement
-    - kind: export_statement
-  has:
-    field: source
-    kind: string
-    regex: "^.~/features/[^/]+/"
+  all:
+    - any:
+        - kind: import_statement
+        - kind: export_statement
+    - has:
+        field: source
+        kind: string
+        regex: "^.~/features/[^/]+/"
+    - not:
+        has:
+          field: source
+          kind: string
+          regex: "^.~/features/[^/]+/server.$"

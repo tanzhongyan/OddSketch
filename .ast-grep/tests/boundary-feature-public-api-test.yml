@@ -3,9 +3,11 @@ valid:
   - "import { Notes } from '~/features/notes';"
   - "import { note } from '../schemas/note';"
   - "import { cn } from '~/shared/lib/utils';"
+  - "import { archiveNote } from '~/features/notes/server';"
 invalid:
   - "import { createNoteSchema } from '~/features/notes/schemas/note';"
   - "export { notesRouter } from '~/features/notes/server/router';"
+  - "import { archiveNote } from '~/features/notes/server/archive';"
 ---
 id: feature-no-deep-imports-tsx
 valid:
