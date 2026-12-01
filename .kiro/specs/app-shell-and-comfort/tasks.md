@@ -135,7 +135,7 @@
   - Check: at 375 and 1440, in Light and Dark: open the story with a pinned drawing, hover it and see it replay; block the drawing request in DevTools and see the House_Card take the same box after 10 seconds; run axe on both states
   - _Requirements: 7.3, 7.9_
 
-- [ ] 12. (FE, Opus 5.5) Scribble layer
+- [x] 12. (FE, Opus 5.5) Scribble layer
   - Files: create the planned `scribble.ts` and `scribble.test.ts` in `src/features/home-hill/`, and `components/scribble-layer.tsx`; modify `src/features/home-hill/components/home-modes.tsx` (`data-paper` markers, mount the layer), `src/features/home-hill/copy.ts` (intro line), `src/features/home-hill/copy.test.ts`; create the planned `e2e/home.spec.ts`
   - Produces: `ScribbleLayer`, `strokeAlpha`, `rasterize`, `grainSkips`, `addStroke`, `canStart`; properties P3 and P4; the e2e spec drags on the sky and finds crayon pixels, drags from the Daily button and finds none, and swipes up with touch emulation and sees the page scroll
   - Proof: `bun run test:unit src/features/home-hill`
