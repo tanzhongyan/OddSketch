@@ -9,7 +9,7 @@ import type { SessionUser } from "./index";
 export const ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
 
 /** The super-admin ids from env, also when env validation is skipped. */
-function superAdminIds(): string[] {
+export function superAdminIds(): string[] {
   return splitIdList(env.SUPER_ADMIN_USER_IDS);
 }
 

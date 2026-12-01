@@ -39,10 +39,6 @@ const unbuilt: string[] = [
   "admin.daily.override",
   "admin.daily.clearOverride",
   "admin.themeFailRates",
-  "admin.staff.list",
-  "admin.staff.grant",
-  "admin.staff.revoke",
-  "admin.staff.resetFactor",
 ];
 
 /** Old routes the daily-dig and ghost-rooms router rewrites delete. */

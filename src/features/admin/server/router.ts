@@ -1,15 +1,10 @@
 import { routeContract } from "@repo/shared/contract";
 import { notImplemented } from "~/server/api/not-implemented";
 import { limits } from "~/server/api/rate-limit";
-import {
-  adminGateProcedure,
-  adminProcedure,
-  createTRPCRouter,
-  superAdminProcedure,
-} from "~/server/api/trpc";
+import { adminGateProcedure, adminProcedure, createTRPCRouter } from "~/server/api/trpc";
 import { requestRoutes } from "./requests";
+import { staffRoutes } from "./staff";
 
-const staffRoute = superAdminProcedure.use(limits.admin);
 const consoleRoute = adminProcedure.use(limits.admin);
 
 export const adminRouter = createTRPCRouter({
@@ -33,10 +28,5 @@ export const adminRouter = createTRPCRouter({
     clearOverride: consoleRoute.mutation(() => notImplemented("admin-console")),
   }),
   themeFailRates: consoleRoute.query(() => notImplemented("admin-console")),
-  staff: createTRPCRouter({
-    list: staffRoute.query(() => notImplemented("admin-access")),
-    grant: staffRoute.mutation(() => notImplemented("admin-access")),
-    revoke: staffRoute.mutation(() => notImplemented("admin-access")),
-    resetFactor: staffRoute.mutation(() => notImplemented("admin-access")),
-  }),
+  staff: createTRPCRouter(staffRoutes),
 });

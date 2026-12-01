@@ -75,7 +75,7 @@
   - Proof: `bun run test src/server/auth/admin-cookie.test.ts src/app/api/admin/session`
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 7.1, 7.2, 7.3_
 
-- [ ] 6. (BE) Staff grant, revoke and factor reset
+- [x] 6. (BE) Staff grant, revoke and factor reset
   - Files: create `src/features/admin/server/staff.ts`, `src/features/admin/server/staff.db.test.ts`; `src/features/admin/server/router.ts`
   - Produces: `admin.staff.list`, `admin.staff.grant`, `admin.staff.revoke`, `admin.staff.resetFactor` on `superAdminProcedure`; grant and revoke in one transaction with the audit row; factor reset through the Supabase admin API with an audit row holding the result
   - Proof: `bun run test src/features/admin/server/staff.db.test.ts`
