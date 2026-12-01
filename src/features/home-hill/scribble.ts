@@ -4,7 +4,7 @@ export const SCRIBBLE_FADE_START_MS = 12_000;
 export const SCRIBBLE_LIFETIME_MS = 14_000;
 export const SCRIBBLE_MAX_STROKES = 60;
 /** Percent of crayon pixels skipped for grain. */
-export const SCRIBBLE_GRAIN_SKIP = 14;
+const SCRIBBLE_GRAIN_SKIP = 14;
 export const SCRIBBLE_COLOURS = 5;
 
 export interface Stroke {

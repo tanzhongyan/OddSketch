@@ -15,7 +15,7 @@ import {
 
 const PROVIDER_LABEL: Record<LinkProvider, string> = { google: "Google", discord: "Discord" };
 
-export const SIGN_IN_FAILED = "Sign-in did not finish. Try again.";
+const SIGN_IN_FAILED = "Sign-in did not finish. Try again.";
 
 /** The toast for a settled sign-in return, or null when the return needs no toast. */
 export function signInToast(outcome: SignInOutcome, handle: string | null): string | null {

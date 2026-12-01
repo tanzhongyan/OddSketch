@@ -6,7 +6,7 @@ import { appCodeOf, type CosmeticsListOutput } from "./ports";
 import { useProfilePort, useShopPort } from "./ports-provider";
 import { withEquipped, withPurchase } from "./view-model";
 
-export const SHOP_KEY = ["shop", "list"] as const;
+const SHOP_KEY = ["shop", "list"] as const;
 export const PROFILE_KEY = ["profile", "me"] as const;
 /** The balance in the top bar points pill, kept apart from the catalogue so a scenario never leaks. */
 const BALANCE_KEY = ["shop", "balance"] as const;

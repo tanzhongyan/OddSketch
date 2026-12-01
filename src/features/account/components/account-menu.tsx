@@ -23,7 +23,7 @@ import { AccountPanelView, Avatar } from "./account-panel";
 const HANDLE_CHARS = 14;
 
 /** Shortens a handle to the header's 14 characters. */
-export function shortHandle(handle: string): string {
+function shortHandle(handle: string): string {
   return handle.length > HANDLE_CHARS ? `${handle.slice(0, HANDLE_CHARS - 1).trimEnd()}…` : handle;
 }
 
