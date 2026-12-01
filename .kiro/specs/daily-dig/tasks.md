@@ -377,7 +377,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): public barrel for the pure modules`
   - _Requirements: 15.1, 15.2_
 
-- [ ] 12.1 Remove live rarity
+- [x] 12.1 Remove live rarity
   - Files: delete `src/features/daily-dig/rarity.ts`, `rarity.test.ts`, `rarity.property.test.ts`; modify `src/features/daily-dig/share.ts` and `share.property.test.ts` (layers from `layers.ts`), `src/features/daily-dig/server/service.ts` (depth from `tierOf`, task 14), `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`; drop `labelRarity` schemas from `schemas/daily.ts`
   - Produces: no module computes a depth or a stratum from a share of answers (S50); `rg "rarityToDepth|STRATA|FOG|labelRarity" src` prints nothing
   - Proof: `bun run test:unit src/features/daily-dig`
