@@ -1,24 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { TRPCError } from "@trpc/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { THEMES, themeById } from "@repo/shared/contract";
+import { eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
-import { balanceOf } from "~/features/points";
-import { type Db, db } from "~/server/db";
+import { db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players } from "~/server/db/schema";
-import { addDays, nextPromptAt } from "../schedule";
-import type { SubmitInput } from "../schemas/daily";
+import { scheduleForDate, validDay } from "../rotation";
+import { addDays } from "../schedule";
 import {
+  clearOverride,
   ensurePrompt,
-  getDistribution,
-  getHistory,
-  getToday,
-  insertSubmission,
-  labelRarity,
+  overridePrompt,
   type PromptRow,
-  resultFromRow,
-  type SubmissionRow,
-  submitDaily,
+  scheduleView,
 } from "./service";
 
 vi.mock("~/features/points", async (importOriginal) => {
@@ -29,25 +22,20 @@ vi.mock("~/features/points", async (importOriginal) => {
   };
 });
 
-const usedDates = new Set<string>();
-
+// Pick unique dates in 2030..2039 so scheduleForDate is fast and isolated per test
+let dateSeq = 0;
 const freshDate = (): string => {
-  while (true) {
-    const year = 2200 + Math.floor(Math.random() * 700);
-    const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, "0");
-    const day = String(1 + Math.floor(Math.random() * 28)).padStart(2, "0");
-    const date = `${year}-${month}-${day}`;
-    if (!usedDates.has(date)) {
-      usedDates.add(date);
-      return date;
-    }
-  }
+  dateSeq += 1;
+  return addDays("2030-01-01", dateSeq * 3 + Math.floor(Math.random() * 2));
 };
 
-const fakeInputDrawing = (seed: number): SubmitInput["drawing"] =>
-  makeFakeDrawing(seed) as unknown as SubmitInput["drawing"];
-
 const createdPlayers: string[] = [];
+const createdPromptDates: string[] = [];
+
+const trackPrompt = (date: string) => {
+  createdPromptDates.push(date);
+  return date;
+};
 
 const newPlayer = async () => {
   const id = randomUUID();
@@ -56,31 +44,68 @@ const newPlayer = async () => {
   return id;
 };
 
+/** Picks a valid 7-theme list different from the date's default rotation. */
+const alternateValidDay = (avoidFirstId: string, includeWildcard = false): string[] => {
+  const wildcard = THEMES.find((t) => t.pool === "wildcard");
+  const pool = THEMES.filter((t) => t.id !== avoidFirstId && t.pool !== "wildcard");
+  const chosen: string[] = includeWildcard && wildcard ? [wildcard.id] : [];
+  for (const theme of pool) {
+    if (chosen.length === 7) break;
+    const candidate = [...chosen, theme.id];
+    if (candidate.length === 7) {
+      if (validDay(candidate).ok) return candidate;
+    } else {
+      // Check pairwise shared classes and hard cap greedily
+      const sharesTooMany = chosen.some((id) => {
+        const other = themeById(id);
+        if (!other) return false;
+        const set = new Set(other.classes.map((c) => c.label));
+        return theme.classes.filter((c) => set.has(c.label)).length > 2;
+      });
+      const hardCount =
+        chosen.filter((id) => themeById(id)?.difficulty === "hard").length +
+        (theme.difficulty === "hard" ? 1 : 0);
+      if (!sharesTooMany && hardCount <= 3) {
+        chosen.push(theme.id);
+      }
+    }
+  }
+  throw new Error("Could not construct an alternate valid day");
+};
+
 afterEach(async () => {
   if (createdPlayers.length > 0) {
     await db.delete(dailySubmissions).where(inArray(dailySubmissions.playerId, createdPlayers));
     await db.delete(players).where(inArray(players.id, createdPlayers));
   }
+  if (createdPromptDates.length > 0) {
+    await db.delete(dailyPrompts).where(inArray(dailyPrompts.date, createdPromptDates));
+  }
   createdPlayers.length = 0;
+  createdPromptDates.length = 0;
 });
 
 describe("prompt service", { timeout: 30_000 }, () => {
-  it("creates the row from the schedule", async () => {
-    const date = freshDate();
+  it("creates the row from the schedule: 7 theme ids in round order and the challenge flag", async () => {
+    const date = trackPrompt(freshDate());
+    const expected = scheduleForDate(date);
     const prompt: PromptRow = await ensurePrompt(db, date);
-    expect(prompt.date).toBe(date);
-    expect(prompt.themeId).toBeDefined();
-    expect(prompt.prompt).toBeDefined();
-    expect(Array.isArray(prompt.classes)).toBe(true);
-    expect(typeof prompt.challenge).toBe("boolean");
+
+    expect(prompt).toEqual({
+      date,
+      themeIds: expected.slots.map((s) => s.themeId),
+      challenge: expected.challenge,
+    });
+    expect(prompt.themeIds).toHaveLength(7);
 
     const rows = await db.select().from(dailyPrompts).where(eq(dailyPrompts.date, date));
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.themeId).toBe(prompt.themeId);
+    expect(rows[0]?.themeIds).toEqual(prompt.themeIds);
+    expect(rows[0]?.challenge).toBe(expected.challenge);
   });
 
   it("two concurrent calls end with exactly one row and equal results", async () => {
-    const date = freshDate();
+    const date = trackPrompt(freshDate());
     const [a, b] = await Promise.all([ensurePrompt(db, date), ensurePrompt(db, date)]);
     expect(a).toEqual(b);
 
@@ -89,818 +114,211 @@ describe("prompt service", { timeout: 30_000 }, () => {
   });
 
   it("an existing row wins over the schedule (a pre-inserted spooky row is returned unchanged)", async () => {
-    const date = freshDate();
+    const date = trackPrompt(freshDate());
+    const customIds = ["s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "s-7"];
     await db.insert(dailyPrompts).values({
       date,
-      themeId: "custom-spooky",
-      prompt: "Draw a spooky ghost",
-      classes: ["ghost", "skull"],
+      themeIds: customIds,
       challenge: true,
     });
 
     const result = await ensurePrompt(db, date);
-    expect(result.themeId).toBe("custom-spooky");
-    expect(result.prompt).toBe("Draw a spooky ghost");
-    expect(result.classes).toEqual(["ghost", "skull"]);
-    expect(result.challenge).toBe(true);
+    expect(result).toEqual({ date, themeIds: customIds, challenge: true });
   });
 
-  it("calling again after the schedule's data changed returns the stored row", async () => {
-    const date = freshDate();
+  it("calling again after the prompt data changed returns the stored row", async () => {
+    const date = trackPrompt(freshDate());
+    const customIds = ["x-1", "x-2", "x-3", "x-4", "x-5", "x-6", "x-7"];
     await db.insert(dailyPrompts).values({
       date,
-      themeId: "custom",
-      prompt: "Custom prompt",
-      classes: ["custom-class"],
+      themeIds: customIds,
       challenge: false,
     });
 
     const prompt = await ensurePrompt(db, date);
-    expect(prompt.themeId).toBe("custom");
+    expect(prompt.themeIds).toEqual(customIds);
+  });
+
+  it("a third Thursday stores challenge true and a wildcard id at position 7", async () => {
+    // 2026-12-17 is a third Thursday outside spooky week
+    const date = trackPrompt("2026-12-17");
+    await db.delete(dailyPrompts).where(eq(dailyPrompts.date, date));
+    const prompt = await ensurePrompt(db, date);
+    expect(prompt.challenge).toBe(true);
+    const seventh = themeById(prompt.themeIds[6] ?? "");
+    expect(seventh?.pool).toBe("wildcard");
   });
 });
 
-describe("submit service", { timeout: 30_000 }, () => {
-  it("a valid first answer of the day: 100% share, lawn, 0 m, no ledger entry, streak 1", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    const prompt = await ensurePrompt(db, date);
-    const label = prompt.classes[0] ?? "cat";
+describe("admin override of a date", { timeout: 30_000 }, () => {
+  it("an override of a future date with no row creates it and ensurePrompt returns it", async () => {
+    const date = trackPrompt(freshDate());
+    const defaultIds = scheduleForDate(date).slots.map((s) => s.themeId);
+    const overrideIds = alternateValidDay(defaultIds[0] ?? "");
 
-    const result = await submitDaily(db, now, playerId, {
+    const row = await overridePrompt(db, {
       date,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
+      themeIds: overrideIds,
+      actorId: randomUUID(),
     });
-
-    expect(result.valid).toBe(true);
-    expect(result.sharePercent).toBe(100);
-    expect(result.stratum).toBe("lawn");
-    expect(result.depth).toBe(0);
-    expect(result.streak).toBe(1);
-    expect(result.points).toEqual({ depth: 0, streakBonus: 0 });
-
-    const balance = await balanceOf(db, playerId);
-    expect(balance).toBe(0);
+    expect(row).toEqual({ date, themeIds: overrideIds, challenge: false });
+    expect(await ensurePrompt(db, date)).toEqual(row);
   });
 
-  it("the second player with the same label and the third with another label get rarity depths from live counts", async () => {
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    // Pre-insert a custom prompt with cat and dog
-    await db.insert(dailyPrompts).values({
-      date,
-      themeId: "animals",
-      prompt: "Draw an animal",
-      classes: ["cat", "dog"],
-      challenge: false,
+  it("an override of today and of yesterday with no stored round is accepted", async () => {
+    const today = trackPrompt(freshDate());
+    const yesterday = trackPrompt(addDays(today, -1));
+    const idsToday = alternateValidDay(scheduleForDate(today).slots[0]?.themeId ?? "");
+    const idsYesterday = alternateValidDay(scheduleForDate(yesterday).slots[0]?.themeId ?? "");
+
+    const r1 = await overridePrompt(db, { date: today, themeIds: idsToday, actorId: randomUUID() });
+    const r2 = await overridePrompt(db, {
+      date: yesterday,
+      themeIds: idsYesterday,
+      actorId: randomUUID(),
     });
-
-    // Seed 9 valid cat rows
-    for (let i = 0; i < 9; i++) {
-      const pid = await newPlayer();
-      await insertSubmission(db, {
-        playerId: pid,
-        date,
-        label: "cat",
-        confidence: 0.8,
-        valid: true,
-        strokes: makeFakeDrawing(i + 1),
-      });
-      await db
-        .update(dailySubmissions)
-        .set({ depth: 5, stratum: "lawn" })
-        .where(and(eq(dailySubmissions.playerId, pid), eq(dailySubmissions.date, date)));
-    }
-
-    // Submit 'dog' (1 of 10) -> share 10% -> grave-row, 100 m, ledger +100 reason daily refKey date
-    const player10 = await newPlayer();
-    const result10 = await submitDaily(db, now, player10, {
-      date,
-      drawing: fakeInputDrawing(10),
-      label: "dog",
-      confidence: 0.85,
-    });
-
-    expect(result10.valid).toBe(true);
-    expect(result10.sharePercent).toBe(10);
-    expect(result10.stratum).toBe("grave-row");
-    expect(result10.depth).toBe(100);
-    expect(result10.points.depth).toBe(100);
-
-    const balance = await balanceOf(db, player10);
-    expect(balance).toBe(100);
+    expect(r1.themeIds).toEqual(idsToday);
+    expect(r2.themeIds).toEqual(idsYesterday);
   });
 
-  it("a rare answer pays its depth into the ledger exactly once", async () => {
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await db.insert(dailyPrompts).values({
-      date,
-      themeId: "rare-test",
-      prompt: "Draw rare",
-      classes: ["cat", "dog"],
-      challenge: false,
-    });
-
-    for (let i = 0; i < 9; i++) {
-      const pid = await newPlayer();
-      await insertSubmission(db, {
-        playerId: pid,
-        date,
-        label: "cat",
-        confidence: 0.8,
-        valid: true,
-        strokes: null,
-      });
-    }
-
-    const playerId = await newPlayer();
-    const input: SubmitInput = {
-      date,
-      drawing: fakeInputDrawing(1),
-      label: "dog",
-      confidence: 0.9,
-    };
-
-    const first = await submitDaily(db, now, playerId, input);
-    expect(first.depth).toBe(100);
-
-    const second = await submitDaily(db, now, playerId, input);
-    expect(second.depth).toBe(100);
-
-    const balance = await balanceOf(db, playerId);
-    expect(balance).toBe(100);
+  it("2026-02-30 is BAD_REQUEST", async () => {
+    const ids = alternateValidDay("");
+    await expect(
+      overridePrompt(db, { date: "2026-02-30", themeIds: ids, actorId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("a label in the class list counts at any confidence and stores that confidence", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    const prompt = await ensurePrompt(db, date);
-    const label = prompt.classes[0] ?? "cat";
+  it("scheduleView reports override, clearOverride restores rotation, and played is true only for a date with a stored round", async () => {
+    const d1 = trackPrompt(freshDate());
+    const d2 = trackPrompt(addDays(d1, 1));
+    const d3 = trackPrompt(addDays(d1, 2));
+    const rot1 = scheduleForDate(d1).slots.map((s) => s.themeId);
+    const rot2 = scheduleForDate(d2).slots.map((s) => s.themeId);
+    const rot3 = scheduleForDate(d3).slots.map((s) => s.themeId);
 
-    const result = await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.01,
-    });
+    const overrideIds = alternateValidDay(rot2[0] ?? "");
+    await overridePrompt(db, { date: d2, themeIds: overrideIds, actorId: randomUUID() });
 
-    expect(result.valid).toBe(true);
-    expect(result.streak).toBe(1);
-
-    const [row] = await db
-      .select()
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
-    expect(row?.confidence).toBeCloseTo(0.01);
-  });
-
-  it("an off-category label is invalid", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await ensurePrompt(db, date);
-
-    const result = await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label: "completely-off-category-label-xyz",
-      confidence: 0.99,
-    });
-
-    expect(result.valid).toBe(false);
-    expect(result.stratum).toBe("fog");
-    expect(result.depth).toBe(0);
-    expect(result.streak).toBe(1);
-  });
-
-  it("an empty drawing with no label submits as fog and counts toward the streak", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await ensurePrompt(db, date);
-
-    const result = await submitDaily(db, now, playerId, {
-      date,
-      drawing: [],
+    // Play a round on d3
+    const pid = await newPlayer();
+    await ensurePrompt(db, d3);
+    await db.insert(dailySubmissions).values({
+      playerId: pid,
+      date: d3,
+      round: 1,
       label: null,
       confidence: 0,
+      valid: false,
+      tier: null,
+      depth: 0,
     });
 
-    expect(result.valid).toBe(false);
-    expect(result.stratum).toBe("fog");
-    expect(result.depth).toBe(0);
-    expect(result.streak).toBe(1);
-  });
-
-  it("a client-sent 'valid: true' field is ignored", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await ensurePrompt(db, date);
-
-    const maliciousInput = {
-      date,
-      drawing: fakeInputDrawing(1),
-      label: null,
-      confidence: 0.1,
-      valid: true,
-    };
-
-    const result = await submitDaily(db, now, playerId, maliciousInput as unknown as SubmitInput);
-
-    expect(result.valid).toBe(false);
-    expect(result.stratum).toBe("fog");
-  });
-
-  it("a retry returns the stored result unchanged and writes nothing", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    const prompt = await ensurePrompt(db, date);
-    const label = prompt.classes[0] ?? "cat";
-
-    const first = await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
-    });
-
-    // Second call with different label
-    const second = await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(2),
-      label: "another-label",
-      confidence: 0.95,
-    });
-
-    expect(second).toEqual(first);
-
-    const rows = await db
-      .select()
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
-    expect(rows).toHaveLength(1);
-  });
-
-  it("two concurrent submits give one row and one set of points", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    const prompt = await ensurePrompt(db, date);
-    const label = prompt.classes[0] ?? "cat";
-
-    const input: SubmitInput = {
-      date,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
-    };
-
-    const [a, b] = await Promise.all([
-      submitDaily(db, now, playerId, input),
-      submitDaily(db, now, playerId, input),
+    const view1 = await scheduleView(db, { from: d1, to: d3 });
+    expect(view1).toEqual([
+      { date: d1, themeIds: rot1, source: "rotation", played: false },
+      { date: d2, themeIds: overrideIds, source: "override", played: false },
+      { date: d3, themeIds: rot3, source: "rotation", played: true },
     ]);
 
-    expect(a.depth).toBe(b.depth);
-    const rows = await db
-      .select()
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
-    expect(rows).toHaveLength(1);
+    const cleared = await clearOverride(db, { date: d2, actorId: randomUUID() });
+    expect(cleared.themeIds).toEqual(rot2);
 
-    const balance = await balanceOf(db, playerId);
-    expect(balance).toBe(a.depth);
+    const view2 = await scheduleView(db, { from: d1, to: d3 });
+    expect(view2[1]).toEqual({ date: d2, themeIds: rot2, source: "rotation", played: false });
   });
 
-  it("a failure after the row is inserted leaves neither a row nor points", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await db.insert(dailyPrompts).values({
-      date,
-      themeId: "fail-test",
-      prompt: "Draw fail",
-      classes: ["cat", "dog"],
-      challenge: false,
+  it("an override of a date whose row exists but has no rounds replaces it, and neighboring dates are unchanged", async () => {
+    const d1 = trackPrompt(freshDate());
+    const d2 = trackPrompt(addDays(d1, 1));
+    const d3 = trackPrompt(addDays(d1, 2));
+    const before1 = await ensurePrompt(db, d1);
+    await ensurePrompt(db, d2);
+    const before3 = await ensurePrompt(db, d3);
+
+    const overrideIds = alternateValidDay(scheduleForDate(d2).slots[0]?.themeId ?? "");
+    const updated = await overridePrompt(db, {
+      date: d2,
+      themeIds: overrideIds,
+      actorId: randomUUID(),
     });
-
-    // Seed 9 rows so submitting 'dog' earns points (>0)
-    for (let i = 0; i < 9; i++) {
-      const pid = await newPlayer();
-      await insertSubmission(db, {
-        playerId: pid,
-        date,
-        label: "cat",
-        confidence: 0.8,
-        valid: true,
-        strokes: null,
-      });
-    }
-
-    const { earnPlayPoints } = await import("~/features/points");
-    vi.mocked(earnPlayPoints).mockRejectedValueOnce(new Error("simulated points failure"));
-
-    await expect(
-      submitDaily(db, now, playerId, {
-        date,
-        drawing: fakeInputDrawing(1),
-        label: "dog",
-        confidence: 0.9,
-      }),
-    ).rejects.toThrow("simulated points failure");
-
-    const rows = await db
-      .select()
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
-    expect(rows).toHaveLength(0);
+    expect(updated.themeIds).toEqual(overrideIds);
+    expect(await ensurePrompt(db, d1)).toEqual(before1);
+    expect(await ensurePrompt(db, d3)).toEqual(before3);
   });
 
-  it("yesterday is accepted at 01:59:59 UTC and rejected at 02:00:00 UTC", async () => {
-    const playerId1 = await newPlayer();
-    const playerId2 = await newPlayer();
-    const today = "2026-12-10";
-    const yesterday = "2026-12-09";
-
-    const acceptedNow = new Date(`${today}T01:59:59Z`);
-    const rejectedNow = new Date(`${today}T02:00:00Z`);
-
-    const result = await submitDaily(db, acceptedNow, playerId1, {
-      date: yesterday,
-      drawing: fakeInputDrawing(1),
+  it("one stored round makes override and clearOverride CONFLICT and changes nothing", async () => {
+    const date = trackPrompt(freshDate());
+    const original = await ensurePrompt(db, date);
+    const pid = await newPlayer();
+    await db.insert(dailySubmissions).values({
+      playerId: pid,
+      date,
+      round: 1,
       label: null,
       confidence: 0,
-    });
-    expect(result.date).toBe(yesterday);
-
-    await expect(
-      submitDaily(db, rejectedNow, playerId2, {
-        date: yesterday,
-        drawing: fakeInputDrawing(1),
-        label: null,
-        confidence: 0,
-      }),
-    ).rejects.toThrow(TRPCError);
-
-    const rows = await db
-      .select()
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId2), eq(dailySubmissions.date, yesterday)));
-    expect(rows).toHaveLength(0);
-  });
-
-  it("tomorrow and two days ago are BAD_REQUEST", async () => {
-    const playerId = await newPlayer();
-    const today = "2026-12-10";
-    const now = new Date(`${today}T12:00:00Z`);
-
-    const tomorrow = "2026-12-11";
-    const twoDaysAgo = "2026-12-08";
-
-    await expect(
-      submitDaily(db, now, playerId, {
-        date: tomorrow,
-        drawing: fakeInputDrawing(1),
-        label: null,
-        confidence: 0,
-      }),
-    ).rejects.toThrow(TRPCError);
-
-    await expect(
-      submitDaily(db, now, playerId, {
-        date: twoDaysAgo,
-        drawing: fakeInputDrawing(1),
-        label: null,
-        confidence: 0,
-      }),
-    ).rejects.toThrow(TRPCError);
-  });
-
-  it("a 7th consecutive day adds 50 points reason daily_streak refKey that date, once", async () => {
-    const playerId = await newPlayer();
-    const d1 = "2026-12-04";
-    // Insert 6 earlier days
-    for (let day = 0; day < 6; day++) {
-      const d = addDays(d1, day);
-      await insertSubmission(db, {
-        playerId,
-        date: d,
-        label: null,
-        confidence: 0,
-        valid: false,
-        strokes: null,
-      });
-    }
-
-    const d7 = addDays(d1, 6); // 2026-12-10
-    const now = new Date(`${d7}T12:00:00Z`);
-    const prompt = await ensurePrompt(db, d7);
-    const label = prompt.classes[0] ?? "cat";
-
-    const result = await submitDaily(db, now, playerId, {
-      date: d7,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
-    });
-
-    expect(result.streak).toBe(7);
-    expect(result.points.streakBonus).toBe(50);
-
-    const balance = await balanceOf(db, playerId);
-    expect(balance).toBe(result.points.depth + 50);
-
-    // Call again (retry)
-    const retry = await submitDaily(db, now, playerId, {
-      date: d7,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
-    });
-    expect(retry.points.streakBonus).toBe(50);
-    const balanceAfterRetry = await balanceOf(db, playerId);
-    expect(balanceAfterRetry).toBe(result.points.depth + 50);
-  });
-
-  it("a submit for yesterday inside the grace window creates the prompt row for yesterday if missing", async () => {
-    const playerId = await newPlayer();
-    const today = freshDate();
-    const yesterday = addDays(today, -1);
-    const now = new Date(`${today}T01:30:00Z`);
-
-    // Ensure yesterday's prompt is not in the db
-    await db.delete(dailyPrompts).where(eq(dailyPrompts.date, yesterday));
-
-    await submitDaily(db, now, playerId, {
-      date: yesterday,
-      drawing: fakeInputDrawing(1),
-      label: null,
-      confidence: 0,
-    });
-
-    const [promptRow] = await db
-      .select()
-      .from(dailyPrompts)
-      .where(eq(dailyPrompts.date, yesterday));
-    expect(promptRow).toBeDefined();
-    expect(promptRow?.date).toBe(yesterday);
-  });
-
-  it("an already-played retry rebuilds points from the ledger, including a streak bonus paid earlier", async () => {
-    const playerId = await newPlayer();
-    const d1 = "2026-12-04";
-    for (let day = 0; day < 6; day++) {
-      const d = addDays(d1, day);
-      await insertSubmission(db, {
-        playerId,
-        date: d,
-        label: null,
-        confidence: 0,
-        valid: false,
-        strokes: null,
-      });
-    }
-
-    const d7 = addDays(d1, 6);
-    const now = new Date(`${d7}T12:00:00Z`);
-    await submitDaily(db, now, playerId, {
-      date: d7,
-      drawing: fakeInputDrawing(1),
-      label: null,
-      confidence: 0,
-    });
-
-    const [row] = await db
-      .select()
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, d7)));
-    expect(row).toBeDefined();
-    if (!row) throw new Error("Row not found");
-
-    const rebuilt: SubmissionRow = row;
-    const result = await resultFromRow(db, now, rebuilt);
-    expect(result.streak).toBe(7);
-    expect(result.points.streakBonus).toBe(50);
-  });
-
-  it("a retry after strokes were cleared (null strokes) still returns the result", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    const prompt = await ensurePrompt(db, date);
-    const label = prompt.classes[0] ?? "cat";
-
-    const first = await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
-    });
-
-    // Clear strokes
-    await db
-      .update(dailySubmissions)
-      .set({ strokes: null })
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
-
-    const second = await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label,
-      confidence: 0.9,
-    });
-
-    expect(second).toEqual(first);
-  });
-});
-
-describe("read services", { timeout: 30_000 }, () => {
-  it("today creates the prompt and has played null before submitting, the result after", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-
-    const before = await getToday(db, now, playerId);
-    expect(before.date).toBe(date);
-    expect(before.played).toBeNull();
-
-    await submitDaily(db, now, playerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label: null,
-      confidence: 0,
-    });
-
-    const after = await getToday(db, now, playerId);
-    expect(after.played).not.toBeNull();
-    expect(after.played?.date).toBe(date);
-  });
-
-  it("today's nextPromptAt is the next 00:00 UTC and dayNumber matches", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T15:23:45Z`);
-
-    const today = await getToday(db, now, playerId);
-    expect(today.nextPromptAt).toBe(nextPromptAt(now).toISOString());
-    expect(today.date).toBe(date);
-    expect(today.dayNumber).toBeGreaterThanOrEqual(1);
-  });
-
-  it("distribution counts only valid answers, top 8 by count, rest in other", async () => {
-    const callerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await ensurePrompt(db, date);
-
-    // Caller plays
-    await submitDaily(db, now, callerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label: null,
-      confidence: 0,
-    });
-
-    // Seed 10 distinct labels with counts 10, 9, 8, ..., 1
-    // And 1 invalid answer
-    const invalidPid = await newPlayer();
-    await insertSubmission(db, {
-      playerId: invalidPid,
-      date,
-      label: "ignored-invalid",
-      confidence: 0.1,
       valid: false,
-      strokes: null,
+      tier: null,
+      depth: 0,
     });
 
-    const labels = [
-      "label01",
-      "label02",
-      "label03",
-      "label04",
-      "label05",
-      "label06",
-      "label07",
-      "label08",
-      "label09",
-      "label10",
-    ];
-    for (let i = 0; i < labels.length; i++) {
-      const count = 10 - i;
-      const lbl = labels[i];
-      if (!lbl) continue;
-      for (let c = 0; c < count; c++) {
-        const pid = await newPlayer();
-        await insertSubmission(db, {
-          playerId: pid,
-          date,
-          label: lbl,
-          confidence: 0.9,
-          valid: true,
-          strokes: null,
-        });
+    const overrideIds = alternateValidDay(original.themeIds[0] ?? "");
+    await expect(
+      overridePrompt(db, { date, themeIds: overrideIds, actorId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(clearOverride(db, { date, actorId: randomUUID() })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(await ensurePrompt(db, date)).toEqual(original);
+  });
+
+  it("a wildcard id sets challenge true", async () => {
+    const date = trackPrompt(freshDate());
+    const idsWithWildcard = alternateValidDay("", true);
+    const row = await overridePrompt(db, {
+      date,
+      themeIds: idsWithWildcard,
+      actorId: randomUUID(),
+    });
+    expect(row.challenge).toBe(true);
+  });
+
+  it("6 ids, an unknown id, and two themes sharing 3 classes are BAD_REQUEST", async () => {
+    const date = trackPrompt(freshDate());
+    const validIds = alternateValidDay("");
+
+    await expect(
+      overridePrompt(db, { date, themeIds: validIds.slice(0, 6), actorId: randomUUID() }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      overridePrompt(db, {
+        date,
+        themeIds: ["does-not-exist", ...validIds.slice(1)],
+        actorId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    // Find two distinct themes sharing >= 3 classes
+    let pair: [string, string] | null = null;
+    for (let i = 0; i < THEMES.length && !pair; i++) {
+      const a = THEMES[i];
+      if (!a) continue;
+      const setA = new Set(a.classes.map((c) => c.label));
+      for (let j = i + 1; j < THEMES.length; j++) {
+        const b = THEMES[j];
+        if (!b) continue;
+        if (b.classes.filter((c) => setA.has(c.label)).length >= 3) {
+          pair = [a.id, b.id];
+          break;
+        }
       }
     }
-
-    const dist = await getDistribution(db, now, callerId, date);
-    // Total valid = 10 + 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 55
-    expect(dist.total).toBe(55);
-    expect(dist.top).toHaveLength(8);
-    expect(dist.top[0]?.label).toBe("label01");
-    expect(dist.top[0]?.count).toBe(10);
-    expect(dist.top[7]?.label).toBe("label08");
-    expect(dist.top[7]?.count).toBe(3);
-    // Other = label09 (2) + label10 (1) = 3
-    expect(dist.other).toBe(3);
-  });
-
-  it("distribution for an unplayed date is FORBIDDEN, for tomorrow BAD_REQUEST (even when unplayed)", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    const tomorrow = addDays(date, 1);
-
-    await expect(getDistribution(db, now, playerId, tomorrow)).rejects.toThrow(TRPCError);
-
-    await expect(getDistribution(db, now, playerId, date)).rejects.toThrow(TRPCError);
-  });
-
-  it("distribution shows no player ids, handles or drawings", async () => {
-    const callerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-    await ensurePrompt(db, date);
-
-    await submitDaily(db, now, callerId, {
-      date,
-      drawing: fakeInputDrawing(1),
-      label: null,
-      confidence: 0,
-    });
-
-    const otherPid = await newPlayer();
-    await insertSubmission(db, {
-      playerId: otherPid,
-      date,
-      label: "target-label",
-      confidence: 0.8,
-      valid: true,
-      strokes: makeFakeDrawing(99),
-    });
-
-    const dist = await getDistribution(db, now, callerId, date);
-    const json = JSON.stringify(dist);
-    expect(json).not.toContain(otherPid);
-    expect(json).not.toContain(callerId);
-    expect(json).not.toContain("strokes");
-  });
-
-  it("history is newest first, 30 by default, at most the limit, with label depth stratum and date only", async () => {
-    const playerId = await newPlayer();
-    const d1 = "2026-12-01";
-
-    for (let i = 0; i < 35; i++) {
-      const d = addDays(d1, i);
-      await insertSubmission(db, {
-        playerId,
-        date: d,
-        label: `lbl-${i}`,
-        confidence: 0.8,
-        valid: true,
-        strokes: makeFakeDrawing(i),
-      });
-      await db
-        .update(dailySubmissions)
-        .set({ depth: i * 10, stratum: "topsoil" })
-        .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, d)));
+    expect(pair).not.toBeNull();
+    if (pair) {
+      const filler = validIds.filter((id) => id !== pair?.[0] && id !== pair?.[1]).slice(0, 5);
+      await expect(
+        overridePrompt(db, { date, themeIds: [...pair, ...filler], actorId: randomUUID() }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
-
-    const defaultHistory = await getHistory(db, playerId);
-    expect(defaultHistory).toHaveLength(30);
-    expect(defaultHistory[0]?.date).toBe(addDays(d1, 34)); // Newest first
-
-    const limited = await getHistory(db, playerId, 5);
-    expect(limited).toHaveLength(5);
-    expect(limited[0]?.date).toBe(addDays(d1, 34));
-    expect(limited[0]?.depth).toBe(340);
-    expect(limited[0]?.stratum).toBe("topsoil");
-  });
-
-  it("history and today still work for a row whose strokes are null", async () => {
-    const playerId = await newPlayer();
-    const date = freshDate();
-    const now = new Date(`${date}T12:00:00Z`);
-
-    await insertSubmission(db, {
-      playerId,
-      date,
-      label: "cat",
-      confidence: 0.9,
-      valid: true,
-      strokes: null,
-    });
-
-    const history = await getHistory(db, playerId);
-    expect(history).toHaveLength(1);
-    expect(history[0]?.date).toBe(date);
-
-    const today = await getToday(db, now, playerId);
-    expect(today.played).not.toBeNull();
-    expect(today.played?.date).toBe(date);
-  });
-
-  it("history shows only the caller's rows", async () => {
-    const callerId = await newPlayer();
-    const otherId = await newPlayer();
-    const date = freshDate();
-
-    await insertSubmission(db, {
-      playerId: otherId,
-      date,
-      label: "other-cat",
-      confidence: 0.8,
-      valid: true,
-      strokes: null,
-    });
-
-    const history = await getHistory(db, callerId);
-    expect(history).toHaveLength(0);
-  });
-
-  it("labelRarity returns count/total over all dates, null (not 0) for an unknown label, and null for every label when no valid rows exist", async () => {
-    const unknownLabel = "completely-unknown-label-xyz";
-    const rarity = await labelRarity(db, [unknownLabel]);
-    expect(rarity[unknownLabel]).toBeNull();
-
-    // Now insert valid submissions
-    const pid = await newPlayer();
-    const d1 = freshDate();
-    await insertSubmission(db, {
-      playerId: pid,
-      date: d1,
-      label: "rarity-cat",
-      confidence: 0.9,
-      valid: true,
-      strokes: null,
-    });
-
-    const afterRarity = await labelRarity(db, ["rarity-cat", "nonexistent-label"]);
-    expect(typeof afterRarity["rarity-cat"]).toBe("number");
-    expect(afterRarity["nonexistent-label"]).toBeNull();
-  });
-
-  it("labelRarity counts across dates and themes, per label", async () => {
-    const pid1 = await newPlayer();
-    const pid2 = await newPlayer();
-    const d1 = freshDate();
-    const d2 = freshDate();
-
-    await insertSubmission(db, {
-      playerId: pid1,
-      date: d1,
-      label: "shared-label",
-      confidence: 0.8,
-      valid: true,
-      strokes: null,
-    });
-
-    await insertSubmission(db, {
-      playerId: pid2,
-      date: d2,
-      label: "shared-label",
-      confidence: 0.8,
-      valid: true,
-      strokes: null,
-    });
-
-    const rarity = await labelRarity(db, ["shared-label"]);
-    expect(typeof rarity["shared-label"]).toBe("number");
-    expect((rarity["shared-label"] ?? 0) > 0).toBe(true);
-  });
-
-  it("exercises type exports for knip", async () => {
-    const testDb: Db = db;
-    expect(testDb).toBeDefined();
-    const dummyRow: SubmissionRow = {
-      id: 1,
-      playerId: randomUUID(),
-      date: "2026-12-04",
-      label: "cat",
-      confidence: 0.9,
-      valid: true,
-      depth: 0,
-      stratum: "lawn",
-      strokes: null,
-      createdAt: new Date(),
-    };
-    expect(dummyRow.id).toBe(1);
-    const testDrawing: Drawing = makeFakeDrawing(1);
-    expect(testDrawing).toBeDefined();
   });
 });

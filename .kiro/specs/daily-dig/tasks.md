@@ -383,7 +383,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig`
   - _Requirements: 3.5, 3.8, 7.1_
 
-- [ ] 13. Prompt service
+- [x] 13. Prompt service
   - Files: create `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
   - Consumes: `dailyPrompts` (platform task 4), `scheduleForDate` (task 3), `addDays`, `utcDate` (task 2)
   - Produces: `type Db = typeof db` from `~/server/db`; `type PromptRow = { date: string; themeIds: string[]; challenge: boolean }`; `ensurePrompt(db: Db | Tx, date: string): Promise<PromptRow>`: computes `scheduleForDate(date)`, inserts the row (`theme_ids` from its slots in round order, `challenge`) with do-nothing-on-conflict on `date`, then reads and returns the stored row. It reads no other table.
@@ -403,7 +403,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): create each day's prompt row once`
   - _Requirements: 1.3, 1.4, 1.5, 2.15, 6.8_
 
-- [ ] 13.1 Admin override of a date
+- [x] 13.1 Admin override of a date
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`, `src/features/daily-dig/server/index.ts`
   - Consumes: `dailyPrompts`, `dailySubmissions` (platform task 4), `validDay`, `themeById` (tasks 1, 3), `isValidDateString` (task 2)
   - Produces: `overridePrompt(db: Db, input: { date: string; themeIds: readonly string[]; actorId: string }): Promise<PromptRow>` of design "The override": `BAD_REQUEST` with the `validDay` reason or for an invalid date; `CONFLICT` when any `daily_submissions` row exists for the date; otherwise an upsert of the row with `challenge` true exactly when a `wildcard` theme is named. `clearOverride(db, { date, actorId })` with the same checks, writing the rotation ids; `scheduleView(db, { from, to })` with `source` and `played` per date. Exported from `server/index.ts` for admin-console and the seed script.
