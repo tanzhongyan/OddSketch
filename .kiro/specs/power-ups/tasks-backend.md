@@ -61,7 +61,7 @@
   - Proof: `bun run test src/features/power-ups/server/void.db.test.ts`
   - _Requirements: 6.5, 6.6, 12.5_
 
-- [ ] B6. (BE) "Dug with help" mark reads
+- [x] B6. (BE) "Dug with help" mark reads
   - Files: `src/features/power-ups/server/service.ts`, `server/marks.db.test.ts`, `src/features/power-ups/index.ts`
   - Produces: `assistedOn(tx, playerId, date)` and `powerUpsByRound(tx, playerId, date)` exported from `~/features/power-ups`; daily-dig's service calls them to fill `assisted` and `rounds[].powerUp`
   - Proof: `bun run test src/features/power-ups/server/marks.db.test.ts`

@@ -317,3 +317,32 @@ export async function redeemPowerUpUse(
     throw error;
   }
 }
+
+/** Live ranked uses of the player on one Daily date, by round. Voided uses do not count. */
+export async function powerUpsByRound(
+  db: Executor,
+  playerId: string,
+  date: string,
+): Promise<Map<number, PowerUpId>> {
+  const rows = await db
+    .select({ round: powerUpUses.round, powerUpId: powerUpUses.powerUpId })
+    .from(powerUpUses)
+    .where(
+      and(
+        eq(powerUpUses.playerId, playerId),
+        eq(powerUpUses.mode, "ranked"),
+        eq(powerUpUses.date, date),
+        isNull(powerUpUses.voidedAt),
+      ),
+    );
+  const byRound = new Map<number, PowerUpId>();
+  for (const row of rows) {
+    if (row.round !== null) byRound.set(row.round, row.powerUpId as PowerUpId);
+  }
+  return byRound;
+}
+
+/** True when any ranked round of that Daily date used a power-up: the "Dug with help" mark. */
+export async function assistedOn(db: Executor, playerId: string, date: string): Promise<boolean> {
+  return (await powerUpsByRound(db, playerId, date)).size > 0;
+}
