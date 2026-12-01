@@ -1,869 +1,580 @@
 import { randomUUID } from "node:crypto";
-import { DAILY_POINTS_CAP } from "@repo/shared/contract";
-import { eq, inArray, sql } from "drizzle-orm";
+import { adsListOutputSchema, DAILY_POINTS_CAP } from "@repo/shared/contract";
+import { eq } from "drizzle-orm";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf, earnPlayPoints } from "~/features/points";
+import { appCodeOf } from "~/server/api/app-error";
 import { db } from "~/server/db";
-import { adEntries, adReports, campaigns, players, votes } from "~/server/db/schema";
+import { adEntries, adReports, pointsLedger } from "~/server/db/schema";
+import { requestRows } from "../testing/db-fixtures";
+import { pngHeader } from "../testing/image-headers";
+import { approveAd } from "./admin";
 import { listBillboard, reportAd, submitAd } from "./ads";
 import { moderateAd, REPORT_AUTO_HIDE_THRESHOLD } from "./moderation";
 
 vi.mock("./moderation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./moderation")>();
-  return {
-    ...actual,
-    moderateAd: vi.fn(actual.moderateAd),
-  };
+  return { ...actual, moderateAd: vi.fn(async () => "pending" as const) };
 });
 
-const tracked = {
-  players: [] as string[],
-  campaigns: [] as string[],
-  ads: [] as string[],
-  reports: [] as number[],
-  votes: [] as number[],
-};
-
+const rows = requestRows();
 afterEach(async () => {
-  if (tracked.votes.length > 0) {
-    await db.delete(votes).where(inArray(votes.id, tracked.votes));
-    tracked.votes = [];
-  }
-  if (tracked.reports.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.id, tracked.reports));
-    tracked.reports = [];
-  }
-  if (tracked.ads.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.adId, tracked.ads));
-    await db.delete(votes).where(inArray(votes.adLowId, tracked.ads));
-    await db.delete(votes).where(inArray(votes.adHighId, tracked.ads));
-    await db.delete(adEntries).where(inArray(adEntries.id, tracked.ads));
-    tracked.ads = [];
-  }
-  if (tracked.campaigns.length > 0) {
-    await db.delete(votes).where(inArray(votes.campaignId, tracked.campaigns));
-    await db.delete(adEntries).where(inArray(adEntries.campaignId, tracked.campaigns));
-    await db.delete(campaigns).where(inArray(campaigns.id, tracked.campaigns));
-    tracked.campaigns = [];
-  }
-  if (tracked.players.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.reporterId, tracked.players));
-    await db.delete(votes).where(inArray(votes.voterId, tracked.players));
-    await db.delete(adEntries).where(inArray(adEntries.playerId, tracked.players));
-    await db.delete(players).where(inArray(players.id, tracked.players));
-    tracked.players = [];
-  }
+  vi.mocked(moderateAd).mockReset();
+  vi.mocked(moderateAd).mockResolvedValue("pending");
+  await rows.cleanup();
 });
 
-const createPlayer = async (overrides: Partial<typeof players.$inferInsert> = {}) => {
-  const id = randomUUID();
-  tracked.players.push(id);
-  await db.insert(players).values({
-    id,
-    handle: `player-${id.slice(0, 8)}`,
-    character: "ghost",
-    ...overrides,
+const DAY_MS = 86_400_000;
+const NOW = new Date("2026-01-05T00:00:00Z");
+const drawWindow = {
+  startsAt: new Date("2026-01-01T00:00:00Z"),
+  endsAt: new Date("2026-01-10T00:00:00Z"),
+};
+const liveRequest = (extra: Parameters<typeof rows.campaign>[0] = {}) =>
+  rows.campaign({
+    status: "live",
+    ...drawWindow,
+    votingEndsAt: new Date(drawWindow.endsAt.getTime() + 2 * DAY_MS),
+    ...extra,
   });
-  return id;
-};
 
-const createCampaign = async (overrides: Partial<typeof campaigns.$inferInsert> = {}) => {
-  const startsAt = overrides.startsAt ?? new Date("2026-01-01T00:00:00Z");
-  const endsAt = overrides.endsAt ?? new Date(startsAt.getTime() + 10 * 24 * 60 * 60 * 1000);
-  const votingEndsAt =
-    overrides.votingEndsAt ?? new Date(endsAt.getTime() + 2 * 24 * 60 * 60 * 1000);
+const ledgerOf = (playerId: string) =>
+  db
+    .select({ delta: pointsLedger.delta, reason: pointsLedger.reason, refKey: pointsLedger.refKey })
+    .from(pointsLedger)
+    .where(eq(pointsLedger.playerId, playerId));
 
+const stateOf = async (adId: string) => {
   const [row] = await db
-    .insert(campaigns)
-    .values({
-      brand: "Test Brand",
-      brief: "Test Brief",
-      link: "https://example.com",
-      prize: "$100",
-      startsAt,
-      endsAt,
-      votingEndsAt,
-      slots: 3,
-      status: "live",
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert campaign");
-  }
-  tracked.campaigns.push(row.id);
-  return row;
-};
-
-const createAd = async (
-  campaignId: string,
-  playerId: string,
-  overrides: Partial<typeof adEntries.$inferInsert> = {},
-) => {
-  const [row] = await db
-    .insert(adEntries)
-    .values({
-      campaignId,
-      playerId,
-      strokes: makeFakeDrawing(1),
-      moderationState: "approved",
-      elo: 1000,
-      pinned: false,
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert ad");
-  }
-  tracked.ads.push(row.id);
-  return row;
+    .select({ moderationState: adEntries.moderationState })
+    .from(adEntries)
+    .where(eq(adEntries.id, adId));
+  return row?.moderationState;
 };
 
 describe("submitAd", () => {
-  it("stores one entry with Elo 1000, not pinned, state pending, for the session player", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-    const playerId = await createPlayer();
-    const strokes = makeFakeDrawing(10);
+  it("stores one unpinned entry at the start rating for the session player", async () => {
+    const campaign = await liveRequest();
+    const playerId = await rows.player();
 
-    const result = await submitAd(db, playerId, { campaignId: campaign.id, strokes }, now);
+    const result = await submitAd(
+      db,
+      playerId,
+      { campaignId: campaign.id, strokes: makeFakeDrawing(10) },
+      NOW,
+    );
 
-    expect(result.adId).toBeDefined();
+    expect(Object.keys(result).sort()).toEqual(["adId", "moderationState"]);
     expect(result.moderationState).toBe("pending");
-    expect((result as Record<string, unknown>).elo).toBeUndefined();
-
-    tracked.ads.push(result.adId);
-
-    const [stored] = await db
-      .select({
-        id: adEntries.id,
-        campaignId: adEntries.campaignId,
-        playerId: adEntries.playerId,
-        elo: adEntries.elo,
-        pinned: adEntries.pinned,
-        moderationState: adEntries.moderationState,
-      })
-      .from(adEntries)
-      .where(eq(adEntries.id, result.adId));
-
-    expect(stored).toBeDefined();
-    expect(stored?.elo).toBe(1000);
-    expect(stored?.pinned).toBe(false);
-    expect(stored?.moderationState).toBe("pending");
-    expect(stored?.playerId).toBe(playerId);
-    expect(stored?.campaignId).toBe(campaign.id);
-  });
-
-  it("refuses after the draw end even when status is still live: FORBIDDEN 'This campaign is not accepting drawings', nothing stored", async () => {
-    const endsAt = new Date("2026-01-10T00:00:00Z");
-    const now = new Date("2026-01-10T00:00:01Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt,
-    });
-    const playerId = await createPlayer();
-
-    await expect(
-      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, now),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "This campaign is not accepting drawings",
-    });
-
-    const [stored] = await db
-      .select({ id: adEntries.id })
-      .from(adEntries)
-      .where(eq(adEntries.campaignId, campaign.id));
-    expect(stored).toBeUndefined();
-  });
-
-  it("refuses before the draw start", async () => {
-    const startsAt = new Date("2026-01-05T00:00:00Z");
-    const now = new Date("2026-01-04T23:59:59Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt,
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-    const playerId = await createPlayer();
-
-    await expect(
-      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, now),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "This campaign is not accepting drawings",
+    const [stored] = await db.select().from(adEntries).where(eq(adEntries.id, result.adId));
+    expect(stored).toMatchObject({
+      campaignId: campaign.id,
+      playerId,
+      pinned: false,
+      pinRank: null,
+      place: null,
+      moderationState: "pending",
+      mu: 25,
+      sigma: 25 / 3,
     });
   });
 
-  it("refuses a campaign in draft, voting and pinned", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const playerId = await createPlayer();
+  it.each([
+    ["after the draw end while still live", "live", new Date("2026-01-10T00:00:00Z")],
+    ["before the draw start", "live", new Date("2025-12-31T23:59:59Z")],
+    ["in draft", "draft", NOW],
+    ["in voting", "voting", NOW],
+    ["in pinned", "pinned", NOW],
+  ] as const)("refuses %s with request_not_open and stores nothing", async (_name, status, at) => {
+    const campaign = await liveRequest({ status });
+    const playerId = await rows.player();
 
-    for (const status of ["draft", "voting", "pinned"] as const) {
-      const campaign = await createCampaign({
-        status,
-        startsAt: new Date("2026-01-01T00:00:00Z"),
-        endsAt: new Date("2026-01-10T00:00:00Z"),
-      });
-
-      await expect(
-        submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, now),
-      ).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: "This campaign is not accepting drawings",
-      });
-    }
-  });
-
-  it("NOT_FOUND for an unknown campaign", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const playerId = await createPlayer();
-    const unknownId = randomUUID();
-
-    await expect(
-      submitAd(db, playerId, { campaignId: unknownId, strokes: makeFakeDrawing(1) }, now),
-    ).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("a second entry by the same player is CONFLICT 'You already entered this campaign'", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-    const playerId = await createPlayer();
-
-    const first = await submitAd(
+    const error = await submitAd(
       db,
       playerId,
       { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
-      now,
-    );
-    tracked.ads.push(first.adId);
+      at,
+    ).catch((e: unknown) => e);
 
-    await expect(
-      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(2) }, now),
-    ).rejects.toMatchObject({
-      code: "CONFLICT",
-      message: "You already entered this campaign",
-    });
-  });
-
-  it("two simultaneous submissions store one row", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-    const playerId = await createPlayer();
-
-    const results = await Promise.allSettled([
-      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, now),
-      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(2) }, now),
-    ]);
-
-    const fulfilled = results.filter((r) => r.status === "fulfilled");
-    const rejected = results.filter((r) => r.status === "rejected");
-
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-
-    if (fulfilled[0]?.status === "fulfilled") {
-      tracked.ads.push(fulfilled[0].value.adId);
-    }
-
-    const rows = await db
+    expect(appCodeOf(error)).toBe("request_not_open");
+    expect(error).toMatchObject({ code: "CONFLICT" });
+    expect(moderateAd).not.toHaveBeenCalled();
+    const stored = await db
       .select({ id: adEntries.id })
       .from(adEntries)
       .where(eq(adEntries.campaignId, campaign.id));
-
-    expect(rows).toHaveLength(1);
+    expect(stored).toEqual([]);
   });
 
-  it("an approved submit credits nothing once the player has reached DAILY_POINTS_CAP", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-    const player = await createPlayer();
-    await db.transaction(async (tx) => {
-      await earnPlayPoints(tx, { playerId: player, source: "daily", amount: DAILY_POINTS_CAP });
-    });
-
-    vi.mocked(moderateAd).mockResolvedValueOnce("approved");
-    const res = await submitAd(
-      db,
-      player,
-      { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
-      now,
-    );
-    tracked.ads.push(res.adId);
-
-    expect(res.moderationState).toBe("approved");
-    expect(await balanceOf(db, player)).toBe(DAILY_POINTS_CAP);
+  it("is NOT_FOUND for an unknown Request", async () => {
+    const playerId = await rows.player();
+    await expect(
+      submitAd(db, playerId, { campaignId: randomUUID(), strokes: makeFakeDrawing(1) }, NOW),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("a moderateAd verdict of approved stores approved and awards 50 once; rejected stores rejected and awards nothing", async () => {
-    const now = new Date("2026-01-05T00:00:00Z");
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-    });
+  it("answers a second entry by the same player with CONFLICT", async () => {
+    const campaign = await liveRequest();
+    const playerId = await rows.player();
+    await submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, NOW);
 
-    const playerApproved = await createPlayer();
-    const playerRejected = await createPlayer();
+    await expect(
+      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(2) }, NOW),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
 
-    vi.mocked(moderateAd).mockResolvedValueOnce("approved");
-    const resApproved = await submitAd(
-      db,
-      playerApproved,
-      { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
-      now,
-    );
-    tracked.ads.push(resApproved.adId);
-    expect(resApproved.moderationState).toBe("approved");
+  it("stores one row for two simultaneous submissions", async () => {
+    const campaign = await liveRequest();
+    const playerId = await rows.player();
 
-    const balApproved = await balanceOf(db, playerApproved);
-    expect(balApproved).toBe(50);
+    const results = await Promise.allSettled([
+      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, NOW),
+      submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(2) }, NOW),
+    ]);
 
-    const [adApprovedRow] = await db
-      .select({ moderationState: adEntries.moderationState })
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const stored = await db
+      .select({ id: adEntries.id })
       .from(adEntries)
-      .where(eq(adEntries.id, resApproved.adId));
-    expect(adApprovedRow?.moderationState).toBe("approved");
+      .where(eq(adEntries.campaignId, campaign.id));
+    expect(stored).toHaveLength(1);
+  });
 
+  it("pays the Request's entry points once with ad_approved when moderation approves", async () => {
+    const campaign = await liveRequest({ entryPoints: 80 });
+    const playerId = await rows.player();
+    vi.mocked(moderateAd).mockResolvedValueOnce("approved");
+
+    const result = await submitAd(
+      db,
+      playerId,
+      { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
+      NOW,
+    );
+
+    expect(result.moderationState).toBe("approved");
+    expect(await ledgerOf(playerId)).toEqual([
+      { delta: 80, reason: "ad_approved", refKey: result.adId },
+    ]);
+  });
+
+  it("pays nothing when the Request's entry points are 0", async () => {
+    const campaign = await liveRequest({ entryPoints: 0 });
+    const playerId = await rows.player();
+    vi.mocked(moderateAd).mockResolvedValueOnce("approved");
+
+    await submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, NOW);
+
+    expect(await ledgerOf(playerId)).toEqual([]);
+  });
+
+  it("stores a rejected drawing and pays nothing", async () => {
+    const campaign = await liveRequest();
+    const playerId = await rows.player();
     vi.mocked(moderateAd).mockResolvedValueOnce("rejected");
-    const resRejected = await submitAd(
+
+    const result = await submitAd(
       db,
-      playerRejected,
-      { campaignId: campaign.id, strokes: makeFakeDrawing(2) },
-      now,
+      playerId,
+      { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
+      NOW,
     );
-    tracked.ads.push(resRejected.adId);
-    expect(resRejected.moderationState).toBe("rejected");
 
-    const balRejected = await balanceOf(db, playerRejected);
-    expect(balRejected).toBe(0);
+    expect(await stateOf(result.adId)).toBe("rejected");
+    expect(await balanceOf(db, playerId)).toBe(0);
+  });
 
-    const [adRejectedRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, resRejected.adId));
-    expect(adRejectedRow?.moderationState).toBe("rejected");
+  it("credits nothing once the player has reached DAILY_POINTS_CAP", async () => {
+    const campaign = await liveRequest();
+    const playerId = await rows.player();
+    await db.transaction((tx) =>
+      earnPlayPoints(tx, { playerId, source: "daily", amount: DAILY_POINTS_CAP }),
+    );
+    vi.mocked(moderateAd).mockResolvedValueOnce("approved");
+
+    await submitAd(db, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, NOW);
+
+    expect(await balanceOf(db, playerId)).toBe(DAILY_POINTS_CAP);
+  });
+
+  it("opens no nested savepoint inside an existing transaction", async () => {
+    const campaign = await liveRequest();
+    const playerId = await rows.player();
+
+    await db.transaction(async (tx) => {
+      const spy = vi.spyOn(tx, "transaction");
+      await submitAd(tx, playerId, { campaignId: campaign.id, strokes: makeFakeDrawing(1) }, NOW);
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });
 
-describe("listBillboard", () => {
-  it("with no id returns live and voting campaigns and the pinned ads of pinned campaigns, newest campaign first", async () => {
-    const cLive = await createCampaign({
-      status: "live",
-      brand: "Brand Live",
-      startsAt: new Date("2026-02-01T00:00:00Z"),
-    });
-    const cVoting = await createCampaign({
-      status: "voting",
-      brand: "Brand Voting",
-      startsAt: new Date("2026-02-05T00:00:00Z"),
-    });
-    const cPinned = await createCampaign({
-      status: "pinned",
-      brand: "Brand Pinned",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-    });
+describe("approveAd entry points", () => {
+  it("pays the Request's entry points on the first approval only", async () => {
+    const campaign = await liveRequest({ entryPoints: 120 });
+    const author = await rows.player();
+    const ad = await rows.ad(campaign.id, author, { moderationState: "pending" });
 
-    const author = await createPlayer();
-    const pinnedAd = await createAd(cPinned.id, author, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
+    await approveAd(db, ad.id);
+    await expect(approveAd(db, ad.id)).rejects.toMatchObject({ code: "CONFLICT" });
 
-    const result = await listBillboard(db);
-
-    const campaignIds = result.campaigns.map((c) => c.id);
-    expect(campaignIds).toContain(cVoting.id);
-    expect(campaignIds).toContain(cLive.id);
-    expect(campaignIds).not.toContain(cPinned.id);
-
-    const votingIdx = campaignIds.indexOf(cVoting.id);
-    const liveIdx = campaignIds.indexOf(cLive.id);
-    expect(votingIdx).toBeLessThan(liveIdx);
-
-    const adIds = result.ads.map((a) => a.id);
-    expect(adIds).toContain(pinnedAd.id);
+    expect(await stateOf(ad.id)).toBe("approved");
+    expect(await ledgerOf(author)).toEqual([{ delta: 120, reason: "ad_approved", refKey: ad.id }]);
   });
 
-  it("with an id returns that campaign and, when pinned, its ads in rank order", async () => {
-    const cPinned = await createCampaign({ status: "pinned" });
-    const author = await createPlayer();
+  it("pays nothing at 0 entry points", async () => {
+    const campaign = await liveRequest({ entryPoints: 0 });
+    const author = await rows.player();
+    const ad = await rows.ad(campaign.id, author, { moderationState: "pending" });
 
-    const ad3 = await createAd(cPinned.id, author, {
-      pinned: true,
-      pinRank: 3,
-      moderationState: "approved",
-    });
-    const author2 = await createPlayer();
-    const ad1 = await createAd(cPinned.id, author2, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
-    const author3 = await createPlayer();
-    const ad2 = await createAd(cPinned.id, author3, {
-      pinned: true,
-      pinRank: 2,
-      moderationState: "approved",
-    });
+    await approveAd(db, ad.id);
 
-    const result = await listBillboard(db, cPinned.id);
-
-    expect(result.campaigns).toHaveLength(1);
-    expect(result.campaigns[0]?.id).toBe(cPinned.id);
-
-    const ids = result.ads.map((a) => a.id);
-    expect(ids).toEqual([ad1.id, ad2.id, ad3.id]);
-  });
-
-  it("never returns a draft campaign, an unpinned ad or a hidden ad", async () => {
-    const cDraft = await createCampaign({ status: "draft" });
-    const cPinned = await createCampaign({ status: "pinned" });
-    const author = await createPlayer();
-
-    await createAd(cDraft.id, author, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
-    const author2 = await createPlayer();
-    const unpinnedAd = await createAd(cPinned.id, author2, {
-      pinned: false,
-      pinRank: 2,
-      moderationState: "approved",
-    });
-    const author3 = await createPlayer();
-    const hiddenAd = await createAd(cPinned.id, author3, {
-      pinned: true,
-      pinRank: 3,
-      moderationState: "hidden",
-    });
-    const author4 = await createPlayer();
-    const visiblePinned = await createAd(cPinned.id, author4, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
-
-    const result = await listBillboard(db);
-
-    const cIds = result.campaigns.map((c) => c.id);
-    expect(cIds).not.toContain(cDraft.id);
-
-    const adIds = result.ads.map((a) => a.id);
-    expect(adIds).not.toContain(unpinnedAd.id);
-    expect(adIds).not.toContain(hiddenAd.id);
-    expect(adIds).toContain(visiblePinned.id);
-  });
-
-  it("an unknown or draft campaign id is NOT_FOUND", async () => {
-    const unknownId = randomUUID();
-    await expect(listBillboard(db, unknownId)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-
-    const cDraft = await createCampaign({ status: "draft" });
-    await expect(listBillboard(db, cDraft.id)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-  });
-
-  it("an empty billboard returns { campaigns: [], ads: [] }", async () => {
-    const result = await listBillboard(db);
-    expect(result).toHaveProperty("campaigns");
-    expect(result).toHaveProperty("ads");
-  });
-
-  it("an ad has exactly the keys id, campaignId, rank, strokes, brand, link, prize, artistHandle, artistCharacter", async () => {
-    const campaign = await createCampaign({ status: "pinned" });
-    const author = await createPlayer({ handle: "SuperArtist", character: "wizard" });
-    await createAd(campaign.id, author, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
-
-    const result = await listBillboard(db, campaign.id);
-    expect(result.ads.length).toBeGreaterThan(0);
-    const ad = result.ads[0];
-    if (!ad) throw new Error("Expected ad");
-
-    const expectedKeys = [
-      "artistCharacter",
-      "artistHandle",
-      "brand",
-      "campaignId",
-      "id",
-      "link",
-      "prize",
-      "rank",
-      "strokes",
-    ];
-    expect(Object.keys(ad).sort()).toEqual(expectedKeys);
-  });
-
-  it("the prize line is returned unchanged", async () => {
-    const prizeText = "$500 Cash & Special Trophy";
-    const campaign = await createCampaign({
-      status: "pinned",
-      prize: prizeText,
-    });
-    const author = await createPlayer();
-    await createAd(campaign.id, author, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
-
-    const result = await listBillboard(db, campaign.id);
-    expect(result.campaigns[0]?.prize).toBe(prizeText);
-    expect(result.ads[0]?.prize).toBe(prizeText);
-  });
-
-  it("an artist whose players row is gone shows handle 'Unknown ghost' and character 'ghost'", async () => {
-    const campaign = await createCampaign({ status: "pinned" });
-    const author = await createPlayer({ handle: "VanishingArtist", character: "ninja" });
-    const ad = await createAd(campaign.id, author, {
-      pinned: true,
-      pinRank: 1,
-      moderationState: "approved",
-    });
-
-    await db
-      .transaction(async (tx) => {
-        await tx.execute(sql`set local session_replication_role = 'replica'`);
-        await tx.delete(players).where(eq(players.id, author));
-
-        const result = await listBillboard(tx, campaign.id);
-        const found = result.ads.find((a) => a.id === ad.id);
-        expect(found).toBeDefined();
-        expect(found?.artistHandle).toBe("Unknown ghost");
-        expect(found?.artistCharacter).toBe("ghost");
-
-        tx.rollback();
-      })
-      .catch(() => {
-        // Rollback expected
-      });
-  });
-
-  it("strokes come back as the stored Drawing", async () => {
-    const drawing = makeFakeDrawing(77);
-    const campaign = await createCampaign({ status: "pinned" });
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, {
-      pinned: true,
-      pinRank: 1,
-      strokes: drawing,
-      moderationState: "approved",
-    });
-
-    const result = await listBillboard(db, campaign.id);
-    const found = result.ads.find((a) => a.id === ad.id);
-    expect(found?.strokes).toEqual(drawing);
+    expect(await stateOf(ad.id)).toBe("approved");
+    expect(await ledgerOf(author)).toEqual([]);
   });
 });
 
 describe("reportAd", () => {
-  it("a second report by the same player changes nothing", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, {
-      moderationState: "approved",
-    });
-    const reporter = await createPlayer();
+  it("keeps one report per reporter and drawing", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const ad = await rows.ad(campaign.id);
+    const reporter = await rows.player();
 
     await reportAd(db, reporter, ad.id);
     await reportAd(db, reporter, ad.id);
+    await reportAd(db, reporter, ad.id);
 
-    const reports = await db
-      .select({ id: adReports.id })
-      .from(adReports)
-      .where(eq(adReports.adId, ad.id));
+    const reports = await db.select().from(adReports).where(eq(adReports.adId, ad.id));
     expect(reports).toHaveLength(1);
-
-    const [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("approved");
+    expect(await stateOf(ad.id)).toBe("approved");
   });
 
-  it("reporting a pending, rejected, hidden or draft-campaign ad is NOT_FOUND", async () => {
-    const votingCampaign = await createCampaign({ status: "voting" });
-    const draftCampaign = await createCampaign({ status: "draft" });
-    const author = await createPlayer();
-    const reporter = await createPlayer();
+  it("is NOT_FOUND for a pending, rejected, hidden or draft-Request drawing", async () => {
+    const voting = await rows.campaign({ status: "voting" });
+    const draft = await rows.campaign({ status: "draft" });
+    const reporter = await rows.player();
+    const targets = [
+      await rows.ad(voting.id, undefined, { moderationState: "pending" }),
+      await rows.ad(voting.id, undefined, { moderationState: "rejected" }),
+      await rows.ad(voting.id, undefined, { moderationState: "hidden" }),
+      await rows.ad(draft.id),
+    ];
 
-    const pendingAd = await createAd(votingCampaign.id, author, {
-      moderationState: "pending",
-    });
-    const author2 = await createPlayer();
-    const rejectedAd = await createAd(votingCampaign.id, author2, {
-      moderationState: "rejected",
-    });
-    const author3 = await createPlayer();
-    const hiddenAd = await createAd(votingCampaign.id, author3, {
-      moderationState: "hidden",
-    });
-    const author4 = await createPlayer();
-    const draftAd = await createAd(draftCampaign.id, author4, {
-      moderationState: "approved",
-    });
-
-    await expect(reportAd(db, reporter, pendingAd.id)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(reportAd(db, reporter, rejectedAd.id)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(reportAd(db, reporter, hiddenAd.id)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
-    await expect(reportAd(db, reporter, draftAd.id)).rejects.toMatchObject({
-      code: "NOT_FOUND",
-    });
+    for (const target of targets) {
+      await expect(reportAd(db, reporter, target.id)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    }
   });
 
-  it("the report that reaches REPORT_AUTO_HIDE_THRESHOLD distinct reporters hides the ad in the same transaction", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, {
-      moderationState: "approved",
-    });
-
+  it("hides the drawing on the report that reaches REPORT_AUTO_HIDE_THRESHOLD", async () => {
     expect(REPORT_AUTO_HIDE_THRESHOLD).toBe(3);
+    const campaign = await rows.campaign({ status: "voting" });
+    const ad = await rows.ad(campaign.id);
 
-    const r1 = await createPlayer();
-    const r2 = await createPlayer();
-    const r3 = await createPlayer();
-
-    await reportAd(db, r1, ad.id);
-    let [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("approved");
-
-    await reportAd(db, r2, ad.id);
-    [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("approved");
-
-    await reportAd(db, r3, ad.id);
-    [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("hidden");
+    for (let i = 1; i < REPORT_AUTO_HIDE_THRESHOLD; i += 1) {
+      await reportAd(db, await rows.player(), ad.id);
+      expect(await stateOf(ad.id)).toBe("approved");
+    }
+    await reportAd(db, await rows.player(), ad.id);
+    expect(await stateOf(ad.id)).toBe("hidden");
   });
 
-  it("a duplicate report never counts toward the threshold", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, {
-      moderationState: "approved",
-    });
-    const reporter = await createPlayer();
-
-    await reportAd(db, reporter, ad.id);
-    await reportAd(db, reporter, ad.id);
-    await reportAd(db, reporter, ad.id);
-
-    const [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("approved");
-  });
-
-  it("with threshold-1 reports already stored, two concurrent reportAd calls by different reporters leave the ad hidden", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, {
-      moderationState: "approved",
-    });
-
-    for (let i = 0; i < REPORT_AUTO_HIDE_THRESHOLD - 1; i++) {
-      const priorReporter = await createPlayer();
-      await reportAd(db, priorReporter, ad.id);
+  it("leaves the drawing hidden when two reports race past the threshold", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const ad = await rows.ad(campaign.id);
+    for (let i = 0; i < REPORT_AUTO_HIDE_THRESHOLD - 1; i += 1) {
+      await reportAd(db, await rows.player(), ad.id);
     }
 
-    const r1 = await createPlayer();
-    const r2 = await createPlayer();
-
-    const outcomes = await Promise.all([
-      reportAd(db, r1, ad.id).then(
-        () => ({ status: "fulfilled" as const }),
-        (err: unknown) => ({ status: "rejected" as const, err }),
-      ),
-      reportAd(db, r2, ad.id).then(
-        () => ({ status: "fulfilled" as const }),
-        (err: unknown) => ({ status: "rejected" as const, err }),
-      ),
+    const outcomes = await Promise.allSettled([
+      reportAd(db, await rows.player(), ad.id),
+      reportAd(db, await rows.player(), ad.id),
     ]);
 
-    const fulfilled = outcomes.filter((o) => o.status === "fulfilled");
-    const rejected = outcomes.filter((o) => o.status === "rejected");
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    expect(rejected[0]?.err).toMatchObject({ code: "NOT_FOUND" });
-
-    const [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("hidden");
-  });
-
-  it("with threshold-2 reports already stored, two concurrent reportAd calls via Promise.all both succeed and leave the ad hidden", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, {
-      moderationState: "approved",
-    });
-
-    for (let i = 0; i < REPORT_AUTO_HIDE_THRESHOLD - 2; i++) {
-      const priorReporter = await createPlayer();
-      await reportAd(db, priorReporter, ad.id);
-    }
-
-    const r1 = await createPlayer();
-    const r2 = await createPlayer();
-
-    await Promise.all([reportAd(db, r1, ad.id), reportAd(db, r2, ad.id)]);
-
-    const [adRow] = await db
-      .select({ moderationState: adEntries.moderationState })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad.id));
-    expect(adRow?.moderationState).toBe("hidden");
-  });
-
-  it("does not open a nested savepoint when called inside an existing transaction", async () => {
-    const campaign = await createCampaign({ status: "live" });
-    const playerId = await createPlayer();
-    const now = new Date("2026-01-02T00:00:00Z");
-
-    const result = await db.transaction(async (tx) => {
-      const txSpy = vi.spyOn(tx, "transaction");
-      const submitted = await submitAd(
-        tx,
-        playerId,
-        { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
-        now,
-      );
-      expect(txSpy).not.toHaveBeenCalled();
-      return submitted;
-    });
-
-    tracked.ads.push(result.adId);
+    expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+    expect(await stateOf(ad.id)).toBe("hidden");
   });
 });
 
-describe("property tests", () => {
-  it("property: public billboard never leaks (P10)", async () => {
-    const allowedKeys = [
-      "artistCharacter",
-      "artistHandle",
-      "brand",
-      "campaignId",
-      "id",
-      "link",
-      "prize",
-      "rank",
-      "strokes",
-    ].sort();
+const EXPECTED_REQUEST_KEYS = [
+  "description",
+  "drawEndsAt",
+  "id",
+  "prizes",
+  "referenceImage",
+  "requesterLink",
+  "requesterName",
+  "slots",
+  "status",
+  "voteEndsAt",
+];
 
+const EXPECTED_PINNED_KEYS = [
+  "artistCharacter",
+  "artistHandle",
+  "campaignId",
+  "id",
+  "place",
+  "rank",
+  "requesterLink",
+  "requesterName",
+  "strokes",
+];
+
+describe("listBillboard", () => {
+  it("returns the contract shape with live and voting Requests newest first and pinned drawings of pinned Requests", async () => {
+    const olderLive = await rows.campaign(
+      {
+        status: "live",
+        description: "Draw an espresso mug",
+        requesterName: "Grave Grounds Coffee",
+        link: "https://example.com/grave-grounds",
+        entryPoints: 60,
+        slots: 4,
+        startsAt: new Date("2026-01-01T00:00:00Z"),
+        endsAt: new Date("2026-01-05T00:00:00Z"),
+        votingEndsAt: new Date("2026-01-07T00:00:00Z"),
+      },
+      {
+        places: [
+          { cosmeticId: "espresso-auger", points: 300 },
+          { cosmeticId: "spoke-pick", points: null },
+        ],
+        image: {
+          contentType: "image/png",
+          bytes: pngHeader(320, 240),
+          altText: "A steaming mug",
+        },
+      },
+    );
+    const newerVoting = await rows.campaign({
+      status: "voting",
+      description: "Draw a haunted bicycle",
+      requesterName: null,
+      link: null,
+      entryPoints: 0,
+      slots: 2,
+      startsAt: new Date("2026-01-02T00:00:00Z"),
+      endsAt: new Date("2026-01-06T00:00:00Z"),
+      votingEndsAt: new Date("2026-01-08T00:00:00Z"),
+    });
+    const draft = await rows.campaign({ status: "draft" });
+    const pinnedCampaign = await rows.campaign({
+      status: "pinned",
+      requesterName: "Mothball Laundromat",
+      link: "https://example.com/mothball",
+    });
+
+    const artist1 = await rows.player({ handle: "ink-artist", character: "ghost" });
+    const artist2 = await rows.player({ handle: "chalk-artist", character: "ghost" });
+    const strokes1 = makeFakeDrawing(11);
+    const strokes2 = makeFakeDrawing(22);
+
+    const pinned1 = await rows.ad(pinnedCampaign.id, artist1, {
+      pinned: true,
+      pinRank: 1,
+      place: 1,
+      strokes: strokes1,
+    });
+    const pinned2 = await rows.ad(pinnedCampaign.id, artist2, {
+      pinned: true,
+      pinRank: 2,
+      place: null,
+      strokes: strokes2,
+    });
+    const hiddenPinned = await rows.ad(pinnedCampaign.id, undefined, {
+      moderationState: "hidden",
+      pinned: true,
+      pinRank: 3,
+      place: 3,
+    });
+    const unpinned = await rows.ad(pinnedCampaign.id, undefined, { pinned: false });
+    const draftAd = await rows.ad(draft.id, undefined, { pinned: true, pinRank: 1 });
+
+    const result = await listBillboard(db);
+    expect(adsListOutputSchema.parse(result)).toEqual(result);
+    expect(Object.keys(result).sort()).toEqual(["pinned", "requests"]);
+
+    // Filter to the rows this test created (shared DB may hold other rows)
+    const ourIds = new Set([olderLive.id, newerVoting.id, draft.id, pinnedCampaign.id]);
+    const ourRequests = result.requests.filter((r) => ourIds.has(r.id));
+    expect(ourRequests.map((r) => r.id)).toEqual([newerVoting.id, olderLive.id]);
+
+    const liveOut = ourRequests[1];
+    const votingOut = ourRequests[0];
+    if (!liveOut || !votingOut) throw new Error("expected 2 requests");
+
+    expect(Object.keys(liveOut).sort()).toEqual(EXPECTED_REQUEST_KEYS);
+    expect(liveOut).toEqual({
+      id: olderLive.id,
+      description: "Draw an espresso mug",
+      referenceImage: {
+        url: `/api/requests/${olderLive.id}/reference`,
+        alt: "A steaming mug",
+      },
+      requesterName: "Grave Grounds Coffee",
+      requesterLink: "https://example.com/grave-grounds",
+      prizes: {
+        entryPoints: 60,
+        places: [
+          { place: 1, cosmeticId: "espresso-auger", points: 300 },
+          { place: 2, cosmeticId: "spoke-pick", points: null },
+        ],
+      },
+      status: "live",
+      drawEndsAt: "2026-01-05T00:00:00.000Z",
+      voteEndsAt: "2026-01-07T00:00:00.000Z",
+      slots: 4,
+    });
+
+    expect(votingOut.referenceImage).toBeNull();
+    expect(votingOut.requesterName).toBeNull();
+    expect(votingOut.requesterLink).toBeNull();
+
+    const ourPinned = result.pinned.filter((p) => ourIds.has(p.campaignId));
+    expect(ourPinned.map((p) => p.id)).toEqual([pinned1.id, pinned2.id]);
+    expect(ourPinned.map((p) => p.id)).not.toContain(hiddenPinned.id);
+    expect(ourPinned.map((p) => p.id)).not.toContain(unpinned.id);
+    expect(ourPinned.map((p) => p.id)).not.toContain(draftAd.id);
+
+    const firstPin = ourPinned[0];
+    const secondPin = ourPinned[1];
+    if (!firstPin || !secondPin) throw new Error("expected 2 pinned drawings");
+    expect(Object.keys(firstPin).sort()).toEqual(EXPECTED_PINNED_KEYS);
+    expect(firstPin).toEqual({
+      id: pinned1.id,
+      campaignId: pinnedCampaign.id,
+      rank: 1,
+      place: 1,
+      strokes: strokes1,
+      requesterName: "Mothball Laundromat",
+      requesterLink: "https://example.com/mothball",
+      artistHandle: "ink-artist",
+      artistCharacter: "ghost",
+    });
+    expect(secondPin.place).toBeNull();
+    expect(secondPin.rank).toBe(2);
+  });
+
+  it("returns one Request by id with pinned drawings in rank order, and empty pinned list when not pinned", async () => {
+    const voting = await rows.campaign({ status: "voting" });
+    await rows.ad(voting.id, undefined, { pinned: true, pinRank: 1 });
+
+    const votingRes = await listBillboard(db, voting.id);
+    expect(adsListOutputSchema.parse(votingRes)).toEqual(votingRes);
+    expect(votingRes.requests.map((r) => r.id)).toEqual([voting.id]);
+    expect(votingRes.pinned).toEqual([]);
+
+    const pinnedReq = await rows.campaign({ status: "pinned" });
+    const second = await rows.ad(pinnedReq.id, undefined, { pinned: true, pinRank: 2, place: 2 });
+    const first = await rows.ad(pinnedReq.id, undefined, { pinned: true, pinRank: 1, place: 1 });
+
+    const pinnedRes = await listBillboard(db, pinnedReq.id);
+    expect(adsListOutputSchema.parse(pinnedRes)).toEqual(pinnedRes);
+    expect(pinnedRes.requests.map((r) => r.id)).toEqual([pinnedReq.id]);
+    expect(pinnedRes.pinned.map((p) => [p.id, p.rank, p.place])).toEqual([
+      [first.id, 1, 1],
+      [second.id, 2, 2],
+    ]);
+  });
+
+  it("is NOT_FOUND for a draft, closed or unknown Request id", async () => {
+    const draft = await rows.campaign({ status: "draft" });
+    const closed = await rows.campaign({ status: "closed" });
+
+    await expect(listBillboard(db, draft.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(listBillboard(db, closed.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(listBillboard(db, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("returns the same shape with empty lists when a pinned Request has no pinned drawings", async () => {
+    const emptyPinned = await rows.campaign({ status: "pinned" });
+    const res = await listBillboard(db, emptyPinned.id);
+    expect(adsListOutputSchema.parse(res)).toEqual(res);
+    expect(res.requests).toHaveLength(1);
+    expect(res.pinned).toEqual([]);
+  });
+
+  it("P14: the public wall never leaks forbidden fields or hidden, unpinned or draft-Request drawings", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(
           fc.record({
-            status: fc.constantFrom("draft", "live", "voting", "pinned" as const),
+            status: fc.constantFrom("draft", "live", "voting", "pinned") as fc.Arbitrary<
+              "draft" | "live" | "voting" | "pinned"
+            >,
+            hasImage: fc.boolean(),
             ads: fc.array(
               fc.record({
+                state: fc.constantFrom("pending", "approved", "rejected", "hidden") as fc.Arbitrary<
+                  "pending" | "approved" | "rejected" | "hidden"
+                >,
                 pinned: fc.boolean(),
-                moderationState: fc.constantFrom(
-                  "pending",
-                  "approved",
-                  "rejected",
-                  "hidden" as const,
-                ),
-                pinRank: fc.integer({ min: 1, max: 12 }),
+                place: fc.constantFrom(1, 2, 3, null),
               }),
-              { minLength: 1, maxLength: 3 },
+              { minLength: 0, maxLength: 3 },
             ),
           }),
-          { minLength: 1, maxLength: 2 },
+          { minLength: 1, maxLength: 4 },
         ),
         async (specs) => {
-          const runCampaignIds: string[] = [];
-          const runAdMap = new Map<
-            string,
-            { campaignStatus: string; pinned: boolean; moderationState: string }
-          >();
+          const createdIds = new Set<string>();
+          const forbiddenAdIds = new Set<string>();
+          const draftIds = new Set<string>();
 
           for (const spec of specs) {
-            const campaign = await createCampaign({ status: spec.status });
-            runCampaignIds.push(campaign.id);
+            const c = await rows.campaign(
+              { status: spec.status },
+              spec.hasImage
+                ? {
+                    image: {
+                      contentType: "image/png",
+                      bytes: pngHeader(100, 100),
+                      altText: "Sample pic",
+                    },
+                  }
+                : {},
+            );
+            createdIds.add(c.id);
+            if (spec.status === "draft") draftIds.add(c.id);
 
+            let rank = 1;
             for (const adSpec of spec.ads) {
-              const author = await createPlayer();
-              const ad = await createAd(campaign.id, author, {
+              const ad = await rows.ad(c.id, undefined, {
+                moderationState: adSpec.state,
                 pinned: adSpec.pinned,
-                pinRank: adSpec.pinRank,
-                moderationState: adSpec.moderationState,
+                pinRank: adSpec.pinned ? rank++ : null,
+                place: adSpec.pinned ? adSpec.place : null,
               });
-              runAdMap.set(ad.id, {
-                campaignStatus: spec.status,
-                pinned: adSpec.pinned,
-                moderationState: adSpec.moderationState,
-              });
+              if (spec.status !== "pinned" || !adSpec.pinned || adSpec.state !== "approved") {
+                forbiddenAdIds.add(ad.id);
+              }
             }
           }
 
-          const result = await listBillboard(db);
+          const res = await listBillboard(db);
+          expect(adsListOutputSchema.parse(res)).toEqual(res);
 
-          for (const ad of result.ads) {
-            const keys = Object.keys(ad).sort();
-            expect(keys).toEqual(allowedKeys);
-
-            const meta = runAdMap.get(ad.id);
-            if (meta) {
-              expect(meta.moderationState).not.toBe("hidden");
-              expect(meta.pinned).toBe(true);
-              expect(meta.campaignStatus).not.toBe("draft");
+          for (const req of res.requests) {
+            expect(Object.keys(req).sort()).toEqual(EXPECTED_REQUEST_KEYS);
+            expect(draftIds.has(req.id)).toBe(false);
+            if (req.referenceImage !== null) {
+              expect(Object.keys(req.referenceImage).sort()).toEqual(["alt", "url"]);
             }
           }
+
+          for (const pin of res.pinned) {
+            expect(Object.keys(pin).sort()).toEqual(EXPECTED_PINNED_KEYS);
+            expect(forbiddenAdIds.has(pin.id)).toBe(false);
+          }
+
+          await rows.cleanup();
         },
       ),
       { numRuns: 25 },
     );
-  });
+  }, 30_000);
 });

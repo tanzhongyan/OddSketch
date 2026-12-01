@@ -60,93 +60,93 @@
   - Proof: `bun run test:unit packages/shared/contract/random.test.ts`
   - _Requirements: 4.10, 6.5_
 
-- [ ] 5. (Both) Contract: prizes, places and voting constants
+- [x] 5. (Both) Contract: prizes, places and voting constants
   - Files: modify `packages/shared/contract/api/requests.ts`, `packages/shared/contract/api/admin.ts`, `packages/shared/contract/fixtures/routes.ts` (`requestVariants`), `packages/shared/contract/api/api.test.ts`
   - Produces: the constants `VOTE_MIN_DUELS`, `ONE_SIDED_MIN_VOTES`, `PRIZE_PLACES_MAX`, `REQUEST_ENTRY_POINTS_DEFAULT`, `REQUEST_ENTRY_POINTS_MAX` (200) and `REQUEST_PLACE_POINTS_MAX` (500). `requestPrizesSchema` is new. `requestSchema.prizes` and `pinnedDrawingSchema.place` replace `rewardCosmeticId`. `seedCampaignInputSchema.prizes` is refined so places never outnumber slots. `referenceImageSchema.url` accepts any same-origin path, so fixtures can point at files under `public/`. Tests: places 1..n without gaps; 0 and 4 places rejected; entry points 201 and place points 501 rejected; a seed with 2 slots and 3 places rejected.
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 2.3, 2.5, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 6. Schema for Request fields, prizes and ratings
+- [x] 6. Schema for Request fields, prizes and ratings
   - Files: modify `src/server/db/schema.ts`, the migration from `make db-generate`, `src/features/points/server/ledger.ts` (`LEDGER_REASONS`), `ABD/server/preconditions.db.test.ts`
   - Produces: the tables and columns of requirement 15. `campaigns` has `description`, `requester_name`, nullable `link` and `entry_points`. `campaign_places` and `campaign_images` hold places and pictures. `ad_entries` has `mu`, `sigma` and `place`. `votes` has `winner_side`. `LEDGER_REASONS` includes `ad_place` and `ad_vote`. Precondition tests pin each check and the retention of pinned drawings.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/preconditions.db.test.ts`
   - _Requirements: 9.10, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 
-- [ ] 7. OpenSkill ratings
+- [x] 7. OpenSkill ratings
   - Files: add `openskill` to `package.json` (rationale from the design in the pull request description); create `ABD/lib/ratings.ts`, `ABD/lib/ratings.test.ts`; delete `ABD/lib/elo.ts`, `ABD/lib/elo.test.ts`
   - Produces: `START_RATING`, `CONSERVATIVE_SIGMAS = 2`, `REPLAY_ORDERS = 10`, `rateDuel` (`rate([[w], [l]], { tau: 0 })`), `replayVotes(entryIds, votes, seed)`, `conservativeScore`; properties P1, P2 and P3
   - Proof: `bun run test:unit src/features/ad-bounties/lib/ratings.test.ts`
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.7_
 
-- [ ] 8. Sides and the one-sided rule
+- [x] 8. Sides and the one-sided rule
   - Files: create `ABD/lib/side-bias.ts`, `ABD/lib/side-bias.test.ts`; modify `ABD/lib/pairing.ts` (add `duelSides`), `ABD/lib/pairing.test.ts`
   - Produces: `duelSides(voterId, a, b)` from `fnv1a32`; `oneSidedVoters(votes)`; `countedDuels(votes, dropped)`; properties P8 and P9; examples for 9 one-sided votes (kept), 10 (dropped) and 10 plus one other side (kept)
   - Proof: `bun run test:unit src/features/ad-bounties/lib/side-bias.test.ts`
   - _Requirements: 4.10, 6.6, 7.1, 7.2, 7.4, 7.5_
 
-- [ ] 9. Duel pairing
+- [x] 9. Duel pairing
   - Files: modify `ABD/lib/pairing.ts`, `ABD/lib/pairing.test.ts`
   - Produces: `pickDuel` with the two-phase rule of the design (entries with `duels`, `mu`, `sigma`; `minDuels`; injected `random`). Examples: own drawing never offered; voted pair never offered; a below-minimum pair beats a mixed pair. Unseen drawings come first, then fewest duels, highest σ and closest mu. Properties P6, P7 and P10.
   - Proof: `bun run test:unit src/features/ad-bounties/lib/pairing.test.ts`
   - _Requirements: 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.11, 4.12_
 
-- [ ] 10. Ranking and winners
+- [x] 10. Ranking and winners
   - Files: modify `ABD/lib/ranking.ts`, `ABD/lib/ranking.test.ts`
   - Produces: `rankEntries(entries, minDuels)` and `pickWinners(ranked, slots, places)`, replacing `rankAds` and `pickPinned`; properties P4 and P5
   - Proof: `bun run test:unit src/features/ad-bounties/lib/ranking.test.ts`
   - _Requirements: 6.8, 6.9, 9.2, 9.3, 9.4_
 
-- [ ] 11. Voting simulations
+- [x] 11. Voting simulations
   - Files: create `ABD/lib/voting-simulation.test.ts`, `ABD/testing/voting-simulation.ts` (the simulated voters, honest and one-sided)
   - Produces: the three simulations of the design. Late entries reach `VOTE_MIN_DUELS`, and a lucky drawing ends in the bottom half. Side bias is caught, with no honest voter dropped.
   - Proof: `bun run test:unit src/features/ad-bounties/lib/voting-simulation.test.ts`
   - _Requirements: 4.5, 6.8, 7.1, 7.2_
 
-- [ ] 12. Moderation calls
+- [x] 12. Moderation calls
   - Files: modify `ABD/server/moderation.ts`, `ABD/server/moderation.test.ts`; add server-only `OPENAI_API_KEY` to `src/shared/config/env.js` and `.env.example`, documented where `make policy` expects it
   - Produces: `moderateAd` renders the strokes to a PNG and calls omni-moderation with a 3-second timeout; `moderateImage` sends the picture bytes and throws on failure. Both take injected `deps`, so tests need no network. Tests: flagged, clean, failed and slow calls; only one image per call.
   - Proof: `bun run test:unit src/features/ad-bounties/server/moderation.test.ts`
   - _Requirements: 10.1, 10.2, 10.3, 10.9, 11.6_
 
-- [ ] 13. Request creation with fields, prizes and picture
+- [x] 13. Request creation with fields, prizes and picture
   - Files: modify `ABD/server/campaigns.ts` (`seedCampaign`), `ABD/server/campaigns.db.test.ts`; create `ABD/lib/request-fields.ts`, `ABD/lib/request-fields.test.ts`
   - Produces: `parseDescription`, `sniffImage`; `seedCampaign` validates, decodes, sniffs and moderates, then inserts `campaigns`, `campaign_places` and `campaign_images` in one transaction. Properties P15, P16 and P17.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/campaigns.db.test.ts`
   - _Requirements: 1.3, 1.4, 1.5, 1.6, 8.5, 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.8_
 
-- [ ] 14. Reference picture route
+- [x] 14. Reference picture route
   - Files: create `src/app/api/requests/[id]/reference/route.ts`, `src/app/api/requests/[id]/reference/route.db.test.ts`
   - Produces: `GET` with the stored content type, `nosniff` and `Cache-Control: public, max-age=86400`; 404 for a draft, an unknown id or no picture
   - Proof: `bun run test --project=db "src/app/api/requests/[id]/reference/route.db.test.ts"`
   - _Requirements: 11.9, 11.10_
 
-- [ ] 15. Submit and entry points
+- [x] 15. Submit and entry points
   - Files: modify `ABD/server/ads.ts` (`submitAd`), `ABD/server/admin.ts` (`approveAd`), `ABD/server/ads.db.test.ts`
   - Needs: sponsor-and-cosmetics S6 (`earnPlayPoints`)
   - Produces: `submitAd` rejects outside the draw window with `request_not_open`. The first approval, from `moderateAd` or `approveAd`, pays the Request's `entry_points` with `ad_approved` through `earnPlayPoints`. It pays nothing at 0.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/ads.db.test.ts`
   - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 8.6, 10.4_
 
-- [ ] 16. Duel and cast on the new rules
+- [x] 16. Duel and cast on the new rules
   - Files: modify `ABD/server/votes.ts`, `ABD/server/votes.db.test.ts`
   - Produces: `getDuel` loads entries with cached mu and σ and the Request's votes, runs `oneSidedVoters`, `countedDuels` and `pickDuel`, and returns the contract duel. `castVote` stores `winner_side` from `duelSides`, locks both entries in id order and applies `rateDuel` to the cache. Property P12.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/votes.db.test.ts`
   - _Requirements: 4.1, 4.2, 4.13, 4.14, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 7.3_
 
-- [ ] 17. Close step with prizes
+- [x] 17. Close step with prizes
   - Files: modify `ABD/server/campaigns.ts` (`closeCampaign` replaces `pinCampaign`; `advanceCampaign`, `runCampaignTransitions`), `ABD/server/campaigns.db.test.ts`
   - Needs: sponsor-and-cosmetics S6 (`earnPlayPoints`), fe-be-contract task 19.8 (`VOTE_POINTS`)
   - Produces: the close step of the design: replay, rank, pin, places, inventory rows, `ad_place` points and `ad_vote` points, then `pinned`. Tests: nothing ranked ends `pinned` with no prize; a failure midway leaves `voting`; a rerun adds nothing; a voter with 5 counted votes gets 10 points; a one-sided voter gets nothing; a voter who already earned 36 vote points that day gets 4. Property P13.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/campaigns.db.test.ts`
   - _Requirements: 1.9, 1.11, 1.12, 1.14, 7.3, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.11, 9.12, 9.13, 9.14_
 
-- [ ] 18. Public wall query
+- [x] 18. Public wall query
   - Files: modify `ABD/server/ads.ts` (`listBillboard`), `ABD/types.ts`, `ABD/server/ads.db.test.ts`
   - Produces: `ads.list` output in the contract shape: Requests with prizes and `referenceImage`, pinned drawings with `place`, exact key sets asserted. Property P14.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/ads.db.test.ts`
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 11.11_
 
-- [ ] 19. Routers on the contract schemas
+- [x] 19. Routers on the contract schemas
   - Files: modify `ABD/server/ads-router.ts`, `ABD/server/votes-router.ts`, `ABD/server/admin-router.ts`, `ABD/schemas/ad-bounties.ts` (keeps only server-only helpers), `ABD/server/routers.db.test.ts`
   - Produces: every route validates with the contract schema and raises the contract app codes. Tests: a guest gets `link_required` and a non-admin `NOT_FOUND`. No claim or reward route exists. Rate limits hold. A `playerId` or side key in input is rejected. The issue path names an invalid seed field.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/routers.db.test.ts`

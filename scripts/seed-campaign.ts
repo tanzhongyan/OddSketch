@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import type { Db } from "~/server/db";
-import { adEntries, campaigns, players } from "~/server/db/schema";
+import { adEntries, campaignPlaces, campaigns, players } from "~/server/db/schema";
 import { assertNotProductionEnv } from "./unseed";
 
 export const SEED_BRAND = "Gloomy Gum";
@@ -30,8 +30,8 @@ export function assertSeedAllowed(environment: {
 }
 
 /**
- * Seeds one demo voting campaign for Gloomy Gum with 6 approved ads by 6 seed players.
- * Idempotent: re-running converges to the same campaign, players, and ads without writing ledger rows.
+ * Seeds one demo voting Request for Gloomy Gum with 6 approved drawings by 6 seed players.
+ * Idempotent: re-running converges to the same Request, players, and drawings without writing ledger rows.
  */
 export async function seedDemoCampaign(
   db: Db,
@@ -41,7 +41,7 @@ export async function seedDemoCampaign(
     const [existing] = await tx
       .select({ id: campaigns.id })
       .from(campaigns)
-      .where(and(eq(campaigns.brand, SEED_BRAND), eq(campaigns.isSeed, true)));
+      .where(and(eq(campaigns.requesterName, SEED_BRAND), eq(campaigns.isSeed, true)));
 
     let campaignId: string;
     let created: boolean;
@@ -57,10 +57,10 @@ export async function seedDemoCampaign(
       const [inserted] = await tx
         .insert(campaigns)
         .values({
-          brand: SEED_BRAND,
-          brief: "Draw a 30-second ad for Gloomy Gum: chew the cloud.",
+          description: "Draw a gloomy raincloud blowing a giant bubble for Gloomy Gum.",
+          requesterName: SEED_BRAND,
           link: "https://gloomy-gum.example.com",
-          prize: "500 pts + Billboard Spotlight",
+          entryPoints: 50,
           startsAt,
           endsAt,
           votingEndsAt,
@@ -77,6 +77,15 @@ export async function seedDemoCampaign(
       campaignId = inserted.id;
       created = true;
     }
+
+    await tx
+      .insert(campaignPlaces)
+      .values([
+        { campaignId, place: 1, cosmeticId: "espresso-auger", points: null },
+        { campaignId, place: 2, cosmeticId: "espresso-auger", points: null },
+        { campaignId, place: 3, cosmeticId: "espresso-auger", points: null },
+      ])
+      .onConflictDoNothing();
 
     await tx
       .insert(players)
@@ -99,7 +108,6 @@ export async function seedDemoCampaign(
           playerId: player.id,
           strokes: makeFakeDrawing(index + 1),
           moderationState: "approved",
-          elo: 1000,
           pinned: false,
         })),
       )

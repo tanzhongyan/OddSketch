@@ -1,640 +1,634 @@
 import { randomUUID } from "node:crypto";
-import { DAILY_POINTS_CAP } from "@repo/shared/contract";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  ONE_SIDED_MIN_VOTES,
+  type SeedCampaignInput,
+  VOTE_POINTS,
+  VOTE_POINTS_DAILY_MAX,
+} from "@repo/shared/contract";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeFakeDrawing } from "~/features/canvas-engine";
-import * as pointsModule from "~/features/points";
+import { balanceOf, earnPlayPoints } from "~/features/points";
+import { appCodeOf } from "~/server/api/app-error";
 import { db } from "~/server/db";
-import { adEntries, adReports, campaigns, players, pointsLedger, votes } from "~/server/db/schema";
-import { advanceCampaign, pinCampaign, runCampaignTransitions, seedCampaign } from "./campaigns";
+import {
+  adEntries,
+  campaignImages,
+  campaignPlaces,
+  campaigns,
+  inventory,
+  pointsLedger,
+  votes,
+} from "~/server/db/schema";
+import { canonicalPair, duelSides } from "../lib/pairing";
+import { replayVotes } from "../lib/ratings";
+import { requestRows } from "../testing/db-fixtures";
+import { pngHeader } from "../testing/image-headers";
+import { advanceCampaign, closeCampaign, runCampaignTransitions, seedCampaign } from "./campaigns";
 
-const tracked = {
-  players: [] as string[],
-  campaigns: [] as string[],
-  ads: [] as string[],
-  reports: [] as number[],
-  votes: [] as number[],
-};
-
+const rows = requestRows();
 afterEach(async () => {
   vi.restoreAllMocks();
-  if (tracked.votes.length > 0) {
-    await db.delete(votes).where(inArray(votes.id, tracked.votes));
-    tracked.votes = [];
-  }
-  if (tracked.reports.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.id, tracked.reports));
-    tracked.reports = [];
-  }
-  if (tracked.ads.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.adId, tracked.ads));
-    await db.delete(votes).where(inArray(votes.adLowId, tracked.ads));
-    await db.delete(votes).where(inArray(votes.adHighId, tracked.ads));
-    await db.delete(adEntries).where(inArray(adEntries.id, tracked.ads));
-    tracked.ads = [];
-  }
-  if (tracked.campaigns.length > 0) {
-    await db.delete(votes).where(inArray(votes.campaignId, tracked.campaigns));
-    await db.delete(adEntries).where(inArray(adEntries.campaignId, tracked.campaigns));
-    await db.delete(campaigns).where(inArray(campaigns.id, tracked.campaigns));
-    tracked.campaigns = [];
-  }
-  if (tracked.players.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.reporterId, tracked.players));
-    await db.delete(votes).where(inArray(votes.voterId, tracked.players));
-    await db.delete(adEntries).where(inArray(adEntries.playerId, tracked.players));
-    await db.delete(players).where(inArray(players.id, tracked.players));
-    tracked.players = [];
-  }
+  await rows.cleanup();
 });
 
-const createPlayer = async () => {
-  const id = randomUUID();
-  tracked.players.push(id);
-  await db.insert(players).values({ id, handle: `camp-${id.slice(0, 8)}` });
-  return id;
+type ModerateImage = (image: {
+  bytes: Uint8Array;
+  contentType: string;
+}) => Promise<"clean" | "flagged">;
+
+const clean = vi.fn<ModerateImage>(async () => "clean");
+const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+const input = (extra: Partial<SeedCampaignInput> = {}): SeedCampaignInput => ({
+  description: "Draw a cup of coffee for a skeleton",
+  requesterName: "Grave Grounds Coffee",
+  link: "https://example.com/grave-grounds",
+  prizes: {
+    entryPoints: 50,
+    places: [
+      { place: 1, cosmeticId: "espresso-auger", points: 300 },
+      { place: 2, cosmeticId: "espresso-auger", points: null },
+    ],
+  },
+  referenceImage: { base64: base64Of(pngHeader(400, 300)), alt: "A cup with a bone handle" },
+  startsAt: "2026-11-20T00:00:00.000Z",
+  endsAt: "2026-11-21T00:00:00.000Z",
+  votingEndsAt: "2026-11-23T00:00:00.000Z",
+  slots: 4,
+  ...extra,
+});
+const seed = async (body: SeedCampaignInput, moderateImage: ModerateImage = clean) => {
+  const result = await seedCampaign(db, body, { moderateImage });
+  rows.track(result.campaignId);
+  return result;
 };
-
-const createCampaign = async (overrides: Partial<typeof campaigns.$inferInsert> = {}) => {
-  const startsAt = overrides.startsAt ?? new Date("2026-01-01T00:00:00Z");
-  const endsAt = overrides.endsAt ?? new Date("2026-01-10T00:00:00Z");
-  const votingEndsAt = overrides.votingEndsAt ?? new Date("2026-01-12T00:00:00Z");
-
-  const [row] = await db
-    .insert(campaigns)
-    .values({
-      brand: "Test Brand",
-      brief: "Test Brief",
-      link: "https://example.com",
-      prize: "$100 Gift Card",
-      startsAt,
-      endsAt,
-      votingEndsAt,
-      slots: 3,
-      ...overrides,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("Failed to insert campaign");
-  }
-  tracked.campaigns.push(row.id);
+const counts = async () => {
+  const [row] = await db.execute<{ c: number; p: number; i: number }>(sql`
+    select (select count(*)::int from campaigns) as c,
+           (select count(*)::int from campaign_places) as p,
+           (select count(*)::int from campaign_images) as i
+  `);
   return row;
 };
 
-const createAd = async (
-  campaignId: string,
-  playerId: string,
-  overrides: Partial<typeof adEntries.$inferInsert> = {},
-) => {
-  const [row] = await db
-    .insert(adEntries)
-    .values({
-      campaignId,
-      playerId,
-      strokes: makeFakeDrawing(1),
-      moderationState: "approved",
-      elo: 1000,
-      ...overrides,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("Failed to insert ad");
-  }
-  tracked.ads.push(row.id);
-  return row;
-};
-
-const createVote = async (
-  campaignId: string,
-  voterId: string,
-  ad1Id: string,
-  ad2Id: string,
-  winnerId: string,
-) => {
-  const [adLowId, adHighId] = ad1Id < ad2Id ? [ad1Id, ad2Id] : [ad2Id, ad1Id];
-  const [row] = await db
-    .insert(votes)
-    .values({
-      campaignId,
-      voterId,
-      adLowId,
-      adHighId,
-      winnerId,
-    })
-    .returning();
-  if (!row) {
-    throw new Error("Failed to insert vote");
-  }
-  tracked.votes.push(row.id);
-  return row;
-};
-
-describe("campaign service", () => {
-  it("seedCampaign creates a draft and stores the prize line unchanged", async () => {
-    const startsAt = new Date("2026-02-01T00:00:00Z");
-    const endsAt = new Date("2026-02-05T00:00:00Z");
-    const votingEndsAt = new Date("2026-02-08T00:00:00Z");
-
-    const result = await seedCampaign(db, {
-      brand: "Acme Corp",
-      brief: "Draw a funny gadget",
-      link: "https://acme.example.com/bounty",
-      prize: "Exclusive Gold Badge & 5000 XP",
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt.toISOString(),
-      votingEndsAt: votingEndsAt.toISOString(),
+describe("seedCampaign", () => {
+  it("stores a draft Request with its places and picture", async () => {
+    const { campaignId } = await seed(input());
+    const [stored] = await db.select().from(campaigns).where(eq(campaigns.id, campaignId));
+    expect(stored).toMatchObject({
+      status: "draft",
+      description: "Draw a cup of coffee for a skeleton",
+      requesterName: "Grave Grounds Coffee",
+      entryPoints: 50,
       slots: 4,
     });
-
-    tracked.campaigns.push(result.id);
-    expect(result.id).toBeDefined();
-
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, result.id));
-    expect(row).toBeDefined();
-    expect(row?.brand).toBe("Acme Corp");
-    expect(row?.status).toBe("draft");
-    expect(row?.prize).toBe("Exclusive Gold Badge & 5000 XP");
-    expect(row?.slots).toBe(4);
-    expect(row?.isSeed).toBe(false);
-  });
-
-  it("advanceCampaign publishes a draft, then moves live to voting to pinned, and a fourth call is CONFLICT", async () => {
-    const campaign = await createCampaign({ status: "draft" });
-
-    const s1 = await advanceCampaign(db, campaign.id);
-    expect(s1).toBe("live");
-
-    const s2 = await advanceCampaign(db, campaign.id);
-    expect(s2).toBe("voting");
-
-    const s3 = await advanceCampaign(db, campaign.id);
-    expect(s3).toBe("pinned");
-
-    await expect(advanceCampaign(db, campaign.id)).rejects.toMatchObject({
-      code: "CONFLICT",
-    });
-  });
-
-  it("advanceCampaign moves a campaign before its end time", async () => {
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-10T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-12T00:00:00Z"),
-    });
-
-    const status = await advanceCampaign(db, campaign.id);
-    expect(status).toBe("voting");
-
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(row?.status).toBe("voting");
-  });
-
-  it("advanceCampaign with expectedStatus live on a campaign already in voting changes nothing and returns voting", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-
-    const status = await advanceCampaign(db, campaign.id, "live");
-    expect(status).toBe("voting");
-
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(row?.status).toBe("voting");
-  });
-
-  it("two advanceCampaign calls with the same expectedStatus move one step", async () => {
-    const campaign = await createCampaign({ status: "draft" });
-
-    const [r1, r2] = await Promise.all([
-      advanceCampaign(db, campaign.id, "draft"),
-      advanceCampaign(db, campaign.id, "draft"),
+    const places = await db
+      .select()
+      .from(campaignPlaces)
+      .where(eq(campaignPlaces.campaignId, campaignId))
+      .orderBy(campaignPlaces.place);
+    expect(places.map((p) => [p.place, p.cosmeticId, p.points])).toEqual([
+      [1, "espresso-auger", 300],
+      [2, "espresso-auger", null],
     ]);
-
-    expect(r1).toBe("live");
-    expect(r2).toBe("live");
-
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(row?.status).toBe("live");
-  });
-
-  it("runCampaignTransitions never publishes a draft", async () => {
-    const campaign = await createCampaign({
-      status: "draft",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-05T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-
-    const wayPast = new Date("2026-01-15T00:00:00Z");
-    const report = await runCampaignTransitions(db, wayPast);
-
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(row?.status).toBe("draft");
-    expect(report.failures).toHaveLength(0);
-  });
-
-  it("runCampaignTransitions moves live to voting only after endsAt", async () => {
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-05T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-
-    const before = new Date("2026-01-04T23:59:59Z");
-    await runCampaignTransitions(db, before);
-
-    const [rowBefore] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(rowBefore?.status).toBe("live");
-
-    const atEnds = new Date("2026-01-05T00:00:00Z");
-    await runCampaignTransitions(db, atEnds);
-
-    const [rowAfter] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(rowAfter?.status).toBe("voting");
-  });
-
-  it("a live campaign past both ends ends pinned in one call", async () => {
-    const campaign = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-05T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-    });
-
-    const pastBoth = new Date("2026-01-11T00:00:00Z");
-    await runCampaignTransitions(db, pastBoth);
-
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(row?.status).toBe("pinned");
-  });
-
-  it("closing pins the top slots by Elo among approved ads and ranks them 1..n", async () => {
-    const campaign = await createCampaign({ slots: 2 });
-    const p1 = await createPlayer();
-    const p2 = await createPlayer();
-    const p3 = await createPlayer();
-
-    const ad1 = await createAd(campaign.id, p1, { elo: 1200 });
-    const ad2 = await createAd(campaign.id, p2, { elo: 1100 });
-    const ad3 = await createAd(campaign.id, p3, { elo: 900 });
-
-    const voter = await createPlayer();
-    await createVote(campaign.id, voter, ad1.id, ad2.id, ad1.id);
-    await createVote(campaign.id, voter, ad2.id, ad3.id, ad2.id);
-
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, campaign.id);
-    });
-
-    const [ad1Row] = await db.select().from(adEntries).where(eq(adEntries.id, ad1.id));
-    const [ad2Row] = await db.select().from(adEntries).where(eq(adEntries.id, ad2.id));
-    const [ad3Row] = await db.select().from(adEntries).where(eq(adEntries.id, ad3.id));
-
-    expect(ad1Row?.pinned).toBe(true);
-    expect(ad1Row?.pinRank).toBe(1);
-
-    expect(ad2Row?.pinned).toBe(true);
-    expect(ad2Row?.pinRank).toBe(2);
-
-    expect(ad3Row?.pinned).toBe(false);
-    expect(ad3Row?.pinRank).toBeNull();
-  });
-
-  it("an unapproved or hidden ad is never pinned", async () => {
-    const campaign = await createCampaign({ slots: 4 });
-    const p1 = await createPlayer();
-    const p2 = await createPlayer();
-    const p3 = await createPlayer();
-    const p4 = await createPlayer();
-
-    const pendingAd = await createAd(campaign.id, p1, { moderationState: "pending", elo: 1500 });
-    const rejectedAd = await createAd(campaign.id, p2, { moderationState: "rejected", elo: 1400 });
-    const hiddenAd = await createAd(campaign.id, p3, { moderationState: "hidden", elo: 1300 });
-    const approvedAd = await createAd(campaign.id, p4, { moderationState: "approved", elo: 1000 });
-
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, campaign.id);
-    });
-
-    const [pen] = await db.select().from(adEntries).where(eq(adEntries.id, pendingAd.id));
-    const [rej] = await db.select().from(adEntries).where(eq(adEntries.id, rejectedAd.id));
-    const [hid] = await db.select().from(adEntries).where(eq(adEntries.id, hiddenAd.id));
-    const [app] = await db.select().from(adEntries).where(eq(adEntries.id, approvedAd.id));
-
-    expect(pen?.pinned).toBe(false);
-    expect(rej?.pinned).toBe(false);
-    expect(hid?.pinned).toBe(false);
-    expect(app?.pinned).toBe(true);
-    expect(app?.pinRank).toBe(1);
-  });
-
-  it("an approved ad with no votes is not pinned when ads are at least slots, and is pinned when there are fewer ads than slots", async () => {
-    // Case 1: ads >= slots -> unvoted ad is NOT pinned
-    const c1 = await createCampaign({ slots: 2 });
-    const p1 = await createPlayer();
-    const p2 = await createPlayer();
-    const p3 = await createPlayer();
-    const voter = await createPlayer();
-
-    const adVoted1 = await createAd(c1.id, p1, { elo: 1050 });
-    const adVoted2 = await createAd(c1.id, p2, { elo: 950 });
-    const adUnvoted = await createAd(c1.id, p3, { elo: 1200 }); // High Elo but 0 votes
-
-    await createVote(c1.id, voter, adVoted1.id, adVoted2.id, adVoted1.id);
-
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, c1.id);
-    });
-
-    const [unvotedRow1] = await db.select().from(adEntries).where(eq(adEntries.id, adUnvoted.id));
-    expect(unvotedRow1?.pinned).toBe(false);
-
-    // Case 2: ads < slots -> unvoted ad IS pinned
-    const c2 = await createCampaign({ slots: 3 });
-    const p4 = await createPlayer();
-    const adUnvotedSmall = await createAd(c2.id, p4, { elo: 1000 });
-
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, c2.id);
-    });
-
-    const [unvotedRow2] = await db
+    const [image] = await db
       .select()
-      .from(adEntries)
-      .where(eq(adEntries.id, adUnvotedSmall.id));
-    expect(unvotedRow2?.pinned).toBe(true);
-    expect(unvotedRow2?.pinRank).toBe(1);
+      .from(campaignImages)
+      .where(eq(campaignImages.campaignId, campaignId));
+    expect(image?.contentType).toBe("image/png");
+    expect(image?.altText).toBe("A cup with a bone handle");
+    expect([...(image?.bytes ?? [])]).toEqual([...pngHeader(400, 300)]);
+    expect(clean).toHaveBeenCalledWith({ bytes: expect.any(Uint8Array), contentType: "image/png" });
   });
 
-  it("closing awards 500 points with reason ad_place and ref key ad id to each pinned artist", async () => {
-    const campaign = await createCampaign({ slots: 2 });
-    const p1 = await createPlayer();
-    const p2 = await createPlayer();
-    const voter = await createPlayer();
-
-    const ad1 = await createAd(campaign.id, p1, { elo: 1100 });
-    const ad2 = await createAd(campaign.id, p2, { elo: 1000 });
-    await createVote(campaign.id, voter, ad1.id, ad2.id, ad1.id);
-
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, campaign.id);
-    });
-
-    const ledgerRows = await db
-      .select()
-      .from(pointsLedger)
-      .where(inArray(pointsLedger.playerId, [p1, p2]));
-
-    expect(ledgerRows).toHaveLength(2);
-    const row1 = ledgerRows.find((r) => r.playerId === p1);
-    const row2 = ledgerRows.find((r) => r.playerId === p2);
-
-    expect(row1?.delta).toBe(500);
-    expect(row1?.reason).toBe("ad_place");
-    expect(row1?.refKey).toBe(ad1.id);
-
-    expect(row2?.delta).toBe(500);
-    expect(row2?.reason).toBe("ad_place");
-    expect(row2?.refKey).toBe(ad2.id);
+  it("stores a team Request with no requester and no picture without calling moderation", async () => {
+    const moderate = vi.fn(async () => "clean" as const);
+    const { campaignId } = await seed(
+      input({ requesterName: null, link: null, referenceImage: null }),
+      moderate,
+    );
+    const [stored] = await db.select().from(campaigns).where(eq(campaigns.id, campaignId));
+    expect(stored?.requesterName).toBeNull();
+    expect(stored?.link).toBeNull();
+    expect(moderate).not.toHaveBeenCalled();
   });
 
-  it("place points stop at DAILY_POINTS_CAP", async () => {
-    const campaign = await createCampaign({ slots: 1 });
-    const artist = await createPlayer();
-    const other = await createPlayer();
-    const voter = await createPlayer();
-    const ad1 = await createAd(campaign.id, artist, { elo: 1100 });
-    const ad2 = await createAd(campaign.id, other, { elo: 1000 });
-    await createVote(campaign.id, voter, ad1.id, ad2.id, ad1.id);
-    await db.transaction(async (tx) => {
-      await pointsModule.earnPlayPoints(tx, { playerId: artist, source: "daily", amount: 800 });
-    });
+  const failures: [string, SeedCampaignInput, ModerateImage, string][] = [
+    [
+      "an SVG picture",
+      input({ referenceImage: { base64: base64Of(new TextEncoder().encode("<svg/>")), alt: "x" } }),
+      clean,
+      "reference_image_invalid",
+    ],
+    [
+      "a picture 1025 px wide",
+      input({ referenceImage: { base64: base64Of(pngHeader(1025, 10)), alt: "x" } }),
+      clean,
+      "reference_image_invalid",
+    ],
+    [
+      "base64 that is not base64",
+      input({ referenceImage: { base64: "%%%%", alt: "x" } }),
+      clean,
+      "reference_image_invalid",
+    ],
+    ["a flagged picture", input(), vi.fn(async () => "flagged" as const), "moderation_flagged"],
+    [
+      "a moderation timeout",
+      input(),
+      vi.fn(async () => {
+        throw new Error("timeout");
+      }),
+      "moderation_unavailable",
+    ],
+  ];
 
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, campaign.id);
-    });
-
-    expect(await pointsModule.balanceOf(db, artist)).toBe(DAILY_POINTS_CAP);
+  it.each(failures)("rejects %s with its app code", async (_name, body, moderate, code) => {
+    const error = await seed(body, moderate).catch((e: unknown) => e);
+    expect(appCodeOf(error)).toBe(code);
   });
 
-  it("closing with no ads, or only pending ads, ends pinned with nothing pinned and no points", async () => {
-    const campaign = await createCampaign({ slots: 3 });
-    const p1 = await createPlayer();
-    await createAd(campaign.id, p1, { moderationState: "pending" });
-
-    await db.transaction(async (tx) => {
-      const res = await pinCampaign(tx, campaign.id);
-      expect(res.pinned).toBe(0);
-    });
-
-    const [c] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(c?.status).toBe("pinned");
-
-    const pins = await db
-      .select()
-      .from(adEntries)
-      .where(and(eq(adEntries.campaignId, campaign.id), eq(adEntries.pinned, true)));
-    expect(pins).toHaveLength(0);
-
-    const points = await db.select().from(pointsLedger).where(eq(pointsLedger.playerId, p1));
-    expect(points).toHaveLength(0);
+  it("says a flagged picture was flagged", async () => {
+    const error = await seed(
+      input(),
+      vi.fn(async () => "flagged" as const),
+    ).catch((e: unknown) => e);
+    expect((error as Error).message).toBe("That picture was flagged by moderation");
   });
 
-  it("a campaign with a prize line creates no claim or notification row", async () => {
-    const campaign = await createCampaign({
-      prize: "$500 Cash Bounty",
-      slots: 1,
+  it("rejects a place cosmetic outside the catalogue with BAD_REQUEST", async () => {
+    const body = input({
+      prizes: {
+        entryPoints: 0,
+        places: [{ place: 1, cosmeticId: "no-such-cosmetic", points: null }],
+      },
     });
-    const p1 = await createPlayer();
-    await createAd(campaign.id, p1, { moderationState: "approved" });
-
-    // Count rows across all other app tables before
-    const [playersBefore] = await db.select({ count: sql<number>`count(*)::int` }).from(players);
-    const [reportsBefore] = await db.select({ count: sql<number>`count(*)::int` }).from(adReports);
-    const [votesBefore] = await db.select({ count: sql<number>`count(*)::int` }).from(votes);
-
-    await db.transaction(async (tx) => {
-      await pinCampaign(tx, campaign.id);
-    });
-
-    const [playersAfter] = await db.select({ count: sql<number>`count(*)::int` }).from(players);
-    const [reportsAfter] = await db.select({ count: sql<number>`count(*)::int` }).from(adReports);
-    const [votesAfter] = await db.select({ count: sql<number>`count(*)::int` }).from(votes);
-
-    expect(playersAfter?.count).toBe(playersBefore?.count);
-    expect(reportsAfter?.count).toBe(reportsBefore?.count);
-    expect(votesAfter?.count).toBe(votesBefore?.count);
+    await expect(seed(body)).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("a second runCampaignTransitions changes nothing and awards nothing twice", async () => {
-    const campaign = await createCampaign({
-      status: "voting",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-05T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-      slots: 2,
-    });
-    const p1 = await createPlayer();
-    await createAd(campaign.id, p1);
-
-    const past = new Date("2026-01-11T00:00:00Z");
-    const r1 = await runCampaignTransitions(db, past);
-    expect(r1.advanced).toBe(1);
-
-    const r2 = await runCampaignTransitions(db, past);
-    expect(r2.advanced).toBe(0);
-
-    const ledgerRows = await db.select().from(pointsLedger).where(eq(pointsLedger.playerId, p1));
-    expect(ledgerRows).toHaveLength(1);
-  });
-
-  it("a failure while pinning leaves the campaign in voting with no pins and no points", async () => {
-    const campaign = await createCampaign({
-      status: "voting",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-05T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-      slots: 2,
-    });
-    const p1 = await createPlayer();
-    const p2 = await createPlayer();
-    const voter = await createPlayer();
-    const ad1 = await createAd(campaign.id, p1, { elo: 1100 });
-    const ad2 = await createAd(campaign.id, p2, { elo: 1000 });
-    await createVote(campaign.id, voter, ad1.id, ad2.id, ad1.id);
-
-    let callCount = 0;
-    const originalEarn = pointsModule.earnPlayPoints;
-    vi.spyOn(pointsModule, "earnPlayPoints").mockImplementation(async (...args) => {
-      callCount++;
-      if (callCount === 2) {
-        throw new Error("Simulated ledger failure on second artist");
-      }
-      return originalEarn(...args);
-    });
-
-    const past = new Date("2026-01-11T00:00:00Z");
-    const report = await runCampaignTransitions(db, past);
-
-    expect(report.failures).toHaveLength(1);
-    expect(report.failures[0]?.id).toBe(campaign.id);
-    expect(report.failures[0]?.message).toContain("Simulated ledger failure");
-
-    const [c] = await db.select().from(campaigns).where(eq(campaigns.id, campaign.id));
-    expect(c?.status).toBe("voting");
-
-    const pinnedAds = await db
-      .select()
-      .from(adEntries)
-      .where(and(eq(adEntries.campaignId, campaign.id), eq(adEntries.pinned, true)));
-    expect(pinnedAds).toHaveLength(0);
-
-    const ledgerRows = await db
-      .select()
-      .from(pointsLedger)
-      .where(inArray(pointsLedger.playerId, [p1, p2]));
-    expect(ledgerRows).toHaveLength(0);
-  });
-
-  it("one failing campaign does not stop another from advancing and is listed in failures", async () => {
-    const cFail = await createCampaign({
-      status: "voting",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-03T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-05T00:00:00Z"),
-      slots: 2,
-    });
-    const cSuccess = await createCampaign({
-      status: "live",
-      startsAt: new Date("2026-01-01T00:00:00Z"),
-      endsAt: new Date("2026-01-05T00:00:00Z"),
-      votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-      slots: 1,
-    });
-
-    const pFail = await createPlayer();
-    await createAd(cFail.id, pFail);
-
-    vi.spyOn(pointsModule, "earnPlayPoints").mockRejectedValue(new Error("Fail cFail pinning"));
-
-    const past = new Date("2026-01-06T00:00:00Z"); // cFail is past votingEnd, cSuccess is past endsAt (moves live -> voting)
-    const report = await runCampaignTransitions(db, past);
-
-    expect(report.failures.some((f) => f.id === cFail.id)).toBe(true);
-
-    const [cSuccessRow] = await db.select().from(campaigns).where(eq(campaigns.id, cSuccess.id));
-    expect(cSuccessRow?.status).toBe("voting");
-  });
-
-  // Task 9.1: P9 Property test
-  it("P9: pinning pays once (db)", async () => {
+  it("P17: a rejected Request leaves no campaigns, places or picture rows", async () => {
+    const before = await counts();
     await fc.assert(
       fc.asyncProperty(
-        fc.integer({ min: 1, max: 12 }), // slots
-        fc.integer({ min: 0, max: 5 }), // number of approved ads
-        fc.integer({ min: 1, max: 4 }), // number of runs n
-        async (slots, adCount, runs) => {
-          const campaign = await createCampaign({
-            status: "voting",
-            slots,
-            startsAt: new Date("2026-01-01T00:00:00Z"),
-            endsAt: new Date("2026-01-05T00:00:00Z"),
-            votingEndsAt: new Date("2026-01-10T00:00:00Z"),
-          });
-
-          const artistIds: string[] = [];
-          const adIds: string[] = [];
-          for (let i = 0; i < adCount; i++) {
-            const playerId = await createPlayer();
-            artistIds.push(playerId);
-            const ad = await createAd(campaign.id, playerId, { elo: 1000 + i * 10 });
-            adIds.push(ad.id);
-          }
-
-          if (adIds.length >= 2) {
-            const voterId = await createPlayer();
-            for (let i = 0; i < adIds.length - 1; i++) {
-              const a = adIds[i];
-              const b = adIds[i + 1];
-              if (a && b) {
-                await createVote(campaign.id, voterId, a, b, a);
+        fc.constantFrom(...failures.map(([, body, moderate]) => ({ body, moderate }))),
+        fc.boolean(),
+        async ({ body, moderate }, badCosmetic) => {
+          const withCosmetic = badCosmetic
+            ? {
+                ...input(),
+                prizes: {
+                  entryPoints: 10,
+                  places: [{ place: 1, cosmeticId: "nope", points: null }],
+                },
               }
-            }
-          }
-
-          const past = new Date("2026-01-11T00:00:00Z");
-
-          // Run n times
-          for (let r = 0; r < runs; r++) {
-            if (r % 2 === 0) {
-              await runCampaignTransitions(db, past);
-            } else {
-              await db.transaction(async (tx) => {
-                await pinCampaign(tx, campaign.id);
-              });
-            }
-          }
-
-          const pinnedAds = await db
-            .select()
-            .from(adEntries)
-            .where(and(eq(adEntries.campaignId, campaign.id), eq(adEntries.pinned, true)));
-
-          const expectedPinned = adCount === 1 && slots === 1 ? 0 : Math.min(slots, adCount);
-          expect(pinnedAds.length).toBe(expectedPinned);
-
-          if (artistIds.length > 0) {
-            const ledgerRows = await db
-              .select()
-              .from(pointsLedger)
-              .where(
-                and(inArray(pointsLedger.playerId, artistIds), eq(pointsLedger.reason, "ad_place")),
-              );
-            expect(ledgerRows.length).toBe(expectedPinned);
-          }
+            : body;
+          await seed(withCosmetic, badCosmetic ? clean : moderate).catch(() => undefined);
+          expect(await counts()).toEqual(before);
         },
       ),
       { numRuns: 25 },
     );
+  });
+});
+
+/** Helper: seeds a voting Request with `adCount` entries where each entry beats every lower-indexed entry in `votersPerPair` honest votes. */
+async function seedRankedVotingRequest(options: {
+  slots: number;
+  places: { cosmeticId?: string; points?: number | null }[];
+  adCount: number;
+  votersPerPair: number;
+}) {
+  const campaign = await rows.campaign(
+    { status: "voting", slots: options.slots },
+    { places: options.places },
+  );
+  const entries = [];
+  for (let i = 0; i < options.adCount; i += 1) {
+    entries.push(
+      await rows.ad(campaign.id, undefined, {
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+      }),
+    );
+  }
+  const voters: string[] = [];
+  for (let v = 0; v < options.votersPerPair; v += 1) {
+    voters.push(await rows.player());
+  }
+  const votePayloads: (typeof votes.$inferInsert)[] = [];
+  for (const voterId of voters) {
+    for (let i = 0; i < entries.length; i += 1) {
+      for (let j = i + 1; j < entries.length; j += 1) {
+        const winner = entries[i];
+        const loser = entries[j];
+        if (!winner || !loser) continue;
+        const { low, high } = canonicalPair(winner.id, loser.id);
+        // Alternate sides so voters are never one-sided
+        const side: "left" | "right" = (i + j) % 2 === 0 ? "left" : "right";
+        votePayloads.push({
+          campaignId: campaign.id,
+          voterId,
+          adLowId: low,
+          adHighId: high,
+          winnerId: winner.id,
+          winnerSide: side,
+        });
+      }
+    }
+  }
+  const insertedVotes =
+    votePayloads.length > 0
+      ? await db.insert(votes).values(votePayloads).returning({
+          id: votes.id,
+          winnerId: votes.winnerId,
+          adLowId: votes.adLowId,
+          adHighId: votes.adHighId,
+          voterId: votes.voterId,
+        })
+      : [];
+  const storedVotes = insertedVotes.map((row) => ({
+    id: row.id,
+    winnerId: row.winnerId,
+    loserId: row.winnerId === row.adLowId ? row.adHighId : row.adLowId,
+    voterId: row.voterId,
+  }));
+  return { campaign, entries, voters, storedVotes };
+}
+
+describe("closeCampaign", () => {
+  it("replays counted votes, stores final mu/sigma, pins top slots, grants cosmetics, pays place and vote points, and sets pinned", async () => {
+    // 5 entries -> 4 opponents each; 3 voters voting all 10 pairs -> 12 duels per entry (>= VOTE_MIN_DUELS)
+    const { campaign, entries, voters, storedVotes } = await seedRankedVotingRequest({
+      slots: 3,
+      places: [
+        { cosmeticId: "espresso-auger", points: 300 },
+        { cosmeticId: "spoke-pick", points: null },
+      ],
+      adCount: 5,
+      votersPerPair: 3,
+    });
+    // Also add one entry below VOTE_MIN_DUELS (0 votes) to ensure it is not pinned
+    const unrankedEntry = await rows.ad(campaign.id);
+
+    const result = await db.transaction((tx) => closeCampaign(tx, campaign.id));
+    expect(result).toEqual({ pinned: 3 });
+
+    const [updatedCampaign] = await db
+      .select({ status: campaigns.status })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaign.id));
+    expect(updatedCampaign?.status).toBe("pinned");
+
+    // Replayed ratings match stored mu/sigma
+    const allEntryIds = [...entries.map((e) => e.id), unrankedEntry.id];
+    const expectedRatings = replayVotes(allEntryIds, storedVotes, campaign.id);
+    const storedEntries = await db
+      .select()
+      .from(adEntries)
+      .where(eq(adEntries.campaignId, campaign.id));
+
+    for (const stored of storedEntries) {
+      const expected = expectedRatings.get(stored.id);
+      expect(expected).toBeDefined();
+      if (expected) {
+        expect(stored.mu).toBeCloseTo(expected.mu, 10);
+        expect(stored.sigma).toBeCloseTo(expected.sigma, 10);
+      }
+    }
+
+    const pinnedEntries = storedEntries
+      .filter((e) => e.pinned)
+      .sort((a, b) => (a.pinRank ?? 0) - (b.pinRank ?? 0));
+    expect(pinnedEntries.map((e) => [e.id, e.pinRank, e.place])).toEqual([
+      [entries[0]?.id, 1, 1],
+      [entries[1]?.id, 2, 2],
+      [entries[2]?.id, 3, null],
+    ]);
+
+    const unpinnedIds = storedEntries.filter((e) => !e.pinned).map((e) => e.id);
+    expect(unpinnedIds.sort()).toEqual(
+      [entries[3]?.id, entries[4]?.id, unrankedEntry.id].filter(Boolean).sort(),
+    );
+
+    // Inventory rows for placed winners with source "campaign"
+    const p1 = entries[0];
+    const p2 = entries[1];
+    const p3 = entries[2];
+    if (!p1 || !p2 || !p3) throw new Error("expected 3 entries");
+
+    const invRows = await db
+      .select({
+        playerId: inventory.playerId,
+        cosmeticId: inventory.cosmeticId,
+        source: inventory.source,
+      })
+      .from(inventory)
+      .where(inArray(inventory.playerId, [p1.playerId, p2.playerId, p3.playerId]));
+    expect(invRows.sort((a, b) => a.cosmeticId.localeCompare(b.cosmeticId))).toEqual([
+      { playerId: p1.playerId, cosmeticId: "espresso-auger", source: "campaign" },
+      { playerId: p2.playerId, cosmeticId: "spoke-pick", source: "campaign" },
+    ]);
+
+    // Place points: place 1 gets 300 with ad_place and refKey = adId; place 2 has null points -> no ledger row
+    const p1Ledger = await db
+      .select({
+        delta: pointsLedger.delta,
+        reason: pointsLedger.reason,
+        refKey: pointsLedger.refKey,
+      })
+      .from(pointsLedger)
+      .where(eq(pointsLedger.playerId, p1.playerId));
+    expect(p1Ledger).toEqual([{ delta: 300, reason: "ad_place", refKey: p1.id }]);
+    expect(await balanceOf(db, p2.playerId)).toBe(0);
+    expect(await balanceOf(db, p3.playerId)).toBe(0);
+
+    // Vote points: each of the 3 voters cast 10 counted votes -> 20 points each
+    for (const voterId of voters) {
+      const vLedger = await db
+        .select({
+          delta: pointsLedger.delta,
+          reason: pointsLedger.reason,
+          refKey: pointsLedger.refKey,
+        })
+        .from(pointsLedger)
+        .where(eq(pointsLedger.playerId, voterId));
+      expect(vLedger).toEqual([
+        { delta: 10 * VOTE_POINTS, reason: "ad_vote", refKey: campaign.id },
+      ]);
+    }
+  });
+
+  it("ends pinned with nothing pinned and no prize when no drawing reaches VOTE_MIN_DUELS", async () => {
+    const campaign = await rows.campaign(
+      { status: "voting", slots: 3 },
+      { places: [{ cosmeticId: "espresso-auger", points: 300 }] },
+    );
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
+    // Only 1 vote (below VOTE_MIN_DUELS)
+    const voter = await rows.player();
+    await rows.vote(campaign.id, voter, ad1.id, ad2.id);
+
+    const result = await db.transaction((tx) => closeCampaign(tx, campaign.id));
+    expect(result).toEqual({ pinned: 0 });
+
+    const [updated] = await db
+      .select({ status: campaigns.status })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaign.id));
+    expect(updated?.status).toBe("pinned");
+
+    const entries = await db.select().from(adEntries).where(eq(adEntries.campaignId, campaign.id));
+    expect(entries.every((e) => !e.pinned && e.pinRank === null && e.place === null)).toBe(true);
+    expect(await balanceOf(db, ad1.playerId)).toBe(0);
+    expect(await balanceOf(db, ad2.playerId)).toBe(0);
+    const inv = await db
+      .select()
+      .from(inventory)
+      .where(inArray(inventory.playerId, [ad1.playerId, ad2.playerId]));
+    expect(inv).toEqual([]);
+    // The 1 honest vote still pays VOTE_POINTS
+    expect(await balanceOf(db, voter)).toBe(VOTE_POINTS);
+  });
+
+  it("pays a voter with 5 counted votes 10 points, pays a one-sided voter nothing, and caps daily vote points at 40", async () => {
+    const campaign = await rows.campaign({ status: "voting", slots: 2 });
+    // 6 entries -> 15 pairs
+    const entries = await Promise.all(Array.from({ length: 6 }, () => rows.ad(campaign.id)));
+
+    const fiveVoteVoter = await rows.player();
+    const oneSidedVoter = await rows.player();
+    const nearCapVoter = await rows.player();
+
+    // Give nearCapVoter 36 ad_vote points earlier today
+    await db.transaction((tx) =>
+      earnPlayPoints(tx, {
+        playerId: nearCapVoter,
+        source: "ad_vote",
+        amount: VOTE_POINTS_DAILY_MAX - 4,
+        refKey: randomUUID(),
+      }),
+    );
+
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < entries.length; i += 1) {
+      for (let j = i + 1; j < entries.length; j += 1) {
+        const a = entries[i];
+        const b = entries[j];
+        if (a && b) pairs.push([a.id, b.id]);
+      }
+    }
+
+    // fiveVoteVoter casts 5 honest votes (mixed sides) -> expects 5 * 2 = 10 points
+    for (let k = 0; k < 5; k += 1) {
+      const pair = pairs[k];
+      if (!pair) continue;
+      await rows.vote(campaign.id, fiveVoteVoter, pair[0], pair[1], k % 2 === 0 ? "left" : "right");
+    }
+
+    // oneSidedVoter casts ONE_SIDED_MIN_VOTES (10) all-left votes -> expects 0 points and NO ledger row
+    for (let k = 0; k < ONE_SIDED_MIN_VOTES; k += 1) {
+      const pair = pairs[k];
+      if (!pair) continue;
+      const sides = duelSides(oneSidedVoter, pair[0], pair[1]);
+      await rows.vote(campaign.id, oneSidedVoter, sides.left, sides.right, "left");
+    }
+
+    // nearCapVoter casts 5 honest votes (10 pts requested, only 4 left under VOTE_POINTS_DAILY_MAX)
+    for (let k = 0; k < 5; k += 1) {
+      const pair = pairs[k];
+      if (!pair) continue;
+      await rows.vote(campaign.id, nearCapVoter, pair[0], pair[1], k % 2 === 0 ? "left" : "right");
+    }
+
+    await db.transaction((tx) => closeCampaign(tx, campaign.id));
+
+    expect(await balanceOf(db, fiveVoteVoter)).toBe(10);
+    expect(await balanceOf(db, oneSidedVoter)).toBe(0);
+    const oneSidedRows = await db
+      .select()
+      .from(pointsLedger)
+      .where(eq(pointsLedger.playerId, oneSidedVoter));
+    expect(oneSidedRows).toEqual([]);
+
+    expect(await balanceOf(db, nearCapVoter)).toBe(VOTE_POINTS_DAILY_MAX);
+    const nearCapCampaignRow = await db
+      .select({ delta: pointsLedger.delta, reason: pointsLedger.reason })
+      .from(pointsLedger)
+      .where(and(eq(pointsLedger.playerId, nearCapVoter), eq(pointsLedger.refKey, campaign.id)));
+    expect(nearCapCampaignRow).toEqual([{ delta: 4, reason: "ad_vote" }]);
+  });
+
+  it("leaves status voting with nothing pinned and no prize paid when a failure happens midway", async () => {
+    const { campaign, entries, voters } = await seedRankedVotingRequest({
+      slots: 2,
+      places: [{ cosmeticId: "espresso-auger", points: 250 }],
+      adCount: 4,
+      votersPerPair: 4,
+    });
+
+    await expect(
+      db.transaction(async (tx) => {
+        await closeCampaign(tx, campaign.id);
+        throw new Error("midway crash");
+      }),
+    ).rejects.toThrow("midway crash");
+
+    const [stored] = await db
+      .select({ status: campaigns.status })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaign.id));
+    expect(stored?.status).toBe("voting");
+
+    const storedEntries = await db
+      .select({ pinned: adEntries.pinned, pinRank: adEntries.pinRank, place: adEntries.place })
+      .from(adEntries)
+      .where(eq(adEntries.campaignId, campaign.id));
+    expect(storedEntries.every((e) => !e.pinned && e.pinRank === null && e.place === null)).toBe(
+      true,
+    );
+
+    const allPlayers = [...entries.map((e) => e.playerId), ...voters];
+    const invRows = await db
+      .select()
+      .from(inventory)
+      .where(inArray(inventory.playerId, allPlayers));
+    expect(invRows).toEqual([]);
+    const ledgerRows = await db
+      .select()
+      .from(pointsLedger)
+      .where(inArray(pointsLedger.playerId, allPlayers));
+    expect(ledgerRows).toEqual([]);
+  });
+
+  it("P13: running closeCampaign 1 to 4 times leaves the same pins and places and pays each prize and voter once", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.integer({ min: 1, max: 4 }), async (runs) => {
+        // 4 entries -> 3 opponents each; 4 voters voting all 6 pairs -> 12 duels each (>= VOTE_MIN_DUELS)
+        const { campaign, entries, voters } = await seedRankedVotingRequest({
+          slots: 3,
+          places: [
+            { cosmeticId: "espresso-auger", points: 200 },
+            { cosmeticId: "spoke-pick", points: null },
+          ],
+          adCount: 4,
+          votersPerPair: 4,
+        });
+
+        let snapshot: {
+          id: string;
+          pinned: boolean;
+          pinRank: number | null;
+          place: number | null;
+        }[] = [];
+
+        for (let run = 0; run < runs; run += 1) {
+          await db.transaction((tx) => closeCampaign(tx, campaign.id));
+          const current = await db
+            .select({
+              id: adEntries.id,
+              pinned: adEntries.pinned,
+              pinRank: adEntries.pinRank,
+              place: adEntries.place,
+            })
+            .from(adEntries)
+            .where(eq(adEntries.campaignId, campaign.id))
+            .orderBy(asc(adEntries.id));
+          if (run === 0) {
+            snapshot = current;
+          } else {
+            expect(current).toEqual(snapshot);
+          }
+        }
+
+        const p1 = entries[0];
+        const p2 = entries[1];
+        if (!p1 || !p2) throw new Error("expected 2 entries");
+
+        // Each placed artist has exactly 1 inventory row
+        for (const placed of [p1, p2]) {
+          const inv = await db
+            .select()
+            .from(inventory)
+            .where(eq(inventory.playerId, placed.playerId));
+          expect(inv).toHaveLength(1);
+        }
+
+        // Paid place 1 has exactly 1 ad_place row; unpaid place 2 has 0
+        const p1PlaceRows = await db
+          .select()
+          .from(pointsLedger)
+          .where(and(eq(pointsLedger.playerId, p1.playerId), eq(pointsLedger.reason, "ad_place")));
+        expect(p1PlaceRows).toHaveLength(1);
+        expect(p1PlaceRows[0]?.delta).toBe(200);
+
+        const p2PlaceRows = await db
+          .select()
+          .from(pointsLedger)
+          .where(and(eq(pointsLedger.playerId, p2.playerId), eq(pointsLedger.reason, "ad_place")));
+        expect(p2PlaceRows).toHaveLength(0);
+
+        // Each voter with counted votes has 1 ad_vote row of at most VOTE_POINTS * 6
+        for (const voterId of voters) {
+          const vRows = await db
+            .select()
+            .from(pointsLedger)
+            .where(and(eq(pointsLedger.playerId, voterId), eq(pointsLedger.reason, "ad_vote")));
+          expect(vRows).toHaveLength(1);
+          expect(vRows[0]?.delta).toBeLessThanOrEqual(VOTE_POINTS * 6);
+          expect(vRows[0]?.delta).toBeGreaterThan(0);
+        }
+
+        await rows.cleanup();
+      }),
+      { numRuns: 25 },
+    );
+  }, 30_000);
+});
+
+describe("advanceCampaign and runCampaignTransitions", () => {
+  it("advanceCampaign moves draft -> live -> voting -> pinned one step at a time, honours expectedStatus and rejects pinned", async () => {
+    const campaign = await rows.campaign({ status: "draft" });
+
+    // Mismatched expectedStatus changes nothing and returns stored status
+    await expect(advanceCampaign(db, campaign.id, "live")).resolves.toBe("draft");
+
+    await expect(advanceCampaign(db, campaign.id, "draft")).resolves.toBe("live");
+    await expect(advanceCampaign(db, campaign.id, "live")).resolves.toBe("voting");
+    await expect(advanceCampaign(db, campaign.id, "voting")).resolves.toBe("pinned");
+    await expect(advanceCampaign(db, campaign.id)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(advanceCampaign(db, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("runCampaignTransitions never publishes drafts, advances live and voting past their end times, and is idempotent", async () => {
+    const startsAt = new Date("2026-01-01T00:00:00Z");
+    const endsAt = new Date("2026-01-02T00:00:00Z");
+    const votingEndsAt = new Date("2026-01-03T00:00:00Z");
+
+    const draft = await rows.campaign({ status: "draft", startsAt, endsAt, votingEndsAt });
+    const live = await rows.campaign({ status: "live", startsAt, endsAt, votingEndsAt });
+    const voting = await rows.campaign({ status: "voting", startsAt, endsAt, votingEndsAt });
+
+    const first = await runCampaignTransitions(db, new Date("2026-01-02T12:00:00Z"));
+    expect(first.failures).toEqual([]);
+    expect(first.advanced).toBeGreaterThanOrEqual(1);
+
+    const statusOf = async (id: string) =>
+      (await db.select({ status: campaigns.status }).from(campaigns).where(eq(campaigns.id, id)))[0]
+        ?.status;
+
+    expect(await statusOf(draft.id)).toBe("draft");
+    expect(await statusOf(live.id)).toBe("voting");
+    expect(await statusOf(voting.id)).toBe("voting");
+
+    // Past votingEndsAt: both live (now voting) and voting close to pinned; draft stays draft
+    const second = await runCampaignTransitions(db, new Date("2026-01-04T00:00:00Z"));
+    expect(second.failures).toEqual([]);
+    expect(await statusOf(draft.id)).toBe("draft");
+    expect(await statusOf(live.id)).toBe("pinned");
+    expect(await statusOf(voting.id)).toBe("pinned");
+
+    // Running again changes nothing
+    const third = await runCampaignTransitions(db, new Date("2026-01-04T00:00:00Z"));
+    expect(third).toEqual({ advanced: 0, failures: [] });
   });
 });

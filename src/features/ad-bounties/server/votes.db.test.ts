@@ -1,182 +1,230 @@
 import { randomUUID } from "node:crypto";
-
-import { and, eq, inArray } from "drizzle-orm";
+import { duelSchema, ONE_SIDED_MIN_VOTES, VOTE_MIN_DUELS } from "@repo/shared/contract";
+import { and, eq } from "drizzle-orm";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { __setAnalyticsAdapterForTests } from "~/server/analytics";
+import { appCodeOf } from "~/server/api/app-error";
 import { db } from "~/server/db";
-import { adEntries, campaigns, players, votes } from "~/server/db/schema";
-import { applyVote } from "../lib/elo";
-import { canonicalPair, pairKey } from "../lib/pairing";
+import { adEntries, votes } from "~/server/db/schema";
+import { canonicalPair, duelSides, pairKey } from "../lib/pairing";
+import { rateDuel, START_RATING } from "../lib/ratings";
+import { requestRows } from "../testing/db-fixtures";
+import { pngHeader } from "../testing/image-headers";
 import { castVote, getDuel } from "./votes";
 
-const tracked = {
-  players: [] as string[],
-  campaigns: [] as string[],
-  ads: [] as string[],
-};
-
-async function cleanupTracked() {
-  if (tracked.ads.length > 0) {
-    await db.delete(votes).where(inArray(votes.adLowId, tracked.ads));
-    await db.delete(votes).where(inArray(votes.adHighId, tracked.ads));
-    await db.delete(adEntries).where(inArray(adEntries.id, tracked.ads));
-    tracked.ads = [];
-  }
-  if (tracked.campaigns.length > 0) {
-    await db.delete(votes).where(inArray(votes.campaignId, tracked.campaigns));
-    await db.delete(adEntries).where(inArray(adEntries.campaignId, tracked.campaigns));
-    await db.delete(campaigns).where(inArray(campaigns.id, tracked.campaigns));
-    tracked.campaigns = [];
-  }
-  if (tracked.players.length > 0) {
-    await db.delete(votes).where(inArray(votes.voterId, tracked.players));
-    await db.delete(adEntries).where(inArray(adEntries.playerId, tracked.players));
-    await db.delete(players).where(inArray(players.id, tracked.players));
-    tracked.players = [];
-  }
-}
+const rows = requestRows();
 
 afterEach(async () => {
   __setAnalyticsAdapterForTests(null);
-  await cleanupTracked();
+  await rows.cleanup();
 });
 
-async function createPlayer(overrides: Partial<typeof players.$inferInsert> = {}) {
-  const id = randomUUID();
-  tracked.players.push(id);
-  await db.insert(players).values({
-    id,
-    handle: `voter-${id.slice(0, 8)}`,
-    character: "ghost",
-    ...overrides,
-  });
-  return id;
-}
-
-async function createCampaign(overrides: Partial<typeof campaigns.$inferInsert> = {}) {
-  const startsAt = overrides.startsAt ?? new Date("2026-01-01T00:00:00Z");
-  const endsAt = overrides.endsAt ?? new Date("2026-01-10T00:00:00Z");
-  const votingEndsAt = overrides.votingEndsAt ?? new Date("2026-01-12T00:00:00Z");
-
+const ratingOf = async (adId: string) => {
   const [row] = await db
-    .insert(campaigns)
-    .values({
-      brand: "Moonlight Soda",
-      brief: "Draw a glowing bottle",
-      link: "https://moonlight.example",
-      prize: "$100",
-      startsAt,
-      endsAt,
-      votingEndsAt,
-      slots: 3,
-      status: "voting",
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert campaign");
-  }
-  tracked.campaigns.push(row.id);
+    .select({ mu: adEntries.mu, sigma: adEntries.sigma })
+    .from(adEntries)
+    .where(eq(adEntries.id, adId));
   return row;
-}
-
-async function createAd(
-  campaignId: string,
-  playerId: string,
-  overrides: Partial<typeof adEntries.$inferInsert> = {},
-) {
-  const [row] = await db
-    .insert(adEntries)
-    .values({
-      campaignId,
-      playerId,
-      strokes: makeFakeDrawing(1),
-      moderationState: "approved",
-      elo: 1000,
-      pinned: false,
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert ad");
-  }
-  tracked.ads.push(row.id);
-  return row;
-}
+};
 
 describe("getDuel", () => {
-  it("returns two approved ads as { adId, strokes } plus brand and brief, and no artist, Elo, count or player id", async () => {
-    const campaign = await createCampaign({
-      brand: "FizzPop",
-      brief: "Fizzing stars",
-      status: "voting",
+  it("returns the contract duel with description, referenceImage and requesterName, and no artist, rating or count", async () => {
+    const campaign = await rows.campaign(
+      {
+        description: "Draw a glowing bottle",
+        requesterName: "Moonlight Soda",
+        status: "voting",
+      },
+      {
+        image: {
+          contentType: "image/png",
+          bytes: pngHeader(400, 300),
+          altText: "A bottle that glows",
+        },
+      },
+    );
+    const adA = await rows.ad(campaign.id, undefined, {
+      strokes: makeFakeDrawing(11),
+      mu: 28,
+      sigma: 6,
     });
-    const authorA = await createPlayer();
-    const authorB = await createPlayer();
-    const voter = await createPlayer();
-    const adA = await createAd(campaign.id, authorA, { strokes: makeFakeDrawing(11), elo: 1200 });
-    const adB = await createAd(campaign.id, authorB, { strokes: makeFakeDrawing(22), elo: 950 });
+    const adB = await rows.ad(campaign.id, undefined, {
+      strokes: makeFakeDrawing(22),
+      mu: 22,
+      sigma: 7,
+    });
+    const voter = await rows.player();
 
     const duel = await getDuel(db, voter, { campaignId: campaign.id }, () => 0.1);
 
+    expect(duelSchema.parse(duel)).toEqual(duel);
     expect(duel.done).toBe(false);
     if (duel.done) return;
 
-    expect(Object.keys(duel).sort()).toEqual(["brand", "brief", "done", "left", "right"]);
+    expect(Object.keys(duel).sort()).toEqual([
+      "campaignId",
+      "description",
+      "done",
+      "left",
+      "referenceImage",
+      "requesterName",
+      "right",
+    ]);
     expect(Object.keys(duel.left).sort()).toEqual(["adId", "strokes"]);
     expect(Object.keys(duel.right).sort()).toEqual(["adId", "strokes"]);
-    expect(duel.brand).toBe("FizzPop");
-    expect(duel.brief).toBe("Fizzing stars");
-    expect([duel.left.adId, duel.right.adId].sort()).toEqual([adA.id, adB.id].sort());
+    expect(duel.campaignId).toBe(campaign.id);
+    expect(duel.description).toBe("Draw a glowing bottle");
+    expect(duel.requesterName).toBe("Moonlight Soda");
+    expect(duel.referenceImage).toEqual({
+      url: `/api/requests/${campaign.id}/reference`,
+      alt: "A bottle that glows",
+    });
+
+    const expectedSides = duelSides(voter, adA.id, adB.id);
+    expect(duel.left.adId).toBe(expectedSides.left);
+    expect(duel.right.adId).toBe(expectedSides.right);
   });
 
-  it("is done when no pair remains, for 0 ads, 1 ad, only the voter's own ads, and every pair voted", async () => {
-    const voter = await createPlayer();
-    const authorA = await createPlayer();
-    const authorB = await createPlayer();
+  it("returns null referenceImage and requesterName for a team Request without a picture", async () => {
+    const campaign = await rows.campaign({
+      requesterName: null,
+      link: null,
+      status: "voting",
+    });
+    await rows.ad(campaign.id);
+    await rows.ad(campaign.id);
+    const voter = await rows.player();
 
-    // 0 ads
-    const c0 = await createCampaign({ status: "voting" });
+    const duel = await getDuel(db, voter, { campaignId: campaign.id }, () => 0.2);
+
+    expect(duelSchema.parse(duel)).toEqual(duel);
+    expect(duel.done).toBe(false);
+    if (duel.done) return;
+    expect(duel.referenceImage).toBeNull();
+    expect(duel.requesterName).toBeNull();
+  });
+
+  it("is done for 0 drawings, 1 drawing, only the voter's own + 1 other, and every pair voted", async () => {
+    const voter = await rows.player();
+
+    const c0 = await rows.campaign({ status: "voting" });
     await expect(getDuel(db, voter, { campaignId: c0.id })).resolves.toEqual({ done: true });
 
-    // 1 ad
-    const c1 = await createCampaign({ status: "voting" });
-    await createAd(c1.id, authorA);
+    const c1 = await rows.campaign({ status: "voting" });
+    await rows.ad(c1.id);
     await expect(getDuel(db, voter, { campaignId: c1.id })).resolves.toEqual({ done: true });
 
-    // Only voter's own ad + 1 other ad -> no pair without voter's own ad
-    const cOwn = await createCampaign({ status: "voting" });
-    await createAd(cOwn.id, voter);
-    await createAd(cOwn.id, authorA);
+    const cOwn = await rows.campaign({ status: "voting" });
+    await rows.ad(cOwn.id, voter);
+    await rows.ad(cOwn.id);
     await expect(getDuel(db, voter, { campaignId: cOwn.id })).resolves.toEqual({ done: true });
 
-    // Every pair voted
-    const cAllVoted = await createCampaign({ status: "voting" });
-    const ad1 = await createAd(cAllVoted.id, authorA);
-    const ad2 = await createAd(cAllVoted.id, authorB);
-    const pair = canonicalPair(ad1.id, ad2.id);
-    await db.insert(votes).values({
-      campaignId: cAllVoted.id,
-      voterId: voter,
-      adLowId: pair.low,
-      adHighId: pair.high,
-      winnerId: ad1.id,
-    });
+    const cAllVoted = await rows.campaign({ status: "voting" });
+    const ad1 = await rows.ad(cAllVoted.id);
+    const ad2 = await rows.ad(cAllVoted.id);
+    await rows.vote(cAllVoted.id, voter, ad1.id, ad2.id);
     await expect(getDuel(db, voter, { campaignId: cAllVoted.id })).resolves.toEqual({ done: true });
   });
 
-  it("FORBIDDEN 'Voting is not open' outside voting, NOT_FOUND for an unknown campaign", async () => {
-    const voter = await createPlayer();
+  it("returns done when every drawing below VOTE_MIN_DUELS is the voter's own", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    await rows.ad(campaign.id, voter); // 0 duels, voter's own
+    const adA = await rows.ad(campaign.id);
+    const adB = await rows.ad(campaign.id);
+
+    // Give adA and adB VOTE_MIN_DUELS counted duels via distinct voters
+    for (let i = 0; i < VOTE_MIN_DUELS; i += 1) {
+      const otherVoter = await rows.player();
+      await rows.vote(campaign.id, otherVoter, adA.id, adB.id);
+    }
+
+    await expect(getDuel(db, voter, { campaignId: campaign.id })).resolves.toEqual({ done: true });
+  });
+
+  it("blocks drawings at VOTE_MIN_DUELS when a late drawing is approved", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const adA = await rows.ad(campaign.id);
+    const adB = await rows.ad(campaign.id);
+    const adC = await rows.ad(campaign.id);
+
+    // Give adA, adB, adC at least VOTE_MIN_DUELS counted duels
+    for (let i = 0; i < VOTE_MIN_DUELS; i += 1) {
+      const otherVoter = await rows.player();
+      await rows.vote(campaign.id, otherVoter, adA.id, adB.id);
+      await rows.vote(campaign.id, otherVoter, adB.id, adC.id);
+      await rows.vote(campaign.id, otherVoter, adA.id, adC.id);
+    }
+
+    // Late drawing approved during voting with 0 duels
+    const lateAd = await rows.ad(campaign.id);
+
+    const duel = await getDuel(db, voter, { campaignId: campaign.id }, () => 0);
+    expect(duel.done).toBe(false);
+    if (!duel.done) {
+      expect([duel.left.adId, duel.right.adId]).toContain(lateAd.id);
+    }
+  });
+
+  it("drops a one-sided voter's votes from duel counts while still excluding pairs they voted", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const oneSided = await rows.player();
+    const honestVoter = await rows.player();
+
+    // 6 drawings -> 15 pairs; one-sided voter taps "left" on 10 pairs involving ad0..ad4
+    const ads = await Promise.all(Array.from({ length: 6 }, () => rows.ad(campaign.id)));
+    const a0 = ads[0];
+    const a1 = ads[1];
+    if (!a0 || !a1) throw new Error("expected 6 ads");
+
+    // Give a0..a4 ONE_SIDED_MIN_VOTES all-left votes from oneSided (none should count)
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < 5; i += 1) {
+      for (let j = i + 1; j < 5; j += 1) {
+        const ai = ads[i];
+        const aj = ads[j];
+        if (ai && aj) pairs.push([ai.id, aj.id]);
+      }
+    }
+    expect(pairs).toHaveLength(ONE_SIDED_MIN_VOTES);
+    for (const [x, y] of pairs) {
+      const sides = duelSides(oneSided, x, y);
+      await rows.vote(campaign.id, oneSided, sides.left, sides.right, "left");
+    }
+
+    // Give a0 and a1 VOTE_MIN_DUELS honest duels, while a2..a5 have 0 counted duels
+    for (let i = 0; i < VOTE_MIN_DUELS; i += 1) {
+      await rows.vote(campaign.id, await rows.player(), a0.id, a1.id);
+    }
+
+    // Honest voter should never get (a0, a1) because a2..a5 have 0 counted duels
+    const honestDuel = await getDuel(db, honestVoter, { campaignId: campaign.id }, () => 0);
+    expect(honestDuel.done).toBe(false);
+    if (!honestDuel.done) {
+      expect(pairKey(honestDuel.left.adId, honestDuel.right.adId)).not.toBe(pairKey(a0.id, a1.id));
+    }
+
+    // One-sided voter still cannot re-vote any of their 10 voted pairs
+    const votedByOneSided = new Set(pairs.map(([x, y]) => pairKey(x, y)));
+    const nextForOneSided = await getDuel(db, oneSided, { campaignId: campaign.id }, () => 0);
+    expect(nextForOneSided.done).toBe(false);
+    if (!nextForOneSided.done) {
+      expect(
+        votedByOneSided.has(pairKey(nextForOneSided.left.adId, nextForOneSided.right.adId)),
+      ).toBe(false);
+    }
+  });
+
+  it("rejects outside voting with request_not_open and NOT_FOUND for an unknown Request", async () => {
+    const voter = await rows.player();
     for (const status of ["draft", "live", "closed", "pinned"] as const) {
-      const c = await createCampaign({ status });
-      await expect(getDuel(db, voter, { campaignId: c.id })).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: "Voting is not open",
-      });
+      const c = await rows.campaign({ status });
+      const err = await getDuel(db, voter, { campaignId: c.id }).catch((e: unknown) => e);
+      expect(appCodeOf(err)).toBe("request_not_open");
+      expect(err).toMatchObject({ code: "CONFLICT" });
     }
 
     await expect(getDuel(db, voter, { campaignId: randomUUID() })).rejects.toMatchObject({
@@ -184,25 +232,19 @@ describe("getDuel", () => {
     });
   });
 
-  it("never offers the voter's own ad or an unapproved or hidden ad", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const author1 = await createPlayer();
-    const author2 = await createPlayer();
-    const author3 = await createPlayer();
-    const author4 = await createPlayer();
+  it("never offers the voter's own, pending, rejected or hidden drawing", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
 
-    await createAd(campaign.id, voter, { moderationState: "approved" });
-    await createAd(campaign.id, author1, { moderationState: "pending" });
-    await createAd(campaign.id, author2, { moderationState: "rejected" });
-    await createAd(campaign.id, author3, { moderationState: "hidden" });
-    const validA = await createAd(campaign.id, author4, { moderationState: "approved" });
+    await rows.ad(campaign.id, voter, { moderationState: "approved" });
+    await rows.ad(campaign.id, undefined, { moderationState: "pending" });
+    await rows.ad(campaign.id, undefined, { moderationState: "rejected" });
+    await rows.ad(campaign.id, undefined, { moderationState: "hidden" });
+    const validA = await rows.ad(campaign.id, undefined, { moderationState: "approved" });
 
-    // Only one valid approved ad from someone else -> done
     await expect(getDuel(db, voter, { campaignId: campaign.id })).resolves.toEqual({ done: true });
 
-    const author5 = await createPlayer();
-    const validB = await createAd(campaign.id, author5, { moderationState: "approved" });
+    const validB = await rows.ad(campaign.id, undefined, { moderationState: "approved" });
     const duel = await getDuel(db, voter, { campaignId: campaign.id });
     expect(duel.done).toBe(false);
     if (!duel.done) {
@@ -211,35 +253,14 @@ describe("getDuel", () => {
   });
 
   it("never offers a pair already voted, in either order", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const a3 = await createPlayer();
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
+    const ad3 = await rows.ad(campaign.id);
 
-    const ad1 = await createAd(campaign.id, a1);
-    const ad2 = await createAd(campaign.id, a2);
-    const ad3 = await createAd(campaign.id, a3);
-
-    // Vote on (ad1, ad2) and (ad1, ad3), leaving only (ad2, ad3)
-    const p12 = canonicalPair(ad1.id, ad2.id);
-    const p13 = canonicalPair(ad1.id, ad3.id);
-    await db.insert(votes).values([
-      {
-        campaignId: campaign.id,
-        voterId: voter,
-        adLowId: p12.low,
-        adHighId: p12.high,
-        winnerId: ad1.id,
-      },
-      {
-        campaignId: campaign.id,
-        voterId: voter,
-        adLowId: p13.low,
-        adHighId: p13.high,
-        winnerId: ad3.id,
-      },
-    ]);
+    await rows.vote(campaign.id, voter, ad1.id, ad2.id);
+    await rows.vote(campaign.id, voter, ad3.id, ad1.id);
 
     const duel = await getDuel(db, voter, { campaignId: campaign.id });
     expect(duel.done).toBe(false);
@@ -248,45 +269,12 @@ describe("getDuel", () => {
     }
   });
 
-  it("prefers the ad with the fewest votes", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const otherVoter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const a3 = await createPlayer();
-
-    const ad1 = await createAd(campaign.id, a1, { elo: 1000 });
-    const ad2 = await createAd(campaign.id, a2, { elo: 1000 });
-    const ad3 = await createAd(campaign.id, a3, { elo: 1000 });
-
-    // Give ad1 and ad2 one vote each from otherVoter; ad3 has 0 votes
-    const p12 = canonicalPair(ad1.id, ad2.id);
-    await db.insert(votes).values({
-      campaignId: campaign.id,
-      voterId: otherVoter,
-      adLowId: p12.low,
-      adHighId: p12.high,
-      winnerId: ad1.id,
-    });
-
-    const duel = await getDuel(db, voter, { campaignId: campaign.id }, () => 0);
-    expect(duel.done).toBe(false);
-    if (!duel.done) {
-      expect([duel.left.adId, duel.right.adId]).toContain(ad3.id);
-    }
-  });
-
   it("avoids skipped pair keys unless nothing else is eligible", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const a3 = await createPlayer();
-
-    const ad1 = await createAd(campaign.id, a1, { elo: 1000 });
-    const ad2 = await createAd(campaign.id, a2, { elo: 1000 });
-    const ad3 = await createAd(campaign.id, a3, { elo: 1000 });
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
+    const ad3 = await rows.ad(campaign.id);
 
     const skipped12 = pairKey(ad1.id, ad2.id);
     const skipped13 = pairKey(ad1.id, ad3.id);
@@ -302,7 +290,6 @@ describe("getDuel", () => {
       expect(pairKey(duel.left.adId, duel.right.adId)).toBe(pairKey(ad2.id, ad3.id));
     }
 
-    // When all eligible pairs are skipped, still returns one
     const skipped23 = pairKey(ad2.id, ad3.id);
     const fallbackDuel = await getDuel(
       db,
@@ -315,13 +302,11 @@ describe("getDuel", () => {
 });
 
 describe("castVote", () => {
-  it("stores the canonical pair, the winner and the session voter, and updates both ratings by applyVote", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const ad1 = await createAd(campaign.id, a1, { elo: 1020 });
-    const ad2 = await createAd(campaign.id, a2, { elo: 980 });
+  it("stores canonical pair, winner, voter and duelSides winner_side, and updates mu and sigma by rateDuel", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id, undefined, { mu: 26, sigma: 7 });
+    const ad2 = await rows.ad(campaign.id, undefined, { mu: 24, sigma: 8 });
 
     await castVote(db, voter, {
       campaignId: campaign.id,
@@ -330,6 +315,7 @@ describe("castVote", () => {
     });
 
     const expectedPair = canonicalPair(ad1.id, ad2.id);
+    const expectedSide = duelSides(voter, ad2.id, ad1.id).left === ad2.id ? "left" : "right";
     const [voteRow] = await db
       .select()
       .from(votes)
@@ -340,125 +326,112 @@ describe("castVote", () => {
     expect(voteRow?.adHighId).toBe(expectedPair.high);
     expect(voteRow?.winnerId).toBe(ad2.id);
     expect(voteRow?.voterId).toBe(voter);
+    expect(voteRow?.winnerSide).toBe(expectedSide);
 
-    const expectedElo = applyVote(980, 1020);
-    const [updatedWinner] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad2.id));
-    const [updatedLoser] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad1.id));
+    const expected = rateDuel({ mu: 24, sigma: 8 }, { mu: 26, sigma: 7 });
+    const updatedWinner = await ratingOf(ad2.id);
+    const updatedLoser = await ratingOf(ad1.id);
 
-    expect(updatedWinner?.elo).toBe(expectedElo.winner);
-    expect(updatedLoser?.elo).toBe(expectedElo.loser);
+    expect(updatedWinner?.mu).toBeCloseTo(expected.winner.mu, 10);
+    expect(updatedWinner?.sigma).toBeCloseTo(expected.winner.sigma, 10);
+    expect(updatedLoser?.mu).toBeCloseTo(expected.loser.mu, 10);
+    expect(updatedLoser?.sigma).toBeCloseTo(expected.loser.sigma, 10);
   });
 
-  it("rejects a pair containing the voter's own ad: BAD_REQUEST, nothing changed", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const other = await createPlayer();
-    const ownAd = await createAd(campaign.id, voter, { elo: 1000 });
-    const otherAd = await createAd(campaign.id, other, { elo: 1000 });
+  it("rejects a pair containing the voter's own drawing with BAD_REQUEST and changes nothing", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ownAd = await rows.ad(campaign.id, voter);
+    const otherAd = await rows.ad(campaign.id);
 
     await expect(
-      castVote(db, voter, {
-        campaignId: campaign.id,
-        winnerId: ownAd.id,
-        loserId: otherAd.id,
-      }),
+      castVote(db, voter, { campaignId: campaign.id, winnerId: ownAd.id, loserId: otherAd.id }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
-    const voteRows = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
-    expect(voteRows).toHaveLength(0);
-    const [ownRow] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ownAd.id));
-    expect(ownRow?.elo).toBe(1000);
+    const storedVotes = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
+    expect(storedVotes).toHaveLength(0);
+    const ownRating = await ratingOf(ownAd.id);
+    expect(ownRating?.mu).toBeCloseTo(START_RATING.mu, 10);
+    expect(ownRating?.sigma).toBeCloseTo(START_RATING.sigma, 10);
   });
 
-  it("rejects an ad from another campaign, a pending ad and a hidden ad", async () => {
-    const c1 = await createCampaign({ status: "voting" });
-    const c2 = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const a3 = await createPlayer();
-    const a4 = await createPlayer();
+  it("rejects a drawing from another Request, a pending, rejected or hidden drawing, or identical ids", async () => {
+    const c1 = await rows.campaign({ status: "voting" });
+    const c2 = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
 
-    const validAd = await createAd(c1.id, a1, { moderationState: "approved" });
-    const otherCampaignAd = await createAd(c2.id, a2, { moderationState: "approved" });
-    const pendingAd = await createAd(c1.id, a3, { moderationState: "pending" });
-    const hiddenAd = await createAd(c1.id, a4, { moderationState: "hidden" });
+    const validAd = await rows.ad(c1.id, undefined, { moderationState: "approved" });
+    const otherCampaignAd = await rows.ad(c2.id, undefined, { moderationState: "approved" });
+    const pendingAd = await rows.ad(c1.id, undefined, { moderationState: "pending" });
+    const rejectedAd = await rows.ad(c1.id, undefined, { moderationState: "rejected" });
+    const hiddenAd = await rows.ad(c1.id, undefined, { moderationState: "hidden" });
 
-    for (const badId of [otherCampaignAd.id, pendingAd.id, hiddenAd.id, validAd.id]) {
+    for (const badId of [
+      otherCampaignAd.id,
+      pendingAd.id,
+      rejectedAd.id,
+      hiddenAd.id,
+      validAd.id,
+    ]) {
       await expect(
-        castVote(db, voter, {
-          campaignId: c1.id,
-          winnerId: validAd.id,
-          loserId: badId,
-        }),
+        castVote(db, voter, { campaignId: c1.id, winnerId: validAd.id, loserId: badId }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
 
-    const voteRows = await db.select().from(votes).where(eq(votes.voterId, voter));
-    expect(voteRows).toHaveLength(0);
+    const storedVotes = await db.select().from(votes).where(eq(votes.voterId, voter));
+    expect(storedVotes).toHaveLength(0);
   });
 
-  it("FORBIDDEN 'Voting is not open' when the campaign is not voting", async () => {
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-
+  it("rejects outside voting with request_not_open and NOT_FOUND for an unknown Request", async () => {
+    const voter = await rows.player();
     for (const status of ["draft", "live", "closed", "pinned"] as const) {
-      const c = await createCampaign({ status });
-      const ad1 = await createAd(c.id, a1);
-      const ad2 = await createAd(c.id, a2);
-      await expect(
-        castVote(db, voter, { campaignId: c.id, winnerId: ad1.id, loserId: ad2.id }),
-      ).rejects.toMatchObject({
-        code: "FORBIDDEN",
-        message: "Voting is not open",
-      });
+      const c = await rows.campaign({ status });
+      const ad1 = await rows.ad(c.id);
+      const ad2 = await rows.ad(c.id);
+      const err = await castVote(db, voter, {
+        campaignId: c.id,
+        winnerId: ad1.id,
+        loserId: ad2.id,
+      }).catch((e: unknown) => e);
+      expect(appCodeOf(err)).toBe("request_not_open");
+      expect(err).toMatchObject({ code: "CONFLICT" });
     }
+
+    await expect(
+      castVote(db, voter, {
+        campaignId: randomUUID(),
+        winnerId: randomUUID(),
+        loserId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("a repeat of the same pair in either order is CONFLICT with no Elo change", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const ad1 = await createAd(campaign.id, a1, { elo: 1000 });
-    const ad2 = await createAd(campaign.id, a2, { elo: 1000 });
+  it("a repeat of the same pair in either order is CONFLICT with no rating change", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
 
     await castVote(db, voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id });
-    const firstElo = applyVote(1000, 1000);
+    const first = rateDuel(START_RATING, START_RATING);
 
     await expect(
       castVote(db, voter, { campaignId: campaign.id, winnerId: ad2.id, loserId: ad1.id }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
-    const [r1] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad1.id));
-    const [r2] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad2.id));
-    expect(r1?.elo).toBe(firstElo.winner);
-    expect(r2?.elo).toBe(firstElo.loser);
+    const r1 = await ratingOf(ad1.id);
+    const r2 = await ratingOf(ad2.id);
+    expect(r1?.mu).toBeCloseTo(first.winner.mu, 10);
+    expect(r1?.sigma).toBeCloseTo(first.winner.sigma, 10);
+    expect(r2?.mu).toBeCloseTo(first.loser.mu, 10);
+    expect(r2?.sigma).toBeCloseTo(first.loser.sigma, 10);
   });
 
   it("returns exactly { ok: true }", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const ad1 = await createAd(campaign.id, a1);
-    const ad2 = await createAd(campaign.id, a2);
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
 
     const res = await castVote(db, voter, {
       campaignId: campaign.id,
@@ -469,7 +442,7 @@ describe("castVote", () => {
     expect(Object.keys(res)).toEqual(["ok"]);
   });
 
-  it("records one vote analytics event with the campaign id and no ad id", async () => {
+  it("records one vote analytics event with the Request id and no drawing id", async () => {
     const captured: Array<{
       event: string;
       distinctId: string;
@@ -488,12 +461,10 @@ describe("castVote", () => {
       },
     });
 
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const ad1 = await createAd(campaign.id, a1);
-    const ad2 = await createAd(campaign.id, a2);
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
 
     await castVote(db, voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id });
 
@@ -516,12 +487,10 @@ describe("castVote", () => {
       },
     });
 
-    const campaign = await createCampaign({ status: "voting" });
-    const voter = await createPlayer();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const ad1 = await createAd(campaign.id, a1);
-    const ad2 = await createAd(campaign.id, a2);
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
 
     await expect(
       castVote(db, voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
@@ -529,16 +498,12 @@ describe("castVote", () => {
   });
 
   it("two voters voting on overlapping pairs at once lose no update and do not deadlock", async () => {
-    const campaign = await createCampaign({ status: "voting" });
-    const voterA = await createPlayer();
-    const voterB = await createPlayer();
-    const p1 = await createPlayer();
-    const p2 = await createPlayer();
-    const p3 = await createPlayer();
-
-    const ad1 = await createAd(campaign.id, p1, { elo: 1000 });
-    const ad2 = await createAd(campaign.id, p2, { elo: 1000 });
-    const ad3 = await createAd(campaign.id, p3, { elo: 1000 });
+    const campaign = await rows.campaign({ status: "voting" });
+    const voterA = await rows.player();
+    const voterB = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
+    const ad3 = await rows.ad(campaign.id);
 
     const [resA, resB] = await Promise.all([
       castVote(db, voterA, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
@@ -548,37 +513,43 @@ describe("castVote", () => {
     expect(resA).toEqual({ ok: true });
     expect(resB).toEqual({ ok: true });
 
-    const [r1] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad1.id));
-    const [r2] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad2.id));
-    const [r3] = await db
-      .select({ elo: adEntries.elo })
-      .from(adEntries)
-      .where(eq(adEntries.id, ad3.id));
+    const r1 = await ratingOf(ad1.id);
+    const r2 = await ratingOf(ad2.id);
+    const r3 = await ratingOf(ad3.id);
 
-    // Sum of all three ratings is conserved at 3000 regardless of lock acquisition order
-    expect((r1?.elo ?? 0) + (r2?.elo ?? 0) + (r3?.elo ?? 0)).toBe(3000);
-    // And both updates were applied: ad1 > 1000 and ad3 < 1000
-    expect(r1?.elo).toBeGreaterThan(1000);
-    expect(r3?.elo).toBeLessThan(1000);
+    // Compute both valid serializations (A then B, or B then A)
+    const ab1 = rateDuel(START_RATING, START_RATING);
+    const ab2 = rateDuel(ab1.loser, START_RATING);
+    const orderAB = { r1: ab1.winner, r2: ab2.winner, r3: ab2.loser };
+
+    const ba1 = rateDuel(START_RATING, START_RATING);
+    const ba2 = rateDuel(START_RATING, ba1.winner);
+    const orderBA = { r1: ba2.winner, r2: ba2.loser, r3: ba1.loser };
+
+    const close = (a: number | undefined, b: number) => a !== undefined && Math.abs(a - b) < 1e-9;
+    const matchesAB =
+      close(r1?.mu, orderAB.r1.mu) &&
+      close(r2?.mu, orderAB.r2.mu) &&
+      close(r3?.mu, orderAB.r3.mu) &&
+      close(r2?.sigma, orderAB.r2.sigma);
+    const matchesBA =
+      close(r1?.mu, orderBA.r1.mu) &&
+      close(r2?.mu, orderBA.r2.mu) &&
+      close(r3?.mu, orderBA.r3.mu) &&
+      close(r2?.sigma, orderBA.r2.sigma);
+
+    expect(matchesAB || matchesBA).toBe(true);
   });
 
-  it("P8: duplicate votes change Elo once under concurrent calls", async () => {
+  it("P12: duplicate votes rate once under concurrent calls", async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.boolean(), { minLength: 1, maxLength: 8 }),
         async (winnerIsFirstList) => {
-          const campaign = await createCampaign({ status: "voting" });
-          const voter = await createPlayer();
-          const a1 = await createPlayer();
-          const a2 = await createPlayer();
-          const ad1 = await createAd(campaign.id, a1, { elo: 1000 });
-          const ad2 = await createAd(campaign.id, a2, { elo: 1000 });
+          const campaign = await rows.campaign({ status: "voting" });
+          const voter = await rows.player();
+          const ad1 = await rows.ad(campaign.id);
+          const ad2 = await rows.ad(campaign.id);
 
           const results = await Promise.allSettled(
             winnerIsFirstList.map((firstWins) =>
@@ -606,20 +577,18 @@ describe("castVote", () => {
           expect(storedVotes).toHaveLength(1);
 
           const winnerId = storedVotes[0]?.winnerId;
-          const expected = applyVote(1000, 1000);
-          const [r1] = await db
-            .select({ elo: adEntries.elo })
-            .from(adEntries)
-            .where(eq(adEntries.id, ad1.id));
-          const [r2] = await db
-            .select({ elo: adEntries.elo })
-            .from(adEntries)
-            .where(eq(adEntries.id, ad2.id));
+          const expected = rateDuel(START_RATING, START_RATING);
+          const r1 = await ratingOf(ad1.id);
+          const r2 = await ratingOf(ad2.id);
 
-          expect(r1?.elo).toBe(winnerId === ad1.id ? expected.winner : expected.loser);
-          expect(r2?.elo).toBe(winnerId === ad2.id ? expected.winner : expected.loser);
+          const exp1 = winnerId === ad1.id ? expected.winner : expected.loser;
+          const exp2 = winnerId === ad2.id ? expected.winner : expected.loser;
+          expect(r1?.mu).toBeCloseTo(exp1.mu, 10);
+          expect(r1?.sigma).toBeCloseTo(exp1.sigma, 10);
+          expect(r2?.mu).toBeCloseTo(exp2.mu, 10);
+          expect(r2?.sigma).toBeCloseTo(exp2.sigma, 10);
 
-          await cleanupTracked();
+          await rows.cleanup();
         },
       ),
       { numRuns: 25 },

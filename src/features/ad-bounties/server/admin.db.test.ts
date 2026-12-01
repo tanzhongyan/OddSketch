@@ -1,103 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { DAILY_POINTS_CAP } from "@repo/shared/contract";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf, earnPlayPoints, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
-import { adEntries, adReports, campaigns, players, pointsLedger } from "~/server/db/schema";
+import { adEntries, adReports, pointsLedger } from "~/server/db/schema";
+import { requestRows } from "../testing/db-fixtures";
 import { approveAd, hideAd, rejectAd, reviewReports } from "./admin";
 import { listBillboard } from "./ads";
 
-const tracked = {
-  players: [] as string[],
-  campaigns: [] as string[],
-  ads: [] as string[],
-};
+const rows = requestRows();
 
 afterEach(async () => {
-  if (tracked.ads.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.adId, tracked.ads));
-    await db.delete(adEntries).where(inArray(adEntries.id, tracked.ads));
-    tracked.ads = [];
-  }
-  if (tracked.campaigns.length > 0) {
-    await db.delete(adEntries).where(inArray(adEntries.campaignId, tracked.campaigns));
-    await db.delete(campaigns).where(inArray(campaigns.id, tracked.campaigns));
-    tracked.campaigns = [];
-  }
-  if (tracked.players.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.reporterId, tracked.players));
-    await db.delete(adEntries).where(inArray(adEntries.playerId, tracked.players));
-    await db.delete(players).where(inArray(players.id, tracked.players));
-    tracked.players = [];
-  }
+  await rows.cleanup();
 });
-
-const createPlayer = async () => {
-  const id = randomUUID();
-  tracked.players.push(id);
-  await db.insert(players).values({
-    id,
-    handle: `player-${id.slice(0, 8)}`,
-    character: "ghost",
-  });
-  return id;
-};
-
-const createCampaign = async (overrides: Partial<typeof campaigns.$inferInsert> = {}) => {
-  const startsAt = overrides.startsAt ?? new Date("2026-01-01T00:00:00Z");
-  const endsAt = overrides.endsAt ?? new Date(startsAt.getTime() + 10 * 24 * 60 * 60 * 1000);
-  const votingEndsAt =
-    overrides.votingEndsAt ?? new Date(endsAt.getTime() + 2 * 24 * 60 * 60 * 1000);
-
-  const [row] = await db
-    .insert(campaigns)
-    .values({
-      brand: "Test Brand",
-      brief: "Test Brief",
-      link: "https://example.com",
-      prize: "$100",
-      startsAt,
-      endsAt,
-      votingEndsAt,
-      slots: 3,
-      status: "voting",
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert campaign");
-  }
-  tracked.campaigns.push(row.id);
-  return row;
-};
-
-const createAd = async (
-  campaignId: string,
-  playerId: string,
-  overrides: Partial<typeof adEntries.$inferInsert> = {},
-) => {
-  const [row] = await db
-    .insert(adEntries)
-    .values({
-      campaignId,
-      playerId,
-      strokes: makeFakeDrawing(1),
-      moderationState: "pending",
-      elo: 1000,
-      pinned: false,
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert ad");
-  }
-  tracked.ads.push(row.id);
-  return row;
-};
 
 const createReport = async (adId: string, reporterId: string, createdAt?: Date) => {
   await db.insert(adReports).values({
@@ -109,9 +26,9 @@ const createReport = async (adId: string, reporterId: string, createdAt?: Date) 
 
 describe("approveAd", () => {
   it("approveAd moves pending to approved and awards 50 with reason ad_approved and the ad id as ref key", async () => {
-    const campaign = await createCampaign();
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, { moderationState: "pending" });
+    const campaign = await rows.campaign({ status: "voting" });
+    const author = await rows.player();
+    const ad = await rows.ad(campaign.id, author, { moderationState: "pending" });
 
     await approveAd(db, ad.id);
 
@@ -144,9 +61,9 @@ describe("approveAd", () => {
   });
 
   it("approveAd credits only what is left of DAILY_POINTS_CAP", async () => {
-    const campaign = await createCampaign();
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, { moderationState: "pending" });
+    const campaign = await rows.campaign({ status: "voting" });
+    const author = await rows.player();
+    const ad = await rows.ad(campaign.id, author, { moderationState: "pending" });
     await db.transaction(async (tx) => {
       await earnPlayPoints(tx, { playerId: author, source: "daily", amount: 490 });
       await earnPlayPoints(tx, { playerId: author, source: "daily", amount: 490 });
@@ -158,9 +75,9 @@ describe("approveAd", () => {
   });
 
   it("approveAd twice: the second is CONFLICT and the ledger has one row", async () => {
-    const campaign = await createCampaign();
-    const author = await createPlayer();
-    const ad = await createAd(campaign.id, author, { moderationState: "pending" });
+    const campaign = await rows.campaign({ status: "voting" });
+    const author = await rows.player();
+    const ad = await rows.ad(campaign.id, author, { moderationState: "pending" });
 
     await approveAd(db, ad.id);
     await expect(approveAd(db, ad.id)).rejects.toMatchObject({ code: "CONFLICT" });
@@ -173,11 +90,9 @@ describe("approveAd", () => {
   });
 
   it("approveAd on rejected or hidden is CONFLICT", async () => {
-    const campaign = await createCampaign();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const rejectedAd = await createAd(campaign.id, a1, { moderationState: "rejected" });
-    const hiddenAd = await createAd(campaign.id, a2, { moderationState: "hidden" });
+    const campaign = await rows.campaign({ status: "voting" });
+    const rejectedAd = await rows.ad(campaign.id, undefined, { moderationState: "rejected" });
+    const hiddenAd = await rows.ad(campaign.id, undefined, { moderationState: "hidden" });
 
     await expect(approveAd(db, rejectedAd.id)).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(approveAd(db, hiddenAd.id)).rejects.toMatchObject({ code: "CONFLICT" });
@@ -186,9 +101,9 @@ describe("approveAd", () => {
 
 describe("rejectAd", () => {
   it("rejectAd moves pending to rejected and awards nothing; from any other state is CONFLICT", async () => {
-    const campaign = await createCampaign();
-    const aPending = await createPlayer();
-    const pendingAd = await createAd(campaign.id, aPending, { moderationState: "pending" });
+    const campaign = await rows.campaign({ status: "voting" });
+    const aPending = await rows.player();
+    const pendingAd = await rows.ad(campaign.id, aPending, { moderationState: "pending" });
 
     await rejectAd(db, pendingAd.id);
 
@@ -200,8 +115,7 @@ describe("rejectAd", () => {
     expect(await balanceOf(db, aPending)).toBe(0);
 
     for (const state of ["approved", "rejected", "hidden"] as const) {
-      const author = await createPlayer();
-      const ad = await createAd(campaign.id, author, { moderationState: state });
+      const ad = await rows.ad(campaign.id, undefined, { moderationState: state });
       await expect(rejectAd(db, ad.id)).rejects.toMatchObject({ code: "CONFLICT" });
     }
   });
@@ -219,11 +133,10 @@ describe("not found handling", () => {
 
 describe("hideAd", () => {
   it("hideAd works from every state and twice without error", async () => {
-    const campaign = await createCampaign();
+    const campaign = await rows.campaign({ status: "voting" });
 
     for (const state of ["pending", "approved", "rejected", "hidden"] as const) {
-      const author = await createPlayer();
-      const ad = await createAd(campaign.id, author, { moderationState: state });
+      const ad = await rows.ad(campaign.id, undefined, { moderationState: state });
 
       await hideAd(db, ad.id);
       await hideAd(db, ad.id);
@@ -237,20 +150,19 @@ describe("hideAd", () => {
   });
 
   it("hiding a pinned ad removes it from listBillboard, promotes no other ad and keeps the points", async () => {
-    const campaign = await createCampaign({ status: "pinned", slots: 1 });
-    const winner = await createPlayer();
-    const runnerUp = await createPlayer();
+    const campaign = await rows.campaign({ status: "pinned", slots: 1 });
+    const winner = await rows.player();
+    const runnerUp = await rows.player();
 
-    const pinnedAd = await createAd(campaign.id, winner, {
+    const pinnedAd = await rows.ad(campaign.id, winner, {
       moderationState: "approved",
       pinned: true,
       pinRank: 1,
-      elo: 1100,
+      place: 1,
     });
-    const otherAd = await createAd(campaign.id, runnerUp, {
+    const otherAd = await rows.ad(campaign.id, runnerUp, {
       moderationState: "approved",
       pinned: false,
-      elo: 1000,
     });
 
     await db.transaction(async (tx) => {
@@ -265,7 +177,7 @@ describe("hideAd", () => {
     await hideAd(db, pinnedAd.id);
 
     const billboard = await listBillboard(db, campaign.id);
-    expect(billboard.ads).toEqual([]);
+    expect(billboard.pinned).toEqual([]);
 
     const [otherRow] = await db
       .select({ pinned: adEntries.pinned, pinRank: adEntries.pinRank })
@@ -280,27 +192,24 @@ describe("hideAd", () => {
 
 describe("reviewReports", () => {
   it("reviewReports lists reported ads most reported first with count, state and strokes", async () => {
-    const campaign = await createCampaign();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const a3 = await createPlayer();
-    const r1 = await createPlayer();
-    const r2 = await createPlayer();
-    const r3 = await createPlayer();
+    const campaign = await rows.campaign({ status: "voting" });
+    const r1 = await rows.player();
+    const r2 = await rows.player();
+    const r3 = await rows.player();
 
     const strokes1 = makeFakeDrawing(11);
     const strokes2 = makeFakeDrawing(22);
     const strokes3 = makeFakeDrawing(33);
 
-    const ad1 = await createAd(campaign.id, a1, {
+    const ad1 = await rows.ad(campaign.id, undefined, {
       moderationState: "approved",
       strokes: strokes1,
     });
-    const ad2 = await createAd(campaign.id, a2, {
+    const ad2 = await rows.ad(campaign.id, undefined, {
       moderationState: "hidden",
       strokes: strokes2,
     });
-    const ad3 = await createAd(campaign.id, a3, {
+    const ad3 = await rows.ad(campaign.id, undefined, {
       moderationState: "approved",
       strokes: strokes3,
     });
@@ -322,27 +231,24 @@ describe("reviewReports", () => {
   });
 
   it("reviewReports also lists a pending ad with no report, count 0, after the reported ones", async () => {
-    const campaign = await createCampaign();
-    const aReported = await createPlayer();
-    const aPendingOld = await createPlayer();
-    const aPendingNew = await createPlayer();
-    const reporter = await createPlayer();
+    const campaign = await rows.campaign({ status: "voting" });
+    const reporter = await rows.player();
 
     const reportedStrokes = makeFakeDrawing(41);
     const pendingOldStrokes = makeFakeDrawing(42);
     const pendingNewStrokes = makeFakeDrawing(43);
 
-    const reportedAd = await createAd(campaign.id, aReported, {
+    const reportedAd = await rows.ad(campaign.id, undefined, {
       moderationState: "approved",
       strokes: reportedStrokes,
       createdAt: new Date("2026-01-05T00:00:00Z"),
     });
-    const pendingOld = await createAd(campaign.id, aPendingOld, {
+    const pendingOld = await rows.ad(campaign.id, undefined, {
       moderationState: "pending",
       strokes: pendingOldStrokes,
       createdAt: new Date("2026-01-01T00:00:00Z"),
     });
-    const pendingNew = await createAd(campaign.id, aPendingNew, {
+    const pendingNew = await rows.ad(campaign.id, undefined, {
       moderationState: "pending",
       strokes: pendingNewStrokes,
       createdAt: new Date("2026-01-02T00:00:00Z"),
@@ -363,14 +269,11 @@ describe("reviewReports", () => {
   });
 
   it("reviewReports omits an approved, rejected or hidden ad with no report", async () => {
-    const campaign = await createCampaign();
-    const a1 = await createPlayer();
-    const a2 = await createPlayer();
-    const a3 = await createPlayer();
+    const campaign = await rows.campaign({ status: "voting" });
 
-    const approvedAd = await createAd(campaign.id, a1, { moderationState: "approved" });
-    const rejectedAd = await createAd(campaign.id, a2, { moderationState: "rejected" });
-    const hiddenAd = await createAd(campaign.id, a3, { moderationState: "hidden" });
+    const approvedAd = await rows.ad(campaign.id, undefined, { moderationState: "approved" });
+    const rejectedAd = await rows.ad(campaign.id, undefined, { moderationState: "rejected" });
+    const hiddenAd = await rows.ad(campaign.id, undefined, { moderationState: "hidden" });
 
     const results = await reviewReports(db);
     const ids = results.map((r) => r.adId);

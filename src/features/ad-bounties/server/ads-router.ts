@@ -1,22 +1,25 @@
+import { routeContract } from "@repo/shared/contract";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure, publicProcedure } from "~/server/api/trpc";
-import { listAdsInput, reportAdInput, submitAdInput } from "../schemas/ad-bounties";
 import { listBillboard, reportAd, submitAd } from "./ads";
 
 export const adsRouter = createTRPCRouter({
   list: publicProcedure
     .use(limits.read)
-    .input(listAdsInput)
+    .input(routeContract["ads.list"].input)
+    .output(routeContract["ads.list"].output)
     .query(({ ctx, input }) => listBillboard(ctx.db, input?.campaignId)),
 
   submit: linkedProcedure
     .use(limits.adSubmit)
-    .input(submitAdInput)
+    .input(routeContract["ads.submit"].input)
+    .output(routeContract["ads.submit"].output)
     .mutation(({ ctx, input }) => submitAd(ctx.db, ctx.session.id, input, new Date())),
 
   report: linkedProcedure
     .use(limits.write)
-    .input(reportAdInput)
+    .input(routeContract["ads.report"].input)
+    .output(routeContract["ads.report"].output)
     .mutation(async ({ ctx, input }) => {
       await reportAd(ctx.db, ctx.session.id, input.adId);
       return { ok: true as const };

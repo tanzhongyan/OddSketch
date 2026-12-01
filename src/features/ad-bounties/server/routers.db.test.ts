@@ -1,40 +1,24 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import type { RouteInput, SeedCampaignInput } from "@repo/shared/contract";
+import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import { makeFakeDrawing } from "~/features/canvas-engine";
+import { appCodeOf } from "~/server/api/app-error";
 import { appRouter } from "~/server/api/root";
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
-import { adEntries, adReports, campaigns, players, votes } from "~/server/db/schema";
+import { adEntries, adminAudit, adReports, campaigns, votes } from "~/server/db/schema";
+import { requestRows } from "../testing/db-fixtures";
 
-const tracked = {
-  players: [] as string[],
-  campaigns: [] as string[],
-};
+const rows = requestRows();
+type SubmitStrokes = RouteInput<"ads.submit">["strokes"];
+const fakeStrokes = (seed: number): SubmitStrokes =>
+  makeFakeDrawing(seed) as unknown as SubmitStrokes;
 
 afterEach(async () => {
-  if (tracked.campaigns.length > 0) {
-    await db.delete(votes).where(inArray(votes.campaignId, tracked.campaigns));
-    const campaignAds = await db
-      .select({ id: adEntries.id })
-      .from(adEntries)
-      .where(inArray(adEntries.campaignId, tracked.campaigns));
-    const adIds = campaignAds.map((a) => a.id);
-    if (adIds.length > 0) {
-      await db.delete(adReports).where(inArray(adReports.adId, adIds));
-    }
-    await db.delete(adEntries).where(inArray(adEntries.campaignId, tracked.campaigns));
-    await db.delete(campaigns).where(inArray(campaigns.id, tracked.campaigns));
-    tracked.campaigns = [];
-  }
-  if (tracked.players.length > 0) {
-    await db.delete(adReports).where(inArray(adReports.reporterId, tracked.players));
-    await db.delete(votes).where(inArray(votes.voterId, tracked.players));
-    await db.delete(adEntries).where(inArray(adEntries.playerId, tracked.players));
-    await db.delete(players).where(inArray(players.id, tracked.players));
-    tracked.players = [];
-  }
+  await rows.cleanup();
 });
 
 const guest = (id: string): SessionUser => ({
@@ -55,122 +39,57 @@ const linked = (id: string): SessionUser => ({
 
 const adminUser = (id: string): SessionUser => aal2Session(id);
 
-async function createPlayer(overrides: Partial<typeof players.$inferInsert> = {}): Promise<string> {
-  const id = overrides.id ?? randomUUID();
-  tracked.players.push(id);
-  await db.insert(players).values({
-    id,
-    handle: `player-${id.slice(0, 8)}`,
-    character: "ghost",
-    ...overrides,
-  });
-  return id;
-}
-
-async function createCampaign(overrides: Partial<typeof campaigns.$inferInsert> = {}) {
-  const startsAt = overrides.startsAt ?? new Date(Date.now() - 60_000);
-  const endsAt = overrides.endsAt ?? new Date(startsAt.getTime() + 10 * 24 * 60 * 60 * 1000);
-  const votingEndsAt =
-    overrides.votingEndsAt ?? new Date(endsAt.getTime() + 2 * 24 * 60 * 60 * 1000);
-
-  const [row] = await db
-    .insert(campaigns)
-    .values({
-      brand: "Acme Fizz",
-      brief: "Draw a fizzy ghost",
-      link: "https://acme.example.test",
-      prize: "$100",
-      startsAt,
-      endsAt,
-      votingEndsAt,
-      slots: 3,
-      status: "live",
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert campaign");
-  }
-  tracked.campaigns.push(row.id);
-  return row;
-}
-
-async function createAd(
-  campaignId: string,
-  playerId: string,
-  overrides: Partial<typeof adEntries.$inferInsert> = {},
-) {
-  const [row] = await db
-    .insert(adEntries)
-    .values({
-      campaignId,
-      playerId,
-      strokes: makeFakeDrawing(1),
-      moderationState: "approved",
-      elo: 1000,
-      pinned: false,
-      ...overrides,
-    })
-    .returning();
-
-  if (!row) {
-    throw new Error("Failed to insert ad entry");
-  }
-  return row;
-}
+const validSeedInput = (extra: Partial<SeedCampaignInput> = {}): SeedCampaignInput => ({
+  description: "Draw a cosmic can for Orbit Soda",
+  requesterName: "Orbit Soda",
+  link: "https://orbitsoda.example.test",
+  prizes: {
+    entryPoints: 50,
+    places: [{ place: 1, cosmeticId: "espresso-auger", points: 250 }],
+  },
+  referenceImage: null,
+  startsAt: new Date(Date.now() - 60_000).toISOString(),
+  endsAt: new Date(Date.now() + 3600_000).toISOString(),
+  votingEndsAt: new Date(Date.now() + 7200_000).toISOString(),
+  slots: 2,
+  ...extra,
+});
 
 describe("ad-bounties routers db tests", () => {
-  it("ads.list works with a null session", async () => {
-    const campaign = await createCampaign({ status: "live" });
+  it("ads.list works with a null session and returns the contract shape", async () => {
+    const campaign = await rows.campaign({ status: "live" });
     const caller = callerAs(null);
 
     const res = await caller.ads.list({ campaignId: campaign.id });
-    expect(res.campaigns).toHaveLength(1);
-    expect(res.campaigns[0]?.id).toBe(campaign.id);
-    expect(res.ads).toEqual([]);
+    expect(res.requests).toHaveLength(1);
+    expect(res.requests[0]?.id).toBe(campaign.id);
+    expect(res.pinned).toEqual([]);
   });
 
-  it("ads.submit, ads.report, votes.duel and votes.cast as a guest are FORBIDDEN 'Link your account to do this' and run no body", async () => {
-    const guestId = await createPlayer();
-    const authorId = await createPlayer();
-    const liveCampaign = await createCampaign({ status: "live" });
-    const votingCampaign = await createCampaign({ status: "voting" });
-    const ad1 = await createAd(votingCampaign.id, authorId);
-    const ad2 = await createAd(votingCampaign.id, await createPlayer());
+  it("ads.submit, ads.report, votes.duel and votes.cast as a guest are FORBIDDEN with link_required and run no body", async () => {
+    const guestId = await rows.player();
+    const liveCampaign = await rows.campaign({ status: "live" });
+    const votingCampaign = await rows.campaign({ status: "voting" });
+    const ad1 = await rows.ad(votingCampaign.id);
+    const ad2 = await rows.ad(votingCampaign.id);
 
     const caller = callerAs(guest(guestId));
 
-    await expect(
-      caller.ads.submit({
-        campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(2),
-      }),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Link your account to do this",
-    });
+    const calls = [
+      () => caller.ads.submit({ campaignId: liveCampaign.id, strokes: fakeStrokes(2) }),
+      () => caller.ads.report({ adId: ad1.id }),
+      () => caller.votes.duel({ campaignId: votingCampaign.id }),
+      () => caller.votes.cast({ campaignId: votingCampaign.id, winnerId: ad1.id, loserId: ad2.id }),
+    ];
 
-    await expect(caller.ads.report({ adId: ad1.id })).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Link your account to do this",
-    });
-
-    await expect(caller.votes.duel({ campaignId: votingCampaign.id })).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Link your account to do this",
-    });
-
-    await expect(
-      caller.votes.cast({
-        campaignId: votingCampaign.id,
-        winnerId: ad1.id,
-        loserId: ad2.id,
-      }),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "Link your account to do this",
-    });
+    for (const invoke of calls) {
+      const err = await invoke().catch((e: unknown) => e);
+      expect(err).toMatchObject({
+        code: "FORBIDDEN",
+        message: "Link your account to do this",
+      });
+      expect(appCodeOf(err)).toBe("link_required");
+    }
 
     const submitted = await db
       .select()
@@ -185,12 +104,12 @@ describe("ad-bounties routers db tests", () => {
     expect(castVotes).toHaveLength(0);
   });
 
-  it("every non-public route with no session is UNAUTHORIZED", async () => {
+  it("every non-public route with no session is UNAUTHORIZED (and admin routes are NOT_FOUND)", async () => {
     const caller = callerAs(null);
     const id = randomUUID();
 
     await expect(
-      caller.ads.submit({ campaignId: id, strokes: makeFakeDrawing(1) }),
+      caller.ads.submit({ campaignId: id, strokes: fakeStrokes(1) }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(caller.ads.report({ adId: id })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
@@ -201,18 +120,9 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       caller.votes.cast({ campaignId: id, winnerId: id, loserId: randomUUID() }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    await expect(
-      caller.admin.seedCampaign({
-        brand: "Brand",
-        brief: "Brief",
-        link: "https://example.test",
-        prize: "$50",
-        startsAt: "2026-01-01T00:00:00Z",
-        endsAt: "2026-01-02T00:00:00Z",
-        votingEndsAt: "2026-01-03T00:00:00Z",
-        slots: 1,
-      }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller.admin.seedCampaign(validSeedInput())).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
     await expect(caller.admin.advanceCampaign({ campaignId: id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
@@ -231,22 +141,13 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("every admin route as a linked non-admin is NOT_FOUND", async () => {
-    const playerId = await createPlayer();
+    const playerId = await rows.player();
     const caller = callerAs(linked(playerId));
     const id = randomUUID();
 
-    await expect(
-      caller.admin.seedCampaign({
-        brand: "Brand",
-        brief: "Brief",
-        link: "https://example.test",
-        prize: "$50",
-        startsAt: "2026-01-01T00:00:00Z",
-        endsAt: "2026-01-02T00:00:00Z",
-        votingEndsAt: "2026-01-03T00:00:00Z",
-        slots: 1,
-      }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller.admin.seedCampaign(validSeedInput())).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
     await expect(caller.admin.advanceCampaign({ campaignId: id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
@@ -265,11 +166,11 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("the 6th ads.submit in an hour is TOO_MANY_REQUESTS and stores nothing", async () => {
-    const playerId = await createPlayer();
+    const playerId = await rows.player();
     const caller = callerAs(linked(playerId));
 
     const liveCampaigns = await Promise.all(
-      Array.from({ length: 6 }, () => createCampaign({ status: "live" })),
+      Array.from({ length: 6 }, () => rows.campaign({ status: "live" })),
     );
 
     for (let i = 0; i < 5; i++) {
@@ -277,7 +178,7 @@ describe("ad-bounties routers db tests", () => {
       if (!c) throw new Error("Missing campaign");
       const res = await caller.ads.submit({
         campaignId: c.id,
-        strokes: makeFakeDrawing(i + 1),
+        strokes: fakeStrokes(i + 1),
       });
       expect(res.adId).toBeTruthy();
     }
@@ -288,7 +189,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       caller.ads.submit({
         campaignId: sixthCampaign.id,
-        strokes: makeFakeDrawing(6),
+        strokes: fakeStrokes(6),
       }),
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
 
@@ -300,12 +201,11 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("the 31st votes.cast in a minute is TOO_MANY_REQUESTS", async () => {
-    const voterId = await createPlayer();
-    const votingCampaign = await createCampaign({ status: "voting" });
+    const voterId = await rows.player();
+    const votingCampaign = await rows.campaign({ status: "voting" });
     const adsList = [];
     for (let i = 0; i < 9; i++) {
-      const authorId = await createPlayer();
-      adsList.push(await createAd(votingCampaign.id, authorId));
+      adsList.push(await rows.ad(votingCampaign.id));
     }
 
     const pairs: Array<[string, string]> = [];
@@ -341,8 +241,8 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("ads.list and votes.duel share one read bucket", async () => {
-    const playerId = await createPlayer();
-    const votingCampaign = await createCampaign({ status: "voting" });
+    const playerId = await rows.player();
+    const votingCampaign = await rows.campaign({ status: "voting" });
     const caller = callerAs(linked(playerId));
 
     for (let i = 0; i < 60; i++) {
@@ -355,19 +255,25 @@ describe("ad-bounties routers db tests", () => {
     });
   });
 
-  it("an input with a playerId, elo or moderationState key is rejected", async () => {
-    const playerId = await createPlayer();
-    const liveCampaign = await createCampaign({ status: "live" });
+  it("rejects extra playerId, rating, moderationState or side keys in input", async () => {
+    const playerId = await rows.player();
+    const liveCampaign = await rows.campaign({ status: "live" });
+    const votingCampaign = await rows.campaign({ status: "voting" });
+    const ad1 = await rows.ad(votingCampaign.id);
+    const ad2 = await rows.ad(votingCampaign.id);
     const caller = callerAs(linked(playerId));
 
     const submit = caller.ads.submit as unknown as (
+      input: Record<string, unknown>,
+    ) => Promise<unknown>;
+    const cast = caller.votes.cast as unknown as (
       input: Record<string, unknown>,
     ) => Promise<unknown>;
 
     await expect(
       submit({
         campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(1),
+        strokes: fakeStrokes(1),
         playerId: randomUUID(),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -375,35 +281,132 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       submit({
         campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(1),
-        elo: 9999,
+        strokes: fakeStrokes(1),
+        mu: 99,
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     await expect(
       submit({
         campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(1),
+        strokes: fakeStrokes(1),
         moderationState: "approved",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      cast({
+        campaignId: votingCampaign.id,
+        winnerId: ad1.id,
+        loserId: ad2.id,
+        winnerSide: "left",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      cast({
+        campaignId: votingCampaign.id,
+        winnerId: ad1.id,
+        loserId: ad2.id,
+        side: "right",
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
+  it("names the invalid seed field in the Zod issue path", async () => {
+    const adminId = await rows.player();
+    await grantStaffForTest(adminId);
+    const caller = callerAs(adminUser(adminId));
+
+    const cases: [string, SeedCampaignInput, PropertyKey[]][] = [
+      [
+        "endsAt before startsAt",
+        validSeedInput({
+          startsAt: "2026-12-05T00:00:00.000Z",
+          endsAt: "2026-12-01T00:00:00.000Z",
+          votingEndsAt: "2026-12-07T00:00:00.000Z",
+        }),
+        ["endsAt"],
+      ],
+      [
+        "more places than slots",
+        validSeedInput({
+          slots: 1,
+          prizes: {
+            entryPoints: 50,
+            places: [
+              { place: 1, cosmeticId: "espresso-auger", points: null },
+              { place: 2, cosmeticId: "spoke-pick", points: null },
+            ],
+          },
+        }),
+        ["prizes", "places"],
+      ],
+      [
+        "link without requesterName",
+        validSeedInput({ requesterName: null, link: "https://example.test" }),
+        ["link"],
+      ],
+    ];
+
+    for (const [label, body, expectedPath] of cases) {
+      const err = (await caller.admin.seedCampaign(body).catch((e: unknown) => e)) as {
+        code?: string;
+        cause?: unknown;
+      };
+      expect(err.code, label).toBe("BAD_REQUEST");
+      expect(err.cause, label).toBeInstanceOf(ZodError);
+      const paths = (err.cause as ZodError).issues.map((issue) => issue.path);
+      expect(paths, label).toContainEqual(expectedPath);
+    }
+  });
+
+  it("raises contract app codes through the routers", async () => {
+    const playerId = await rows.player();
+    const adminId = await rows.player();
+    await grantStaffForTest(adminId);
+    const voterCaller = callerAs(linked(playerId));
+    const adminCaller = callerAs(adminUser(adminId));
+
+    const voting = await rows.campaign({ status: "voting" });
+    const live = await rows.campaign({ status: "live" });
+
+    const submitErr = await voterCaller.ads
+      .submit({ campaignId: voting.id, strokes: fakeStrokes(1) })
+      .catch((e: unknown) => e);
+    expect(appCodeOf(submitErr)).toBe("request_not_open");
+
+    const duelErr = await voterCaller.votes.duel({ campaignId: live.id }).catch((e: unknown) => e);
+    expect(appCodeOf(duelErr)).toBe("request_not_open");
+
+    const badImgErr = await adminCaller.admin
+      .seedCampaign(
+        validSeedInput({
+          referenceImage: {
+            base64: Buffer.from("<svg/>").toString("base64"),
+            alt: "bad svg",
+          },
+        }),
+      )
+      .catch((e: unknown) => e);
+    expect(appCodeOf(badImgErr)).toBe("reference_image_invalid");
+  });
+
   it("a submit stores the session player id, not an input one", async () => {
-    const sessionPlayerId = await createPlayer();
-    const liveCampaign = await createCampaign({ status: "live" });
+    const sessionPlayerId = await rows.player();
+    const liveCampaign = await rows.campaign({ status: "live" });
     const caller = callerAs(linked(sessionPlayerId));
 
     const res = await caller.ads.submit({
       campaignId: liveCampaign.id,
-      strokes: makeFakeDrawing(3),
+      strokes: fakeStrokes(3),
     });
 
     const [row] = await db.select().from(adEntries).where(eq(adEntries.id, res.adId));
     expect(row?.playerId).toBe(sessionPlayerId);
   });
 
-  it("ads, votes and the Request admin routes are exactly these, with no claim, prize or spend route", () => {
+  it("ads, votes and the Request admin routes are exactly these, with no claim, reward, prize or spend route", () => {
     const requestAdmin = new Set([
       "admin.advanceCampaign",
       "admin.approveAd",
@@ -431,50 +434,57 @@ describe("ad-bounties routers db tests", () => {
     ]);
 
     for (const p of procedures) {
-      expect(p).not.toMatch(/claim|prize|spend/i);
+      expect(p).not.toMatch(/claim|reward|prize|spend/i);
     }
   });
 
-  it("admin lifecycle and moderation routes execute against services", async () => {
-    const adminId = await createPlayer();
-    const authorId = await createPlayer();
+  it("admin lifecycle and moderation routes execute against services, match contract outputs and write audit rows", async () => {
+    const adminId = await rows.player();
     await grantStaffForTest(adminId);
     const caller = callerAs(adminUser(adminId));
 
-    const seeded = await caller.admin.seedCampaign({
-      brand: "Orbit Soda",
-      brief: "Draw a cosmic can",
-      link: "https://orbitsoda.example.test",
-      prize: "$250",
-      startsAt: new Date(Date.now() - 60_000).toISOString(),
-      endsAt: new Date(Date.now() + 3600_000).toISOString(),
-      votingEndsAt: new Date(Date.now() + 7200_000).toISOString(),
-      slots: 2,
-    });
-    tracked.campaigns.push(seeded.id);
+    const seeded = await caller.admin.seedCampaign(validSeedInput());
+    rows.track(seeded.campaignId);
+    expect(Object.keys(seeded)).toEqual(["campaignId"]);
 
     const live = await caller.admin.advanceCampaign({
-      campaignId: seeded.id,
+      campaignId: seeded.campaignId,
       expectedStatus: "draft",
     });
-    expect(live).toEqual({ status: "live" });
+    expect(live).toEqual({ campaignId: seeded.campaignId, status: "live" });
 
-    const pendingAd = await createAd(seeded.id, authorId, { moderationState: "pending" });
+    const pendingAd = await rows.ad(seeded.campaignId, undefined, { moderationState: "pending" });
     await expect(caller.admin.approveAd({ adId: pendingAd.id })).resolves.toEqual({ ok: true });
 
-    const pendingAd2 = await createAd(seeded.id, await createPlayer(), {
-      moderationState: "pending",
-    });
+    const pendingAd2 = await rows.ad(seeded.campaignId, undefined, { moderationState: "pending" });
     await expect(caller.admin.rejectAd({ adId: pendingAd2.id })).resolves.toEqual({ ok: true });
 
     const reportsBefore = await caller.admin.reviewReports();
     expect(Array.isArray(reportsBefore)).toBe(true);
 
     await expect(caller.admin.hideAd({ adId: pendingAd.id })).resolves.toEqual({ ok: true });
+
+    const audits = await db
+      .select({
+        action: adminAudit.action,
+        targetId: adminAudit.targetId,
+        result: adminAudit.result,
+      })
+      .from(adminAudit)
+      .where(eq(adminAudit.actorId, adminId));
+    expect(audits).toEqual(
+      expect.arrayContaining([
+        { action: "request.create", targetId: seeded.campaignId, result: "ok" },
+        { action: "request.advance", targetId: seeded.campaignId, result: "ok" },
+        { action: "entry.approve", targetId: pendingAd.id, result: "ok" },
+        { action: "entry.reject", targetId: pendingAd2.id, result: "ok" },
+        { action: "entry.hide", targetId: pendingAd.id, result: "ok" },
+      ]),
+    );
   });
 
   it("admin.seedCampaign stores the ISO timestamps it is given", async () => {
-    const adminId = await createPlayer();
+    const adminId = await rows.player();
     await grantStaffForTest(adminId);
     const caller = callerAs(adminUser(adminId));
 
@@ -482,19 +492,16 @@ describe("ad-bounties routers db tests", () => {
     const endsAt = new Date("2026-12-05T18:30:00.000Z");
     const votingEndsAt = new Date("2026-12-07T23:59:59.000Z");
 
-    const seeded = await caller.admin.seedCampaign({
-      brand: "Date Check Soda",
-      brief: "Draw a clockwork can",
-      link: "https://datecheck.example.test",
-      prize: "$150",
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt.toISOString(),
-      votingEndsAt: votingEndsAt.toISOString(),
-      slots: 2,
-    });
-    tracked.campaigns.push(seeded.id);
+    const seeded = await caller.admin.seedCampaign(
+      validSeedInput({
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        votingEndsAt: votingEndsAt.toISOString(),
+      }),
+    );
+    rows.track(seeded.campaignId);
 
-    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, seeded.id));
+    const [row] = await db.select().from(campaigns).where(eq(campaigns.id, seeded.campaignId));
     expect(row).toBeDefined();
     expect(row?.startsAt.getTime()).toBe(startsAt.getTime());
     expect(row?.endsAt.getTime()).toBe(endsAt.getTime());
