@@ -114,7 +114,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/campaigns.db.test.ts`
   - _Requirements: 1.3, 1.4, 1.5, 1.6, 8.5, 11.1, 11.2, 11.3, 11.4, 11.5, 11.7, 11.8_
 
-- [ ] 14. Reference picture route
+- [x] 14. Reference picture route
   - Files: create `src/app/api/requests/[id]/reference/route.ts`, `src/app/api/requests/[id]/reference/route.db.test.ts`
   - Produces: `GET` with the stored content type, `nosniff` and `Cache-Control: public, max-age=86400`; 404 for a draft, an unknown id or no picture
   - Proof: `bun run test --project=db "src/app/api/requests/[id]/reference/route.db.test.ts"`
