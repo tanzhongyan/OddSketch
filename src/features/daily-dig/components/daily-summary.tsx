@@ -1,5 +1,8 @@
 "use client";
 
+import { POWER_UP_DEFS, type PowerUpId } from "@repo/shared/contract";
+import { Eye, Lightbulb, Timer } from "lucide-react";
+
 import Link from "next/link";
 import { useMemo } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
@@ -45,6 +48,31 @@ export interface DailySummaryProps {
 
 const VIEWPORT_PX = 480;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+const POWER_UP_ICON = { peek: Eye, hint: Lightbulb, extra_time: Timer } as const;
+
+/** Marks a run that used a power-up, wherever its total or rank shows. */
+function HelpTag() {
+  return (
+    <LabelTag tilt="left" className="self-start px-2 py-0.5 text-sm">
+      Dug with help
+    </LabelTag>
+  );
+}
+
+/** The icon of the power-up a round used, named for screen readers. */
+function PowerUpMark({ id }: { id: PowerUpId }) {
+  const Icon = POWER_UP_ICON[id];
+  return (
+    <span
+      role="img"
+      aria-label={POWER_UP_DEFS[id].name}
+      className="flex size-6 items-center justify-center rounded-full border-2 border-border bg-card text-foreground"
+    >
+      <Icon aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
+    </span>
+  );
+}
 
 /** The end-of-day screen: shaft with the seven drawings, total, layer, streak, share and practice. */
 export function DailySummary(props: DailySummaryProps) {
@@ -138,6 +166,7 @@ function SummaryBody({
               aria-label={round.tier}
             />
           ) : null}
+          {round.powerUp ? <PowerUpMark id={round.powerUp} /> : null}
           {best === round && crownShown ? (
             <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs">
               👑 Best find
@@ -188,12 +217,16 @@ function SummaryBody({
         >
           {totalShown} m
         </p>
+        {summary.assisted ? <HelpTag /> : null}
         <p className="m-0 font-heading text-3xl">Reached {layer.name}</p>
         <p className="m-0 text-lg">
           {summary.streak > 0 ? `${summary.streak}-day streak` : "Streak starts tomorrow"}
         </p>
         {summary.beatPercent !== null ? (
-          <p className="m-0 text-lg">Deeper than {summary.beatPercent}% of diggers</p>
+          <div className="flex flex-wrap items-center gap-2 text-lg">
+            <p className="m-0">Deeper than {summary.beatPercent}% of diggers</p>
+            {summary.assisted ? <HelpTag /> : null}
+          </div>
         ) : null}
 
         <div

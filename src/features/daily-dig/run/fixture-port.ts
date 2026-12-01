@@ -1,4 +1,11 @@
-import { seededRandom, type Theme, themeById, themeLabels, tierOf } from "@repo/shared/contract";
+import {
+  type PowerUpId,
+  seededRandom,
+  type Theme,
+  themeById,
+  themeLabels,
+  tierOf,
+} from "@repo/shared/contract";
 import { layerOf, MAX_TOTAL_METRES } from "../layers";
 import type { KeyValueStore } from "../pending";
 import { scheduleForDate } from "../rotation";
@@ -44,7 +51,12 @@ export function fixtureToday(date: string, rounds: RunResult[] = []): RunToday {
 
 interface Stored {
   date: string;
-  rounds: { result: RunResult; drawing: RunSubmitInput["drawing"] }[];
+  rounds: {
+    result: RunResult;
+    drawing: RunSubmitInput["drawing"];
+    /** The power-up used in the round, as the server reads it from its use records. */
+    powerUp?: PowerUpId | null;
+  }[];
 }
 
 class FixtureError extends Error {
@@ -168,16 +180,18 @@ export function createFixtureRunPort(
       const out: RunSummary = {
         date,
         dayNumber: last.dayNumber,
-        rounds: stored.rounds.map(({ result, drawing }) => ({
+        rounds: stored.rounds.map(({ result, drawing, powerUp }) => ({
           round: result.round,
           drawing,
           label: result.label,
           tier: result.tier,
           metres: result.metres,
+          powerUp: powerUp ?? null,
         })),
         totalMetres: last.totalMetres,
         layer: last.layer,
         streak: last.streak,
+        assisted: stored.rounds.some((r) => r.powerUp),
         beatPercent: last.totalMetres === 0 ? null : Math.min(99, Math.round(last.totalMetres / 4)),
       };
       return out;

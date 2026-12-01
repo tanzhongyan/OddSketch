@@ -259,7 +259,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bunx playwright test e2e/daily.spec.ts`
   - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.10_
 
-- [ ] F17. (FE, Opus 5.5) "Dug with help" on the summary
+- [x] F17. (FE, Opus 5.5) "Dug with help" on the summary
   - Files: modify `src/features/daily-dig/components/daily-summary.tsx`, `daily-summary.stories.tsx` (assisted and unassisted runs), `src/features/daily-dig/run/model.ts` and `run/fixture-port.ts` (`assisted` and `powerUp` per round from the fixture's use records), `e2e/daily.spec.ts`
   - Consumes: `summarySchema` with `assisted` and `powerUp` (backend task 10)
   - Produces: design "Dug with help" mark: the tag beside the total and the percentile line, and the power-up icon on each assisted round marker, each with an accessible name

@@ -292,6 +292,23 @@ for (const size of SIZES) {
         await expect(rock).toBeInViewport();
         await expectNoAxeViolations(page);
       });
+
+      test("an assisted run shows Dug with help and the peek on its round", async ({ page }) => {
+        await seedFixture(page, moonstoneRounds(7, 2));
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        await expect(page.getByText("Reached Candy Core").first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText("Dug with help")).toHaveCount(2);
+        await expect(page.getByRole("img", { name: "Peek" })).toHaveCount(1);
+        await expect(page.getByRole("button", { name: "Practise, unranked" })).toBeVisible();
+        await expectNoAxeViolations(page);
+      });
+
+      test("a run with no power-up shows no help tag", async ({ page }) => {
+        await seedFixture(page, moonstoneRounds(7));
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        await expect(page.getByText("Reached Candy Core").first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText("Dug with help")).toHaveCount(0);
+      });
     });
   }
 }

@@ -57,10 +57,12 @@ export function sampleRun(tiers: readonly (Tier | null)[]): {
       label: r.label,
       tier: r.tier,
       metres: r.metres,
+      powerUp: null,
     })),
     totalMetres: total,
     layer: layerOf(total),
     streak: 3,
+    assisted: false,
     beatPercent: total === 0 ? null : 72,
   };
   return { results, summary };

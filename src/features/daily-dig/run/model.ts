@@ -1,4 +1,4 @@
-import { TIER_METRES as FIXED_TIER_METRES } from "@repo/shared/contract";
+import { TIER_METRES as FIXED_TIER_METRES, type PowerUpId } from "@repo/shared/contract";
 import type { Drawing } from "~/features/canvas-engine";
 import type { LayerId } from "../layers";
 
@@ -83,6 +83,8 @@ export interface RunSummaryRound {
   label: string | null;
   tier: Tier | null;
   metres: number;
+  /** The power-up used in this round, if any. */
+  powerUp: PowerUpId | null;
 }
 
 export interface RunSummary {
@@ -92,6 +94,8 @@ export interface RunSummary {
   totalMetres: number;
   layer: LayerId;
   streak: number;
+  /** True when any round used a power-up: the run is "Dug with help". */
+  assisted: boolean;
   beatPercent: number | null;
 }
 
