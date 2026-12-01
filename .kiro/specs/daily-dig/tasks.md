@@ -237,7 +237,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): spoiler-free share text`
   - _Requirements: 11.1, 11.3, 11.7_
 
-- [ ] 7.1 Property test: Property 6, the share text and card have a fixed shape and take no answer text
+- [x] 7.1 Property test: Property 6, the share text and card have a fixed shape and take no answer text
   - For any day number 1 to 10000 and any 7 rounds of a tier or null: `buildShareText` matches `^OddSketch Daily Dig #<n> · <total> m · <strip>$`, `<total>` equals the sum of the round metres, and the strip is made only of the seven squares and has exactly 7 of them in round order, one per round by its tier. For the same input `buildShareCard` (task 7.2) returns an object whose JSON holds no string other than the title, date, layer name, the "Reached" line, the footer link and the optional account name. In `src/features/daily-dig/share.property.test.ts`; run `bun run test:unit src/features/daily-dig/share.property.test.ts`; commit `test(daily-dig): share properties`
   - _Validates: 11.1, 11.2, 11.3_
 

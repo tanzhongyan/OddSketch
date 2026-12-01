@@ -1,70 +1,99 @@
+import { TIER_METRES, type Tier } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { site } from "~/shared/config/site";
-import { type StratumId, stratumName } from "./rarity";
-import { buildShareText } from "./share";
+import { LAYERS, layerOf } from "./layers";
+import { buildShareCard, buildShareText, FAIL_SQUARE, TIER_SQUARE } from "./share";
 
-const STRATA_ORDER: readonly StratumId[] = [
-  "lawn",
-  "topsoil",
-  "grave-row",
-  "catacombs",
-  "fossil",
-  "core",
-];
+const ALLOWED_SQUARES = new Set<string>([...Object.values(TIER_SQUARE), FAIL_SQUARE]);
 
-const EMOJI_MAP: Record<StratumId, string> = {
-  lawn: "🟩",
-  topsoil: "🟫",
-  "grave-row": "🟫",
-  catacombs: "⬛",
-  fossil: "🦴",
-  core: "🔥",
-  fog: "🌫",
-};
+const tierArb = fc.option(fc.constantFrom<Tier>(1, 2, 3, 4, 5, 6), { nil: null });
+const roundsArb = fc.array(tierArb, { minLength: 7, maxLength: 7 }).map((tiers) =>
+  tiers.map((tier) => ({
+    tier,
+    metres: tier === null ? 0 : TIER_METRES[tier],
+  })),
+);
 
-describe("Property 4: the share card has a fixed shape and takes no answer text", () => {
-  const stratumArb = fc.constantFrom<StratumId>(
-    "lawn",
-    "topsoil",
-    "grave-row",
-    "catacombs",
-    "fossil",
-    "core",
-    "fog",
-  );
+function collectStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(collectStrings);
+  if (value !== null && typeof value === "object") {
+    return Object.values(value).flatMap(collectStrings);
+  }
+  return [];
+}
 
-  const cardArb = fc.record({
-    dayNumber: fc.integer({ min: 1, max: 10000 }),
-    depth: fc.integer({ min: 0, max: 1000 }),
-    stratum: stratumArb,
-    url: fc.option(fc.webUrl(), { nil: undefined }),
+describe("Property 6: the share text and card have a fixed shape and take no answer text", () => {
+  const inputArb = fc.record({
+    dayNumber: fc.integer({ min: 1, max: 10_000 }),
+    date: fc.constantFrom("2026-12-04", "2027-01-15", "2028-02-29"),
+    rounds: roundsArb,
+    variant: fc.constantFrom<"light" | "dark">("light", "dark"),
+    url: fc.webUrl(),
+    accountName: fc.option(fc.string({ minLength: 1, maxLength: 32 }), { nil: undefined }),
   });
 
-  it("returns exactly three lines with expected shape, emoji strip, and url", () => {
+  it("buildShareText matches the exact one-line shape with 7 tier squares in round order", () => {
     fc.assert(
-      fc.property(cardArb, ({ dayNumber, depth, stratum, url }) => {
-        const text = buildShareText({ dayNumber, depth, stratum }, url);
-        const lines = text.split("\n");
-        expect(lines).toHaveLength(3);
+      fc.property(inputArb, ({ dayNumber, rounds }) => {
+        const text = buildShareText({ dayNumber, rounds });
+        const expectedTotal = rounds.reduce((sum, round) => sum + round.metres, 0);
+        const match = /^OddSketch Daily Dig #(\d+) · (\d+) m · (.+)$/.exec(text);
+        expect(match).not.toBeNull();
+        expect(Number(match?.[1])).toBe(dayNumber);
+        expect(Number(match?.[2])).toBe(expectedTotal);
 
-        const expectedLine1 = `OddSketch #${dayNumber} ⛏ ${depth} m — ${stratumName(stratum)}`;
-        expect(lines[0]).toBe(expectedLine1);
-        expect(lines[0]).toMatch(/^OddSketch #\d+ ⛏ \d+ m — .+$/);
-
-        if (stratum === "fog") {
-          expect(lines[1]).toBe("🌫");
-        } else {
-          const idx = STRATA_ORDER.indexOf(stratum);
-          const expectedStrip = STRATA_ORDER.slice(0, idx + 1)
-            .map((s) => EMOJI_MAP[s])
-            .join("");
-          expect(lines[1]).toBe(expectedStrip);
+        const strip = [...(match?.[3] ?? "")];
+        expect(strip).toHaveLength(7);
+        for (const sq of strip) {
+          expect(ALLOWED_SQUARES.has(sq)).toBe(true);
         }
-
-        expect(lines[2]).toBe(url ?? site.host);
+        const expectedStrip = rounds.map((r) =>
+          r.tier === null ? FAIL_SQUARE : TIER_SQUARE[r.tier],
+        );
+        expect(strip).toEqual(expectedStrip);
       }),
-      { numRuns: 1000 },
+      { numRuns: 300 },
+    );
+  });
+
+  it("buildShareCard holds only the allowed strings and never leaks answer fields", () => {
+    fc.assert(
+      fc.property(inputArb, ({ dayNumber, date, rounds, variant, url, accountName }) => {
+        const pollutedRounds = rounds.map((r, i) => ({
+          ...r,
+          label: `secret-label-${i}`,
+          themeId: `secret-theme-${i}`,
+          prompt: `secret-prompt-${i}`,
+        }));
+        const card = buildShareCard({
+          dayNumber,
+          date,
+          rounds: pollutedRounds,
+          variant,
+          url,
+          ...(accountName !== undefined ? { accountName } : {}),
+        });
+        const expectedTotal = rounds.reduce((sum, round) => sum + round.metres, 0);
+        const expectedLayer =
+          LAYERS.find((layer) => layer.id === layerOf(expectedTotal))?.name ?? "";
+
+        const allowedStrings = new Set<string>([
+          variant,
+          `OddSketch Daily Dig #${dayNumber}`,
+          date,
+          expectedLayer,
+          `Reached ${expectedLayer}`,
+          url,
+          ...(accountName !== undefined ? [accountName] : []),
+        ]);
+
+        const parsed: unknown = JSON.parse(JSON.stringify(card));
+        for (const str of collectStrings(parsed)) {
+          expect(allowedStrings.has(str)).toBe(true);
+        }
+      }),
+      { numRuns: 300 },
     );
   });
 });
