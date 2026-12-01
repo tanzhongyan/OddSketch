@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { PgTransaction } from "drizzle-orm/pg-core";
 import type { Drawing } from "~/features/canvas-engine";
-import { earnPoints, type Tx } from "~/features/points";
+import { earnPlayPoints, type Tx } from "~/features/points";
 import type { Db } from "~/server/db";
 import { isUniqueViolation } from "~/server/db/errors";
 import { adEntries, adReports, campaigns, players } from "~/server/db/schema";
@@ -79,10 +79,10 @@ export async function submitAd(
       }
 
       if (verdict === "approved") {
-        await earnPoints(tx, {
+        await earnPlayPoints(tx, {
           playerId,
           amount: 50,
-          reason: "ad_approved",
+          source: "ad_approved",
           refKey: row.id,
         });
       }

@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
-import { earnPoints, type Tx } from "~/features/points";
+import { earnPlayPoints, type Tx } from "~/features/points";
 import type { Db } from "~/server/db";
 import { adEntries, adReports } from "~/server/db/schema";
 import type { ReportedAd } from "../types";
@@ -45,10 +45,10 @@ async function transitionPendingAd(
 export async function approveAd(db: Db, adId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const playerId = await transitionPendingAd(tx, adId, "approved");
-    await earnPoints(tx, {
+    await earnPlayPoints(tx, {
       playerId,
       amount: 50,
-      reason: "ad_approved",
+      source: "ad_approved",
       refKey: adId,
     });
   });

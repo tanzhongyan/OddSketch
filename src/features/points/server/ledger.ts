@@ -8,7 +8,6 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export const LEDGER_REASONS = [
   "daily",
   "daily_streak",
-  "ad_pinned",
   "ad_approved",
   "ad_place",
   "ad_vote",

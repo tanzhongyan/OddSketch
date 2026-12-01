@@ -99,7 +99,6 @@ describe("points ledger", () => {
     expect([...LEDGER_REASONS]).toEqual([
       "daily",
       "daily_streak",
-      "ad_pinned",
       "ad_approved",
       "ad_place",
       "ad_vote",

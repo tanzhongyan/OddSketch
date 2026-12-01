@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, ne, sql } from "drizzle-orm";
-import { earnPoints, type Tx } from "~/features/points";
+import { earnPlayPoints, type Tx } from "~/features/points";
 import type { Db } from "~/server/db";
 import { adEntries, campaigns } from "~/server/db/schema";
 import { type CampaignStatus, nextCampaignStatus } from "../lib/lifecycle";
@@ -89,10 +89,10 @@ export async function pinCampaign(tx: Tx, campaignId: string): Promise<{ pinned:
       })
       .where(eq(adEntries.id, ad.id));
 
-    await earnPoints(tx, {
+    await earnPlayPoints(tx, {
       playerId: ad.playerId,
       amount: 500,
-      reason: "ad_pinned",
+      source: "ad_place",
       refKey: ad.id,
     });
   }

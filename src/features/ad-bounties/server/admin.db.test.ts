@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-
+import { DAILY_POINTS_CAP } from "@repo/shared/contract";
 import { eq, inArray } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import { balanceOf, earnPoints } from "~/features/points";
+import { balanceOf, earnPlayPoints, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
 import { adEntries, adReports, campaigns, players, pointsLedger } from "~/server/db/schema";
 import { approveAd, hideAd, rejectAd, reviewReports } from "./admin";
@@ -143,6 +143,20 @@ describe("approveAd", () => {
     ]);
   });
 
+  it("approveAd credits only what is left of DAILY_POINTS_CAP", async () => {
+    const campaign = await createCampaign();
+    const author = await createPlayer();
+    const ad = await createAd(campaign.id, author, { moderationState: "pending" });
+    await db.transaction(async (tx) => {
+      await earnPlayPoints(tx, { playerId: author, source: "daily", amount: 490 });
+      await earnPlayPoints(tx, { playerId: author, source: "daily", amount: 490 });
+    });
+
+    await approveAd(db, ad.id);
+
+    expect(await balanceOf(db, author)).toBe(DAILY_POINTS_CAP);
+  });
+
   it("approveAd twice: the second is CONFLICT and the ledger has one row", async () => {
     const campaign = await createCampaign();
     const author = await createPlayer();
@@ -243,7 +257,7 @@ describe("hideAd", () => {
       await earnPoints(tx, {
         playerId: winner,
         amount: 500,
-        reason: "ad_pinned",
+        reason: "ad_place",
         refKey: pinnedAd.id,
       });
     });

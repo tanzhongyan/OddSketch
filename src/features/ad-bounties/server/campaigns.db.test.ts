@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DAILY_POINTS_CAP } from "@repo/shared/contract";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -365,7 +366,7 @@ describe("campaign service", () => {
     expect(unvotedRow2?.pinRank).toBe(1);
   });
 
-  it("closing awards 500 points with reason ad_pinned and ref key ad id to each pinned artist", async () => {
+  it("closing awards 500 points with reason ad_place and ref key ad id to each pinned artist", async () => {
     const campaign = await createCampaign({ slots: 2 });
     const p1 = await createPlayer();
     const p2 = await createPlayer();
@@ -389,12 +390,31 @@ describe("campaign service", () => {
     const row2 = ledgerRows.find((r) => r.playerId === p2);
 
     expect(row1?.delta).toBe(500);
-    expect(row1?.reason).toBe("ad_pinned");
+    expect(row1?.reason).toBe("ad_place");
     expect(row1?.refKey).toBe(ad1.id);
 
     expect(row2?.delta).toBe(500);
-    expect(row2?.reason).toBe("ad_pinned");
+    expect(row2?.reason).toBe("ad_place");
     expect(row2?.refKey).toBe(ad2.id);
+  });
+
+  it("place points stop at DAILY_POINTS_CAP", async () => {
+    const campaign = await createCampaign({ slots: 1 });
+    const artist = await createPlayer();
+    const other = await createPlayer();
+    const voter = await createPlayer();
+    const ad1 = await createAd(campaign.id, artist, { elo: 1100 });
+    const ad2 = await createAd(campaign.id, other, { elo: 1000 });
+    await createVote(campaign.id, voter, ad1.id, ad2.id, ad1.id);
+    await db.transaction(async (tx) => {
+      await pointsModule.earnPlayPoints(tx, { playerId: artist, source: "daily", amount: 800 });
+    });
+
+    await db.transaction(async (tx) => {
+      await pinCampaign(tx, campaign.id);
+    });
+
+    expect(await pointsModule.balanceOf(db, artist)).toBe(DAILY_POINTS_CAP);
   });
 
   it("closing with no ads, or only pending ads, ends pinned with nothing pinned and no points", async () => {
@@ -484,13 +504,13 @@ describe("campaign service", () => {
     await createVote(campaign.id, voter, ad1.id, ad2.id, ad1.id);
 
     let callCount = 0;
-    const originalEarnPoints = pointsModule.earnPoints;
-    vi.spyOn(pointsModule, "earnPoints").mockImplementation(async (...args) => {
+    const originalEarn = pointsModule.earnPlayPoints;
+    vi.spyOn(pointsModule, "earnPlayPoints").mockImplementation(async (...args) => {
       callCount++;
       if (callCount === 2) {
         throw new Error("Simulated ledger failure on second artist");
       }
-      return originalEarnPoints(...args);
+      return originalEarn(...args);
     });
 
     const past = new Date("2026-01-11T00:00:00Z");
@@ -535,7 +555,7 @@ describe("campaign service", () => {
     const pFail = await createPlayer();
     await createAd(cFail.id, pFail);
 
-    vi.spyOn(pointsModule, "earnPoints").mockRejectedValue(new Error("Fail cFail pinning"));
+    vi.spyOn(pointsModule, "earnPlayPoints").mockRejectedValue(new Error("Fail cFail pinning"));
 
     const past = new Date("2026-01-06T00:00:00Z"); // cFail is past votingEnd, cSuccess is past endsAt (moves live -> voting)
     const report = await runCampaignTransitions(db, past);
@@ -608,10 +628,7 @@ describe("campaign service", () => {
               .select()
               .from(pointsLedger)
               .where(
-                and(
-                  inArray(pointsLedger.playerId, artistIds),
-                  eq(pointsLedger.reason, "ad_pinned"),
-                ),
+                and(inArray(pointsLedger.playerId, artistIds), eq(pointsLedger.reason, "ad_place")),
               );
             expect(ledgerRows.length).toBe(expectedPinned);
           }

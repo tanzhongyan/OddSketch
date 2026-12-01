@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-
+import { DAILY_POINTS_CAP } from "@repo/shared/contract";
 import { eq, inArray, sql } from "drizzle-orm";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import { balanceOf } from "~/features/points";
+import { balanceOf, earnPlayPoints } from "~/features/points";
 import { db } from "~/server/db";
 import { adEntries, adReports, campaigns, players, votes } from "~/server/db/schema";
 import { listBillboard, reportAd, submitAd } from "./ads";
@@ -291,6 +291,31 @@ describe("submitAd", () => {
       .where(eq(adEntries.campaignId, campaign.id));
 
     expect(rows).toHaveLength(1);
+  });
+
+  it("an approved submit credits nothing once the player has reached DAILY_POINTS_CAP", async () => {
+    const now = new Date("2026-01-05T00:00:00Z");
+    const campaign = await createCampaign({
+      status: "live",
+      startsAt: new Date("2026-01-01T00:00:00Z"),
+      endsAt: new Date("2026-01-10T00:00:00Z"),
+    });
+    const player = await createPlayer();
+    await db.transaction(async (tx) => {
+      await earnPlayPoints(tx, { playerId: player, source: "daily", amount: DAILY_POINTS_CAP });
+    });
+
+    vi.mocked(moderateAd).mockResolvedValueOnce("approved");
+    const res = await submitAd(
+      db,
+      player,
+      { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
+      now,
+    );
+    tracked.ads.push(res.adId);
+
+    expect(res.moderationState).toBe("approved");
+    expect(await balanceOf(db, player)).toBe(DAILY_POINTS_CAP);
   });
 
   it("a moderateAd verdict of approved stores approved and awards 50 once; rejected stores rejected and awards nothing", async () => {
