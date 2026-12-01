@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as contract from "./index";
+import { CLASS_NAMES } from "./index";
 
 type Kind = "schema" | "function" | "list" | "record" | "number" | "string";
 
@@ -130,8 +131,8 @@ describe("contract barrel", () => {
   });
 
   it("lists the 345 model labels once each, in model output order", () => {
-    expect(contract.CLASS_NAMES).toHaveLength(345);
-    expect(new Set(contract.CLASS_NAMES).size).toBe(345);
-    expect(contract.CLASS_NAMES.slice(0, 3)).toEqual(["flashlight", "belt", "mushroom"]);
+    expect(CLASS_NAMES).toHaveLength(345);
+    expect(new Set(CLASS_NAMES).size).toBe(345);
+    expect(CLASS_NAMES.slice(0, 3)).toEqual(["flashlight", "belt", "mushroom"]);
   });
 });
