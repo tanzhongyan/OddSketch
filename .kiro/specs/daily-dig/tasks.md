@@ -477,7 +477,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): today, distribution, summary and history reads`
   - _Requirements: 1.3, 1.4, 1.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 13.4, 14.2_
 
-- [ ] 15.1 Per-theme fail rates
+- [x] 15.1 Per-theme fail rates
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`, `src/features/daily-dig/server/index.ts`
   - Consumes: `dailySubmissions`, `dailyPrompts` (platform task 4), `ThemeFailRate`, `failRatesInputSchema` (task 10)
   - Produces: `themeFailRates(db: Db, range: { from: string; to: string }): Promise<ThemeFailRate[]>`: a read-only count query over the stored round rows of the inclusive date range, joined to `daily_prompts` so each row takes the theme id at position `round` of `theme_ids`; per theme `rounds`, `failRounds` (depth 0), `nullLabelRounds`, and per class `{ label, rounds, confirmedRounds }` (valid rounds with that label); sorted by theme id. It writes nothing and uses no counter table (R6.10, R8.9). Exported from `server/index.ts` for admin-console's `admin.themeFailRates`, which owns the admin gate and the 30-round "no data" rule.

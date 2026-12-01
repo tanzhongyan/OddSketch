@@ -16,13 +16,15 @@ import {
   nextPromptAt,
   utcDate,
 } from "../schedule";
-import type {
-  Distribution,
-  HistoryItem,
-  Result,
-  SubmitInput,
-  Summary,
-  Today,
+import {
+  type Distribution,
+  failRatesInputSchema,
+  type HistoryItem,
+  type Result,
+  type SubmitInput,
+  type Summary,
+  type ThemeFailRate,
+  type Today,
 } from "../schemas/daily";
 import { currentStreak, STREAK_BONUS, streakBonusFor } from "../streak";
 import { outcomeOf } from "../validity";
@@ -660,5 +662,79 @@ export async function getHistory(db: Db, playerId: string, limit = 30): Promise<
     layer: layerOf(r.totalMetres),
     roundsPlayed: r.roundsPlayed,
     assisted: assistedFlags[i] ?? false,
+  }));
+}
+
+/**
+ * Read-only per-theme and per-class fail-rate aggregation over an inclusive date range.
+ * Joins `daily_submissions` to `daily_prompts` using 1-based `theme_ids[round]`.
+ */
+export async function themeFailRates(
+  db: Db,
+  range: { from: string; to: string },
+): Promise<ThemeFailRate[]> {
+  const parsed = failRatesInputSchema.safeParse(range);
+  if (!parsed.success) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: parsed.error.issues[0]?.message ?? "Invalid date range",
+    });
+  }
+  const { from, to } = parsed.data;
+
+  const [themeRows, classRows] = await Promise.all([
+    db.execute<{
+      theme_id: string;
+      rounds: number;
+      fail_rounds: number;
+      null_label_rounds: number;
+    }>(sql`
+      select
+        p.theme_ids[s.round] as theme_id,
+        count(*)::int as rounds,
+        count(*) filter (where s.depth = 0)::int as fail_rounds,
+        count(*) filter (where s.label is null)::int as null_label_rounds
+      from daily_submissions s
+      inner join daily_prompts p on p.date = s.date
+      where s.date >= ${from} and s.date <= ${to}
+      group by p.theme_ids[s.round]
+      order by p.theme_ids[s.round] asc
+    `),
+    db.execute<{
+      theme_id: string;
+      label: string;
+      rounds: number;
+      confirmed_rounds: number;
+    }>(sql`
+      select
+        p.theme_ids[s.round] as theme_id,
+        s.label as label,
+        count(*)::int as rounds,
+        count(*) filter (where s.valid)::int as confirmed_rounds
+      from daily_submissions s
+      inner join daily_prompts p on p.date = s.date
+      where s.date >= ${from} and s.date <= ${to} and s.label is not null
+      group by p.theme_ids[s.round], s.label
+      order by p.theme_ids[s.round] asc, s.label asc
+    `),
+  ]);
+
+  const classesByTheme = new Map<string, ThemeFailRate["classes"]>();
+  for (const row of classRows) {
+    const list = classesByTheme.get(row.theme_id) ?? [];
+    list.push({
+      label: row.label,
+      rounds: row.rounds,
+      confirmedRounds: row.confirmed_rounds,
+    });
+    classesByTheme.set(row.theme_id, list);
+  }
+
+  return themeRows.map((row) => ({
+    themeId: row.theme_id,
+    rounds: row.rounds,
+    failRounds: row.fail_rounds,
+    nullLabelRounds: row.null_label_rounds,
+    classes: classesByTheme.get(row.theme_id) ?? [],
   }));
 }

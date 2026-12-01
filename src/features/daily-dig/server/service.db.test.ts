@@ -31,6 +31,7 @@ import {
   type SubmissionRow,
   scheduleView,
   submitDaily,
+  themeFailRates,
 } from "./service";
 
 vi.mock("~/features/points", async (importOriginal) => {
@@ -1573,5 +1574,192 @@ describe("read services", { timeout: 30_000 }, () => {
       { date: dateClean, totalMetres: 28, layer: "wormy-soil", roundsPlayed: 7, assisted: false },
       { date: dateAssisted, totalMetres: 28, layer: "wormy-soil", roundsPlayed: 7, assisted: true },
     ]);
+  });
+});
+
+describe("per-theme fail rates", { timeout: 30_000 }, () => {
+  it("counts rounds, fail rounds and null-label rounds per theme over the range", async () => {
+    const date = trackPrompt(freshDate());
+    const prompt = await ensurePrompt(db, date);
+    const theme1 = prompt.themeIds[0] ?? "";
+    const validLabel = pickClass(theme1, 2).label;
+
+    const p1 = await newPlayer();
+    const p2 = await newPlayer();
+    const p3 = await newPlayer();
+    // 1 valid, 1 off-theme fail, 1 null-label timeout fail
+    await insertSubmission(db, {
+      playerId: p1,
+      date,
+      round: 1,
+      label: validLabel,
+      confidence: 0.9,
+      valid: true,
+      tier: 2,
+      depth: 8,
+      strokes: null,
+    });
+    await insertSubmission(db, {
+      playerId: p2,
+      date,
+      round: 1,
+      label: "off_theme_label",
+      confidence: 0.8,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+    await insertSubmission(db, {
+      playerId: p3,
+      date,
+      round: 1,
+      label: null,
+      confidence: 0,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+
+    const rates = await themeFailRates(db, { from: date, to: date });
+    expect(rates).toHaveLength(1);
+    expect(rates[0]).toEqual({
+      themeId: theme1,
+      rounds: 3,
+      failRounds: 2,
+      nullLabelRounds: 1,
+      classes: [
+        { label: validLabel, rounds: 1, confirmedRounds: 1 },
+        { label: "off_theme_label", rounds: 1, confirmedRounds: 0 },
+      ].sort((a, b) => a.label.localeCompare(b.label)),
+    });
+  });
+
+  it("counts confirmed rounds per class from valid rows only", async () => {
+    const date = trackPrompt(freshDate());
+    const prompt = await ensurePrompt(db, date);
+    const theme1 = prompt.themeIds[0] ?? "";
+    const label = pickClass(theme1, 1).label;
+
+    const p1 = await newPlayer();
+    const p2 = await newPlayer();
+    await insertSubmission(db, {
+      playerId: p1,
+      date,
+      round: 1,
+      label,
+      confidence: 0.9,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: null,
+    });
+    await insertSubmission(db, {
+      playerId: p2,
+      date,
+      round: 1,
+      label,
+      confidence: 0.5,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+
+    const rates = await themeFailRates(db, { from: date, to: date });
+    expect(rates[0]?.classes).toEqual([{ label, rounds: 2, confirmedRounds: 1 }]);
+  });
+
+  it("takes the theme of a round from daily_prompts.theme_ids at that round's position", async () => {
+    const date = trackPrompt(freshDate());
+    const prompt = await ensurePrompt(db, date);
+    const theme1 = prompt.themeIds[0] ?? "";
+    const theme2 = prompt.themeIds[1] ?? "";
+    expect(theme1).not.toBe(theme2);
+
+    const pid = await newPlayer();
+    await insertSubmission(db, {
+      playerId: pid,
+      date,
+      round: 1,
+      label: pickClass(theme1, 1).label,
+      confidence: 0.9,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: null,
+    });
+    await insertSubmission(db, {
+      playerId: pid,
+      date,
+      round: 2,
+      label: null,
+      confidence: 0,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+
+    const rates = await themeFailRates(db, { from: date, to: date });
+    expect(rates.map((r) => r.themeId)).toEqual([theme1, theme2].sort());
+    const r1 = rates.find((r) => r.themeId === theme1);
+    const r2 = rates.find((r) => r.themeId === theme2);
+    expect(r1?.failRounds).toBe(0);
+    expect(r2?.failRounds).toBe(1);
+    expect(r2?.nullLabelRounds).toBe(1);
+  });
+
+  it("ignores dates outside the range and returns an empty list when nothing is stored", async () => {
+    const d1 = trackPrompt(freshDate());
+    const d2 = trackPrompt(addDays(d1, 1));
+    const d3 = trackPrompt(addDays(d1, 2));
+    await ensurePrompt(db, d1);
+    await ensurePrompt(db, d3);
+
+    const pid = await newPlayer();
+    await insertSubmission(db, {
+      playerId: pid,
+      date: d1,
+      round: 1,
+      label: null,
+      confidence: 0,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+    await insertSubmission(db, {
+      playerId: pid,
+      date: d3,
+      round: 1,
+      label: null,
+      confidence: 0,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+
+    expect(await themeFailRates(db, { from: d2, to: d2 })).toEqual([]);
+  });
+
+  it("writes nothing: table row counts are unchanged after the call", async () => {
+    const date = trackPrompt(freshDate());
+    await ensurePrompt(db, date);
+    const countAll = async () => {
+      const [row] = await db.execute<{ p: number; s: number; l: number }>(sql`
+        select
+          (select count(*)::int from daily_prompts) as p,
+          (select count(*)::int from daily_submissions) as s,
+          (select count(*)::int from points_ledger) as l
+      `);
+      return row;
+    };
+    const before = await countAll();
+    await themeFailRates(db, { from: date, to: date });
+    const after = await countAll();
+    expect(after).toEqual(before);
   });
 });

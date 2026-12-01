@@ -6,4 +6,5 @@ export {
   type PromptRow,
   type ScheduleViewDay,
   scheduleView,
+  themeFailRates,
 } from "./service";
