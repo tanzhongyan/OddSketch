@@ -1,7 +1,7 @@
 import type { RoomCode, UserId } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
 import type { CanvasOp, Drawing } from "~/features/canvas-engine";
-import type { Theme } from "~/features/daily-dig";
+import type { RoomTheme } from "../lib/themes";
 import type { Guess, RoomCard } from "../schemas/messages";
 import { createFakeRoom } from "../testing/fake-channel";
 import { createFakeClock } from "../testing/fake-clock";
@@ -11,22 +11,16 @@ import { createLobbyReader } from "./lobby-channel";
 import type { StrokeReceiver } from "./player-controller";
 import { acquireSession, createRoomSession, type RoomSession } from "./room-session";
 
-const TEST_THEMES: readonly Theme[] = [
+const TEST_THEMES: readonly RoomTheme[] = [
   {
     id: "animals",
-    mood: "cosy",
     prompt: "Animals",
     classes: ["cat", "dog", "owl", "bat", "frog", "bear", "cow", "duck"],
-    difficulty: "easy",
-    use: "DG",
   },
   {
     id: "food",
-    mood: "cosy",
     prompt: "Food",
     classes: ["pizza", "cake", "apple", "bread", "taco", "soup", "pie", "pear"],
-    difficulty: "easy",
-    use: "DG",
   },
 ];
 

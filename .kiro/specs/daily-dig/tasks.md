@@ -95,7 +95,7 @@ Each line has its test in the task named.
 
 ## Tasks
 
-- [ ] 1. Prompt data module
+- [x] 1. Prompt data module
   - Files: create `packages/shared/contract/prompt-tiers.ts`, `packages/shared/contract/prompt-tiers.test.ts`; `packages/shared/contract/prompt-data.ts` is written by task 1.1 and committed with it; modify the contract package's index to re-export both modules; delete `src/features/daily-dig/themes.ts` and `themes.test.ts` and point their importers at the contract (`rg "from \"\.\./themes\"|/themes\"" src`)
   - Consumes: `.kiro/specs/daily-dig/prompt-themes.md` sections 0 to 3; the 345 class names from `src/features/daily-dig/fixtures/class-names.ts` until the contract exports `MODEL_LABELS` (O4)
   - Produces: `type Pool = "main" | "spooky" | "wildcard"`; `type Mood = "spooky" | "cosy" | "silly" | "trivia" | "shapes"`; `type Difficulty = "easy" | "medium" | "hard"`; `type Tier = 1 | 2 | 3 | 4 | 5 | 6`; `interface ThemeClass { label: string; tier: Tier }`; `interface Theme { id: string; pool: Pool; mood: Mood; prompt: string; difficulty: Difficulty; use: "D" | "DG"; classes: readonly ThemeClass[] }` (classes in rank order); `TIER_METRES`; `TIER_ROOM_BONUS`; `tierForRank(rank, classCount): Tier` (throws `RangeError` for a rank outside 1 to `classCount` or a count under 5); `tierOf(themeId, label): Tier | null`; `themeById(id): Theme | undefined`; `themesInPool(pool): readonly Theme[]` (sorted by id); `roomEligible(theme, playerCount): boolean`; `EXCLUDED_CLASSES` (17); `CREDIT_LINE = "Quick, Draw! data CC BY 4.0"`; and, from `prompt-data.ts`, `THEMES: readonly Theme[]`. The module reads no database, no clock and no file at runtime.

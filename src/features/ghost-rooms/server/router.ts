@@ -2,12 +2,14 @@ import {
   type RoomSettings,
   roomCodeSchema,
   roomSettingsSchema,
+  THEMES,
+  themeById,
+  themeLabels,
   type UserId,
 } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { THEMES, themeById } from "~/features/daily-dig";
 import { earnPoints, pointsEarnedOn } from "~/features/points";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
@@ -132,7 +134,7 @@ export function createRoomsRouter(deps?: { random?: () => number }) {
           });
         }
 
-        const maxAnswers = catalogueClassCount(THEMES);
+        const maxAnswers = catalogueClassCount(THEMES.map((t) => ({ classes: themeLabels(t) })));
         for (const standing of input.standings) {
           if (!isPlausibleStanding(standing, maxAnswers)) {
             throw new TRPCError({

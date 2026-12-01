@@ -1,7 +1,7 @@
+import { themeById, themeLabels } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, dayNumber, promptForDate } from "./schedule";
-import { themeById } from "./themes";
 
 const START_DATE = "2026-01-01";
 const END_DATE = "2035-12-31";
@@ -47,7 +47,7 @@ describe("Property 2: the schedule is deterministic, fair and sparse in wildcard
         const theme = themeById(p1.themeId);
         expect(theme).toBeDefined();
         if (theme) {
-          expect(p1.classes).toEqual(theme.classes);
+          expect(p1.classes).toEqual(themeLabels(theme));
         }
 
         const parts = date.split("-");

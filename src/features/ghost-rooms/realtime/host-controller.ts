@@ -1,12 +1,18 @@
 import type { Label, RoomSettings, UserId } from "@repo/shared/contract";
-import type { Theme } from "~/features/daily-dig";
 import { fuseMs } from "../lib/fuse";
 import type { EvaluateEndResult } from "../lib/match-end";
 import { evaluateEnd } from "../lib/match-end";
 import { applyEvent, buildTurnResult, decideAnswer, startMatchState } from "../lib/match-state";
 import { rarityBonus } from "../lib/rarity-bonus";
 import { rankStandings } from "../lib/standings";
-import { eligibleThemes, pickSeed, poolExhausted, themeForTurn, toThemeRef } from "../lib/themes";
+import {
+  eligibleThemes,
+  pickSeed,
+  poolExhausted,
+  type RoomTheme,
+  themeForTurn,
+  toThemeRef,
+} from "../lib/themes";
 import { nextHolder } from "../lib/turn-order";
 import type {
   AnswerMsg,
@@ -65,7 +71,7 @@ export interface HostDeps {
   clock: Clock;
   random: () => number;
   newId: () => string;
-  themes: readonly Theme[];
+  themes: readonly RoomTheme[];
   getRarity: (label: Label) => Promise<number | null>;
   recordMatch: (
     input: RecordMatchInput,

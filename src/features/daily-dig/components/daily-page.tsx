@@ -1,11 +1,11 @@
 "use client";
 
+import { CREDIT_LINE } from "@repo/shared/contract";
 import { useMemo, useState } from "react";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { createFixtureRunPort } from "../run/fixture-port";
 import type { RunToday } from "../run/model";
 import { browserStore } from "../run/pending-queue";
-import { CREDIT_LINE } from "../themes";
 import { DailyRound } from "./daily-round";
 import { DailySummary } from "./daily-summary";
 import { NextDigCountdown } from "./next-dig-countdown";

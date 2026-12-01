@@ -1,18 +1,15 @@
 import type { RoomSettings, UserId } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import type { Theme } from "~/features/daily-dig";
 import type { RoomPresence } from "../schemas/messages";
 import { startBlocker } from "./start-rules";
+import type { RoomTheme } from "./themes";
 
-function fixtureTheme(id: string, classCount: number): Theme {
+function fixtureTheme(id: string, classCount: number): RoomTheme {
   const classes = Array.from({ length: classCount }, (_, i) => `class_${i}`);
   return {
     id,
     prompt: `Prompt for ${id}`,
     classes,
-    mood: "spooky",
-    difficulty: "medium",
-    use: "DG",
   };
 }
 

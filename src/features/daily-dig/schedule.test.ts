@@ -1,3 +1,4 @@
+import { themeById, themeLabels } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import {
   addDays,
@@ -7,10 +8,11 @@ import {
   LAUNCH_DATE,
   nextPromptAt,
   promptForDate,
+  ROTATION,
   utcDate,
+  WILDCARDS,
   YESTERDAY_GRACE_END_UTC_HOUR,
 } from "./schedule";
-import { ROTATION, themeById, WILDCARDS } from "./themes";
 
 describe("UTC date helpers", () => {
   it("utcDate uses UTC", () => {
@@ -125,7 +127,7 @@ describe("prompt schedule", () => {
     expect(t).toBeDefined();
     if (t) {
       expect(p.prompt).toBe(t.prompt);
-      expect(p.classes).toEqual(t.classes);
+      expect(p.classes).toEqual(themeLabels(t));
     }
   });
 

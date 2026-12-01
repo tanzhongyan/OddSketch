@@ -1,4 +1,4 @@
-import { roomEligible, THEMES } from "~/features/daily-dig";
+import { roomEligible, THEMES } from "@repo/shared/contract";
 
 export interface RoomCategory {
   id: string;

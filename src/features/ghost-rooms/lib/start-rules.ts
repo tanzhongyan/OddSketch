@@ -1,6 +1,7 @@
 import type { RoomSettings, UserId } from "@repo/shared/contract";
-import { roomEligible, type Theme } from "~/features/daily-dig";
+import { roomEligible } from "@repo/shared/contract";
 import type { RoomPresence } from "../schemas/messages";
+import type { RoomTheme } from "./themes";
 
 export type StartBlocker = "need_two" | "not_ready" | "theme_too_small";
 
@@ -8,7 +9,7 @@ export function startBlocker(args: {
   presence: Readonly<Record<UserId, RoomPresence>>;
   hostId: UserId;
   settings: RoomSettings;
-  themes: readonly Theme[];
+  themes: readonly RoomTheme[];
 }): StartBlocker | null {
   const entries = Object.entries(args.presence);
   if (entries.length < 2) {

@@ -1,5 +1,6 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
 
+export { CREDIT_LINE } from "@repo/shared/contract";
 // UI exports
 export { DailyPage } from "./components/daily-page";
 export { Shaft } from "./components/shaft";
@@ -86,17 +87,4 @@ export {
   retryDelayMs,
   type SubmitOutcome,
 } from "./submit-outcome";
-export {
-  CREDIT_LINE,
-  type Difficulty,
-  EXCLUDED_CLASSES,
-  HAUNTED_WEEK,
-  type Mood,
-  ROTATION,
-  roomEligible,
-  THEMES,
-  type Theme,
-  themeById,
-  WILDCARDS,
-} from "./themes";
 export { answerFromGuesses, isValidAnswer, type Outcome, outcomeOf } from "./validity";

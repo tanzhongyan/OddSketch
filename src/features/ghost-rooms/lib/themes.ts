@@ -1,8 +1,14 @@
-import type { Label, RoomSettings, ThemeId } from "@repo/shared/contract";
-import { roomEligible, type Theme } from "~/features/daily-dig";
+import { type Label, type RoomSettings, roomEligible, type ThemeId } from "@repo/shared/contract";
 import type { ThemeRef } from "../schemas/messages";
 
-export function toThemeRef(t: Theme): ThemeRef {
+/** A catalogue theme as a room plays it: the class labels without tiers. */
+export interface RoomTheme {
+  id: string;
+  prompt: string;
+  classes: readonly string[];
+}
+
+export function toThemeRef(t: RoomTheme): ThemeRef {
   return {
     id: t.id,
     prompt: t.prompt,
@@ -10,7 +16,7 @@ export function toThemeRef(t: Theme): ThemeRef {
   };
 }
 
-export function eligibleThemes(themes: readonly Theme[], playerCount: number): Theme[] {
+export function eligibleThemes(themes: readonly RoomTheme[], playerCount: number): RoomTheme[] {
   return themes.filter((t) => roomEligible(t, playerCount));
 }
 
@@ -18,11 +24,14 @@ export function pickSeed(random: () => number = Math.random): number {
   return Math.floor(random() * 0x80000000) & 0x7fffffff;
 }
 
-function isThemeExhausted(theme: Theme, tombstoneSet: ReadonlySet<Label>): boolean {
+function isThemeExhausted(theme: RoomTheme, tombstoneSet: ReadonlySet<Label>): boolean {
   return theme.classes.every((c) => tombstoneSet.has(c));
 }
 
-export function poolExhausted(eligible: readonly Theme[], tombstones: readonly Label[]): boolean {
+export function poolExhausted(
+  eligible: readonly RoomTheme[],
+  tombstones: readonly Label[],
+): boolean {
   if (eligible.length === 0) {
     return true;
   }
@@ -41,10 +50,10 @@ function hash(seed: number, turnNo: number): number {
 export function pickTheme(args: {
   seed: number;
   turnNo: number;
-  eligible: readonly Theme[];
+  eligible: readonly RoomTheme[];
   previousId: ThemeId | null;
   tombstones: readonly Label[];
-}): Theme | null {
+}): RoomTheme | null {
   const tombstoneSet = new Set(args.tombstones);
   const alive = args.eligible.filter((t) => !isThemeExhausted(t, tombstoneSet));
   if (alive.length === 0) {
@@ -61,11 +70,11 @@ export function themeForTurn(args: {
   settings: RoomSettings;
   seed: number;
   turnNo: number;
-  themes: readonly Theme[];
+  themes: readonly RoomTheme[];
   playerCount: number;
   previousId: ThemeId | null;
   tombstones: readonly Label[];
-}): Theme | null {
+}): RoomTheme | null {
   const tombstoneSet = new Set(args.tombstones);
   const { category } = args.settings;
   if (category.mode === "fixed") {

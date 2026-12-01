@@ -5,12 +5,12 @@ import {
   type UserId,
 } from "@repo/shared/contract";
 import type { CanvasOp } from "~/features/canvas-engine";
-import type { Theme } from "~/features/daily-dig";
 import { buildRoomCard } from "../lib/card";
 import { createFuseTimer, fuseMs } from "../lib/fuse";
 import { type MarkedGuess, markGuesses } from "../lib/match-state";
 import { filterText, prepareChat } from "../lib/profanity";
 import { type StartBlocker, startBlocker } from "../lib/start-rules";
+import type { RoomTheme } from "../lib/themes";
 import { GATES } from "../lib/throttle";
 import type {
   Guess,
@@ -72,7 +72,7 @@ export interface RoomSessionDeps {
   clock: Clock;
   random: () => number;
   newId: () => string;
-  themes: readonly Theme[];
+  themes: readonly RoomTheme[];
   receiver: StrokeReceiver;
   recognize: () => Promise<Guess[]>;
   getDrawing: DrawerDeps["getDrawing"];

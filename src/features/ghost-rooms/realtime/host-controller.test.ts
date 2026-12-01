@@ -1,7 +1,7 @@
 import type { RoomSettings, UserId } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
-import type { Theme } from "~/features/daily-dig";
 import { validateTurnStart } from "../lib/match-state";
+import type { RoomTheme } from "../lib/themes";
 import type {
   AnswerMsg,
   MatchEndMsg,
@@ -33,15 +33,8 @@ async function flushAsync(): Promise<void> {
 function fixtureTheme(
   id: string,
   classes: string[] = ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"],
-): Theme {
-  return {
-    id,
-    prompt: `Prompt for ${id}`,
-    classes,
-    mood: "spooky",
-    difficulty: "medium",
-    use: "DG",
-  };
+): RoomTheme {
+  return { id, prompt: `Prompt for ${id}`, classes };
 }
 
 const defaultSettings: RoomSettings = {
@@ -55,7 +48,7 @@ const defaultSettings: RoomSettings = {
   maxPlayers: 8,
 };
 
-function setupHostTest(customSettings: Partial<RoomSettings> = {}, customThemes?: Theme[]) {
+function setupHostTest(customSettings: Partial<RoomSettings> = {}, customThemes?: RoomTheme[]) {
   const clock = createFakeClock(1000);
   const room = createFakeRoom(3, ["u1", "u2", "u3"]);
   const hostChannel = createRoomChannel(getChannel(room, 0), { selfId: "u1" });

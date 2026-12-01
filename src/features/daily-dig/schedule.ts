@@ -1,4 +1,4 @@
-import { HAUNTED_WEEK, ROTATION, themeById, WILDCARDS } from "./themes";
+import { themeById, themeLabels } from "@repo/shared/contract";
 
 /** The Kiroween deadline day; the deploy-date constant (O1). Day 1 of the rotation. */
 export const LAUNCH_DATE = "2026-12-04";
@@ -69,6 +69,53 @@ export function nextPromptAt(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 }
 
+export const ROTATION: readonly string[] = [
+  "ani-barn",
+  "fud-cheers",
+  "veh-water",
+  "wea-wash",
+  "ani-cuddly",
+  "veh-air",
+  "fud-sweet",
+  "ani-safari",
+  "tls-box",
+  "fud-fruit",
+  "ani-bird",
+  "tls-shed",
+  "veh-roll",
+  "nat-weather",
+  "ani-pets",
+  "fud-veg",
+  "mus-loud",
+  "tec-screen",
+  "fud-fast",
+  "ani-sea",
+  "nat-wild",
+  "tec-time",
+  "fud-breakfast",
+  "bdy-face",
+  "mus-brass",
+  "plc-cosy",
+  "bdy-doc",
+  "ani-hop",
+  "nat-backyard",
+  "bdy-bath",
+];
+
+// 25 to 31 October, Monday to Sunday order (section 2, haunted slotting).
+export const HAUNTED_WEEK: readonly string[] = [
+  "spk-storm",
+  "spk-wings",
+  "spk-bones",
+  "spk-crawl",
+  "spk-witch",
+  "spk-place",
+  "spk-trick",
+];
+
+// Challenge themes, used at most once a month on a third Thursday.
+export const WILDCARDS: readonly string[] = ["bdy-limbs", "shp-shapes", "shp-wiggle", "veh-jam"];
+
 export interface ScheduledPrompt {
   themeId: string;
   prompt: string;
@@ -116,7 +163,7 @@ export function promptForDate(date: string, launch: string = LAUNCH_DATE): Sched
   return {
     themeId: theme.id,
     prompt: theme.prompt,
-    classes: [...theme.classes],
+    classes: themeLabels(theme),
     challenge,
   };
 }

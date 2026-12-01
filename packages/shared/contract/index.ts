@@ -24,6 +24,8 @@ export * from "./fixtures/scripted-match";
 export * from "./ids";
 export * from "./model-labels";
 export * from "./power-ups";
+export * from "./prompt-data";
+export * from "./prompt-tiers";
 export * from "./rates";
 export * from "./room-messages";
 export * from "./room-settings";

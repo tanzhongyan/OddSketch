@@ -1,13 +1,13 @@
 import type { RoomCode, RoomSettings } from "@repo/shared/contract";
-import type { Theme } from "~/features/daily-dig";
 import type { RoomCard, RoomPresence } from "../schemas/messages";
+import type { RoomTheme } from "./themes";
 
 export function buildRoomCard(args: {
   code: RoomCode;
   hostPresence: RoomPresence;
   playerCount: number;
   settings: RoomSettings;
-  themes: readonly Theme[];
+  themes: readonly RoomTheme[];
 }): RoomCard {
   let cardCategory = "Rotating";
   const { category } = args.settings;

@@ -1,17 +1,14 @@
 import type { RoomSettings } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import type { Theme } from "~/features/daily-dig";
 import type { RoomPresence } from "../schemas/messages";
 import { buildRoomCard } from "./card";
+import type { RoomTheme } from "./themes";
 
-function fixtureTheme(id: string, prompt: string): Theme {
+function fixtureTheme(id: string, prompt: string): RoomTheme {
   return {
     id,
     prompt,
     classes: ["a", "b", "c", "d", "e", "f", "g", "h"],
-    mood: "spooky",
-    difficulty: "medium",
-    use: "DG",
   };
 }
 

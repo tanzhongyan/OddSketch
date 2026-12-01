@@ -1,24 +1,18 @@
 import type { RoomSettings } from "@repo/shared/contract";
+import { THEMES, themeLabels } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
-import { THEMES, type Theme } from "~/features/daily-dig";
 import {
   eligibleThemes,
   pickSeed,
   pickTheme,
   poolExhausted,
+  type RoomTheme,
   themeForTurn,
   toThemeRef,
 } from "./themes";
 
-function fixtureTheme(id: string, classes: string[], prompt = `Prompt for ${id}`): Theme {
-  return {
-    id,
-    prompt,
-    classes,
-    mood: "spooky",
-    difficulty: "medium",
-    use: "DG",
-  };
+function fixtureTheme(id: string, classes: string[], prompt = `Prompt for ${id}`): RoomTheme {
+  return { id, prompt, classes };
 }
 
 describe("themes", () => {
@@ -181,7 +175,10 @@ describe("themes", () => {
   });
 
   it("the real catalogue keeps spk-storm, spk-witch and spk-trick eligible at 8 players", () => {
-    const eligible = eligibleThemes(THEMES, 8);
+    const eligible = eligibleThemes(
+      THEMES.map((t) => ({ id: t.id, prompt: t.prompt, classes: themeLabels(t) })),
+      8,
+    );
     const ids = new Set(eligible.map((t) => t.id));
     expect(ids.has("spk-storm")).toBe(true);
     expect(ids.has("spk-witch")).toBe(true);
