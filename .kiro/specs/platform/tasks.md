@@ -329,7 +329,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(db): reshape the daily tables to one row per round`
   - _Requirements: 6.2, 6.5, 6.6, 6.8, 6.10_
 
-- [ ] 23. Schedule the retention cron route
+- [x] 23. Schedule the retention cron route
   - Files: modify `vercel.json`, `src/server/cron.test.ts` or a new `src/server/vercel-crons.test.ts` (planned)
   - Consumes: the route from task 16
   - Produces: a `crons` entry in `vercel.json` for `/api/cron/retention`, once a day, keeping `regions` unchanged
