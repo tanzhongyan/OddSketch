@@ -85,6 +85,7 @@ export async function buyCosmetic(
   db: Db,
   input: { playerId: string; cosmeticId: string; idempotencyKey: string; today: string },
 ): Promise<{ balance: number; item: InventoryItem }> {
+  const refKey = `${input.idempotencyKey}:${input.cosmeticId}`;
   return db.transaction(async (tx) => {
     await tx
       .select({ id: players.id })
@@ -109,13 +110,13 @@ export async function buyCosmetic(
         and(
           eq(pointsLedger.playerId, input.playerId),
           eq(pointsLedger.reason, "shop_purchase"),
-          eq(pointsLedger.refKey, input.idempotencyKey),
+          eq(pointsLedger.refKey, refKey),
         ),
       );
     if (repeat) {
       const row = await owned();
       if (!row) {
-        throw new TRPCError({ code: "CONFLICT", message: "That key bought another item" });
+        throw new TRPCError({ code: "CONFLICT", message: "That purchase key was already used" });
       }
       return {
         balance: await balanceOf(tx, input.playerId),
@@ -138,7 +139,7 @@ export async function buyCosmetic(
       playerId: input.playerId,
       cost: item.pricePoints ?? 0,
       reason: "shop_purchase",
-      refKey: input.idempotencyKey,
+      refKey,
     });
     if (!spent.ok) throw appError("insufficient_points", "Not enough points");
 

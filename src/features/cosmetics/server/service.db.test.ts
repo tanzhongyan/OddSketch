@@ -105,6 +105,30 @@ describe("cosmetics.buy", () => {
     expect(owned).toHaveLength(1);
   });
 
+  it("a key reused for an item the player already owns is already_owned, not a free success", async () => {
+    const first = await limitedItem(3);
+    const second = await limitedItem(3);
+    const { caller } = await player(250);
+    const key = randomUUID();
+    await buy(caller, first, key);
+    await buy(caller, second);
+    const error = await buy(caller, second, key).catch((caught: unknown) => caught);
+    expect(appCodeOf(error)).toBe("already_owned");
+  });
+
+  it("a key reused for another item buys that item and charges for it", async () => {
+    const first = await limitedItem(3);
+    const second = await limitedItem(3);
+    const { caller } = await player(250);
+    const key = randomUUID();
+    await buy(caller, first, key);
+    await expect(buy(caller, second, key)).resolves.toMatchObject({
+      balance: 50,
+      item: { cosmeticId: second },
+    });
+    await expect(buy(caller, second, key)).resolves.toMatchObject({ balance: 50 });
+  });
+
   it("refuses insufficient_points and changes nothing", async () => {
     const id = await limitedItem(3);
     const { caller } = await player(50);
