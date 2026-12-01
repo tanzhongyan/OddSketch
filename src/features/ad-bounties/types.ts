@@ -1,5 +1,16 @@
 import type { Drawing } from "~/features/canvas-engine";
 
+export type {
+  AdsListOutput,
+  DoodleRequest,
+  PinnedDrawing,
+  ReferenceImage,
+  RequestPrizes,
+} from "@repo/shared/contract";
+
+/**
+ * Legacy fixture-port UI types kept intact until frontend ticket F1 / port-swap updates the screens.
+ */
 export type BillboardCampaign = {
   id: string;
   brand: string;

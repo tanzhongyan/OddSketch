@@ -1,14 +1,26 @@
+import type {
+  AdsListOutput,
+  DoodleRequest,
+  PinnedDrawing,
+  RequestPrizes,
+} from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { PgTransaction } from "drizzle-orm/pg-core";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPlayPoints, type Tx } from "~/features/points";
 import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
 import { isUniqueViolation } from "~/server/db/errors";
-import { adEntries, adReports, campaigns, players } from "~/server/db/schema";
-import type { SubmitAdInput } from "../schemas/ad-bounties";
-import type { BillboardAd, BillboardCampaign, BillboardResult, SubmitAdResult } from "../types";
+import {
+  adEntries,
+  adReports,
+  campaignImages,
+  campaignPlaces,
+  campaigns,
+  players,
+} from "~/server/db/schema";
+import type { SubmitAdResult } from "../types";
 import { moderateAd, REPORT_AUTO_HIDE_THRESHOLD } from "./moderation";
 
 async function withTx<T>(dbOrTx: Db | Tx, fn: (tx: Tx) => Promise<T>): Promise<T> {
@@ -35,7 +47,7 @@ export async function payEntryPoints(
 export async function submitAd(
   db: Db | Tx,
   playerId: string,
-  input: SubmitAdInput,
+  input: { campaignId: string; strokes: Drawing },
   now: Date,
 ): Promise<SubmitAdResult> {
   const [campaign] = await db
@@ -96,97 +108,119 @@ export async function submitAd(
   });
 }
 
-const billboardCampaignColumns = {
+const requestColumns = {
   id: campaigns.id,
-  brand: campaigns.brand,
-  brief: campaigns.brief,
-  link: campaigns.link,
-  prize: campaigns.prize,
+  description: campaigns.description,
+  requesterName: campaigns.requesterName,
+  requesterLink: campaigns.link,
+  entryPoints: campaigns.entryPoints,
   status: campaigns.status,
   endsAt: campaigns.endsAt,
   votingEndsAt: campaigns.votingEndsAt,
   slots: campaigns.slots,
+  altText: campaignImages.altText,
 };
 
-type BillboardCampaignRow = {
+type RequestRow = {
   id: string;
-  brand: string;
-  brief: string;
-  link: string;
-  prize: string;
+  description: string;
+  requesterName: string | null;
+  requesterLink: string | null;
+  entryPoints: number;
   status: "live" | "voting" | "pinned";
   endsAt: Date;
   votingEndsAt: Date;
   slots: number;
+  altText: string | null;
 };
 
-function toBillboardCampaign(row: BillboardCampaignRow): BillboardCampaign {
+function toDoodleRequest(row: RequestRow, places: RequestPrizes["places"]): DoodleRequest {
   return {
     id: row.id,
-    brand: row.brand,
-    brief: row.brief,
-    link: row.link,
-    prize: row.prize,
+    description: row.description,
+    referenceImage:
+      row.altText !== null ? { url: `/api/requests/${row.id}/reference`, alt: row.altText } : null,
+    requesterName: row.requesterName,
+    requesterLink: row.requesterLink,
+    prizes: {
+      entryPoints: row.entryPoints,
+      places,
+    },
     status: row.status,
-    endsAt: row.endsAt,
-    votingEndsAt: row.votingEndsAt,
+    drawEndsAt: row.endsAt.toISOString(),
+    voteEndsAt: row.votingEndsAt.toISOString(),
     slots: row.slots,
   };
 }
 
-type PinnedAdRow = {
-  id: string;
-  campaignId: string;
-  rank: number | null;
-  strokes: unknown;
-  brand: string;
-  link: string;
-  prize: string;
-  artistHandle: string | null;
-  artistCharacter: string | null;
-};
+async function fetchPlacesByCampaign(
+  db: Db | Tx,
+  campaignIds: string[],
+): Promise<Map<string, RequestPrizes["places"]>> {
+  const byCampaign = new Map<string, RequestPrizes["places"]>();
+  if (campaignIds.length === 0) return byCampaign;
 
-function toBillboardAd(row: PinnedAdRow): BillboardAd {
-  return {
-    id: row.id,
-    campaignId: row.campaignId,
-    rank: row.rank ?? 0,
-    strokes: row.strokes as Drawing,
-    brand: row.brand,
-    link: row.link,
-    prize: row.prize,
-    artistHandle: row.artistHandle ?? "Unknown ghost",
-    artistCharacter: row.artistCharacter ?? "ghost",
-  };
+  const rows = await db
+    .select({
+      campaignId: campaignPlaces.campaignId,
+      place: campaignPlaces.place,
+      cosmeticId: campaignPlaces.cosmeticId,
+      points: campaignPlaces.points,
+    })
+    .from(campaignPlaces)
+    .where(inArray(campaignPlaces.campaignId, campaignIds))
+    .orderBy(asc(campaignPlaces.place));
+
+  for (const row of rows) {
+    const list = byCampaign.get(row.campaignId) ?? [];
+    list.push({ place: row.place, cosmeticId: row.cosmeticId, points: row.points });
+    byCampaign.set(row.campaignId, list);
+  }
+  return byCampaign;
 }
 
-async function fetchPinnedAds(db: Db | Tx, where: SQL, orderBy: SQL[]): Promise<BillboardAd[]> {
+async function fetchPinnedDrawings(
+  db: Db | Tx,
+  where: SQL,
+  orderBy: SQL[],
+): Promise<PinnedDrawing[]> {
   const rows = await db
     .select({
       id: adEntries.id,
       campaignId: adEntries.campaignId,
       rank: adEntries.pinRank,
+      place: adEntries.place,
       strokes: adEntries.strokes,
-      brand: campaigns.brand,
-      link: campaigns.link,
-      prize: campaigns.prize,
+      requesterName: campaigns.requesterName,
+      requesterLink: campaigns.link,
       artistHandle: players.handle,
       artistCharacter: players.character,
     })
     .from(adEntries)
     .innerJoin(campaigns, eq(adEntries.campaignId, campaigns.id))
     .leftJoin(players, eq(adEntries.playerId, players.id))
-    .where(and(eq(adEntries.pinned, true), ne(adEntries.moderationState, "hidden"), where))
+    .where(and(eq(adEntries.pinned, true), eq(adEntries.moderationState, "approved"), where))
     .orderBy(...orderBy);
 
-  return rows.map(toBillboardAd);
+  return rows.map((row) => ({
+    id: row.id,
+    campaignId: row.campaignId,
+    rank: row.rank ?? 1,
+    place: row.place ?? null,
+    strokes: row.strokes as Drawing,
+    requesterName: row.requesterName,
+    requesterLink: row.requesterLink,
+    artistHandle: row.artistHandle ?? "Unknown ghost",
+    artistCharacter: row.artistCharacter ?? "ghost",
+  }));
 }
 
-export async function listBillboard(db: Db | Tx, campaignId?: string): Promise<BillboardResult> {
+export async function listBillboard(db: Db | Tx, campaignId?: string): Promise<AdsListOutput> {
   if (campaignId !== undefined) {
     const [campaignRow] = await db
-      .select(billboardCampaignColumns)
+      .select(requestColumns)
       .from(campaigns)
+      .leftJoin(campaignImages, eq(campaignImages.campaignId, campaigns.id))
       .where(eq(campaigns.id, campaignId));
 
     if (
@@ -197,52 +231,63 @@ export async function listBillboard(db: Db | Tx, campaignId?: string): Promise<B
     ) {
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "Campaign not found",
+        message: "Request not found",
       });
     }
 
-    const campaign = toBillboardCampaign({ ...campaignRow, status: campaignRow.status });
+    const placesByCampaign = await fetchPlacesByCampaign(db, [campaignRow.id]);
+    const request = toDoodleRequest(
+      { ...campaignRow, status: campaignRow.status },
+      placesByCampaign.get(campaignRow.id) ?? [],
+    );
 
-    if (campaign.status !== "pinned") {
+    if (request.status !== "pinned") {
       return {
-        campaigns: [campaign],
-        ads: [],
+        requests: [request],
+        pinned: [],
       };
     }
 
-    const ads = await fetchPinnedAds(db, eq(adEntries.campaignId, campaignId), [
+    const pinned = await fetchPinnedDrawings(db, eq(adEntries.campaignId, campaignId), [
       asc(adEntries.pinRank),
       asc(adEntries.id),
     ]);
 
     return {
-      campaigns: [campaign],
-      ads,
+      requests: [request],
+      pinned,
     };
   }
 
   const campaignRows = await db
-    .select(billboardCampaignColumns)
+    .select(requestColumns)
     .from(campaigns)
+    .leftJoin(campaignImages, eq(campaignImages.campaignId, campaigns.id))
     .where(inArray(campaigns.status, ["live", "voting"]))
     .orderBy(desc(campaigns.startsAt), desc(campaigns.id));
 
-  const billboardCampaigns: BillboardCampaign[] = [];
+  const openRows: RequestRow[] = [];
   for (const row of campaignRows) {
     if (row.status === "live" || row.status === "voting") {
-      billboardCampaigns.push(toBillboardCampaign({ ...row, status: row.status }));
+      openRows.push({ ...row, status: row.status });
     }
   }
 
-  const billboardAds = await fetchPinnedAds(db, eq(campaigns.status, "pinned"), [
+  const placesByCampaign = await fetchPlacesByCampaign(
+    db,
+    openRows.map((row) => row.id),
+  );
+  const requests = openRows.map((row) => toDoodleRequest(row, placesByCampaign.get(row.id) ?? []));
+
+  const pinned = await fetchPinnedDrawings(db, eq(campaigns.status, "pinned"), [
     desc(campaigns.startsAt),
     asc(adEntries.pinRank),
     asc(adEntries.id),
   ]);
 
   return {
-    campaigns: billboardCampaigns,
-    ads: billboardAds,
+    requests,
+    pinned,
   };
 }
 
@@ -265,7 +310,7 @@ export async function reportAd(db: Db | Tx, reporterId: string, adId: string): P
     ) {
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "Ad not found",
+        message: "Drawing not found",
       });
     }
 

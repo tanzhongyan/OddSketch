@@ -140,7 +140,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/campaigns.db.test.ts`
   - _Requirements: 1.9, 1.11, 1.12, 1.14, 7.3, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.11, 9.12, 9.13, 9.14_
 
-- [ ] 18. Public wall query
+- [x] 18. Public wall query
   - Files: modify `ABD/server/ads.ts` (`listBillboard`), `ABD/types.ts`, `ABD/server/ads.db.test.ts`
   - Produces: `ads.list` output in the contract shape: Requests with prizes and `referenceImage`, pinned drawings with `place`, exact key sets asserted. Property P14.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/ads.db.test.ts`
