@@ -72,7 +72,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/preconditions.db.test.ts`
   - _Requirements: 9.10, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 
-- [ ] 7. OpenSkill ratings
+- [x] 7. OpenSkill ratings
   - Files: add `openskill` to `package.json` (rationale from the design in the pull request description); create `ABD/lib/ratings.ts`, `ABD/lib/ratings.test.ts`; delete `ABD/lib/elo.ts`, `ABD/lib/elo.test.ts`
   - Produces: `START_RATING`, `CONSERVATIVE_SIGMAS = 2`, `REPLAY_ORDERS = 10`, `rateDuel` (`rate([[w], [l]], { tau: 0 })`), `replayVotes(entryIds, votes, seed)`, `conservativeScore`; properties P1, P2 and P3
   - Proof: `bun run test:unit src/features/ad-bounties/lib/ratings.test.ts`
