@@ -57,7 +57,7 @@
   - Proof: `bun run test:unit src/shared/config src/server/auth`
   - _Requirements: 1.3, 1.6, 1.7, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 5.9_
 
-- [ ] 3. (BE) Allowlist and audit tables
+- [x] 3. (BE) Allowlist and audit tables
   - Files: `src/server/db/schema.ts`, a generated migration under `drizzle/`, a custom SQL migration for the audit trigger, `src/server/auth/audit.ts`, `src/server/auth/audit.db.test.ts`, `src/server/retention.ts`, `src/server/retention.db.test.ts`
   - Produces: `admin_allowlist` (role check `staff` only) and `admin_audit` with row-level security and no policy; a trigger rejecting updates and deletes younger than 365 days; `recordAudit(tx, entry)`; retention of audit rows older than 365 days
   - Proof: `bun run test src/server/auth/audit.db.test.ts src/server/retention.db.test.ts`

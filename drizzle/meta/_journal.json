@@ -29,6 +29,20 @@
       "when": 1795700608387,
       "tag": "0003_seed_markers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796105908900,
+      "tag": "0004_admin_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796105910052,
+      "tag": "0005_admin_audit_append_only",
+      "breakpoints": true
     }
   ]
 }

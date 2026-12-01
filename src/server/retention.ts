@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import type { Db } from "~/server/db";
 import {
   adEntries,
+  adminAudit,
   campaigns,
   dailySubmissions,
   matchResults,
@@ -16,6 +17,7 @@ export const STROKES_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const MATCH_RESULTS_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const ADS_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const VOTES_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+export const ADMIN_AUDIT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 
 export interface RetentionReport {
   strokesCleared: number;
@@ -23,6 +25,7 @@ export interface RetentionReport {
   matchResultsDeleted: number;
   adsDeleted: number;
   votesDeleted: number;
+  auditDeleted: number;
   errors: Record<string, string>;
 }
 
@@ -50,6 +53,7 @@ export async function releaseExpiredRoomCode(
  * 3. Deletes `match_results` older than 30 days.
  * 4. Deletes unpinned `ad_entries` older than 90 days (cascading to reports and votes).
  * 5. Deletes `votes` whose campaign voting ended more than 30 days ago.
+ * 6. Deletes `admin_audit` rows older than 365 days.
  *
  * Each rule executes independently in its own try/catch. A failing rule reports
  * its error in `errors` without halting subsequent rules.
@@ -61,6 +65,7 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     matchResultsDeleted: 0,
     adsDeleted: 0,
     votesDeleted: 0,
+    auditDeleted: 0,
     errors: {},
   };
 
@@ -122,6 +127,17 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     report.votesDeleted = deleted.length;
   } catch (error) {
     report.errors.votes = error instanceof Error ? error.message : String(error);
+  }
+
+  try {
+    const cutoff = new Date(now.getTime() - ADMIN_AUDIT_RETENTION_MS);
+    const deleted = await db
+      .delete(adminAudit)
+      .where(lt(adminAudit.at, cutoff))
+      .returning({ id: adminAudit.id });
+    report.auditDeleted = deleted.length;
+  } catch (error) {
+    report.errors.audit = error instanceof Error ? error.message : String(error);
   }
 
   return report;

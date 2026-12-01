@@ -270,3 +270,40 @@ export const inventory = pgTable(
   }),
   (t) => [unique("inventory_player_item_uniq").on(t.playerId, t.item)],
 ).enableRLS();
+
+/** Staff granted by a super-admin. Super-admins come from env only, so the role is always `staff`. */
+export const adminAllowlist = pgTable(
+  "admin_allowlist",
+  (d) => ({
+    userId: d.uuid("user_id").primaryKey(),
+    role: d.varchar("role", { length: 16 }).notNull().default("staff"),
+    grantedBy: d.uuid("granted_by").notNull(),
+    grantedAt: d.timestamp("granted_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [check("admin_allowlist_role_values", sql`${t.role} = 'staff'`)],
+).enableRLS();
+
+/**
+ * Append-only admin audit log. A trigger in drizzle/0005_admin_audit_append_only.sql rejects
+ * every update and every delete of a row younger than 365 days.
+ */
+export const adminAudit = pgTable(
+  "admin_audit",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    at: d.timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+    actorId: d.uuid("actor_id"),
+    actorRole: d.varchar("actor_role", { length: 16 }),
+    action: d.varchar("action", { length: 40 }).notNull(),
+    targetType: d.varchar("target_type", { length: 24 }),
+    targetId: d.varchar("target_id", { length: 128 }),
+    detail: d.jsonb("detail").notNull().default({}),
+    result: d.varchar("result", { length: 8 }).notNull(),
+    requestId: d.varchar("request_id", { length: 64 }).notNull(),
+  }),
+  (t) => [
+    index("admin_audit_at_idx").on(t.at),
+    index("admin_audit_actor_idx").on(t.actorId, t.at),
+    check("admin_audit_result_values", sql`${t.result} in ('ok', 'denied', 'error')`),
+  ],
+).enableRLS();
