@@ -1,15 +1,77 @@
+import { roomCodeSchema } from "@repo/shared/contract";
+import { verifyAccessToken } from "./auth";
 import { LobbyDO } from "./lobby-do";
+import { logLine } from "./log";
 import { RoomDO } from "./room-do";
 
 export { LobbyDO, RoomDO };
 
+/** Headers the Worker sets on a forwarded upgrade; any copy sent by a client is dropped. */
+export const USER_HEADERS = {
+  id: "x-room-user-id",
+  linked: "x-room-user-linked",
+  handle: "x-room-user-handle",
+};
+
+const HANDLE_MAX = 40;
+
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  new Response(body === null ? null : JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+const unauthorized = () => new Response(null, { status: 401 });
+
+/** A display handle from the query, cleaned and clamped; the identity never comes from here. */
+function handleFrom(url: URL, userId: string): string {
+  const raw = (url.searchParams.get("handle") ?? "").replace(/\p{Cc}/gu, "").trim();
+  return raw.slice(0, HANDLE_MAX).trim() || `Ghost ${userId.slice(0, 4).toUpperCase()}`;
+}
+
+function withUser(request: Request, user: { id: string; linked: boolean }, handle: string) {
+  const headers = new Headers(request.headers);
+  for (const name of Object.values(USER_HEADERS)) headers.delete(name);
+  headers.set(USER_HEADERS.id, user.id);
+  headers.set(USER_HEADERS.linked, String(user.linked));
+  headers.set(USER_HEADERS.handle, encodeURIComponent(handle));
+  return new Request(request, { headers });
+}
+
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const upgrading = request.headers.get("upgrade")?.toLowerCase() === "websocket";
+  if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
+
+  if (url.pathname === "/lobby" && upgrading) {
+    const user = await verifyAccessToken(url.searchParams.get("token"), env);
+    if (!user) return unauthorized();
+    return env.LOBBY.getByName("lobby").fetch(request);
+  }
+
+  const match = /^\/rooms\/([^/]+)$/.exec(url.pathname);
+  if (match && request.method === "GET") {
+    const user = await verifyAccessToken(url.searchParams.get("token"), env);
+    if (!user) return unauthorized();
+    const code = roomCodeSchema.safeParse(match[1]);
+    if (!code.success) return json({ error: "not_found" }, 404);
+    const room = env.ROOM.getByName(code.data);
+    if (!(await room.isLive())) return json({ error: "not_found" }, 404);
+    if (!upgrading) return json({ code: code.data });
+    return room.fetch(withUser(request, user, handleFrom(url, user.id)));
+  }
+
+  return json({ error: "not_found" }, 404);
+}
 
 export default {
-  async fetch(request): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true });
-    return json({ error: "not_found" }, 404);
+  async fetch(request, env): Promise<Response> {
+    const response = await route(request, env);
+    logLine({
+      method: request.method,
+      path: new URL(request.url).pathname,
+      status: response.status,
+    });
+    return response;
   },
 } satisfies ExportedHandler<Env>;

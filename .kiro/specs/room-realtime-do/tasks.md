@@ -55,7 +55,7 @@
   - Proof: `make test-workers`
   - _Requirements: 7.2, 7.3, 7.6_
 
-- [ ] 4. Token verification and upgrade routing
+- [x] 4. Token verification and upgrade routing
   - Files: create `workers/src/auth.ts`, `workers/src/auth.test.ts`, `workers/src/secret.ts`, `workers/src/secret.test.ts`; modify `workers/src/index.ts`, `workers/src/index.test.ts`
   - Produces: `verifyAccessToken` (JWKS first, shared secret only when bound), `hasWorkerSecret` (constant time); upgrades at `/rooms/<CODE>` and `/lobby` with 401 and 404 answers; logs without the query string
   - Proof: `make test-workers` (missing, malformed, expired, wrong-issuer and forged tokens get 401 and open no socket; an unknown code gets 404)

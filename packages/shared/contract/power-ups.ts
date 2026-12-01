@@ -143,7 +143,8 @@ const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> | null => {
   }
 };
 
-const signedPart = (body: string) => new TextEncoder().encode(`${PROOF_PREFIX}${body}`);
+const signedPart = (body: string) =>
+  new Uint8Array(new TextEncoder().encode(`${PROOF_PREFIX}${body}`));
 
 /** 16 random bytes for a proof nonce. */
 export function newProofNonce(): string {
@@ -170,7 +171,9 @@ export function decodeProof(
   if (!bodyBytes || !mac || mac.length === 0) return null;
   let value: unknown;
   try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes));
+    value = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bodyBytes),
+    );
   } catch {
     return null;
   }
