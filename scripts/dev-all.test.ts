@@ -81,7 +81,7 @@ describe("runDevAll", () => {
 
   it("starts Supabase, waits for health, migrates, runs worker and app, and stops all on SIGINT", async () => {
     const steps: string[] = [];
-    let signalHandler: (() => void) | null = null;
+    const handlers: Array<() => void> = [];
     const workerProc = makeFakeService(() => steps.push("kill:worker"));
     const appProc = makeFakeService(() => steps.push("kill:app"));
     let healthChecks = 0;
@@ -107,9 +107,9 @@ describe("runDevAll", () => {
       stdout: (line) => steps.push(`out:${line.trim()}`),
       stderr: vi.fn(),
       onSignal: (_signals, handler) => {
-        signalHandler = handler;
+        handlers.push(handler);
         return () => {
-          signalHandler = null;
+          handlers.length = 0;
         };
       },
     };
@@ -118,11 +118,11 @@ describe("runDevAll", () => {
 
     // Wait a tick for async startup steps to reach signal wait
     await vi.waitFor(() => {
-      expect(signalHandler).not.toBeNull();
+      expect(handlers.length).toBeGreaterThan(0);
     });
 
     // Simulate Ctrl-C
-    signalHandler?.();
+    handlers[0]?.();
 
     const code = await running;
     expect(code).toBe(0);

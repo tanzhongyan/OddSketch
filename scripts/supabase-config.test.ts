@@ -18,8 +18,9 @@ function parseTomlSections(content: string): Record<string, Record<string, strin
     }
     const kv = line.match(/^([A-Za-z0-9_]+)\s*=\s*(.+)$/);
     if (kv?.[1] && kv[2] !== undefined) {
-      sections[current] ??= {};
-      sections[current][kv[1]] = kv[2].trim();
+      const table = sections[current] ?? {};
+      table[kv[1]] = kv[2].trim();
+      sections[current] = table;
     }
   }
   return sections;
