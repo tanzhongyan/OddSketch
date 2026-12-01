@@ -6,7 +6,7 @@ This spec defines what a host can configure for a Ghost Room and the match rules
 
 Transport, timing and cost are in [room-realtime-do](../room-realtime-do/requirements.md). The submit button and the Outcome values are in [recognition-and-confirm](../recognition-and-confirm/requirements.md). The shared package is in [fe-be-contract](../fe-be-contract/requirements.md).
 
-The fixed prompt data, tiers and theme selection are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4.
+The fixed prompt data, tiers and theme selection are in [recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 4. Power-up prices, the purchase and the Purchase_Proof are in [power-ups](../power-ups/requirements.md); the room screens for a power-up are in [ghost-rooms](../ghost-rooms/requirements.md) Requirement 18. The public room list and its cap are in ghost-rooms Requirement 3.
 
 ## Glossary
 
@@ -20,6 +20,8 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 - **Lap**: One full pass of the turn order over living players.
 - **Linked_Player**: A player with a linked Google or Discord account.
 - **Guest**: A Supabase anonymous user.
+- **Power_Up**: An item bought with points that helps the Holder in one turn (power-ups spec).
+- **Purchase_Proof**: The short-lived signed proof of a power-up purchase, checked by the Room_DO (room-realtime-do).
 
 ## Requirements
 
@@ -35,18 +37,18 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 4. THE frontend SHALL build its settings form from the schema bounds and defaults and hold no second copy of them.
 5. FOR ALL valid Room_Settings, parsing the JSON form then serialising then parsing SHALL return an equal object (round-trip property).
 
-| Field               | Default                      | Range                                          |
-| ------------------- | ---------------------------- | ---------------------------------------------- |
-| `visibility`        | `public`                     | `public` or `private`                          |
-| `maxPlayers`        | 8                            | 2 to 8                                         |
-| `startingLives`     | 2                            | 1 to 5                                         |
-| `maxLives`          | 3                            | `startingLives` to 5                           |
-| `fuseSeconds`       | 15                           | 8 to 30                                        |
-| `fuseShrinkSeconds` | 1 per Lap                    | 0 to 3, with a floor of 6 seconds for the fuse |
-| `healPoints`        | 300                          | `null` (off) or 100 to 1000                    |
-| `maxPoints`         | `null` (off)                 | `null` or 500 to 5000                          |
-| `categoryPool`      | all room-eligible categories | 1 or more category ids                         |
-| `chatEnabled`       | `true`                       | boolean                                        |
+| Field               | Default                      | Range                                                                      |
+| ------------------- | ---------------------------- | -------------------------------------------------------------------------- |
+| `visibility`        | `public`                     | `public` or `private`; `public` needs a free public slot (Requirement 2.8) |
+| `maxPlayers`        | 8                            | 2 to 8                                                                     |
+| `startingLives`     | 2                            | 1 to 5                                                                     |
+| `maxLives`          | 3                            | `startingLives` to 5                                                       |
+| `fuseSeconds`       | 15                           | 8 to 30                                                                    |
+| `fuseShrinkSeconds` | 1 per Lap                    | 0 to 3, with a floor of 6 seconds for the fuse                             |
+| `healPoints`        | 300                          | `null` (off) or 100 to 1000                                                |
+| `maxPoints`         | `null` (off)                 | `null` or 500 to 5000                                                      |
+| `categoryPool`      | all room-eligible categories | 1 or more category ids                                                     |
+| `chatEnabled`       | `true`                       | boolean                                                                    |
 
 ### Requirement 2: Configuring in the lobby
 
@@ -61,6 +63,8 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 5. WHEN the match ends and the room returns to the lobby, THE Room_DO SHALL unlock the Room_Settings and keep the last values.
 6. WHEN `maxPlayers` is set below the number of players present, THE Room_DO SHALL reject the change.
 7. WHILE no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, or the Category_Pool holds only categories with fewer than 8 classes and 3 or more players are present, THE Room_DO SHALL refuse to start and name the reason in the error message.
+8. IF the host sets `visibility` to `public` while the Lobby_DO lists `PUBLIC_ROOMS_MAX` rooms, THEN THE Room_DO SHALL keep the room private and answer with an `error` message with the code `public_rooms_full` (decisions A30).
+9. WHEN the host sets `visibility` to `private`, THE Room_DO SHALL remove the room's card from the Lobby_DO list.
 
 ### Requirement 3: Hot-potato turns and the visible fuse
 
@@ -69,7 +73,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 #### Acceptance Criteria
 
 1. WHEN a turn starts, THE Room_DO SHALL pick the next living player in turn order as the Holder.
-2. THE Room_DO SHALL set the fuse for Lap L to `max(6, fuseSeconds - fuseShrinkSeconds * L)` seconds, where L counts completed Laps.
+2. THE Room_DO SHALL set the fuse for Lap L to `max(6, fuseSeconds - fuseShrinkSeconds * L)` seconds, where L counts completed Laps. Requirement 8 adds one reset of that length per turn.
 3. WHEN a turn starts, THE client SHALL show the Fuse_Balloon to the Holder and to every spectator, and SHALL inflate it from 100% to 160% of its size in proportion to the share of the Fuse that has passed.
 4. WHILE the Fuse is below 40% used, THE Fuse_Balloon SHALL breathe gently; WHILE it is between 40% and 66% used, THE Fuse_Balloon SHALL wobble; WHILE it is above 66% used, THE Fuse_Balloon SHALL turn red-orange, shake and show sweat drops.
 5. THE client SHALL show no seconds number and no countdown text during a turn, except under reduced motion.
@@ -78,7 +82,8 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 8. WHEN the Holder's submit is accepted before the Fuse ends, THE Room_DO SHALL pass the turn to the next living player and THE client SHALL deflate the Fuse_Balloon and hop it to the next Holder.
 9. THE client SHALL derive the balloon size from the server clock (the received Fuse duration and the server sequence number), so that a player who joins mid-turn sees the correct size.
 10. THE Room_DO SHALL remain the only owner of the Fuse timer; the Fuse_Balloon SHALL be a display of that timer and SHALL never decide a turn.
-11. WHEN a `submit` is rejected because its label is off prompt, a Tombstone or below `CONFIRM_CONFIDENCE_MIN`, THE Room_DO SHALL keep the Fuse running, leave the turn undecided and change no Heart, so that the Holder can keep drawing and submit again until the Fuse ends.
+11. WHEN a `submit` is rejected because its label is off prompt or a Tombstone, THE Room_DO SHALL keep the Fuse running, leave the turn undecided and change no Heart, so that the Holder can keep drawing and submit again until the Fuse ends.
+12. THE Room_DO SHALL never read the reported confidence when it judges a `submit` (decisions S60).
 
 ### Requirement 4: Hearts
 
@@ -133,8 +138,25 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 5. THE client SHALL show the new category name for the first turn after a `category_change` notice.
 6. THE Contract_Package SHALL export `ROOM_CATEGORY_MIN_UNUSED` (3) and the pure `pickNextTheme` and `unusedClasses` functions the Room_DO calls.
 
+### Requirement 8: Power-ups during a turn
+
+**User Story:** As the Holder, I want a power-up to refill my fuse, so that buying help mid-turn is worth its points.
+
+#### Acceptance Criteria
+
+1. THE Room_DO SHALL accept a power-up only from the Holder, only for the current turn id, only while the turn is undecided and only with a Purchase_Proof that passes the room-realtime-do check.
+2. THE Room_DO SHALL accept at most one power-up per turn (decisions A29) and reject a second with the reason `power_up_limit`.
+3. WHILE the Holder's client shows the purchase confirmation, THE Room_DO SHALL keep the Fuse running and SHALL never pause it (decisions S64).
+4. WHEN the Room_DO accepts a power-up, THE Room_DO SHALL reset the Fuse to the full length of Requirement 3.2 for the turn's Lap, counted from the moment of acceptance, and move the Fuse alarm to match.
+5. WHEN the Room_DO resets the Fuse, THE Room_DO SHALL keep the turn id, the canvas, the Hearts, the points, the Tombstones, the Lap count and the turn order unchanged.
+6. THE Fuse of every later turn SHALL follow Requirement 3.2 with no carry-over from a reset.
+7. WHEN the Fuse alarm fires before a power-up is accepted, THE Room_DO SHALL burn the turn under Requirement 4.1 and reject the late power-up with the reason `wrong_turn` (room-realtime-do Requirement 8), which power-ups refunds.
+8. WHEN the Fuse is reset, THE client SHALL restart the Fuse_Balloon at 100% and its breathing, wobble and sweat stages from the new duration (Requirement 3.3 and 3.4).
+9. FOR ALL sequences of power-up uses in one turn, at most one SHALL be accepted, and the Fuse SHALL never exceed the turn's full length (property test).
+
 ## Open questions
 
 1. Should the default visibility be `public` or `private`? Recommended default: `public`.
 2. Is `SURVIVAL_POINTS_PER_LAP` 50 right? Recommended default: 50, tuned after the first playtest.
 3. Do Guests earn any room points that count? Recommended default: no; Guests play and see in-match points but nothing is written.
+4. Should a host be able to turn power-ups off for a room? Recommended default: no setting; power-ups are allowed in every room (decisions S64).
