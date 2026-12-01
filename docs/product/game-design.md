@@ -4,27 +4,29 @@ Three pillars share one engine: a pixel canvas, a stroke recorder, and an in-bro
 
 ## Shared engine
 
-| Part         | Rule                                                                                                                                                                                                                                                            |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                                                                                                                                                                            |
-| Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; pen trails are unlockable cosmetics                                                                                                                                                                   |
-| Input        | Mouse, pen and touch through pointer events; players never upload images. A Request's reference picture is supplied by staff and is display only                                                                                                                |
-| Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds                                                                                                                                                                   |
-| Recognition  | Crop to the bounding box, flatten all colours to white on black, downsample to 28×28, run the CNN                                                                                                                                                               |
-| Live guesses | The CNN runs about 4 times a second while drawing and shows its top guess                                                                                                                                                                                       |
-| Submit       | The button `Bury it: <top guess>` submits the current top guess at any moment. It is disabled on an empty canvas and shows "Keep drawing" while the top guess is below `CONFIRM_CONFIDENCE_MIN` (0.10). There is no list of alternatives and no "none of these" |
-| Valid answer | The submitted label is in the theme's class list, with confidence at or above `CONFIRM_CONFIDENCE_MIN` (0.10)                                                                                                                                                   |
+| Part         | Rule                                                                                                                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canvas       | 320×240 logical pixels, scaled by whole numbers, pixelated rendering                                                                                                                                                         |
+| Tools        | Pen (thin, thick), eraser, clear, undo; 16 fixed colours; pen trails are unlockable cosmetics                                                                                                                                |
+| Input        | Mouse, pen and touch through pointer events; players never upload images. A Request's reference picture is supplied by staff and is display only                                                                             |
+| Recording    | Each stroke stores points as (x, y, t) plus colour and size; replays play back in 2–3 seconds                                                                                                                                |
+| Recognition  | Take the vector strokes, scale the doodle to 256 px, draw 16 px lines and ignore fills, the way Quick, Draw! made its bitmaps. Then downsample to 28×28 and run the CNN                                                      |
+| Live guesses | The CNN runs about 4 times a second while drawing and shows its overall top guess, whatever its confidence                                                                                                                   |
+| Submit       | The button `Bury it: <top guess>` submits the current top guess at any moment. It is disabled only on an empty canvas. There is no confidence floor, no "Keep drawing" state, no list of alternatives and no "none of these" |
+| Valid answer | The submitted label is in the theme's class list. Confidence never counts                                                                                                                                                    |
 
 ## Pillar 1 — Daily Dig (solo)
 
 A run is 7 rounds. Everyone gets the same 7 themes on the same UTC day, and the day resets at 00:00 UTC. A run digs one shaft: each round adds metres, and the core waits at 400 m.
 
+Each date gets 7 distinct themes from a deterministic shuffle seeded by the date. No theme repeats until every eligible theme has been used, and themes on the same day share at most 2 classes. The catalogue holds about 120 themes, and an admin can override any date.
+
 ### Loop
 
 1. The player opens today's run and sees the first of 7 themes, for example "Down on the farm".
-2. A 3-2-1 countdown starts a 20-second round. The round ends when the player submits or at zero.
-3. While drawing, the AI shows its top guess and the button `Bury it: <top guess>` submits it at any moment. The player never picks from a list. If the 20 seconds end with no submit, the round fails. Each round takes one submit.
-4. The dig animation breaks blocks with the equipped tool down to this round's depth (see `docs/design/motion-and-strata.md`). A submitted label that is in the theme's class list at `CONFIRM_CONFIDENCE_MIN` or more digs its fixed tier. Anything else is a fail round.
+2. A 3-2-1 countdown starts a 30-second round. The round ends when the player submits or at zero.
+3. While drawing, the AI shows its top guess and the button `Bury it: <top guess>` submits it at any moment. The player never picks from a list. If the 30 seconds end with no submit, the round fails. Each round takes one submit.
+4. The dig animation breaks blocks with the equipped tool down to this round's depth (see `docs/design/motion-and-strata.md`). A submitted label that is in the theme's class list digs its fixed tier. Anything else is a fail round.
 5. "What others drew" shows how many players drew each label in this round's theme. It is social info and never changes a score.
 6. After round 7 the end-of-day summary shows the shaft with the 7 drawings at their depths, the total in metres, the layer reached and a share card. There is no separate Results screen.
 7. The player copies the share card, then may practise (unranked), answer a Doodle Request in Draw, or come back tomorrow. One ranked run a day; the server keeps one row per player, date and round.
@@ -119,16 +121,16 @@ The Draw tab holds Doodle Requests: players draw what a Request asks for, vote i
 
 Draft → Live (accepting drawings) → Voting → Closed → Pinned.
 
-A brand or the team creates a Request in the admin console. A Request has a short description (plain text, at most `REQUEST_DESCRIPTION_MAX_CHARS`, default 140 characters), an optional reference picture, an optional fictional requester name with an optional link, a reward cosmetic, a start, an end, and a number of billboard slots. The requester name shows small beside the Request ("Requested by Grave Grounds Coffee"). The winning drawings appear on the billboard, which gives a requester its credit. The picture is an image the requester supplies, moderated like other images (decision A5) and shown beside the canvas.
+A brand or the team creates a Request in the admin console. A Request has a short description (plain text, at most `REQUEST_DESCRIPTION_MAX_CHARS`, default 140 characters), an optional reference picture, an optional fictional requester name with an optional link, a prize list, a start, an end, and a number of billboard slots. The prize list gives entry points for every approved drawing and a cosmetic for each of the top places, 3 by default, with optional place points (A32). The requester name shows small beside the Request ("Requested by Grave Grounds Coffee"). The winning drawings appear on the billboard, which gives a requester its credit. The picture is an image the requester supplies, moderated like other images (decision A5) and shown beside the canvas.
 
 ### Player loop
 
 1. A player who has linked an account opens a live Request, reads the description, looks at the reference picture if there is one, and draws a 30-second answer.
 2. Moderation screens it. Approved drawings enter the voting pool.
-3. Any linked player votes in 1v1 duels: left or right, or skip.
-4. Elo ranks the pool. When voting closes, the top drawings take the campaign's billboard slots.
+3. Submissions close, then voting opens. Any linked player votes in 1v1 duels: left or right, or skip. Sides are random. Pairing favours drawings with high uncertainty or few duels, and a drawing that has reached `VOTE_MIN_DUELS` waits until every drawing has. A voter who always picks the same side has those votes dropped. A "How voting works" note explains this on the vote screen.
+4. OpenSkill ranks the pool by the conservative score mu − 2σ. Only drawings with at least `VOTE_MIN_DUELS` duels (default 10) are ranked. When voting closes, the top drawings take the campaign's billboard slots.
 5. The billboard shows pinned drawings. Hover or long-press replays the drawing; a click opens the requester's link when the Request has one.
-6. Winners get points and the campaign's reward cosmetic.
+6. Every approved entry earns the Request's entry points, and each placed drawing wins its place's cosmetic and any place points.
 
 ### Billboard
 
@@ -136,14 +138,14 @@ A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the dra
 
 ## Points economy
 
-| Source                              | Points               |
-| ----------------------------------- | -------------------- |
-| Daily dig                           | Metres of each round |
-| Daily streak bonus                  | +50 per 7-day streak |
-| Room answer                         | 100 + rarity bonus   |
-| Room win                            | +250                 |
-| Request entry approved              | +50                  |
-| Request drawing pinned to billboard | +500                 |
+| Source                           | Points                                                     |
+| -------------------------------- | ---------------------------------------------------------- |
+| Daily dig                        | Metres of each round                                       |
+| Daily streak bonus               | +50 per 7-day streak                                       |
+| Room answer                      | 100 + rarity bonus                                         |
+| Room win                         | +250                                                       |
+| Request entry approved           | Entry points, default 50                                   |
+| Request place (top 3 by default) | Place cosmetic, plus optional place points set per Request |
 
 | Sink       | Item                                                                                |
 | ---------- | ----------------------------------------------------------------------------------- |
@@ -151,5 +153,18 @@ A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the dra
 | Characters | Ghost and critter avatars shown in rooms and on the profile                         |
 | Pens       | Trail effects for the pen                                                           |
 | Frames     | Profile frames                                                                      |
+| Power-ups  | The reference peek and other aids for one Daily round or one room turn              |
 
-Catalogue names, prices and rarities are in `docs/design/cosmetics.md`. Points buy cosmetics only. There are no real-life prizes and no points-to-money rate.
+Catalogue names, prices and rarities are in `docs/design/cosmetics.md`. Rare and limited cosmetics have a stock count and an end date; a sold-out or ended item becomes unobtainable. Some cosmetics grant a free power-up each day. A sponsor purchase gives an exclusive cosmetic plus bonus points. Points are never sold on their own, there are no real-life prizes and there is no points-to-money rate.
+
+## Power-ups
+
+Players buy power-ups with points. The main power-up is the reference peek: it shows a few real Quick, Draw! doodles (CC BY 4.0, with attribution) of the rarest class in the current theme.
+
+| Mode  | Rule                                                                                                                                                                                                                                                                                            |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Daily | Allowed in the ranked run. A run that used one carries a "Dug with help" mark wherever it is shown or compared: summary, history, the percentile line and any future leaderboard. The round timer pauses while the confirmation dialog is open, then restarts at a full 30 s after the purchase |
+| Rooms | The holder may buy one during their turn. The fuse keeps running while the dialog is open, then resets to that turn's full fuse length after the purchase                                                                                                                                       |
+| Both  | The confirmation dialog shows the name and the price. At most one power-up per Daily round and one per room turn                                                                                                                                                                                |
+
+The Room Durable Object never reads Postgres. The app debits the points and returns a short-lived signed purchase proof, and the Durable Object verifies it before it resets the fuse. Spec: `power-ups`.

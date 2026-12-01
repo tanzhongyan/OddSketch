@@ -111,7 +111,7 @@ Sound: see section 8.
 
 ## 4. Fail feedback
 
-Triggers: the 20 s timer ends before the player submits, or the player submits a guess that fails the check (not in the theme's class list or below `CONFIRM_CONFIDENCE_MIN`). Score for the round is 0 m.
+Triggers: the 30 s timer ends before the player submits, or the player submits a guess that is not in the theme's class list. Score for the round is 0 m.
 
 | Beat     | Start | Length | What happens                                                                                        |
 | -------- | ----- | ------ | --------------------------------------------------------------------------------------------------- |

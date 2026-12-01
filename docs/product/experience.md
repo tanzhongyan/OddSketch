@@ -14,7 +14,7 @@
 
 | Persona                                    | Wants                                         | Success looks like                                      |
 | ------------------------------------------ | --------------------------------------------- | ------------------------------------------------------- |
-| Daily Dana, commuter on a phone            | A 1-minute ritual and something to brag about | Plays, shares the dig depth in a group chat             |
+| Daily Dana, commuter on a phone            | A 5-minute ritual and something to brag about | Plays, shares the dig depth in a group chat             |
 | Party Pete, desktop with friends on a call | A free party game with zero setup             | Creates a private room and sends the code in 30 seconds |
 | Artsy Ari, likes drawing                   | Recognition and rewards                       | Gets a drawing pinned with their handle                 |
 | Judge Jo, has 5 minutes                    | Sees the wow fast                             | Plays a daily, sees the dig, joins a public room        |
@@ -24,7 +24,7 @@
 
 ### F1 Daily dig
 
-Daily tab → Today's run → for each of 7 rounds: theme → countdown → draw up to 20 s → submit "Bury it" (or time out) → dig or fail beat → what others drew → End-of-day summary after round 7 → Share, practise or go to Draw. There is no separate Results screen.
+Daily tab → Today's run → for each of 7 rounds: theme → countdown → draw up to 30 s, with an optional power-up (the timer pauses during its dialog and restarts at 30 s after the purchase) → submit "Bury it" (or time out) → dig or fail beat → what others drew → End-of-day summary after round 7 → Share, practise or go to Draw. There is no separate Results screen.
 
 | Failure                 | Handling                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------- |
@@ -74,7 +74,7 @@ Any gated action → "Save your bones" modal → Google or Discord → Back to t
 | /rooms/[code]     | Room lobby and match                                                                    | Multiplayer         |
 | /board            | Billboard and live Requests (Doodle Requests)                                           | Draw                |
 | /board/[campaign] | Request description and picture, draw, vote                                             | Draw                |
-| /shop             | Cosmetics shop (behind the `cosmetics_shop` flag)                                       | Shop                |
+| /shop             | Shop: cosmetics and power-ups (behind the `cosmetics_shop` flag)                        | Shop                |
 | /profile          | Profile: points, streak, history, cosmetics                                             | Profile             |
 | /admin            | Moderation queue, Request creation                                                      | Admin only, no tab  |
 
@@ -105,19 +105,19 @@ Navigation tabs: Daily, Draw, Multiplayer, Shop, Profile. The active tab stays h
 
 ## Data map
 
-| Entity                             | Key fields                                                                 | Retention                                |
-| ---------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------- |
-| Player                             | id, handle, character, linked provider                                     | Until account deletion                   |
-| Daily prompt                       | date, 7 theme ids with their fixed class lists                             | Forever                                  |
-| Daily round                        | player, date, round, label, confidence, depth, strokes                     | Strokes 30 days; label and depth forever |
-| Room                               | code, host, settings, visibility                                           | 24 hours after last activity             |
-| Match result                       | room, players, points                                                      | 30 days                                  |
-| Chat message                       | Not stored; realtime broadcast only                                        | None                                     |
-| Campaign (a Request)               | description, reference picture, requester name, link, reward, dates, slots | Forever                                  |
-| Ad entry (a drawing for a Request) | campaign, player, strokes, moderation state, Elo                           | Forever if pinned, else 90 days          |
-| Vote                               | voter, pair, choice                                                        | Until the campaign closes plus 30 days   |
-| Points ledger                      | player, delta, reason                                                      | Forever                                  |
-| Inventory                          | player, item                                                               | Forever                                  |
+| Entity                             | Key fields                                                                  | Retention                                |
+| ---------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------- |
+| Player                             | id, handle, character, linked provider                                      | Until account deletion                   |
+| Daily prompt                       | date, 7 theme ids with their fixed class lists                              | Forever                                  |
+| Daily round                        | player, date, round, label, confidence, depth, strokes                      | Strokes 30 days; label and depth forever |
+| Room                               | code, host, settings, visibility                                            | 24 hours after last activity             |
+| Match result                       | room, players, points                                                       | 30 days                                  |
+| Chat message                       | Not stored; realtime broadcast only                                         | None                                     |
+| Campaign (a Request)               | description, reference picture, requester name, link, reward, dates, slots  | Forever                                  |
+| Ad entry (a drawing for a Request) | campaign, player, strokes, moderation state, OpenSkill mu and σ, duel count | Forever if pinned, else 90 days          |
+| Vote                               | voter, pair, choice                                                         | Until the campaign closes plus 30 days   |
+| Points ledger                      | player, delta, reason                                                       | Forever                                  |
+| Inventory                          | player, item                                                                | Forever                                  |
 
 ## Responsive differences
 

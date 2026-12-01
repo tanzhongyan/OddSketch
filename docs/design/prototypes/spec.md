@@ -35,7 +35,7 @@ Nostalgic, tactile and a bit silly. Spooky stays charming, never gory.
 - The drawing canvas is 320×240 logical pixels, 4:3, scaled up with nearest-neighbour so strokes stay aliased. On the draw and room screens it is the largest 4:3 box that fits; toolbar, timer and confirm controls stay visible without scrolling at 375 px.
 - 16 fixed palette colours, two pen sizes, eraser, undo, clear. The palette is the same in both themes; only UI chrome changes.
 - While drawing, the AI shows only its top guess, for example "Ghost says: bicycle". When the canvas is empty, nothing is shown.
-- Next to the live guess sits an always-available submit button with the top guess, "Bury it: bicycle" in the Daily and "Pass it: bicycle" in rooms. It is disabled as "Draw something" on an empty canvas and as "Keep drawing" while the guess confidence is below the minimum. There is no time-up confirm, no "not this?" link, no alternatives and no "none of these".
+- Next to the live guess sits an always-available submit button with the top guess, "Bury it: bicycle" in the Daily and "Pass it: bicycle" in rooms. It is disabled as "Draw something" on an empty canvas and can submit with any guess. There is no time-up confirm, no "not this?" link, no alternatives and no "none of these".
 - Cosmetics are visual only: tools, characters, pens and frames. There are no real-world prizes anywhere.
 - No ad-block messages. A billboard slot with no ad shows a house card: "The billboard keeps OddSketch free. Supporters get an exclusive cosmetic."
 
@@ -45,13 +45,13 @@ Nostalgic, tactile and a bit silly. Spooky stays charming, never gory.
 
 - Brand: OddSketch. Nav tabs: Daily, Draw, Multiplayer, Shop, Profile. Sound toggle, theme toggle.
 - Player: "Moody Teapot 4821", equipped character Blobby, 6-day streak, 2,340 points.
-- Today's dig: "OddSketch #17 · Tue 1 Dec". Prompt: "Draw something with wheels". 20 seconds, one ranked try. 18,204 diggers so far. Primary action: "Start digging". Next prompt in 07:42:19.
+- Today's dig: "OddSketch #17 · Tue 1 Dec". Prompt: "Draw something with wheels". 30 seconds, one ranked try. 18,204 diggers so far. Primary action: "Start digging". Next prompt in 07:42:19.
 - Ghost Rooms: 38 rooms live. "Midnight Snacks" (Food, 5/8, playing) and "Wheels of Doom" (With wheels, 2/8, waiting). Actions: "Join by code", "Create room".
 - Billboard: two pinned ads from fictional brands, Grave Grounds Coffee by @pixel_marrow and Bonebreak Bikes by @crypt_kitten, plus one house card in the third slot. Live bounty: "Bonebreak Bikes: draw our bike in 30 s. Reward: Spoke Pick tool. Ends in 2d 4h."
 
 ### Draw (`#draw`, the daily round)
 
-- Prompt "Draw something with wheels", a 20-second timer at 0:07 left.
+- Prompt "Draw something with wheels", a 30-second timer at 0:07 left.
 - A canvas with a half-drawn bicycle in 2 or 3 palette colours, drawn by code.
 - Toolbar: 16 colours, thin and thick pen, eraser, undo, clear.
 - Live guess: "Ghost says: bicycle", with the "Bury it: bicycle" button beside it.

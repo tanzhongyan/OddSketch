@@ -12,7 +12,7 @@
 
 ## Hypothesis
 
-If we build a daily run of seven 20-second rounds where an in-browser AI judges each doodle and a fixed rarity tier sets the depth, then casual players will return daily and share their dig depth.
+If we build a daily run of seven 30-second rounds where an in-browser AI judges each doodle and a fixed rarity tier sets the depth, then casual players will return daily and share their dig depth.
 
 If we let those players answer Doodle Requests (a short description and an optional picture, posted by a brand or the team) and vote on the drawings, then requesters get drawings people actually look at.
 
@@ -39,11 +39,11 @@ During the judging window, fewer than 30% of first-time players reach the activa
 
 ## Monetisation
 
-| Model                     | Who pays                                                                    | Hackathon state                                     |
-| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
-| Sponsored Doodle Requests | Brands fund a Request (description, optional picture) and a cosmetic reward | Seeded with fictional brands; rewards are cosmetics |
-| Direct billboard box      | Brands buy a slot, hand-drawn or "Ghost Artist" drawn                       | Pitch only, not built                               |
-| Cosmetics                 | Players earn them with points; sponsors buy exclusives                      | Built; players never buy points                     |
+| Model                     | Who pays                                                                                 | Hackathon state                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Sponsored Doodle Requests | Brands fund a Request (description, optional picture) and a cosmetic reward              | Seeded with fictional brands; rewards are cosmetics |
+| Direct billboard box      | Brands buy a slot, hand-drawn or "Ghost Artist" drawn                                    | Pitch only, not built                               |
+| Cosmetics and power-ups   | Players spend earned points on them; sponsors buy exclusives that come with bonus points | Built; points are never sold on their own           |
 
 ## Top 3 risks
 

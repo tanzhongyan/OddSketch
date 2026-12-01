@@ -26,60 +26,63 @@ Descriptions follow the same voice: plain, one line, drawable.
 
 ## 3. Points shop
 
-### Price ladder
+Prices, rarity, stock, end dates and the daily power-up perk of every item live in [catalogue.md](../../.kiro/specs/sponsor-and-cosmetics/catalogue.md), which staff then edit in the admin console. This section holds only the look and the animation brief. Rarer items get more animation: a common item has one trick, a rare one an extra beat, an epic one a full set and its own sound, and a limited one a second colour pass in dark mode.
 
-| Rarity    | Price range  | Rationale                                                               |
-| --------- | ------------ | ----------------------------------------------------------------------- |
-| Common    | 300 to 450   | About one or two good days of play. Static or single-trick art          |
-| Rare      | 700 to 1100  | About a week of play. Has one extra animation beat                      |
-| Epic      | 1500 to 2000 | Two to three weeks of play. Full animation set and a unique sound       |
-| Legendary | 2500 to 3000 | A long streak. Multi-stage animation, a second colour pass in dark mode |
-
-The daily points cap (A21) is the upper bound of how fast anyone can buy. Prices assume ordinary play stays well under it.
-
-### Dig tools (6)
+### Dig tools
 
 Block hit order: swing, hit, crack, break. The "End" column describes the break sprite after the last block of a dig.
 
-| Name             | Look                                                                      | Hit quirk and sound word                                         | End (break)                                                     | Price | Rarity    |
-| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- | ----- | --------- |
-| Big Spoon        | Silver dinner spoon, crayon scribble shine, taped to a stick              | Scoops soil like ice cream. "Plink"                              | Bends into a U, then a question mark, then springs back         | 300   | Common    |
-| Sandcastle Scoop | Red beach spade with a yellow handle and a tiny flag                      | Flips soil over its shoulder. "Fwump"                            | Flag snaps off and flutters down, blade splits into two halves  | 450   | Common    |
-| Pointy Pete      | Pickaxe with a face: two dot eyes and a flat grin on the head             | Wedges in and wiggles free. "Tonk"                               | Pete's head pops off the handle and rolls, eyes spinning        | 800   | Rare      |
-| Twirly Drill     | Pink spiral drill like a candy swirl                                      | Spins a hole and sprays crumbs sideways. "Zzzirrp"               | Spiral unwinds into a straight line and flops flat              | 1100  | Rare      |
-| Brrrt Hammer     | Yellow jackhammer that shakes the whole sprite on every hit               | Rattles the screen one pixel per hit. "Brrrt-brrrt"              | Handle shakes loose, parts hop apart like popcorn               | 1900  | Epic      |
-| Chonk Digger     | Fat toy digger truck, one wheel bigger than the other, crayon smoke puffs | Scoop arm bonks, bucket tips out a pile of soil. "Chunk-a-chunk" | Wheels roll off in opposite directions, truck sits on its belly | 2800  | Legendary |
+| Name             | Look                                                                      | Hit quirk and sound word                                         | End (break)                                                     |
+| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| Big Spoon        | Silver dinner spoon, crayon scribble shine, taped to a stick              | Scoops soil like ice cream. "Plink"                              | Bends into a U, then a question mark, then springs back         |
+| Duck Scoop       | Yellow rubber-duck scoop with an orange beak for a tip                    | Squeaks on each hit. "Squeep"                                    | The duck pops off and bobs away on a puddle                     |
+| Sandcastle Scoop | Red beach spade with a yellow handle and a tiny flag                      | Flips soil over its shoulder. "Fwump"                            | Flag snaps off and flutters down, blade splits into two halves  |
+| Pointy Pete      | Pickaxe with a face: two dot eyes and a flat grin on the head             | Wedges in and wiggles free. "Tonk"                               | Pete's head pops off the handle and rolls, eyes spinning        |
+| Twirly Drill     | Pink spiral drill like a candy swirl                                      | Spins a hole and sprays crumbs sideways. "Zzzirrp"               | Spiral unwinds into a straight line and flops flat              |
+| Map Trowel       | Trowel with a treasure map taped on and a red X on the blade              | The X glows where it hits. "Shff"                                | The map unrolls, the X stamps the ground, the trowel folds up   |
+| Brrrt Hammer     | Yellow jackhammer that shakes the whole sprite on every hit               | Rattles the screen one pixel per hit. "Brrrt-brrrt"              | Handle shakes loose, parts hop apart like popcorn               |
+| Chonk Digger     | Fat toy digger truck, one wheel bigger than the other, crayon smoke puffs | Scoop arm bonks, bucket tips out a pile of soil. "Chunk-a-chunk" | Wheels roll off in opposite directions, truck sits on its belly |
+| Moon Rock Pick   | Grey pickaxe with a cratered moon-rock head and one tiny flag             | Hits float up slowly as if there were no gravity. "Bwoom"        | The head drifts off like a balloon and pops into dust           |
 
-### Characters (6)
+### Characters
 
 Dig cheer is the reaction when a dig reaches a new depth record.
 
-| Name        | Look                                                             | Personality quirk                                                 | Price | Rarity    |
-| ----------- | ---------------------------------------------------------------- | ----------------------------------------------------------------- | ----- | --------- |
-| Lil Cloud   | Small grey cloud with two blush spots, a tiny drizzle under it   | Rains a few drops when sad, sun peeks out on cheer                | 300   | Common    |
-| Toast Ghost | Slice of toast with a ghost face and a butter-pat hat            | Pops up and down when happy. Gets a burnt corner when sad         | 400   | Common    |
-| Teacup Boo  | Teapot-shaped ghost, spout for a nose, steam curl on top         | Steam whistles on cheer. Lid rattles when sad                     | 800   | Rare      |
-| Sir Wiggles | Worm in a tiny top hat with a monocle drawn as a circle          | Tips the hat on cheer. Hat sinks down over his eyes when sad      | 1000  | Rare      |
-| Mewsper     | Cat wearing a bedsheet with two ear points poking through        | Tail pokes out and flicks. Cheer: sheet flaps off and cat is smug | 1700  | Epic      |
-| Big Bun     | Giant fluffy bunny ghost, stubby ears, always slightly too large | Hops on cheer and the ground shakes a pixel. Ears droop when sad  | 2600  | Legendary |
+| Name         | Look                                                             | Personality quirk                                                  |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Lil Cloud    | Small grey cloud with two blush spots, a tiny drizzle under it   | Rains a few drops when sad, sun peeks out on cheer                 |
+| Sock Puppet  | Striped sock with two button eyes and a felt tongue              | Talks with a flappy mouth on cheer. Slumps inside out when sad     |
+| Toast Ghost  | Slice of toast with a ghost face and a butter-pat hat            | Pops up and down when happy. Gets a burnt corner when sad          |
+| Teacup Boo   | Teapot-shaped ghost, spout for a nose, steam curl on top         | Steam whistles on cheer. Lid rattles when sad                      |
+| Sir Wiggles  | Worm in a tiny top hat with a monocle drawn as a circle          | Tips the hat on cheer. Hat sinks down over his eyes when sad       |
+| Mewsper      | Cat wearing a bedsheet with two ear points poking through        | Tail pokes out and flicks. Cheer: sheet flaps off and cat is smug  |
+| Peekaboo Owl | Owl in a bedsheet, one eye hole bigger than the other            | Peeks through the big hole on cheer. Hides fully under it when sad |
+| Big Bun      | Giant fluffy bunny ghost, stubby ears, always slightly too large | Hops on cheer and the ground shakes a pixel. Ears droop when sad   |
+| Lantern Lou  | Little ghost holding a paper lantern with a soft glow            | The lantern brightens on cheer and flickers low when sad           |
 
-### Pens (4)
+### Pens
 
-| Name         | Look of the trail                                                             | Price | Rarity    |
-| ------------ | ----------------------------------------------------------------------------- | ----- | --------- |
-| Crumbs       | Cookie crumbs drop off the stroke and fade after one second                   | 350   | Common    |
-| Wobble Worm  | Stroke is a fat caterpillar that inches along, segments pulse                 | 800   | Rare      |
-| Confetti Pop | Each stroke end pops a small burst of paper dots in the palette colours       | 1600  | Epic      |
-| Glow Snail   | Slimy stroke with a slow shimmer that follows the line, tiny snail at the tip | 2500  | Legendary |
+| Name             | Look of the trail                                                             |
+| ---------------- | ----------------------------------------------------------------------------- |
+| Crumbs           | Cookie crumbs drop off the stroke and fade after one second                   |
+| Rainbow Smear    | The stroke shifts through the palette like wet paint, then dries to one tone  |
+| Wobble Worm      | Stroke is a fat caterpillar that inches along, segments pulse                 |
+| Hourglass Pencil | A trail of falling sand dots that settle under the line                       |
+| Confetti Pop     | Each stroke end pops a small burst of paper dots in the palette colours       |
+| Comet Crayon     | Stroke with a short tail of stars that fades from the tip back                |
+| Glow Snail       | Slimy stroke with a slow shimmer that follows the line, tiny snail at the tip |
 
-### Profile frames (4)
+### Profile frames
 
-| Name            | Look                                                                        | Price | Rarity    |
-| --------------- | --------------------------------------------------------------------------- | ----- | --------- |
-| Washi Tape      | Four corners of striped tape holding the picture, one corner lifting        | 300   | Common    |
-| Sticker Sheet   | Border of tiny stickers: star, heart, moon, smiley, each a different crayon | 700   | Rare      |
-| Paw Prints      | Muddy paw prints walk around the frame and fade in a loop                   | 1400  | Epic      |
-| Gold Star Chart | Teacher chart with a row of gold stars that fill in as the streak grows     | 2400  | Legendary |
+| Name            | Look                                                                        |
+| --------------- | --------------------------------------------------------------------------- |
+| Washi Tape      | Four corners of striped tape holding the picture, one corner lifting        |
+| Crust Frame     | Pizza-crust border with a few pepperoni dots that steam now and then        |
+| Sticker Sheet   | Border of tiny stickers: star, heart, moon, smiley, each a different crayon |
+| Keyhole Frame   | An old door; the picture shows through a keyhole that blinks wider          |
+| Paw Prints      | Muddy paw prints walk around the frame and fade in a loop                   |
+| Party Streamers | Paper streamers sag across the top, a party hat tilts on one corner         |
+| Gold Star Chart | Teacher chart with a row of gold stars that fill in as the streak grows     |
 
 ## 4. Sponsor exclusives
 
@@ -111,17 +114,23 @@ Earned by drawing the winning entry for a Request from a fictional requester. Th
 | Bonebreak Bikes      | Spoke Pick     | Tool | Pickaxe whose head is a bike wheel with scribbled spokes and a bell     | Wheel spins on every hit. "Ting-ting". At the end the wheel pops off and wobbles away                     |
 | Mothball Laundromat  | Suds Scoop     | Tool | Pale blue scoop with a soap bubble cluster and one stray sock           | Bubbles rise from each hit. "Blub-pop". At the end it bursts into bubbles and drops a clean sock          |
 
-## 6. Seasonal Halloween set (dark mode)
+## 6. Halloween set (dark mode)
 
-Shown in the shop from October through early November. Items glow in pumpkin orange and Kiro purple (`#9046FF`). They stay owned after the season ends.
+Three limited items with a Halloween look. Their stock and end date are in the catalogue. Items glow in pumpkin orange and Kiro purple (`#9046FF`) and stay owned after they leave the shop.
 
-| Name            | Kind      | Look                                                                       | Animation                                                                    | Price | Rarity |
-| --------------- | --------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----- | ------ |
-| Candy Corn Pick | Tool      | Pickaxe with a striped yellow, orange and white candy corn head            | Hits crunch like candy. "Crrrunch". At the end it shatters into sugar pieces | 1200  | Rare   |
-| Jack O'Lil      | Character | Small pumpkin with a ghost sheet draped over, triangle eyes, a candle glow | Candle flame flickers. Cheer: the pumpkin grin widens and flame turns purple | 1600  | Epic   |
-| Moonbeam Chalk  | Pen       | Pale purple chalk trail with tiny stars that float up and fade             | Stars drift toward the moon in the top corner of the canvas                  | 1500  | Epic   |
+| Name            | Kind      | Look                                                                       | Animation                                                                    |
+| --------------- | --------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Candy Corn Pick | Tool      | Pickaxe with a striped yellow, orange and white candy corn head            | Hits crunch like candy. "Crrrunch". At the end it shatters into sugar pieces |
+| Jack O'Lil      | Character | Small pumpkin with a ghost sheet draped over, triangle eyes, a candle glow | Candle flame flickers. Cheer: the pumpkin grin widens and flame turns purple |
+| Moonbeam Chalk  | Pen       | Pale purple chalk trail with tiny stars that float up and fade             | Stars drift toward the moon in the top corner of the canvas                  |
 
-## 7. Asset notes
+## 7. Event items
+
+| Name              | Kind  | How it is given                                | Look                                                            |
+| ----------------- | ----- | ---------------------------------------------- | --------------------------------------------------------------- |
+| Playtester Ribbon | Frame | Staff grant it to playtesters from the console | Rosette ribbon in the corner with a crayon "I dug first" scrawl |
+
+## 8. Asset notes
 
 Format: PNG sprite sheets, transparent background, nearest-neighbour scaling, no anti-aliasing. Outlines wobble by hand. Each asset ships a light and a dark palette variant unless noted.
 

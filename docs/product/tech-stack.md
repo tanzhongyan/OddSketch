@@ -6,21 +6,22 @@ Production is Vercel (app), hosted Supabase (Auth and Postgres only) and Cloudfl
 
 ## Stack
 
-| Layer       | Choice                                                                                                         | Why                                                                       |
-| ----------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| App         | Next.js 16 App Router, React 19, TypeScript strict, Bun                                                        | Already in the template                                                   |
-| API         | tRPC 11 for request/response (submit, vote, shop, admin)                                                       | Already in the template                                                   |
-| Database    | Supabase Postgres through Drizzle                                                                              | One hosted Postgres; keeps the template's schema and migrations           |
-| Auth        | Supabase Auth: anonymous sign-in, then link Google or Discord; TOTP for admins                                 | Guest play with no friction; upgrade keeps the same user id               |
-| Realtime    | Cloudflare Worker plus one Durable Object per room and one Lobby Durable Object                                | Server authority for turns and the fuse; cost tracks active rooms (below) |
-| Canvas      | Plain Canvas 2D, pointer events, Bresenham lines on a 320×240 logical buffer scaled up for display             | Aliased pixel strokes; the CNN input is 28×28 so display size is free     |
-| CNN         | Pretrained QuickDraw classifier in a Web Worker on TensorFlow.js (DoodleNet first) or ONNX Runtime Web         | $0 inference, no training; spike S1 picks the model                       |
-| Moderation  | OpenAI omni-moderation endpoint, called from the server on a drawing submit and on a Request reference picture | Free; screens images for sexual, violent and self-harm content            |
-| Payments    | `PaymentProvider` port with Stripe and Adyen adapters, chosen by `PAYMENT_PROVIDER`                            | Hosted checkout; the provider issues receipts and handles tax             |
-| Flags       | Vercel Global Config for kill switches                                                                         | Server-read, no third-party key; PostHog stays for experiments            |
-| Share image | Client-side PNG export of a 1080×1350 card (canvas), plus a plain-text strip                                   | No server rendering                                                       |
-| Audio       | Short Web Audio SFX generated with a retro sound tool; mute stored locally                                     | Tiny assets, no licensing issues                                          |
-| Hosting     | Vercel (Singapore region in the template), hosted Supabase, Cloudflare                                         | All have free tiers; Cloudflare Paid is $5 a month                        |
+| Layer        | Choice                                                                                                         | Why                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| App          | Next.js 16 App Router, React 19, TypeScript strict, Bun                                                        | Already in the template                                                   |
+| API          | tRPC 11 for request/response (submit, vote, shop, admin)                                                       | Already in the template                                                   |
+| Database     | Supabase Postgres through Drizzle                                                                              | One hosted Postgres; keeps the template's schema and migrations           |
+| Auth         | Supabase Auth: anonymous sign-in, then link Google or Discord; TOTP for admins                                 | Guest play with no friction; upgrade keeps the same user id               |
+| Realtime     | Cloudflare Worker plus one Durable Object per room and one Lobby Durable Object                                | Server authority for turns and the fuse; cost tracks active rooms (below) |
+| Canvas       | Plain Canvas 2D, pointer events, Bresenham lines on a 320×240 logical buffer scaled up for display             | Aliased pixel strokes; the CNN input is 28×28 so display size is free     |
+| CNN          | Pretrained QuickDraw classifier in a Web Worker on TensorFlow.js (DoodleNet first) or ONNX Runtime Web         | $0 inference, no training; spike S1 picks the model                       |
+| Moderation   | OpenAI omni-moderation endpoint, called from the server on a drawing submit and on a Request reference picture | Free; screens images for sexual, violent and self-harm content            |
+| Vote ranking | OpenSkill rating (MIT, TrueSkill-style) for Request duels                                                      | Few votes still give an order, and its uncertainty steers pairing         |
+| Payments     | `PaymentProvider` port with Stripe and Adyen adapters, chosen by `PAYMENT_PROVIDER`                            | Hosted checkout; the provider issues receipts and handles tax             |
+| Flags        | Vercel Global Config for kill switches                                                                         | Server-read, no third-party key; PostHog stays for experiments            |
+| Share image  | Client-side PNG export of a 1080×1350 card (canvas), plus a plain-text strip                                   | No server rendering                                                       |
+| Audio        | Short Web Audio SFX generated with a retro sound tool; mute stored locally                                     | Tiny assets, no licensing issues                                          |
+| Hosting      | Vercel (Singapore region in the template), hosted Supabase, Cloudflare                                         | All have free tiers; Cloudflare Paid is $5 a month                        |
 
 ## Realtime model for rooms
 
@@ -30,6 +31,7 @@ Spec: `.kiro/specs/room-realtime-do/requirements.md`. Reference project: [doodle
 - The Room Durable Object holds the connection list (presence), turn order, the fuse alarm, hearts, tombstones and standings. The host only owns settings and start.
 - The drawer sends stroke batches every `STROKE_BATCH_MS` (100 ms, floor 50) and the top-1 guess every `GUESS_BROADCAST_MS` (500 ms). The browser runs the CNN every `INFERENCE_INTERVAL_MS` (250 ms) and only when the strokes changed.
 - A Lobby Durable Object lists public rooms; each room updates it at most every `LOBBY_UPDATE_MS` (2 s).
+- A power-up bought during a turn reaches the Durable Object as a short-lived signed purchase proof from the app. The Durable Object verifies the proof before it resets the fuse, and it never reads Postgres (spec `power-ups`).
 - At match end the Durable Object calls a server-only app route with a shared secret to store results for linked players. Guests are not recorded.
 - The app creates a room through `rooms.create`, which initialises the Durable Object through the Worker with the same secret.
 
@@ -56,18 +58,18 @@ Duration sets the bill, not messages. A Worker with a Durable Object is the righ
 
 Spec: `.kiro/specs/recognition-and-confirm/requirements.md`.
 
-1. Read the 320×240 stroke buffer and find the bounding box of non-background pixels.
-2. Pad it to a square with a margin, flatten every colour to white on black, then downsample to 28×28 grayscale.
+1. Take the drawing's vector strokes and find their bounding box.
+2. Scale the doodle into a 256 px square and draw every stroke as a 16 px white line on black, ignoring fills, the way Quick, Draw! made its bitmaps. Then downsample to 28×28 grayscale.
 3. Run the pretrained model in a Web Worker so the canvas never stutters, at most every 250 ms and only when strokes changed.
-4. Return the top 3 labels with confidences. The screen shows only the top-1 while drawing, and nothing while the canvas is empty.
-5. The player submits the current top-1 label with the always-available `Bury it: <top guess>` button (`Pass it: <top guess>` for a room Holder, S59), disabled on an empty canvas and showing "Keep drawing" below `CONFIRM_CONFIDENCE_MIN`. A daily round takes one submit. In a room the Holder may submit again after a rejected submit until the fuse ends. A round or turn that ends with no submit fails, with no pick list and no pick window.
-6. Each theme has a fixed list of QuickDraw classes and each class has a fixed tier (below). A submitted label counts when it is in the theme's list and has a `CONFIRM_CONFIDENCE_MIN` (0.10) confidence or more. The tier of the label sets the depth. Nothing is chosen, demoted or promoted at runtime.
+4. Return the top 3 labels over all classes with confidences. The screen shows only the overall top-1 while drawing, and nothing while the canvas is empty.
+5. The player submits the current top-1 label with the always-available `Bury it: <top guess>` button (`Pass it: <top guess>` for a room Holder, S59). The button is disabled only on an empty canvas; there is no confidence floor (S60). A daily round takes one submit. In a room the Holder may submit again after a rejected submit until the fuse ends. A round or turn that ends with no submit fails, with no pick list and no pick window.
+6. Each theme has a fixed list of QuickDraw classes and each class has a fixed tier (below). A submitted label counts when it is in the theme's list. The confidence is stored for stats and never checked. The tier of the label sets the depth. Nothing is chosen, demoted or promoted at runtime.
 
 The model loads lazily and the browser caches it after first use. No model is trained by the team.
 
 ## Prompt data and tier pipeline
 
-Spec: `.kiro/specs/daily-dig/prompt-themes.md`. Prompt data is a committed TypeScript module in the shared contract package. The app, the Worker and tests all import it, and the game never recomputes a tier.
+Spec: `.kiro/specs/daily-dig/prompt-themes.md`. Prompt data is a committed TypeScript module in the shared contract package. The app, the Worker and tests all import it, and the game never recomputes a tier. The catalogue holds about 120 themes. Each date gets 7 distinct themes from a deterministic shuffle seeded by the date, with no repeat until every eligible theme has been used (S61). An admin can override any date.
 
 The module comes from a one-off offline pipeline that the team runs and reviews before committing. The scripts live under a planned tier script, are not part of the app bundle and are not a runtime dependency.
 
@@ -89,27 +91,29 @@ The live "% of players drew this" in the daily screens is a count query over sto
 
 ## Payments, flags and admin
 
-- Payments: `.kiro/specs/payments-provider-port/requirements.md`. Players never buy points. Sponsors pay for exclusive cosmetics.
+- Payments: `.kiro/specs/payments-provider-port/requirements.md`. Points are never sold on their own. A sponsor purchase gives an exclusive cosmetic plus bonus points, and points buy power-ups and cosmetics (S17).
 - Flags: `.kiro/specs/feature-flags/requirements.md`. The cosmetics shop and the sponsor page are gated.
-- Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. Access comes from an allowlist table and a TOTP factor; others see a plain 404.
+- Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. An admin signs in with a linked Google or Discord account, then a TOTP factor at AAL2. Super-admins come from `SUPER_ADMIN_USER_IDS` and grant staff roles in an allowlist table with an append-only audit log. Sessions last 8 h. Others see a plain 404 (S33).
 
 ## Day-1 spikes
 
 | Spike            | Pass bar                                                                                                                         | Owner     |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | S1 CNN fit       | DoodleNet top-3 ≥ 80% on 200 team doodles from our palette canvas; model under 10 MB; inference under 50 ms on a mid-range phone | Zhong Yan |
-| S2 Realtime load | 8 clients, 5-minute room on the Worker, median stroke latency under 150 ms, request and duration numbers match the table above   | Weishen   |
+| S2 Realtime load | 8 clients, 5-minute room on the Worker, median stroke latency under 150 ms, request and duration numbers match the table above   | Zhong Yan |
 | S3 Auth link     | Anonymous user plays, links Google, keeps the same id and points                                                                 | Weishen   |
 
 ## Environment
 
 New variables go through the template's env validation and DEVELOPMENT.md.
 
-| Variable group | Variables                                   | Side                                                                                        |
-| -------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Supabase       | URL, anon key, service role key             | Anon key public; service role server-only                                                   |
-| Worker link    | `WORKER_URL`, `WORKER_SECRET`               | Server-only; the Worker holds the same secret and the Supabase verification key as bindings |
-| Moderation     | OpenAI API key                              | Server-only                                                                                 |
-| Payments       | `PAYMENT_PROVIDER`, Stripe keys, Adyen keys | Server-only                                                                                 |
-| Flags          | `EDGE_CONFIG`, `FEATURE_FLAGS_OVERRIDE`     | Server-only                                                                                 |
-| Admin          | `SUPER_ADMIN_USER_ID`                       | Read by the allowlist script only                                                           |
+| Variable group | Variables                                                                | Side                                                                                                    |
+| -------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Supabase       | URL, anon key, service role key                                          | Anon key public; service role server-only                                                               |
+| Worker link    | `WORKER_URL`, `WORKER_SECRET`                                            | Server-only; the Worker holds the same secret and the Supabase verification key as bindings             |
+| Moderation     | OpenAI API key                                                           | Server-only                                                                                             |
+| Payments       | `PAYMENT_PROVIDER`, Stripe keys, Adyen keys                              | Server-only                                                                                             |
+| Flags          | `EDGE_CONFIG`, `FEATURE_FLAGS_OVERRIDE`                                  | Server-only                                                                                             |
+| Power-ups      | `POWERUP_PROOF_SECRET`                                                   | Server-only; the Worker holds the same secret as a binding to verify purchase proofs                    |
+| Admin          | `SUPER_ADMIN_USER_IDS`, `ADMIN_SESSION_SECRET`                           | Server-only; the Supabase user ids of the super-admins, and the key that signs the admin session cookie |
+| Site           | `NEXT_PUBLIC_SITE_URL`, then `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` | Public; the only source of the site URL, with `http://localhost:3000` in development (S65)              |
