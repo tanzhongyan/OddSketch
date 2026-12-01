@@ -22,9 +22,6 @@ const playerRoutes = routes.filter((r) => ["public", "protected", "linked"].incl
 /** Contract routes whose owning spec has not built them yet. Each pillar removes its own. */
 const unbuilt: string[] = [
   "daily.summary",
-  "powerups.list",
-  "powerups.buy",
-  "powerups.use",
   "account.mergeGuest",
   "admin.requests.list",
   "admin.requests.get",

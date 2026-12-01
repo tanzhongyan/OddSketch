@@ -49,7 +49,7 @@
   - Proof: `bun run test src/features/power-ups/server/service.db.test.ts`
   - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 2.9, 2.10, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1 to 4.13, 12.1, 12.2, 12.3, 12.8_
 
-- [ ] B4. (BE) Router
+- [x] B4. (BE) Router
   - Files: create `src/features/power-ups/server/router.ts`, `server/router.db.test.ts`; add `powerups` to `src/server/api/root.ts`
   - Produces: `powerups.list` (protected, `read`) with `usesLeftToday`, `powerups.buy` and `powerups.use` (linked, `shop`), each with `.input` and `.output` from `routeContract`; `link_required` for a guest
   - Proof: `bun run test src/features/power-ups/server/router.db.test.ts`
