@@ -8,5 +8,6 @@ describe("points feature barrel", () => {
     expect(barrel.balanceOf).toBeTypeOf("function");
     expect(barrel.LEDGER_REASONS).toContain("shop_purchase");
     expect(barrel.pointsEarnedOn).toBeTypeOf("function");
+    expect(barrel.earnPlayPoints).toBeTypeOf("function");
   });
 });

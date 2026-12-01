@@ -3,10 +3,15 @@ import { TRPCError } from "@trpc/server";
 import { describe, expect, it } from "vitest";
 import { appRouter } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
-import { callerAs } from "./test-session";
+import { aal2Session, callerAs, grantStaffForTest } from "./test-session";
 
-const member = { id: randomUUID(), role: "user" as const, linked: true, provider: null };
-const admin = { id: randomUUID(), role: "admin" as const, linked: true, provider: null };
+const member = {
+  id: randomUUID(),
+  linked: true,
+  provider: null,
+  aal: "aal1" as const,
+  totpAt: null,
+};
 
 describe("identity and RBAC are fail-closed", () => {
   it("rejects a request with no session with UNAUTHORIZED", async () => {
@@ -27,9 +32,13 @@ describe("identity and RBAC are fail-closed", () => {
     );
   });
 
-  it("rejects non-admin users on adminProcedure and permits admins", async () => {
-    await expect(callerAs(member).feedback.listAll()).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(callerAs(admin).feedback.listAll()).resolves.toBeInstanceOf(Array);
+  it("answers NOT_FOUND to non-admins on adminProcedure and permits Staff at AAL2", async () => {
+    await expect(callerAs(member).admin.reviewReports()).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    const staff = aal2Session(randomUUID());
+    await grantStaffForTest(staff.id);
+    await expect(callerAs(staff).admin.reviewReports()).resolves.toBeInstanceOf(Array);
   });
 
   it("propagates requestId into createTRPCContext", async () => {

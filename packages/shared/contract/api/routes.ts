@@ -12,11 +12,16 @@ import {
   adminWhoamiSchema,
   advanceCampaignInputSchema,
   advanceCampaignOutputSchema,
+  grantStaffInputSchema,
   reportQueueSchema,
   requestDetailSchema,
+  resetStaffFactorInputSchema,
+  revokeStaffInputSchema,
   scheduleDaySchema,
   seedCampaignInputSchema,
   seedCampaignOutputSchema,
+  staffListSchema,
+  staffRowSchema,
   themeFailRatesInputSchema,
   themeFailRatesSchema,
   updateDraftInputSchema,
@@ -73,9 +78,12 @@ import {
   sponsorTiersOutputSchema,
 } from "./sponsor";
 
-/** Who may call: `public` any request, `protected` a session (a guest is enough), `linked` a linked account, `admin` allowlist and AAL2. */
-export type RouteLevel = "public" | "protected" | "linked" | "admin";
-/** Rate-limit class of `src/server/api/rate-limit.ts`. `shop` is new: 20 a hour per user. */
+/**
+ * Who may call: `public` any request, `protected` a session (a guest is enough), `linked` a linked account,
+ * `admin` Staff or Super_Admin at AAL2, `superAdmin` Super_Admin at AAL2, `gate` a Listed_User at any step (`admin.whoami` only).
+ */
+export type RouteLevel = "public" | "protected" | "linked" | "admin" | "superAdmin" | "gate";
+/** Rate-limit class of `src/server/api/rate-limit.ts`. `shop` is 20 an hour, `admin` 60 a minute, per user. */
 export type LimitClass =
   | "read"
   | "write"
@@ -83,7 +91,8 @@ export type LimitClass =
   | "roomCreate"
   | "adSubmit"
   | "vote"
-  | "shop";
+  | "shop"
+  | "admin";
 
 export type RouteSpec = {
   kind: "query" | "mutation";
@@ -271,99 +280,127 @@ export const routeContract = {
   },
   "admin.whoami": {
     kind: "query",
-    level: "admin",
-    limit: "read",
+    level: "gate",
+    limit: "admin",
     input: none,
     output: adminWhoamiSchema,
   },
   "admin.hideAd": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: adminAdInputSchema,
     output: okSchema,
   },
   "admin.approveAd": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: adminAdInputSchema,
     output: okSchema,
   },
   "admin.rejectAd": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: adminAdInputSchema,
     output: okSchema,
   },
   "admin.reviewReports": {
     kind: "query",
     level: "admin",
-    limit: "read",
+    limit: "admin",
     input: none,
     output: reportQueueSchema,
   },
   "admin.seedCampaign": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: seedCampaignInputSchema,
     output: seedCampaignOutputSchema,
   },
   "admin.requests.list": {
     kind: "query",
     level: "admin",
-    limit: "read",
+    limit: "admin",
     input: adminRequestsListInputSchema,
     output: adminRequestsListOutputSchema,
   },
   "admin.requests.get": {
     kind: "query",
     level: "admin",
-    limit: "read",
+    limit: "admin",
     input: adminRequestsGetInputSchema,
     output: requestDetailSchema,
   },
   "admin.requests.updateDraft": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: updateDraftInputSchema,
     output: seedCampaignOutputSchema,
   },
   "admin.advanceCampaign": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: advanceCampaignInputSchema,
     output: advanceCampaignOutputSchema,
   },
   "admin.daily.schedule": {
     kind: "query",
     level: "admin",
-    limit: "read",
+    limit: "admin",
     input: adminScheduleInputSchema,
     output: adminScheduleOutputSchema,
   },
   "admin.daily.override": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: adminDailyOverrideInputSchema,
     output: scheduleDaySchema,
   },
   "admin.daily.clearOverride": {
     kind: "mutation",
     level: "admin",
-    limit: "write",
+    limit: "admin",
     input: adminDailyClearOverrideInputSchema,
     output: scheduleDaySchema,
+  },
+  "admin.staff.list": {
+    kind: "query",
+    level: "superAdmin",
+    limit: "admin",
+    input: none,
+    output: staffListSchema,
+  },
+  "admin.staff.grant": {
+    kind: "mutation",
+    level: "superAdmin",
+    limit: "admin",
+    input: grantStaffInputSchema,
+    output: staffRowSchema,
+  },
+  "admin.staff.revoke": {
+    kind: "mutation",
+    level: "superAdmin",
+    limit: "admin",
+    input: revokeStaffInputSchema,
+    output: okSchema,
+  },
+  "admin.staff.resetFactor": {
+    kind: "mutation",
+    level: "superAdmin",
+    limit: "admin",
+    input: resetStaffFactorInputSchema,
+    output: okSchema,
   },
   "admin.themeFailRates": {
     kind: "query",
     level: "admin",
-    limit: "read",
+    limit: "admin",
     input: themeFailRatesInputSchema,
     output: themeFailRatesSchema,
   },
@@ -377,13 +414,6 @@ export const routeContract = {
   "feedback.listMine": {
     kind: "query",
     level: "protected",
-    limit: "read",
-    input: none,
-    output: z.array(feedbackItemSchema),
-  },
-  "feedback.listAll": {
-    kind: "query",
-    level: "admin",
     limit: "read",
     input: none,
     output: z.array(feedbackItemSchema),

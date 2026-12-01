@@ -140,9 +140,9 @@ describe("campaign service", () => {
       brief: "Draw a funny gadget",
       link: "https://acme.example.com/bounty",
       prize: "Exclusive Gold Badge & 5000 XP",
-      startsAt,
-      endsAt,
-      votingEndsAt,
+      startsAt: startsAt.toISOString(),
+      endsAt: endsAt.toISOString(),
+      votingEndsAt: votingEndsAt.toISOString(),
       slots: 4,
     });
 

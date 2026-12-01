@@ -10,7 +10,7 @@ import { __resetAnalyticsRateLimitForTests, POST } from "./route";
 vi.mock("~/server/auth", () => ({
   getServerSession: async (headers: Headers) => {
     const id = headers.get("x-test-session-id");
-    return id ? { id, role: "user", linked: true, provider: null } : null;
+    return id ? { id, linked: true, provider: null, aal: "aal1", totpAt: null } : null;
   },
 }));
 

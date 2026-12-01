@@ -32,6 +32,7 @@ Reuse these modules before writing new helpers.
 | `src/features/<name>/server/router.ts`              | Feature tRPC router                                  | Use `protectedProcedure` (filter by `ctx.ownerId`) or `adminProcedure`                                     |
 | `src/features/<name>/schemas/`                      | Zod input schemas                                    | Share one schema between router and client forms                                                           |
 | `src/features/<name>/index.ts`                      | Public client-safe exports                           | Other code imports `~/features/<name>`, never deep paths                                                   |
+| `src/features/<name>/server/index.ts`               | Server-only exports for other features               | Server code of another feature imports `~/features/<name>/server`, never deeper                            |
 | `src/server/auth/index.ts`                          | Isolated session & role resolver                     | Swap `getServerSession` here for Better Auth or Supabase Auth                                              |
 | `src/server/api/trpc.ts`                            | Context, timing middleware, procedures               | `publicProcedure`, `protectedProcedure`, `adminProcedure`, `rateLimit`                                     |
 | `src/server/api/root.ts`                            | Aggregates feature routers                           | One entry per feature slice                                                                                |
@@ -66,7 +67,7 @@ Reuse these modules before writing new helpers.
 
 - Read environment variables only via `~/shared/config/env`. [enforced by ast-grep]
 - `src/shared/**` never imports `~/features/**`. [enforced by ast-grep]
-- Features import other features only via `~/features/<name>`. [enforced by ast-grep]
+- Features import other features only via `~/features/<name>`, or `~/features/<name>/server` for server-only code. [enforced by ast-grep]
 - `"use client"` files never import `~/server/**` or `server-only`. [enforced by ast-grep]
 - Pages and layouts never import `~/server/db`. [enforced by ast-grep]
 - Raw hex colors and raw form controls are banned outside UI primitives and generated tokens. [enforced by ast-grep]

@@ -13,4 +13,14 @@ describe("next.config security headers", () => {
     expect(byKey["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
     expect(config.poweredByHeader).toBe(false);
   });
+
+  it("keeps admin URLs out of indexes and caches", async () => {
+    const rules = (await config.headers?.()) ?? [];
+    for (const source of ["/admin", "/admin/:path*", "/api/admin/:path*"]) {
+      const rule = rules.find((r) => r.source === source);
+      const byKey = Object.fromEntries((rule?.headers ?? []).map((h) => [h.key, h.value]));
+      expect(byKey["X-Robots-Tag"], source).toBe("noindex, nofollow, noarchive");
+      expect(byKey["Cache-Control"], source).toBe("no-store");
+    }
+  });
 });

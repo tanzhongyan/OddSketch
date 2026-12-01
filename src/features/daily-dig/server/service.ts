@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
-import { earnPoints, type Tx } from "~/features/points";
+import { earnPlayPoints, type Tx } from "~/features/points";
 import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, pointsLedger } from "~/server/db/schema";
 import { FOG, rarityToDepth } from "../rarity";
@@ -275,20 +275,20 @@ export async function submitDaily(
     );
 
     if (depth > 0) {
-      await earnPoints(tx, {
+      await earnPlayPoints(tx, {
         playerId,
         amount: depth,
-        reason: "daily",
+        source: "daily",
         refKey: input.date,
       });
     }
 
     const bonus = streakBonusFor(streak);
     if (bonus > 0) {
-      await earnPoints(tx, {
+      await earnPlayPoints(tx, {
         playerId,
         amount: STREAK_BONUS,
-        reason: "daily_streak",
+        source: "daily_streak",
         refKey: input.date,
       });
     }
@@ -327,7 +327,7 @@ export async function getToday(db: Db, now: Date, playerId: string): Promise<Tod
     prompt: prompt.prompt,
     classes: prompt.classes,
     challenge: prompt.challenge,
-    nextPromptAt: nextPromptAt(now),
+    nextPromptAt: nextPromptAt(now).toISOString(),
     played,
   };
 }

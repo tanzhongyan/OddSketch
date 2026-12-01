@@ -1,4 +1,4 @@
-import { type Drawing, drawingSchema } from "@repo/shared/contract";
+import { type Drawing, drawingSchema, timestampSchema } from "@repo/shared/contract";
 import { z } from "zod";
 import type { CampaignStatus } from "../lib/lifecycle";
 
@@ -95,16 +95,16 @@ export const seedCampaignInput = z
       },
     ),
     prize: z.string(),
-    startsAt: z.date(),
-    endsAt: z.date(),
-    votingEndsAt: z.date(),
+    startsAt: timestampSchema,
+    endsAt: timestampSchema,
+    votingEndsAt: timestampSchema,
     slots: z.number().int().min(1).max(MAX_SLOTS),
   })
-  .refine((data) => data.endsAt.getTime() > data.startsAt.getTime(), {
+  .refine((data) => Date.parse(data.endsAt) > Date.parse(data.startsAt), {
     message: "endsAt must be after startsAt",
     path: ["endsAt"],
   })
-  .refine((data) => data.votingEndsAt.getTime() > data.endsAt.getTime(), {
+  .refine((data) => Date.parse(data.votingEndsAt) > Date.parse(data.endsAt), {
     message: "votingEndsAt must be after endsAt",
     path: ["votingEndsAt"],
   });

@@ -8,6 +8,7 @@ import {
   adEntries,
   adReports,
   campaigns,
+  cosmetics,
   dailySubmissions,
   inventory,
   players,
@@ -15,6 +16,17 @@ import {
   votes,
 } from "~/server/db/schema";
 import { unseed } from "./unseed";
+
+const testCosmetic = {
+  id: "test-crayon",
+  kind: "pen",
+  name: "Test Crayon",
+  description: "A crayon for tests",
+  image: "/cosmetics/test-crayon.svg",
+  rarity: "common",
+  obtain: "points",
+  pricePoints: 300,
+};
 
 const trackedPlayers: string[] = [];
 const trackedCampaigns: string[] = [];
@@ -154,15 +166,18 @@ describe("unseed script", () => {
     if (!normalSub) throw new Error("Failed to insert normal submission");
 
     // Seed player 1 inventory
+    await db.insert(cosmetics).values(testCosmetic).onConflictDoNothing();
     await db.insert(inventory).values({
       playerId: seedPlayer1.id,
-      item: "ghost_pen",
+      cosmeticId: testCosmetic.id,
+      source: "shop",
     });
 
     // Normal player inventory
     await db.insert(inventory).values({
       playerId: normalPlayer.id,
-      item: "normal_pen",
+      cosmeticId: testCosmetic.id,
+      source: "shop",
     });
 
     // Seed player 1 ledger row

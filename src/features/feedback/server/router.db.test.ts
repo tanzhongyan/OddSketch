@@ -12,8 +12,8 @@ describe("feedback router", () => {
     uuids.set(name, id);
     return id;
   };
-  const callerFor = (name: string, role: "user" | "admin" = "user") =>
-    callerAs({ id: idFor(name), role, linked: true, provider: null });
+  const callerFor = (name: string) =>
+    callerAs({ id: idFor(name), linked: true, provider: null, aal: "aal1", totpAt: null });
 
   it("submit stores feedback and listMine isolates by owner", async () => {
     const alice = callerFor("feedback-alice");
@@ -35,15 +35,6 @@ describe("feedback router", () => {
     expect(aliceRows.some((row) => row.body === bobBody)).toBe(false);
   });
 
-  it("restricts listAll to admin callers", async () => {
-    const member = callerFor("feedback-member", "user");
-    await expect(member.feedback.listAll()).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-    const admin = callerFor("feedback-admin", "admin");
-    const allRows = await admin.feedback.listAll();
-    expect(Array.isArray(allRows)).toBe(true);
-  });
-
   it("rejects an empty body and an out-of-range score", async () => {
     const caller = callerFor("feedback-owner");
     await expect(caller.feedback.submit({ kind: "bug", body: "", page: "/" })).rejects.toThrow();
@@ -61,9 +52,9 @@ describe("feedback router", () => {
     expect(rows.find((row) => row.kind === "praise")?.score).toBeNull();
   });
 
-  it("rate-limits excessive feedback submissions per caller", async () => {
+  it("rate-limits feedback submissions per caller with the write class", async () => {
     const caller = callerFor(`feedback-ratelimit-${Date.now()}`);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       await caller.feedback.submit({ kind: "idea", body: `item ${i}`, page: "/" });
     }
     await expect(

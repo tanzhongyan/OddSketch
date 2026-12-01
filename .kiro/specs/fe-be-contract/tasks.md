@@ -145,7 +145,7 @@
   - Proof: `bun run test:unit scripts/mock-room-server.test.ts` (connects, reads `hello` and the first `snapshot`)
   - _Requirements: 3.2, 6.1_
 
-- [ ] 11. (BE) Routers use the contract schemas
+- [x] 11. (BE) Routers use the contract schemas
   - Files: modify `src/features/daily-dig/server/router.ts`, `src/features/ad-bounties/server/{ads-router,votes-router,admin-router}.ts`, `src/features/points/server/router.ts` and `src/features/feedback/server/router.ts`; create the planned `src/server/api/contract.test.ts` and `src/server/api/contract-types.test.ts`
   - Produces: every browser-facing procedure of `daily`, `ads`, `votes`, `points`, `admin` and `feedback` uses `.input()` and `.output()` from `routeContract`; the two drift tests of the design, with `contract.test.ts` skipping only the `example.` prefix. The `rooms` router switches in task 26
   - Proof: `make verify`

@@ -2,6 +2,7 @@
 export const APP_ERROR_CODES = [
   "insufficient_points",
   "sold_out",
+  "not_for_sale",
   "already_owned",
   "link_required",
   "round_already_submitted",
@@ -82,6 +83,10 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
     when: "cosmetics.buy, powerups.buy or powerups.use and the balance is below the price",
   },
   sold_out: { trpc: "CONFLICT", when: "cosmetics.buy and the stock is zero" },
+  not_for_sale: {
+    trpc: "CONFLICT",
+    when: "cosmetics.buy for an ended or retired item, or one not sold for points",
+  },
   already_owned: {
     trpc: "CONFLICT",
     when: "cosmetics.buy and an inventory row exists, or sponsor.checkout and a paid Order for the tier exists",

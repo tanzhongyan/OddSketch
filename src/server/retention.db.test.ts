@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "~/server/db";
 import {
   adEntries,
+  adminAudit,
   adReports,
   campaigns,
+  cosmetics,
   dailyPrompts,
   dailySubmissions,
   inventory,
@@ -17,6 +19,7 @@ import {
   votes,
 } from "~/server/db/schema";
 import {
+  ADMIN_AUDIT_RETENTION_MS,
   ADS_RETENTION_MS,
   MATCH_RESULTS_RETENTION_MS,
   type RetentionReport,
@@ -26,6 +29,17 @@ import {
   STROKES_RETENTION_MS,
   VOTES_RETENTION_MS,
 } from "./retention";
+
+const testCosmetic = {
+  id: "test-crayon",
+  kind: "pen",
+  name: "Test Crayon",
+  description: "A crayon for tests",
+  image: "/cosmetics/test-crayon.svg",
+  rarity: "common",
+  obtain: "points",
+  pricePoints: 300,
+};
 
 const trackedPlayers: string[] = [];
 const trackedCampaigns: string[] = [];
@@ -570,13 +584,11 @@ describe("runRetention", () => {
     );
 
     // inventory
+    await db.insert(cosmetics).values(testCosmetic).onConflictDoNothing();
     const invRow = one(
       await db
         .insert(inventory)
-        .values({
-          playerId,
-          item: `item-${randomUUID().slice(0, 8)}`,
-        })
+        .values({ playerId, cosmeticId: testCosmetic.id, source: "shop" })
         .returning(),
     );
 
@@ -739,6 +751,7 @@ describe("runRetention", () => {
       matchResultsDeleted: 1,
       adsDeleted: 1,
       votesDeleted: 0,
+      auditDeleted: 0,
       errors: {},
     });
   });
@@ -786,6 +799,7 @@ describe("runRetention", () => {
       matchResultsDeleted: 0,
       adsDeleted: 0,
       votesDeleted: 0,
+      auditDeleted: 0,
       errors: {},
     });
   });
@@ -920,6 +934,23 @@ describe("runRetention", () => {
     expect(report.adsDeleted).toBe(1);
     expect(report.votesDeleted).toBe(1);
     expect(report.errors.rooms).toBe("Simulated rooms delete failure");
+  });
+});
+
+describe("admin audit retention", () => {
+  it("deletes audit rows older than 365 days and keeps younger ones", async () => {
+    const now = new Date();
+    const requestId = randomUUID();
+    const cutoff = now.getTime() - ADMIN_AUDIT_RETENTION_MS;
+    await db.insert(adminAudit).values([
+      { at: new Date(cutoff - 60_000), action: "access.denied", result: "denied", requestId },
+      { at: new Date(cutoff + 60_000), action: "access.denied", result: "denied", requestId },
+    ]);
+    const report = await runRetention(db, now);
+    expect(report.errors).toEqual({});
+    expect(report.auditDeleted).toBeGreaterThanOrEqual(1);
+    const left = await db.select().from(adminAudit).where(eq(adminAudit.requestId, requestId));
+    expect(left.map((row) => row.at.getTime())).toEqual([cutoff + 60_000]);
   });
 });
 
@@ -1242,6 +1273,7 @@ describe("Property P6: retention touches exactly the expired rows", () => {
               matchResultsDeleted: 0,
               adsDeleted: 0,
               votesDeleted: 0,
+              auditDeleted: 0,
               errors: {},
             });
           } finally {

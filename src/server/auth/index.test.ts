@@ -54,9 +54,10 @@ describe("auth session boundary", () => {
     });
     await expect(getServerSession(new Headers({ authorization: "Bearer t" }))).resolves.toEqual({
       id: "u1",
-      role: "user",
       linked: true,
       provider: "google",
+      aal: "aal1",
+      totpAt: null,
     });
     expect(verify).toHaveBeenCalledWith("t");
   });
@@ -70,46 +71,59 @@ describe("auth session boundary", () => {
     });
     await expect(getServerSession(new Headers({ authorization: "Bearer t" }))).resolves.toEqual({
       id: "g1",
-      role: "user",
       linked: false,
       provider: null,
+      aal: "aal1",
+      totpAt: null,
     });
   });
 
-  it("grants admin only to a linked session whose id is listed", async () => {
-    const { getServerSession } = await load({ ADMIN_USER_IDS: "root-user, ops-admin " });
-    const linkedAdmin = { app_metadata: { providers: ["email"] } };
-
-    verify.mockResolvedValue({ sub: "ops-admin", is_anonymous: false, ...linkedAdmin });
+  it("copies aal and the newest totp time from verified claims", async () => {
+    const { getServerSession } = await load();
+    verify.mockResolvedValue({
+      sub: "u1",
+      is_anonymous: false,
+      aal: "aal2",
+      amr: [
+        { method: "oauth", timestamp: 1_700_000_000 },
+        { method: "totp", timestamp: 1_700_000_100 },
+        { method: "totp", timestamp: 1_700_000_050 },
+      ],
+    });
     await expect(
       getServerSession(new Headers({ authorization: "Bearer t" })),
-    ).resolves.toMatchObject({ id: "ops-admin", role: "admin", linked: true });
-
-    verify.mockResolvedValue({ sub: "ops-admin", is_anonymous: true });
-    await expect(
-      getServerSession(new Headers({ authorization: "Bearer t" })),
-    ).resolves.toMatchObject({ id: "ops-admin", role: "user" });
-
-    verify.mockResolvedValue({ sub: "ops-admin" });
-    await expect(
-      getServerSession(new Headers({ authorization: "Bearer t" })),
-    ).resolves.toMatchObject({ id: "ops-admin", role: "user" });
+    ).resolves.toMatchObject({ aal: "aal2", totpAt: 1_700_000_100_000 });
   });
 
-  it("P4: claims map to exactly the four states", async () => {
+  it("reads aal1 and no totp time when the claims have none", async () => {
+    const { getServerSession } = await load();
+    verify.mockResolvedValue({ sub: "u1", is_anonymous: false, aal: "weird", amr: "x" });
+    await expect(
+      getServerSession(new Headers({ authorization: "Bearer t" })),
+    ).resolves.toMatchObject({ aal: "aal1", totpAt: null });
+  });
+
+  it("ignores any role in the claims", async () => {
+    const { getServerSession } = await load();
+    verify.mockResolvedValue({
+      sub: "u1",
+      is_anonymous: false,
+      role: "admin",
+      app_metadata: { providers: ["google"], role: "super_admin" },
+      user_metadata: { role: "admin" },
+    });
+    const session = await getServerSession(new Headers({ authorization: "Bearer t" }));
+    expect(session).not.toHaveProperty("role");
+  });
+
+  it("P4: claims map to exactly the linked flag", async () => {
     const { sessionFromClaims } = await load();
     fc.assert(
-      fc.property(
-        fc.string(),
-        fc.constantFrom(true, false, undefined),
-        fc.uniqueArray(fc.string()),
-        (sub, isAnonymous, admins) => {
-          const adminIds = new Set(admins);
-          const session = sessionFromClaims({ sub, is_anonymous: isAnonymous }, adminIds);
-          expect(session.linked).toBe(isAnonymous === false);
-          expect(session.role === "admin").toBe(isAnonymous === false && adminIds.has(sub));
-        },
-      ),
+      fc.property(fc.string(), fc.constantFrom(true, false, undefined), (sub, isAnonymous) => {
+        const session = sessionFromClaims({ sub, is_anonymous: isAnonymous });
+        expect(session.linked).toBe(isAnonymous === false);
+        expect(Object.keys(session).sort()).toEqual(["aal", "id", "linked", "provider", "totpAt"]);
+      }),
     );
   });
 

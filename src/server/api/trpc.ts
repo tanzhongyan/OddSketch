@@ -1,11 +1,15 @@
+import type { AdminRole } from "@repo/shared/contract";
 import { initTRPC, type TRPCDefaultErrorShape, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError, z } from "zod";
-import { getServerSession, isAdmin } from "~/server/auth";
+import { getServerSession, type SessionUser } from "~/server/auth";
+import { adminStep, listedRole } from "~/server/auth/admin";
+import { recordAudit } from "~/server/auth/audit";
 import { ensurePlayer } from "~/server/auth/players";
 import { db } from "~/server/db";
-import { logRequest, requestIdFrom } from "~/server/log";
+import { logError, logRequest, requestIdFrom } from "~/server/log";
 import { env } from "~/shared/config/env";
+import { AppErrorCause, appError } from "./app-error";
 
 export const createTRPCContext = async (opts: { headers: Headers }) => {
   const session = await getServerSession(opts.headers);
@@ -46,6 +50,7 @@ export function errorFormatter({
       ...shape.data,
       requestId: ctx?.requestId ?? null,
       zodError: error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
+      appCode: error.cause instanceof AppErrorCause ? error.cause.appCode : null,
       retryAfterSeconds:
         error.cause instanceof RateLimitError ? error.cause.retryAfterSeconds : null,
     },
@@ -92,15 +97,71 @@ export const protectedProcedure = publicProcedure.use(async ({ ctx, next }) => {
 /** Rejects guests. Guests may play and earn; linked actions need a linked account. */
 export const linkedProcedure = protectedProcedure.use(({ ctx, next }) => {
   if (!ctx.session.linked) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Link your account to do this" });
+    throw appError("link_required", "Link your account to do this");
   }
   return next({ ctx });
 });
 
-/** Rejects linked callers without the `admin` role. Guests get the link message first. */
-export const adminProcedure = linkedProcedure.use(({ ctx, next }) => {
-  if (!isAdmin(ctx.session)) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Admin access required" });
+type AdminLevel = "admin" | "superAdmin" | "gate";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Logs and audits a refused admin call, then answers as for an unknown route. */
+async function refuseAdmin(
+  ctx: { db: typeof db; requestId: string; session: SessionUser | null },
+  path: string,
+  reason: string,
+): Promise<never> {
+  const userId = ctx.session?.id ?? null;
+  logError({ requestId: ctx.requestId, event: "admin.denied", path, userId, error: reason });
+  if (userId && UUID_PATTERN.test(userId)) {
+    try {
+      await recordAudit(ctx.db, {
+        actorId: userId,
+        actorRole: null,
+        action: "access.denied",
+        targetType: "route",
+        targetId: path,
+        detail: { reason },
+        result: "denied",
+        requestId: ctx.requestId,
+      });
+    } catch (error) {
+      logError({
+        requestId: ctx.requestId,
+        event: "admin.audit_failed",
+        path,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
-  return next({ ctx });
-});
+  throw new TRPCError({ code: "NOT_FOUND", message: `No procedure found on path "${path}"` });
+}
+
+const adminGate = (level: AdminLevel) =>
+  t.middleware(async ({ ctx, path, next }) => {
+    const role = await listedRole(ctx.db, ctx.session);
+    if (!ctx.session || !role) return refuseAdmin(ctx, path, "not_listed");
+    const step = adminStep(ctx.session, Date.now());
+    if (level !== "gate" && step !== "ready") return refuseAdmin(ctx, path, "step_up");
+    if (level === "superAdmin" && role !== "super_admin") {
+      return refuseAdmin(ctx, path, "not_super_admin");
+    }
+    return next({
+      ctx: {
+        session: ctx.session,
+        ownerId: ctx.session.id,
+        adminRole: role satisfies AdminRole,
+        adminStep: step,
+      },
+    });
+  });
+
+/** Staff or Super_Admin at AAL2 inside the admin session. Everyone else gets NOT_FOUND. */
+export const adminProcedure = publicProcedure.use(adminGate("admin"));
+
+/** Super_Admin at AAL2 inside the admin session. Everyone else, Staff included, gets NOT_FOUND. */
+export const superAdminProcedure = publicProcedure.use(adminGate("superAdmin"));
+
+/** `admin.whoami` only: a Listed_User at any step. Everyone else gets NOT_FOUND. */
+export const adminGateProcedure = publicProcedure.use(adminGate("gate"));

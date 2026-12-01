@@ -19,9 +19,9 @@ export async function seedCampaign(db: Db, input: SeedCampaignInput): Promise<{ 
       brief: input.brief,
       link: input.link,
       prize: input.prize,
-      startsAt: input.startsAt,
-      endsAt: input.endsAt,
-      votingEndsAt: input.votingEndsAt,
+      startsAt: new Date(input.startsAt),
+      endsAt: new Date(input.endsAt),
+      votingEndsAt: new Date(input.votingEndsAt),
       slots: input.slots,
       status: "draft",
     })

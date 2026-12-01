@@ -203,7 +203,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(points): add pointsEarnedOn for the daily room cap`
   - _Requirements: 9.12_
 
-- [ ] 12. `points` router: balance only
+- [x] 12. `points` router: balance only
   - Files: modify `src/features/points/server/router.ts`, `src/features/points/server/router.db.test.ts`; delete `src/features/points/server/catalog.ts`
   - Consumes: `balanceOf` (task 10), `protectedProcedure` (task 8), `limits` (task 9), `routeContract["points.balance"]`
   - Produces: `pointsRouter` with `balance` only, on the contract schemas; no `spend` procedure and no catalogue constant. Purchases live in `cosmetics.buy` and `powerups.buy` (sponsor-and-cosmetics S4 and power-ups backend B4)
@@ -215,7 +215,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test --project=db src/features/points/server/router.db.test.ts`
   - _Requirements: 4.5, 4.7, 9.10_
 
-- [ ] 13. Router skeleton for the other five routers
+- [x] 13. Router skeleton for the other five routers
   - Files: create `src/features/daily-dig/server/router.ts`, `src/features/ghost-rooms/server/router.ts`, `src/features/ad-bounties/server/ads-router.ts`, `src/features/ad-bounties/server/votes-router.ts`, `src/features/admin/server/router.ts`, `src/server/api/not-implemented.ts`, `src/server/api/routes.test.ts` (all planned); modify `src/server/api/root.ts`
   - Consumes: all procedure levels (task 8), `limits` (task 9), `pointsRouter` (task 12)
   - Produces: `notImplemented(owner: string): never` (throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`); a stub for every `routeContract` key whose owning spec has not built it, each `<level>Procedure.use(limits.<class>)` then `.query/.mutation(() => notImplemented("<owner>"))`; `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` sits in `adminRouter` with owner `admin-console`; the routers exported by name: `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` (and `pointsRouter` from task 12); `root.ts` registers `daily`, `rooms`, `ads`, `votes`, `points`, `admin` from those names and keeps `feedback` and `example`. These files are what the pillar specs replace; they keep the export name, must not add a second router and never edit `root.ts` (4.1). `routes.test.ts` holds an exported-for-test `unbuilt` array of route paths that still answer `NOT_IMPLEMENTED`; it starts as every stub, and each pillar router task removes its own routes from it (each such task lists `src/server/api/routes.test.ts` in its files).
@@ -329,7 +329,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(db): reshape the daily tables to one row per round`
   - _Requirements: 6.2, 6.5, 6.6, 6.8, 6.10_
 
-- [ ] 23. Schedule the retention cron route
+- [x] 23. Schedule the retention cron route
   - Files: modify `vercel.json`, `src/server/cron.test.ts` or a new `src/server/vercel-crons.test.ts` (planned)
   - Consumes: the route from task 16
   - Produces: a `crons` entry in `vercel.json` for `/api/cron/retention`, once a day, keeping `regions` unchanged

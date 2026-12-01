@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fixtureDrawing, matchResultBodyFixture } from "../fixtures/routes";
 import {
+  ADMIN_ACTIONS,
+  APP_ERROR_TABLE,
   adsSubmitInputSchema,
+  cosmeticSchema,
   cosmeticsBuyInputSchema,
   dailySubmitInputSchema,
   FLAG_NAMES,
@@ -15,6 +18,7 @@ import {
   requestPrizesSchema,
   routeContract,
   seedCampaignInputSchema,
+  timestampSchema,
   votesCastInputSchema,
 } from "../index";
 
@@ -155,15 +159,119 @@ describe("routeContract", () => {
     }
   });
 
-  it("puts every admin.* route at the admin level", () => {
+  it("puts every admin.* route on an admin level and the admin limit class", () => {
     for (const [path, spec] of entries) {
-      if (path.startsWith("admin.")) expect(spec.level, path).toBe("admin");
+      if (!path.startsWith("admin.")) continue;
+      expect(["admin", "superAdmin", "gate"], path).toContain(spec.level);
+      expect(spec.limit, path).toBe("admin");
     }
+  });
+
+  it("only admin.* routes use an admin level", () => {
+    for (const [path, spec] of entries) {
+      if (["admin", "superAdmin", "gate"].includes(spec.level)) {
+        expect(path.startsWith("admin."), path).toBe(true);
+      }
+    }
+  });
+
+  it("makes admin.whoami the one gate route and the staff routes super-admin only", () => {
+    const gates = entries.filter(([, spec]) => spec.level === "gate").map(([path]) => path);
+    expect(gates).toEqual(["admin.whoami"]);
+    for (const path of [
+      "admin.staff.list",
+      "admin.staff.grant",
+      "admin.staff.revoke",
+      "admin.staff.resetFactor",
+    ] as const) {
+      expect(routeContract[path].level, path).toBe("superAdmin");
+    }
+    expect(routeContract).not.toHaveProperty("feedback.listAll");
+  });
+
+  it("admin.whoami answers verify with no role, or ready with one", () => {
+    const output = routeContract["admin.whoami"].output;
+    expect(output.safeParse({ step: "verify" }).success).toBe(true);
+    expect(output.safeParse({ step: "verify", role: "staff" }).success).toBe(false);
+    expect(output.safeParse({ step: "ready", role: "super_admin" }).success).toBe(true);
+    expect(output.safeParse({ step: "ready" }).success).toBe(false);
   });
 
   it("makes every mutation that spends or writes for a player a linked or protected call", () => {
     expect(routeContract["cosmetics.buy"].level).toBe("linked");
     expect(routeContract["cosmetics.equip"].level).toBe("protected");
+  });
+});
+
+describe("timestamps on the wire", () => {
+  it("parse an ISO string and reject a Date", () => {
+    expect(timestampSchema.safeParse("2026-12-02T00:00:00.000Z").success).toBe(true);
+    expect(timestampSchema.safeParse(new Date("2026-12-02T00:00:00Z")).success).toBe(false);
+    const input = routeContract["admin.seedCampaign"].input;
+    expect(input.safeParse(seed).success).toBe(true);
+    expect(input.safeParse({ ...seed, startsAt: new Date(seed.startsAt) }).success).toBe(false);
+  });
+});
+
+describe("cosmetic rules", () => {
+  const limited = {
+    id: "chonk-digger",
+    kind: "tool",
+    name: "Chonk Digger",
+    description: "Fat toy digger truck",
+    image: "/cosmetics/chonk-digger.svg",
+    rarity: "limited",
+    obtain: "points",
+    pricePoints: 2800,
+    sponsorTier: null,
+    stock: 250,
+    endsAt: "2027-01-31",
+    grantsPowerUp: null,
+  } as const;
+
+  it("accepts a limited points item with stock and an end date", () => {
+    expect(cosmeticSchema.safeParse(limited).success).toBe(true);
+  });
+
+  it.each([
+    ["a points item without a price", { pricePoints: null }],
+    [
+      "a price on a sponsor item",
+      {
+        obtain: "sponsor",
+        rarity: "unobtainable",
+        sponsorTier: "sgd-5",
+        stock: null,
+        endsAt: null,
+      },
+    ],
+    ["a limited item without stock", { stock: null }],
+    ["a limited item without an end date", { endsAt: null }],
+    ["stock on a common item", { rarity: "common", endsAt: null }],
+    [
+      "a sponsor item without a tier",
+      { obtain: "sponsor", rarity: "unobtainable", pricePoints: null, stock: null, endsAt: null },
+    ],
+    [
+      "a request item that is not unobtainable",
+      { obtain: "request", rarity: "rare", pricePoints: null, stock: null, endsAt: null },
+    ],
+    ["an unobtainable points item", { rarity: "unobtainable", stock: null, endsAt: null }],
+    ["a zero price", { pricePoints: 0 }],
+  ])("rejects %s", (_name, change) => {
+    expect(cosmeticSchema.safeParse({ ...limited, ...change }).success).toBe(false);
+  });
+
+  it("not_for_sale travels as CONFLICT", () => {
+    expect(APP_ERROR_TABLE.not_for_sale.trpc).toBe("CONFLICT");
+  });
+});
+
+describe("admin audit actions", () => {
+  it("lists each action once", () => {
+    expect(new Set(ADMIN_ACTIONS).size).toBe(ADMIN_ACTIONS.length);
+    expect(ADMIN_ACTIONS).toContain("access.denied");
+    expect(ADMIN_ACTIONS).toContain("staff.reset_factor");
   });
 });
 

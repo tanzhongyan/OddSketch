@@ -7,3 +7,4 @@ export {
   spendPoints,
   type Tx,
 } from "./server/ledger";
+export { earnPlayPoints, type PointSource } from "./server/sources";

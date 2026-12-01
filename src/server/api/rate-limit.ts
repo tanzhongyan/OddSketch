@@ -145,7 +145,7 @@ export function clientIpFrom(headers: Headers, options: number | ClientIpOptions
  * Middleware enforcing a sliding-window rate limit keyed by caller id or client IP.
  * Compose after the auth procedure so the key is the player id: `.use(rateLimit(...))`.
  */
-export function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
+function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
   const limiter = createMemoryRateLimiter({ limit: opts.limit, windowMs: opts.windowMs });
   return middleware(({ ctx, path, next }) => {
     const identity = ctx.ownerId ?? clientIpFrom(ctx.headers);
@@ -169,6 +169,8 @@ export const limits = {
   roomCreate: rateLimit({ limit: 10, windowMs: 600_000, keyPrefix: "room.create" }),
   read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read" }),
   write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
+  shop: rateLimit({ limit: 20, windowMs: 3_600_000, keyPrefix: "shop" }),
+  admin: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "admin" }),
 } as const;
 
 /** Standard HTTP 429 response carrying Retry-After and the request id. */

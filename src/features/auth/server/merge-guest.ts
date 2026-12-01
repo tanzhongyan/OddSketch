@@ -1,0 +1,80 @@
+import type { MergeGuestOutput } from "@repo/shared/contract";
+import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
+import { balanceOf, earnPoints, spendPoints } from "~/features/points";
+import { appError } from "~/server/api/app-error";
+import { verifyAccessToken } from "~/server/auth/verify";
+import type { Db } from "~/server/db";
+import { inventory, players } from "~/server/db/schema";
+
+const GUEST_TOKEN_INVALID = "guest_token_invalid";
+
+/**
+ * Moves a guest's points and owned cosmetics to the caller's player in one transaction, then
+ * deletes the anonymous Supabase user. Idempotent: a second call moves nothing.
+ */
+export async function mergeGuest(
+  db: Db,
+  input: { playerId: string; guestToken: string },
+  deleteGuestUser: (guestId: string) => Promise<void>,
+): Promise<MergeGuestOutput> {
+  const claims = await verifyAccessToken(input.guestToken);
+  if (!claims?.sub || claims.is_anonymous !== true || claims.sub === input.playerId) {
+    throw appError(GUEST_TOKEN_INVALID, "That guest session cannot be merged");
+  }
+  const guestId = claims.sub;
+  const [low, high] =
+    guestId < input.playerId ? [guestId, input.playerId] : [input.playerId, guestId];
+
+  const result = await db.transaction(async (tx) => {
+    await tx
+      .select({ id: players.id })
+      .from(players)
+      .where(inArray(players.id, [low, high]))
+      .orderBy(players.id)
+      .for("update");
+
+    const [guest] = await tx
+      .select({ mergedInto: players.mergedInto })
+      .from(players)
+      .where(eq(players.id, guestId));
+    if (!guest || guest.mergedInto !== null) return { merged: false, points: 0, items: 0 };
+
+    const balance = await balanceOf(tx, guestId);
+    const refKey = `merge:${guestId}`;
+    if (balance > 0) {
+      await spendPoints(tx, { playerId: guestId, cost: balance, reason: "guest_merge", refKey });
+      await earnPoints(tx, {
+        playerId: input.playerId,
+        amount: balance,
+        reason: "guest_merge",
+        refKey,
+      });
+    }
+
+    const ownedByPlayer = tx
+      .select({ cosmeticId: inventory.cosmeticId })
+      .from(inventory)
+      .where(eq(inventory.playerId, input.playerId));
+    const moved = await tx
+      .update(inventory)
+      .set({ playerId: input.playerId })
+      .where(
+        and(
+          eq(inventory.playerId, guestId),
+          ne(inventory.source, "starter"),
+          notInArray(inventory.cosmeticId, ownedByPlayer),
+        ),
+      )
+      .returning({ id: inventory.id });
+
+    await tx
+      .update(players)
+      .set({ mergedInto: input.playerId, mergedAt: new Date() })
+      .where(eq(players.id, guestId));
+
+    return { merged: true, points: balance, items: moved.length };
+  });
+
+  if (result.merged) await deleteGuestUser(guestId);
+  return result;
+}

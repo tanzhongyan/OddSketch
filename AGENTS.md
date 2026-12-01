@@ -19,7 +19,7 @@ This is the single agent instruction file for the repository. Cursor, Claude Cod
 - Follow layer boundaries enforced by `make anti-slop`:
   - Read env vars only via `{ env }` from `~/shared/config/env`.
   - `"use client"` files never import `~/server/**` or `server-only`; call procedures through `~/trpc/react` (or `~/trpc/server` in RSC).
-  - Features import other features only via `~/features/<name>`; `src/shared/**` never imports `~/features/**`.
+  - Features import other features only via `~/features/<name>`, or `~/features/<name>/server` for server-only code; `src/shared/**` never imports `~/features/**`.
   - Route handlers parse inputs with `parseJsonBody` or `readRawBody` from `~/server/api/parse`.
   - Log JSON lines via `src/server/log.ts`; never call `console.log`/`console.info`/`console.debug` in app code.
   - Store money as integer minor units (`amountMinor`, `d.integer()`); never use floats.

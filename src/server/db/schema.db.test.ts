@@ -6,12 +6,15 @@ import {
   adEntries,
   adReports,
   campaigns,
+  cosmetics,
   dailyPrompts,
   dailySubmissions,
   inventory,
   matchResults,
   players,
   pointsLedger,
+  powerUpLedger,
+  powerUpUses,
   rooms,
   votes,
 } from "./schema";
@@ -99,6 +102,17 @@ const newAd = async (campaignId: string, playerId: string) => {
   return row;
 };
 
+const testCosmetic = {
+  id: "test-crayon",
+  kind: "pen",
+  name: "Test Crayon",
+  description: "A crayon for tests",
+  image: "/cosmetics/test-crayon.svg",
+  rarity: "common",
+  obtain: "points",
+  pricePoints: 300,
+};
+
 describe("core schema", () => {
   it("campaigns.id and ad_entries.id are uuid with a default", async () => {
     const result = await db.execute<{
@@ -183,10 +197,28 @@ describe("core schema", () => {
     await expectPgError(db.insert(dailyPrompts).values(row), "23505");
   });
 
-  it("inventory keeps one row per player and item", async () => {
+  it("inventory keeps one row per player and cosmetic", async () => {
     const playerId = await newPlayer();
-    await db.insert(inventory).values({ playerId, item: "hat" });
-    await expectPgError(db.insert(inventory).values({ playerId, item: "hat" }), "23505");
+    await db.insert(cosmetics).values(testCosmetic).onConflictDoNothing();
+    const owned = { playerId, cosmeticId: testCosmetic.id, source: "shop" };
+    await db.insert(inventory).values(owned);
+    await expectPgError(db.insert(inventory).values(owned), "23505");
+  });
+
+  it("cosmetics rejects a row that breaks a catalogue rule", async () => {
+    const id = `schema-bad-${randomUUID().slice(0, 8)}`;
+    await expectPgError(
+      db.insert(cosmetics).values({ ...testCosmetic, id, pricePoints: null }),
+      "23514",
+    );
+    await expectPgError(
+      db.insert(cosmetics).values({ ...testCosmetic, id, rarity: "limited" }),
+      "23514",
+    );
+    await expectPgError(
+      db.insert(cosmetics).values({ ...testCosmetic, id, obtain: "sponsor", pricePoints: null }),
+      "23514",
+    );
   });
 
   it("match_results keeps one row per match id and requires a winner", async () => {
@@ -302,19 +334,71 @@ describe("core schema", () => {
       [
         "ad_entries",
         "ad_reports",
+        "admin_allowlist",
+        "admin_audit",
         "campaigns",
+        "cosmetics",
         "daily_prompts",
         "daily_submissions",
         "examples",
         "feedback",
         "inventory",
         "match_results",
+        "player_equipped",
         "players",
         "points_ledger",
+        "power_up_ledger",
+        "power_up_uses",
+        "power_ups",
         "rooms",
         "votes",
         "webhook_events",
       ].sort(),
+    );
+  });
+
+  it("power_up_ledger is append-only and holds only +1 or -1 rows", async () => {
+    const playerId = randomUUID();
+    const refKey = randomUUID();
+    await db
+      .insert(powerUpLedger)
+      .values({ playerId, powerUpId: "hint", delta: 1, reason: "buy", refKey });
+    await expect(
+      db.update(powerUpLedger).set({ delta: -1 }).where(eq(powerUpLedger.refKey, refKey)),
+    ).rejects.toThrow();
+    await expect(
+      db.delete(powerUpLedger).where(eq(powerUpLedger.refKey, refKey)),
+    ).rejects.toThrow();
+    await expectPgError(
+      db
+        .insert(powerUpLedger)
+        .values({ playerId, powerUpId: "hint", delta: 2, reason: "buy", refKey: randomUUID() }),
+      "23514",
+    );
+  });
+
+  it("power_up_uses allows one use per ranked round and one per room turn", async () => {
+    const base = {
+      playerId: randomUUID(),
+      powerUpId: "hint",
+      useDay: "2026-12-01",
+      paidWith: "points",
+    };
+    const ranked = { ...base, mode: "ranked", date: "2026-12-01", round: 3 };
+    await db.insert(powerUpUses).values({ ...ranked, idempotencyKey: randomUUID() });
+    await expectPgError(
+      db.insert(powerUpUses).values({ ...ranked, idempotencyKey: randomUUID() }),
+      "23505",
+    );
+    const room = { ...base, mode: "room", roomCode: "ABCD", turnId: "t-1" };
+    await db.insert(powerUpUses).values({ ...room, idempotencyKey: randomUUID() });
+    await expectPgError(
+      db.insert(powerUpUses).values({ ...room, idempotencyKey: randomUUID() }),
+      "23505",
+    );
+    await expectPgError(
+      db.insert(powerUpUses).values({ ...base, mode: "ranked", idempotencyKey: randomUUID() }),
+      "23514",
     );
   });
 });

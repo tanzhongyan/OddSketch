@@ -16,7 +16,7 @@ describe("example router", () => {
       id = randomUUID();
       uuids.set(name, id);
     }
-    return callerAs({ id, role: "user", linked: true, provider: null });
+    return callerAs({ id, linked: true, provider: null, aal: "aal1", totpAt: null });
   };
 
   it("create notifies the owner and enforces tenant isolation", async () => {

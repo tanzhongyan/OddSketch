@@ -61,54 +61,89 @@ function item(
   name: string,
   rarity: Cosmetic["rarity"],
   pricePoints: number | null,
-  extra: Partial<Pick<Cosmetic, "stock" | "sponsorTier">> = {},
+  extra: Partial<Pick<Cosmetic, "stock" | "endsAt" | "sponsorTier" | "obtain">> = {},
 ): Cosmetic {
   return {
     id,
     kind,
     name,
+    description: "",
     image: `/cosmetics/${id}.svg`,
     rarity,
+    obtain: extra.obtain ?? (pricePoints === null ? "starter" : "points"),
     pricePoints,
     sponsorTier: extra.sponsorTier ?? null,
     stock: extra.stock ?? null,
+    endsAt: extra.endsAt ?? null,
+    grantsPowerUp: null,
   };
 }
+
+const LIMITED_UNTIL = "2027-01-31";
+const HALLOWEEN_UNTIL = "2027-10-31";
 
 /** A slice of the `docs/design/cosmetics.md` catalogue: starters, shop items and one of each edge state. */
 export const FIXTURE_CATALOGUE: Cosmetic[] = [
   item("wobble-spade", "tool", "Wobble Spade", "common", null),
   item("big-spoon", "tool", "Big Spoon", "common", 300),
-  item("sandcastle-scoop", "tool", "Sandcastle Scoop", "common", 450, { stock: 3 }),
+  item("sandcastle-scoop", "tool", "Sandcastle Scoop", "limited", 450, {
+    stock: 3,
+    endsAt: LIMITED_UNTIL,
+  }),
   item("pointy-pete", "tool", "Pointy Pete", "rare", 800),
-  item("twirly-drill", "tool", "Twirly Drill", "rare", 1100, { stock: 0 }),
+  item("twirly-drill", "tool", "Twirly Drill", "limited", 1100, {
+    stock: 0,
+    endsAt: LIMITED_UNTIL,
+  }),
   item("brrrt-hammer", "tool", "Brrrt Hammer", "epic", 1900),
-  item("chonk-digger", "tool", "Chonk Digger", "legendary", 2800),
-  item("candy-corn-pick", "tool", "Candy Corn Pick", "rare", 1200),
-  item("espresso-auger", "tool", "Espresso Auger", "rare", null),
-  item("spoke-pick", "tool", "Spoke Pick", "rare", null),
-  item("golden-spoon", "tool", "The Golden Spoon", "legendary", null, { sponsorTier: "sgd-50" }),
+  item("chonk-digger", "tool", "Chonk Digger", "limited", 2800, {
+    stock: 250,
+    endsAt: LIMITED_UNTIL,
+  }),
+  item("candy-corn-pick", "tool", "Candy Corn Pick", "limited", 1200, {
+    stock: 500,
+    endsAt: HALLOWEEN_UNTIL,
+  }),
+  item("espresso-auger", "tool", "Espresso Auger", "unobtainable", null, { obtain: "request" }),
+  item("spoke-pick", "tool", "Spoke Pick", "unobtainable", null, { obtain: "request" }),
+  item("golden-spoon", "tool", "The Golden Spoon", "unobtainable", null, {
+    obtain: "sponsor",
+    sponsorTier: "sgd-50",
+  }),
   item("blobby", "character", "Blobby", "common", null),
   item("lil-cloud", "character", "Lil Cloud", "common", 300),
   item("toast-ghost", "character", "Toast Ghost", "common", 400),
   item("teacup-boo", "character", "Teacup Boo", "rare", 800),
   item("sir-wiggles", "character", "Sir Wiggles", "rare", 1000),
   item("mewsper", "character", "Mewsper", "epic", 1700),
-  item("big-bun", "character", "Big Bun", "legendary", 2600),
-  item("jack-o-lil", "character", "Jack O'Lil", "epic", 1600),
-  item("goldie", "character", "Goldie", "legendary", null, { sponsorTier: "sgd-15" }),
+  item("big-bun", "character", "Big Bun", "limited", 2600, { stock: 250, endsAt: LIMITED_UNTIL }),
+  item("jack-o-lil", "character", "Jack O'Lil", "limited", 1600, {
+    stock: 300,
+    endsAt: HALLOWEEN_UNTIL,
+  }),
+  item("goldie", "character", "Goldie", "unobtainable", null, {
+    obtain: "sponsor",
+    sponsorTier: "sgd-15",
+  }),
   item("plain-crayon", "pen", "Plain Crayon", "common", null),
   item("crumbs", "pen", "Crumbs", "common", 350),
   item("wobble-worm", "pen", "Wobble Worm", "rare", 800),
   item("confetti-pop", "pen", "Confetti Pop", "epic", 1600),
-  item("glow-snail", "pen", "Glow Snail", "legendary", 2500),
-  item("moonbeam-chalk", "pen", "Moonbeam Chalk", "epic", 1500),
+  item("glow-snail", "pen", "Glow Snail", "limited", 2500, { stock: 300, endsAt: LIMITED_UNTIL }),
+  item("moonbeam-chalk", "pen", "Moonbeam Chalk", "limited", 1500, {
+    stock: 400,
+    endsAt: HALLOWEEN_UNTIL,
+  }),
   item("doodle-box", "frame", "Doodle Box", "common", null),
   item("washi-tape", "frame", "Washi Tape", "common", 300),
   item("sticker-sheet", "frame", "Sticker Sheet", "rare", 700),
   item("paw-prints", "frame", "Paw Prints", "epic", 1400),
-  item("gold-star-chart", "frame", "Gold Star Chart", "legendary", 2400),
-  item("gold-sticker-pack", "frame", "Gold Sticker Pack", "legendary", null, {
+  item("gold-star-chart", "frame", "Gold Star Chart", "limited", 2400, {
+    stock: 300,
+    endsAt: LIMITED_UNTIL,
+  }),
+  item("gold-sticker-pack", "frame", "Gold Sticker Pack", "unobtainable", null, {
+    obtain: "sponsor",
     sponsorTier: "sgd-5",
   }),
 ];
@@ -127,10 +162,23 @@ function initialWorld(scenario: Scenario): World {
     source: "starter",
     equipped: true,
     revoked: false,
+    suspended: false,
   }));
   if (scenario === "ok" || scenario === "slow" || scenario === "already_owned") {
-    inventory.push({ cosmeticId: "toast-ghost", source: "shop", equipped: false, revoked: false });
-    inventory.push({ cosmeticId: "washi-tape", source: "shop", equipped: false, revoked: true });
+    inventory.push({
+      cosmeticId: "toast-ghost",
+      source: "shop",
+      equipped: false,
+      revoked: false,
+      suspended: false,
+    });
+    inventory.push({
+      cosmeticId: "washi-tape",
+      source: "shop",
+      equipped: false,
+      revoked: true,
+      suspended: false,
+    });
   }
   return {
     balance: scenario === "insufficient_points" ? 40 : STARTER_BALANCE,
@@ -278,6 +326,7 @@ export function createFixturePorts(options: FixtureOptions = {}): Ports {
           source: "shop",
           equipped: false,
           revoked: false,
+          suspended: false,
         };
         world.balance -= found.pricePoints;
         world.inventory.push(bought);

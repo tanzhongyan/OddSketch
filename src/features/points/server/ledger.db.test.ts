@@ -101,9 +101,16 @@ describe("points ledger", () => {
       "daily_streak",
       "ad_pinned",
       "ad_approved",
+      "ad_place",
+      "ad_vote",
       "room_answer",
       "room_win",
       "shop_purchase",
+      "powerup_purchase",
+      "powerup_refund",
+      "sponsor_bonus",
+      "sponsor_bonus_revoke",
+      "guest_merge",
     ]);
   });
 

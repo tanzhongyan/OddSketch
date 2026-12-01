@@ -1,6 +1,23 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+/**
+ * Split a comma list into trimmed, distinct, non-empty entries.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export const splitIdList = (value) =>
+  Array.isArray(value)
+    ? value
+    : [
+        ...new Set(
+          String(value ?? "")
+            .split(",")
+            .map((entry) => entry.trim())
+            .filter(Boolean),
+        ),
+      ];
+
 export const env = createEnv({
   /**
    * Server-side variables. Reading one that fails validation stops the build and the server.
@@ -12,8 +29,18 @@ export const env = createEnv({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     /** Set by Vercel; the dev guard reads it. Unset anywhere else. */
     VERCEL_ENV: z.enum(["production", "preview", "development"]).optional(),
-    /** Comma-separated user IDs granted the `admin` role in getServerSession. */
-    ADMIN_USER_IDS: z.string().optional(),
+    /** Comma-separated Supabase user ids of the super-admins. Read through `splitIdList`. */
+    SUPER_ADMIN_USER_IDS: z
+      .string()
+      .optional()
+      .transform(splitIdList)
+      .pipe(z.array(z.uuid({ error: "SUPER_ADMIN_USER_IDS entries must be UUIDs" }))),
+    /** Signs the admin console cookie. Required in production and preview. */
+    ADMIN_SESSION_SECRET: z.string().min(32).optional(),
+    /** Shared secret of server-to-server calls between the app and the rooms Worker. */
+    WORKER_SECRET: z.string().min(32).optional(),
+    /** Signs power-up Purchase_Proofs. The Worker holds the same value as a secret binding. */
+    POWERUP_PROOF_SECRET: z.string().min(32).optional(),
     /** Override PostgreSQL prepared statement behaviour. Defaults to false for pooler URLs. */
     DB_PREPARE_STATEMENTS: z.stringbool().optional(),
     /** Maximum connections in the Postgres pool per server process. */
@@ -44,8 +71,6 @@ export const env = createEnv({
     FEATURE_FLAGS_OVERRIDE: z.string().min(1).optional(),
     /** HTTP base of the realtime Worker the server calls (`http://127.0.0.1:8787` locally). */
     WORKER_URL: z.string().url().optional(),
-    /** Shared secret for app-to-Worker calls; the Worker holds the same value as a binding. */
-    WORKER_SECRET: z.string().min(16).optional(),
   },
 
   /**
@@ -86,7 +111,10 @@ export const env = createEnv({
     DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL,
     NODE_ENV: process.env.NODE_ENV,
     VERCEL_ENV: process.env.VERCEL_ENV,
-    ADMIN_USER_IDS: process.env.ADMIN_USER_IDS,
+    SUPER_ADMIN_USER_IDS: process.env.SUPER_ADMIN_USER_IDS,
+    ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
+    POWERUP_PROOF_SECRET: process.env.POWERUP_PROOF_SECRET,
+    WORKER_SECRET: process.env.WORKER_SECRET,
     DB_PREPARE_STATEMENTS: process.env.DB_PREPARE_STATEMENTS,
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,
     RESEND_API_KEY: process.env.RESEND_API_KEY,
@@ -101,7 +129,6 @@ export const env = createEnv({
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     FEATURE_FLAGS_OVERRIDE: process.env.FEATURE_FLAGS_OVERRIDE,
     WORKER_URL: process.env.WORKER_URL,
-    WORKER_SECRET: process.env.WORKER_SECRET,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL:
       process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
@@ -121,6 +148,20 @@ export const env = createEnv({
    * Treat empty strings as undefined, so `SOME_VAR=''` fails a required variable.
    */
   emptyStringAsUndefined: true,
+  /**
+   * Name every failing variable in the boot error.
+   * @param {readonly { path?: readonly (PropertyKey | { key: PropertyKey })[]; message: string }[]} issues
+   * @returns {never}
+   */
+  onValidationError: (issues) => {
+    const names = issues.map((issue) => {
+      const path = (issue.path ?? []).map((segment) =>
+        String(typeof segment === "object" ? segment.key : segment),
+      );
+      return `${path.join(".") || "?"}: ${issue.message}`;
+    });
+    throw new Error(`Invalid environment variables: ${names.join("; ")}`);
+  },
 });
 
 /**
@@ -147,6 +188,12 @@ if (typeof window === "undefined") {
       throw new Error(
         "NEXT_PUBLIC_SUPABASE_ANON_KEY must be set in production and preview environments.",
       );
+    }
+    if (!env.ADMIN_SESSION_SECRET) {
+      throw new Error("ADMIN_SESSION_SECRET must be set in production and preview environments.");
+    }
+    if (!env.POWERUP_PROOF_SECRET) {
+      throw new Error("POWERUP_PROOF_SECRET must be set in production and preview environments.");
     }
   }
   if (

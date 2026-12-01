@@ -4,6 +4,7 @@ import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
+import { appError } from "./app-error";
 import { limits } from "./rate-limit";
 import { callerAs } from "./test-session";
 import {
@@ -21,13 +22,16 @@ const LIMITS = {
   roomCreate: 10,
   read: 120,
   write: 30,
+  shop: 20,
+  admin: 60,
 } as const;
 
 type ClassName = keyof typeof LIMITS;
 
 const session = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider: null,
 });
@@ -150,6 +154,40 @@ describe("shared rate-limit classes", () => {
       ctx: undefined,
     } as unknown as Parameters<typeof errorFormatter>[0]);
     expect(formatted.data).toMatchObject({ retryAfterSeconds: 7 });
+  });
+});
+
+const formatted = (error: TRPCError) =>
+  errorFormatter({
+    shape: {
+      message: error.message,
+      code: -32600,
+      data: { code: error.code, httpStatus: 400, path: "cosmetics.buy" },
+    },
+    error,
+    type: "mutation",
+    path: "cosmetics.buy",
+    input: undefined,
+    ctx: undefined,
+  } as unknown as Parameters<typeof errorFormatter>[0]);
+
+describe("error formatter", () => {
+  it("copies data.appCode from the cause", () => {
+    expect(formatted(appError("sold_out")).data).toMatchObject({ appCode: "sold_out" });
+  });
+
+  it("copies data.retryAfterSeconds from the cause", () => {
+    const error = new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: "Too many requests",
+      cause: new RateLimitError(12),
+    });
+    expect(formatted(error).data).toMatchObject({ retryAfterSeconds: 12, appCode: null });
+  });
+
+  it("leaves both null for an error with no cause", () => {
+    const error = new TRPCError({ code: "BAD_REQUEST", message: "nope" });
+    expect(formatted(error).data).toMatchObject({ appCode: null, retryAfterSeconds: null });
   });
 });
 

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { seedCatalogue } from "~/features/cosmetics/server";
 import { db } from "~/server/db";
-import { players, pointsLedger } from "~/server/db/schema";
+import { cosmetics, inventory, playerEquipped, players, pointsLedger } from "~/server/db/schema";
 import type { SessionUser } from "./index";
 import { ensurePlayer } from "./players";
 
@@ -17,14 +18,16 @@ afterEach(async () => {
 
 const guest = (id: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: false,
   provider: null,
 });
 
 const linked = (id: string, provider: string): SessionUser => ({
   id,
-  role: "user",
+  aal: "aal1",
+  totpAt: null,
   linked: true,
   provider,
 });
@@ -88,6 +91,42 @@ describe("ensurePlayer", () => {
       expect(insert).toHaveBeenCalledTimes(1);
     } finally {
       insert.mockRestore();
+    }
+  });
+});
+
+describe("ensurePlayer starter set", () => {
+  it("owns and equips the four starters once the catalogue is seeded, and a second call adds nothing", async () => {
+    await seedCatalogue(db);
+    const id = newId();
+    await ensurePlayer(db, guest(id));
+    await ensurePlayer(db, guest(id));
+    const owned = await db.select().from(inventory).where(eq(inventory.playerId, id));
+    expect(owned.map((row) => row.cosmeticId).sort()).toEqual([
+      "blobby",
+      "doodle-box",
+      "plain-crayon",
+      "wobble-spade",
+    ]);
+    expect(owned.every((row) => row.source === "starter")).toBe(true);
+    const equipped = await db.select().from(playerEquipped).where(eq(playerEquipped.playerId, id));
+    expect(Object.fromEntries(equipped.map((row) => [row.kind, row.cosmeticId]))).toEqual({
+      tool: "wobble-spade",
+      character: "blobby",
+      pen: "plain-crayon",
+      frame: "doodle-box",
+    });
+  });
+
+  it("seedCatalogue inserts only missing ids and never overwrites a row", async () => {
+    await seedCatalogue(db);
+    await db.update(cosmetics).set({ name: "Staff Spoon" }).where(eq(cosmetics.id, "big-spoon"));
+    try {
+      await expect(seedCatalogue(db)).resolves.toEqual({ inserted: 0 });
+      const [row] = await db.select().from(cosmetics).where(eq(cosmetics.id, "big-spoon"));
+      expect(row?.name).toBe("Staff Spoon");
+    } finally {
+      await db.update(cosmetics).set({ name: "Big Spoon" }).where(eq(cosmetics.id, "big-spoon"));
     }
   });
 });
