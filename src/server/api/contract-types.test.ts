@@ -12,7 +12,6 @@ type At<T, P extends string> = P extends `${infer Head}.${infer Rest}`
 
 /** Same list as `contract.test.ts`: routes still on their pillar's old shapes. */
 type Pending =
-  | `daily.${"today" | "submit" | "distribution" | "history"}`
   | `rooms.${"create" | "lookup"}`
   | `ads.${"list" | "submit" | "report"}`
   | `votes.${"duel" | "cast"}`

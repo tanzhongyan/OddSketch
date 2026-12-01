@@ -497,7 +497,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): per-theme fail-rate query`
   - _Requirements: 6.10, 8.9_
 
-- [ ] 16. Router
+- [x] 16. Router
   - Files: modify `src/features/daily-dig/server/router.ts`, `src/server/api/routes.test.ts` (shrink its `unbuilt` list); create `src/features/daily-dig/server/router.db.test.ts`. Never edit `src/server/api/root.ts`.
   - Consumes: `protectedProcedure`, `createTRPCRouter` from `~/server/api/trpc`; `limits` from `~/server/api/rate-limit`; `callerAs` from `~/server/api/test-session`; service functions (tasks 13 to 15); schemas (task 10)
   - Produces: `dailyRouter` replacing the platform stub's body in the same file (never a second router) with `today` (query, `limits.read`), `submit` (mutation, `limits.dailySubmit`, input `submitInputSchema`, output `resultSchema`), `distribution` (query, `limits.read`, input `distributionInputSchema`), `summary` (query, `limits.read`, input `summaryInputSchema`), `history` (query, `limits.read`, input `historyInputSchema`, default limit 30). There is no admin procedure here: `admin.themeFailRates` is admin-console's. Each handler passes `new Date()` and `ctx.session.id` to the service. Platform task 13 registers `daily: dailyRouter` in `root.ts` under that export name; keep the name and do not touch `root.ts` (platform 4.1).
