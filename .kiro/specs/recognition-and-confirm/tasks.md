@@ -47,7 +47,7 @@
   - Proof: `make build` and a check that the TF.js code sits in a worker chunk, not in the page chunks
   - _Requirements: 1.1, 1.2, 1.7, 3.1_
 
-- [ ] 5. Strokes in the public contract
+- [x] 5. Strokes in the public contract
   - Files: modify `DR/types.ts` (`recognizeDoodle(strokes)`, `RecognitionSource.strokes()`; drop `pixels()`), `DR/recognizer.ts` (call `vectorInput`), `DR/testing/fake-recognizer.ts`, `DR/testing/fake-recognizer.test.ts`, `DR/recognition-loop.ts`, `DR/recognition-loop.test.ts`, `DR/hooks/use-recognizer.ts`, `DR/model.test.ts`; modify `src/features/canvas-engine/hooks/use-drawing-canvas.ts` (`recognitionSource.strokes()` returns the recorder's strokes; `isEmpty()` is true with no Ink_Stroke points); modify `src/features/daily-dig/components/recognizer-bridge.tsx` and every other caller of `recognizeDoodle` found by `rg "recognizeDoodle|pixels\(\)" src`
   - Produces: the contract of design "Frontend contract", named in TRACKER T1
   - Proof: `bun run test:unit src/features/doodle-recognition`

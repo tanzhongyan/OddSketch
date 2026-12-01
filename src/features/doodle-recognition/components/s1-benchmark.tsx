@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "~/features/canvas-engine";
 import { Button } from "~/shared/components/ui/button";
 import { Input } from "~/shared/components/ui/input";
+import { rasterInput } from "../bench/raster-input";
 import { type BenchmarkSample, judgeBenchmark, summarizeBenchmark } from "../benchmark";
 import { MODEL_URL } from "../constants";
 import { MODEL_LABELS } from "../model-labels";
@@ -59,7 +60,8 @@ export function S1Benchmark() {
         setStatus(`Recognising ${samples.length + 1} of ${Math.min(files.length, 200)}...`);
         const pixels = await toImageData(file, canvas);
         const started = performance.now();
-        const guesses = await recognizer.recognizeDoodle(pixels);
+        const input = rasterInput(pixels);
+        const guesses = input === null ? [] : await recognizer.predictInput(input);
         samples.push({ guesses, ms: performance.now() - started });
       }
       const summary = summarizeBenchmark(target, samples);

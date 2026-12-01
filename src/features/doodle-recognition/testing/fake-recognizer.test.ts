@@ -1,9 +1,27 @@
+import type { Stroke } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import { blankImage, paintPoints, rectPoints } from "./canvas-fixtures";
 import { createFakeRecognizer } from "./fake-recognizer";
 
-const inked = paintPoints(blankImage(), rectPoints(50, 50, 100, 100)) as unknown as ImageData;
-const blank = blankImage() as unknown as ImageData;
+const inked: Stroke[] = [
+  {
+    color: 1,
+    size: 2,
+    points: [
+      [50, 50, 0],
+      [100, 100, 10],
+    ],
+  },
+];
+const erased: Stroke[] = [
+  {
+    color: 0,
+    size: 5,
+    points: [
+      [50, 50, 0],
+      [100, 100, 10],
+    ],
+  },
+];
 const pizza = [{ label: "pizza", confidence: 0.6 }];
 const bread = [{ label: "bread", confidence: 0.3 }];
 
@@ -16,9 +34,10 @@ describe("createFakeRecognizer", () => {
     expect(fake.calls).toBe(3);
   });
 
-  it("answers nothing for a blank canvas and does not advance the script", async () => {
+  it("answers nothing without ink and does not advance the script", async () => {
     const fake = createFakeRecognizer([pizza]);
-    expect(await fake.recognizeDoodle(blank)).toEqual([]);
+    expect(await fake.recognizeDoodle([])).toEqual([]);
+    expect(await fake.recognizeDoodle(erased)).toEqual([]);
     expect(fake.calls).toBe(0);
   });
 

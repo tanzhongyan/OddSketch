@@ -13,6 +13,11 @@ const RADIUS = (QD_LINE_WIDTH / 2) * UNITS_TO_SAMPLES;
 
 type Mapped = { xs: Float64Array; ys: Float64Array };
 
+const isInk = (stroke: Stroke): boolean => stroke.color !== PAPER_COLOR && stroke.points.length > 0;
+
+/** True when at least one stroke is ink rather than eraser. */
+export const hasInk = (strokes: readonly Stroke[]): boolean => strokes.some(isInk);
+
 /** Sets every sample within `RADIUS` of the segment from (ax, ay) to (bx, by). */
 function stamp(
   grid: Uint8Array,
@@ -80,7 +85,7 @@ function mapStrokes(strokes: readonly Stroke[], ink: readonly Stroke[]): Mapped[
  * in black, then an area average. Colour, pen size and times never matter. Null with no ink.
  */
 export function vectorInput(strokes: readonly Stroke[]): Float32Array | null {
-  const ink = strokes.filter((stroke) => stroke.color !== PAPER_COLOR && stroke.points.length > 0);
+  const ink = strokes.filter(isInk);
   if (ink.length === 0) return null;
 
   const grid = new Uint8Array(SAMPLES * SAMPLES);

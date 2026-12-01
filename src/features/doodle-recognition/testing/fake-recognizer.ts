@@ -1,5 +1,5 @@
-import { rasterInput } from "../bench/raster-input";
 import type { Guess, Recognizer } from "../types";
+import { hasInk } from "../vector-input";
 
 export interface FakeRecognizerOptions {
   /** Delay before `preloadRecognizer` resolves, in milliseconds. */
@@ -39,9 +39,9 @@ export function createFakeRecognizer(
       });
       return loaded;
     },
-    async recognizeDoodle(pixels) {
+    async recognizeDoodle(strokes) {
       await wait(latencyMs);
-      if (rasterInput(pixels) === null) return [];
+      if (!hasInk(strokes)) return [];
       const answer = script[Math.min(calls, script.length - 1)] ?? [];
       calls++;
       return answer.map((guess) => ({ ...guess }));

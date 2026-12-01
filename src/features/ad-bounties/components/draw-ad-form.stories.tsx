@@ -28,7 +28,7 @@ function stubController(
     recognitionSource: {
       version: () => 0,
       isEmpty: () => strokes.length === 0,
-      pixels: () => new ImageData(1, 1),
+      strokes: () => strokes,
     },
   };
 }

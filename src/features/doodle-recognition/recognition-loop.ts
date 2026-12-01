@@ -39,7 +39,7 @@ export function createRecognitionLoop(options: RecognitionLoopOptions): Recognit
 
   const run = async (wanted: number): Promise<void> => {
     try {
-      const guesses = await recognizer.recognizeDoodle(source.pixels());
+      const guesses = await recognizer.recognizeDoodle(source.strokes());
       throttle.finish();
       if (wanted !== generation) return;
       showing = guesses.length > 0;
