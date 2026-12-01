@@ -149,6 +149,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `ADMIN_SESSION_SECRET`          | Prod     | none     | Signs the admin console cookie, at least 32 characters. Boot fails in prod/preview when unset                                |
 | `POWERUP_PROOF_SECRET`          | Prod     | none     | Signs power-up purchase proofs, at least 32 characters; the Worker holds the same value                                      |
 | `WORKER_SECRET`                 | No       | none     | Shared secret of app and rooms Worker calls, at least 32 characters                                                          |
+| `OPENAI_API_KEY`                | No       | none     | OpenAI key for omni-moderation of Request drawings and pictures; unset sends drawings to staff review                        |
 | `DB_MAX_CONNECTIONS`            | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                                   |
 | `NEXT_PUBLIC_SUPABASE_URL`      | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                                   |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Prod     | none     | Supabase anon key for browser auth; shown by `supabase status`. Boot fails in prod/preview when unset                        |

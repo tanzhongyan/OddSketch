@@ -1,4 +1,4 @@
-export type DuelCandidate = { id: string; playerId: string; votes: number; elo: number };
+import { fnv1a32 } from "@repo/shared/contract";
 
 export function canonicalPair(a: string, b: string): { low: string; high: string } {
   return a < b ? { low: a, high: b } : { low: b, high: a };
@@ -9,51 +9,71 @@ export function pairKey(a: string, b: string): string {
   return `${low}:${high}`;
 }
 
-function pickOne<T>(items: readonly T[], random: () => number): T {
-  return items[Math.min(items.length - 1, Math.floor(random() * items.length))] as T;
+/** Stable sides for one voter and pair: the top bit of a hash decides whether `low` sits left. */
+export function duelSides(voterId: string, a: string, b: string): { left: string; right: string } {
+  const { low, high } = canonicalPair(a, b);
+  return fnv1a32(`${voterId}:${low}:${high}`) >>> 31 === 1
+    ? { left: low, right: high }
+    : { left: high, right: low };
 }
 
-// shortcut: O(n^2) pair scan over approved ads; switch to a query-side pick if a campaign passes ~500 approved ads.
+export type DuelEntry = { id: string; playerId: string; duels: number; mu: number; sigma: number };
+
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    [out[i], out[j]] = [out[j] as T, out[i] as T];
+  }
+  return out;
+}
+
+/**
+ * The next duel for one voter, or null when no allowed pair remains. While any drawing sits
+ * below `minDuels`, every pair holds one, and a pair of two such drawings comes first.
+ */
 export function pickDuel(input: {
-  ads: readonly DuelCandidate[];
+  entries: readonly DuelEntry[];
   voterId: string;
   voted: ReadonlySet<string>;
   skip: ReadonlySet<string>;
+  minDuels: number;
   random: () => number;
 }): { left: string; right: string } | null {
-  const { ads, voterId, voted, skip, random } = input;
-  const eligible: [DuelCandidate, DuelCandidate][] = [];
-  for (let i = 0; i < ads.length; i++) {
-    for (let j = i + 1; j < ads.length; j++) {
-      const a = ads[i] as DuelCandidate;
-      const b = ads[j] as DuelCandidate;
-      if (a.id === b.id || a.playerId === voterId || b.playerId === voterId) continue;
-      if (voted.has(pairKey(a.id, b.id))) continue;
-      eligible.push([a, b]);
+  const { entries, voterId, voted, skip, minDuels, random } = input;
+  const below = (entry: DuelEntry) => entry.duels < minDuels;
+  const eligible = entries.filter((entry) => entry.playerId !== voterId);
+
+  let pairs: [DuelEntry, DuelEntry][] = [];
+  for (let i = 0; i < eligible.length; i += 1) {
+    for (let j = i + 1; j < eligible.length; j += 1) {
+      const a = eligible[i] as DuelEntry;
+      const b = eligible[j] as DuelEntry;
+      if (a.id !== b.id && !voted.has(pairKey(a.id, b.id))) pairs.push([a, b]);
     }
   }
-  // A skipped pair is offered only when no other eligible pair exists (4.8).
-  const fresh = eligible.filter(([a, b]) => !skip.has(pairKey(a.id, b.id)));
-  const pool = fresh.length > 0 ? fresh : eligible;
-  if (pool.length === 0) return null;
+  if (entries.some(below)) pairs = pairs.filter(([a, b]) => below(a) || below(b));
+  const unskipped = pairs.filter(([a, b]) => !skip.has(pairKey(a.id, b.id)));
+  if (unskipped.length > 0) pairs = unskipped;
+  const bothBelow = pairs.filter(([a, b]) => below(a) && below(b));
+  if (bothBelow.length > 0) pairs = bothBelow;
+  if (pairs.length === 0) return null;
 
-  // Start from the least-voted ad that has a pair in the pool; the opponent is the closest in Elo.
-  const inPool = [...new Set(pool.flat())];
-  const fewest = Math.min(...inPool.map((x) => x.votes));
-  const first = pickOne(
-    inPool.filter((x) => x.votes === fewest),
-    random,
-  );
-  const partners = pool
+  const judged = new Set([...voted].flatMap((key) => key.split(":")));
+  const order = (x: DuelEntry, y: DuelEntry) =>
+    Number(below(y)) - Number(below(x)) ||
+    Number(judged.has(x.id)) - Number(judged.has(y.id)) ||
+    x.duels - y.duels ||
+    y.sigma - x.sigma;
+
+  const inPairs = [...new Set(pairs.flat())];
+  const [first] = shuffled(inPairs, random).sort(order) as [DuelEntry];
+  const partners = pairs
     .filter(([a, b]) => a === first || b === first)
     .map(([a, b]) => (a === first ? b : a));
-  const gap = Math.min(...partners.map((p) => Math.abs(p.elo - first.elo)));
-  const opponent = pickOne(
-    partners.filter((p) => Math.abs(p.elo - first.elo) === gap),
-    random,
-  );
+  const [opponent] = shuffled(partners, random).sort(
+    (x, y) => order(x, y) || Math.abs(x.mu - first.mu) - Math.abs(y.mu - first.mu),
+  ) as [DuelEntry];
 
-  return random() < 0.5
-    ? { left: first.id, right: opponent.id }
-    : { left: opponent.id, right: first.id };
+  return duelSides(voterId, first.id, opponent.id);
 }

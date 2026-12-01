@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, primaryKey, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  check,
+  customType,
+  index,
+  pgTable,
+  primaryKey,
+  unique,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 const ownedTable = <TName extends string>(name: TName) =>
   pgTable(
@@ -129,15 +137,16 @@ export const matchResults = pgTable("match_results", (d) => ({
   createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 })).enableRLS();
 
-/** An ad-bounties campaign. Status is `varchar` with a check so a new value is a one-line change. */
+/** A Doodle Request. Status is `varchar` with a check so a new value is a one-line change. */
 export const campaigns = pgTable(
   "campaigns",
   (d) => ({
     id: d.uuid("id").primaryKey().defaultRandom(),
-    brand: d.varchar("brand", { length: 120 }).notNull(),
-    brief: d.text("brief").notNull(),
-    link: d.text("link").notNull(),
-    prize: d.text("prize").notNull(),
+    description: d.text("description").notNull(),
+    /** Null for a team-made Request; then `link` is null too. */
+    requesterName: d.varchar("requester_name", { length: 60 }),
+    link: d.text("link"),
+    entryPoints: d.integer("entry_points").notNull().default(50),
     startsAt: d.timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: d.timestamp("ends_at", { withTimezone: true }).notNull(),
     votingEndsAt: d.timestamp("voting_ends_at", { withTimezone: true }).notNull(),
@@ -152,6 +161,67 @@ export const campaigns = pgTable(
       "campaigns_status_values",
       sql`${t.status} in ('draft', 'live', 'voting', 'closed', 'pinned')`,
     ),
+    check("campaigns_description_length", sql`char_length(${t.description}) between 1 and 140`),
+    check(
+      "campaigns_link_needs_requester",
+      sql`${t.requesterName} is not null or ${t.link} is null`,
+    ),
+    check("campaigns_entry_points_range", sql`${t.entryPoints} between 0 and 200`),
+    check("campaigns_slots_range", sql`${t.slots} between 1 and 12`),
+  ],
+).enableRLS();
+
+/** The prize of one place of a Request: a catalogue cosmetic and optional points. */
+export const campaignPlaces = pgTable(
+  "campaign_places",
+  (d) => ({
+    campaignId: d
+      .uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    place: d.integer("place").notNull(),
+    cosmeticId: d
+      .varchar("cosmetic_id", { length: 64 })
+      .notNull()
+      .references(() => cosmetics.id),
+    points: d.integer("points"),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.place] }),
+    check("campaign_places_place_range", sql`${t.place} between 1 and 3`),
+    check(
+      "campaign_places_points_range",
+      sql`${t.points} is null or ${t.points} between 1 and 500`,
+    ),
+  ],
+).enableRLS();
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => "bytea",
+  fromDriver: (value) => new Uint8Array(value),
+  toDriver: (value) => Buffer.from(value),
+});
+
+/** A Request's reference picture. List queries never select `bytes`. */
+export const campaignImages = pgTable(
+  "campaign_images",
+  (d) => ({
+    campaignId: d
+      .uuid("campaign_id")
+      .primaryKey()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    contentType: d.varchar("content_type", { length: 16 }).notNull(),
+    bytes: bytea("bytes").notNull(),
+    altText: d.varchar("alt_text", { length: 140 }).notNull(),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    check(
+      "campaign_images_content_type_values",
+      sql`${t.contentType} in ('image/png', 'image/jpeg', 'image/webp')`,
+    ),
+    check("campaign_images_bytes_size", sql`octet_length(${t.bytes}) between 1 and 262144`),
+    check("campaign_images_alt_length", sql`char_length(${t.altText}) >= 1`),
   ],
 ).enableRLS();
 
@@ -170,13 +240,22 @@ export const adEntries = pgTable(
       .references(() => players.id),
     strokes: d.jsonb("strokes").notNull(),
     moderationState: d.varchar("moderation_state", { length: 16 }).notNull().default("pending"),
-    elo: d.integer("elo").notNull().default(1000),
+    /** OpenSkill rating cache for pairing; the close step replaces it with the replayed rating. */
+    // ast-grep-ignore: no-float-money
+    mu: d.doublePrecision("mu").notNull().default(25),
+    // ast-grep-ignore: no-float-money
+    sigma: d
+      .doublePrecision("sigma")
+      .notNull()
+      .default(25 / 3),
     pinned: d.boolean("pinned").notNull().default(false),
     pinRank: d.integer("pin_rank"),
+    place: d.integer("place"),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
     unique("ad_entries_campaign_player_uniq").on(t.campaignId, t.playerId),
+    check("ad_entries_place_range", sql`${t.place} is null or ${t.place} between 1 and 3`),
     check(
       "ad_entries_moderation_values",
       sql`${t.moderationState} in ('pending', 'approved', 'rejected', 'hidden')`,
@@ -224,10 +303,12 @@ export const votes = pgTable(
       .notNull()
       .references(() => adEntries.id, { onDelete: "cascade" }),
     winnerId: d.uuid("winner_id").notNull(),
+    winnerSide: d.varchar("winner_side", { length: 5 }).notNull(),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
     unique("votes_voter_pair_uniq").on(t.voterId, t.adLowId, t.adHighId),
+    check("votes_winner_side_values", sql`${t.winnerSide} in ('left', 'right')`),
     check("votes_pair_ordered", sql`${t.adLowId} < ${t.adHighId}`),
     check(
       "votes_winner_in_pair",

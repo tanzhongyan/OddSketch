@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { PgTransaction } from "drizzle-orm/pg-core";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPlayPoints, type Tx } from "~/features/points";
+import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
 import { isUniqueViolation } from "~/server/db/errors";
 import { adEntries, adReports, campaigns, players } from "~/server/db/schema";
@@ -17,6 +18,20 @@ async function withTx<T>(dbOrTx: Db | Tx, fn: (tx: Tx) => Promise<T>): Promise<T
   return await dbOrTx.transaction(fn);
 }
 
+/** Pays a newly approved drawing its Request's entry points once; nothing at 0. */
+export async function payEntryPoints(
+  tx: Tx,
+  entry: { adId: string; playerId: string; entryPoints: number },
+): Promise<void> {
+  if (entry.entryPoints <= 0) return;
+  await earnPlayPoints(tx, {
+    playerId: entry.playerId,
+    amount: entry.entryPoints,
+    source: "ad_approved",
+    refKey: entry.adId,
+  });
+}
+
 export async function submitAd(
   db: Db | Tx,
   playerId: string,
@@ -29,15 +44,13 @@ export async function submitAd(
       status: campaigns.status,
       startsAt: campaigns.startsAt,
       endsAt: campaigns.endsAt,
+      entryPoints: campaigns.entryPoints,
     })
     .from(campaigns)
     .where(eq(campaigns.id, input.campaignId));
 
   if (!campaign) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: "Campaign not found",
-    });
+    throw new TRPCError({ code: "NOT_FOUND", message: "Request not found" });
   }
 
   if (
@@ -45,17 +58,10 @@ export async function submitAd(
     now.getTime() < campaign.startsAt.getTime() ||
     now.getTime() >= campaign.endsAt.getTime()
   ) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "This campaign is not accepting drawings",
-    });
+    throw appError("request_not_open", "This Request is not taking drawings");
   }
 
-  const verdict = await moderateAd({
-    strokes: input.strokes,
-    playerId,
-    campaignId: input.campaignId,
-  });
+  const verdict = await moderateAd({ strokes: input.strokes });
 
   return await withTx(db, async (tx) => {
     try {
@@ -66,36 +72,23 @@ export async function submitAd(
           playerId,
           strokes: input.strokes,
           moderationState: verdict,
-          elo: 1000,
-          pinned: false,
         })
         .returning({ id: adEntries.id });
 
       if (!row) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to create ad entry",
-        });
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Drawing not stored" });
       }
 
       if (verdict === "approved") {
-        await earnPlayPoints(tx, {
-          playerId,
-          amount: 50,
-          source: "ad_approved",
-          refKey: row.id,
-        });
+        await payEntryPoints(tx, { adId: row.id, playerId, entryPoints: campaign.entryPoints });
       }
 
-      return {
-        adId: row.id,
-        moderationState: verdict,
-      };
+      return { adId: row.id, moderationState: verdict };
     } catch (err: unknown) {
       if (isUniqueViolation(err)) {
         throw new TRPCError({
           code: "CONFLICT",
-          message: "You already entered this campaign",
+          message: "You already sent a drawing to this Request",
         });
       }
       throw err;

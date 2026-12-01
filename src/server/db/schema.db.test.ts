@@ -77,10 +77,9 @@ const newCampaign = async (overrides: Partial<typeof campaigns.$inferInsert> = {
   const [row] = await db
     .insert(campaigns)
     .values({
-      brand: "schema-test-brand",
-      brief: "brief",
+      description: "Draw a test cup",
+      requesterName: "Test Requester",
       link: "https://example.com",
-      prize: "prize",
       startsAt: new Date("2026-01-01T00:00:00Z"),
       endsAt: new Date("2026-01-10T00:00:00Z"),
       votingEndsAt: new Date("2026-01-12T00:00:00Z"),
@@ -280,6 +279,7 @@ describe("core schema", () => {
       adLowId: low,
       adHighId: high,
       winnerId: low,
+      winnerSide: "left",
     };
     await db.insert(votes).values(row);
     await expectPgError(db.insert(votes).values(row), "23505");
@@ -296,9 +296,14 @@ describe("core schema", () => {
     const second = await newAd(campaign.id, authorB);
     const [low, high] = [first.id, second.id].sort();
     if (!low || !high) throw new Error("ads missing");
-    await db
-      .insert(votes)
-      .values({ campaignId: campaign.id, voterId, adLowId: low, adHighId: high, winnerId: low });
+    await db.insert(votes).values({
+      campaignId: campaign.id,
+      voterId,
+      adLowId: low,
+      adHighId: high,
+      winnerId: low,
+      winnerSide: "left",
+    });
     await db.insert(adReports).values({ adId: first.id, reporterId: voterId });
     await db.delete(adEntries).where(eq(adEntries.id, first.id));
     const remainingVotes = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
@@ -336,6 +341,8 @@ describe("core schema", () => {
         "ad_reports",
         "admin_allowlist",
         "admin_audit",
+        "campaign_images",
+        "campaign_places",
         "campaigns",
         "cosmetics",
         "daily_prompts",
