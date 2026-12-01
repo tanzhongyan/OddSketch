@@ -19,9 +19,11 @@ export function useTimedProgress(durationMs: number, instant = false) {
     const startedAt = performance.now();
     let frame = 0;
     const step = (now: number) => {
+      // A frame already queued when the player skipped must not pull the progress back.
+      if (skipped.current) return;
       const p = Math.min(1, (now - startedAt) / durationMs);
       setProgress(p);
-      if (p < 1 && !skipped.current) frame = requestAnimationFrame(step);
+      if (p < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
