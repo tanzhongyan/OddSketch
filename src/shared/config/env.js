@@ -42,6 +42,10 @@ export const env = createEnv({
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
     /** JSON object of feature flag values, read while no flag store is connected (`feature-flags` spec). */
     FEATURE_FLAGS_OVERRIDE: z.string().min(1).optional(),
+    /** HTTP base of the realtime Worker the server calls (`http://127.0.0.1:8787` locally). */
+    WORKER_URL: z.string().url().optional(),
+    /** Shared secret for app-to-Worker calls; the Worker holds the same value as a binding. */
+    WORKER_SECRET: z.string().min(16).optional(),
   },
 
   /**
@@ -91,6 +95,8 @@ export const env = createEnv({
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     FEATURE_FLAGS_OVERRIDE: process.env.FEATURE_FLAGS_OVERRIDE,
+    WORKER_URL: process.env.WORKER_URL,
+    WORKER_SECRET: process.env.WORKER_SECRET,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,

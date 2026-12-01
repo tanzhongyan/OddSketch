@@ -165,6 +165,8 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `STRIPE_WEBHOOK_SECRET`         | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                                                               |
 | `STRIPE_SECRET_KEY`             | No       | none     | Stripe secret or restricted key (`sk_` or `rk_`) for checkout and billing portal sessions                                          |
 | `SUPABASE_SERVICE_ROLE_KEY`     | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`                                                |
+| `WORKER_URL`                    | No       | none     | Realtime Worker HTTP base for server calls (`http://127.0.0.1:8787` with `make workers-dev`). Room creation fails when unset       |
+| `WORKER_SECRET`                 | No       | none     | Shared secret for app-to-Worker calls, the same value as the Worker binding. Server-only                                           |
 
 Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent finishes).
 

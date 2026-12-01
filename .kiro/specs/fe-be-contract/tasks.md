@@ -310,7 +310,7 @@
   - _Requirements: 7.2, 9.1, 9.4_
   - Done: `readFlags` in `flag.ts` reads every `FLAG_REGISTRY` name from `FEATURE_FLAGS_OVERRIDE` with the existing fallback (off in production, on elsewhere); feature-flags F8 swaps it for `isFeatureEnabled` behind the same call.
 
-- [ ] 26. (Room) Worker client
+- [x] 26. (Room) Worker client
   - Files: create `src/server/worker-client.ts`, `src/server/worker-client.test.ts`; modify `src/shared/config/env.js` (`WORKER_URL`, `WORKER_SECRET`)
   - Produces: the one Worker client, `workerClient.initRoom` and `lobbyCards` with `WORKER_SECRET_HEADER` and contract bodies, mapping a 409 `public_rooms_full` to a typed result. ghost-rooms task 9 builds `rooms.create` and `rooms.lookup` on it; admin-console B5 adds `roomView`, `closeRoom` and `kickPlayer`
   - Proof: `bun run test:unit src/server/worker-client.test.ts`
