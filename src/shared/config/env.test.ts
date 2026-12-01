@@ -16,69 +16,117 @@ const loadEnv = async (overrides: Record<string, string | undefined>) => {
 
 const envSource = readFileSync(path.resolve(import.meta.dirname, "env.js"), "utf8");
 
-describe("Supabase boot guard", () => {
+const ID_A = "11111111-1111-4111-8111-111111111111";
+const ID_B = "22222222-2222-4222-8222-222222222222";
+
+const PREVIEW_REQUIRED: Record<string, string> = {
+  NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+  SUPER_ADMIN_USER_IDS: ID_A,
+  ADMIN_SESSION_SECRET: "a".repeat(32),
+  WORKER_URL: "https://rooms.example.com",
+  WORKER_SECRET: "w".repeat(32),
+  POWERUP_PROOF_SECRET: "p".repeat(32),
+  NEXT_PUBLIC_ROOMS_URL: "wss://rooms.example.com",
+  OPENAI_API_KEY: "sk-test-openai",
+  STRIPE_SECRET_KEY: "sk_test_123",
+  STRIPE_WEBHOOK_SECRET: "whsec_test_123",
+  CRON_SECRET: "c".repeat(32),
+};
+
+const PRODUCTION_REQUIRED: Record<string, string> = {
+  ...PREVIEW_REQUIRED,
+  NEXT_PUBLIC_SITE_URL: "https://a.example",
+};
+
+describe("preview and production boot guard", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("throws naming NEXT_PUBLIC_SUPABASE_URL in production when unset", async () => {
+  it.each(Object.keys(PREVIEW_REQUIRED))(
+    "throws naming %s in VERCEL_ENV=preview when unset",
+    async (missingKey) => {
+      await expect(
+        loadEnv({
+          NODE_ENV: "production",
+          VERCEL_ENV: "preview",
+          NEXT_BUILDING: "",
+          ...PREVIEW_REQUIRED,
+          [missingKey]: undefined,
+        }),
+      ).rejects.toThrow(new RegExp(missingKey));
+    },
+  );
+
+  it.each(Object.keys(PRODUCTION_REQUIRED))(
+    "throws naming %s in VERCEL_ENV=production when unset",
+    async (missingKey) => {
+      await expect(
+        loadEnv({
+          NODE_ENV: "production",
+          VERCEL_ENV: "production",
+          NEXT_BUILDING: "",
+          ...PRODUCTION_REQUIRED,
+          [missingKey]: undefined,
+        }),
+      ).rejects.toThrow(new RegExp(missingKey));
+    },
+  );
+
+  it("boots in VERCEL_ENV=preview without NEXT_PUBLIC_SITE_URL", async () => {
     await expect(
       loadEnv({
         NODE_ENV: "production",
-        NEXT_BUILDING: "",
-        NEXT_PUBLIC_SUPABASE_URL: undefined,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-      }),
-    ).rejects.toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
-  });
-
-  it("throws naming NEXT_PUBLIC_SUPABASE_ANON_KEY in production when unset", async () => {
-    await expect(
-      loadEnv({
-        NODE_ENV: "production",
-        NEXT_BUILDING: "",
-        NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined,
-      }),
-    ).rejects.toThrow(/NEXT_PUBLIC_SUPABASE_ANON_KEY/);
-  });
-
-  it("throws in a Vercel preview deployment when a Supabase variable is unset", async () => {
-    await expect(
-      loadEnv({
-        NODE_ENV: "development",
         VERCEL_ENV: "preview",
-        NEXT_PUBLIC_SUPABASE_URL: undefined,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-      }),
-    ).rejects.toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
-  });
-
-  it("does not throw in development or test when both are unset", async () => {
-    await expect(
-      loadEnv({
-        NODE_ENV: "development",
-        NEXT_PUBLIC_SUPABASE_URL: undefined,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined,
-      }),
-    ).resolves.toBeDefined();
-    await expect(
-      loadEnv({
-        NODE_ENV: "test",
-        NEXT_PUBLIC_SUPABASE_URL: undefined,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined,
+        NEXT_BUILDING: "",
+        ...PREVIEW_REQUIRED,
+        NEXT_PUBLIC_SITE_URL: undefined,
       }),
     ).resolves.toBeDefined();
   });
 
-  it("does not throw during next build", async () => {
+  it("requires NEXT_PUBLIC_SITE_URL in VERCEL_ENV=production even when Vercel host is set", async () => {
     await expect(
       loadEnv({
         NODE_ENV: "production",
-        NEXT_BUILDING: "1",
-        NEXT_PUBLIC_SUPABASE_URL: undefined,
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: undefined,
+        VERCEL_ENV: "production",
+        NEXT_BUILDING: "",
+        ...PREVIEW_REQUIRED,
+        NEXT_PUBLIC_SITE_URL: undefined,
+        NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: "b.example",
       }),
+    ).rejects.toThrow(/NEXT_PUBLIC_SITE_URL/);
+  });
+
+  it("boots in VERCEL_ENV=production when every required variable is set", async () => {
+    await expect(
+      loadEnv({
+        NODE_ENV: "production",
+        VERCEL_ENV: "production",
+        NEXT_BUILDING: "",
+        ...PRODUCTION_REQUIRED,
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("does not throw in development or test when optional variables are unset", async () => {
+    const cleared = Object.fromEntries(
+      Object.keys(PRODUCTION_REQUIRED).map((key) => [key, undefined]),
+    );
+    await expect(loadEnv({ NODE_ENV: "development", ...cleared })).resolves.toBeDefined();
+    await expect(loadEnv({ NODE_ENV: "test", ...cleared })).resolves.toBeDefined();
+  });
+
+  it("does not throw during next build in preview or production", async () => {
+    const cleared = Object.fromEntries(
+      Object.keys(PRODUCTION_REQUIRED).map((key) => [key, undefined]),
+    );
+    await expect(
+      loadEnv({ NODE_ENV: "production", VERCEL_ENV: "preview", NEXT_BUILDING: "1", ...cleared }),
+    ).resolves.toBeDefined();
+    await expect(
+      loadEnv({ NODE_ENV: "production", VERCEL_ENV: "production", NEXT_BUILDING: "1", ...cleared }),
     ).resolves.toBeDefined();
   });
 
@@ -98,12 +146,9 @@ describe("super-admin list", () => {
     vi.unstubAllEnvs();
   });
 
-  const idA = "11111111-1111-4111-8111-111111111111";
-  const idB = "22222222-2222-4222-8222-222222222222";
-
   it("trims, drops empty entries and duplicates", async () => {
-    const { env } = await loadEnv({ SUPER_ADMIN_USER_IDS: ` ${idA}, ,${idB},${idA} ` });
-    expect(env.SUPER_ADMIN_USER_IDS).toEqual([idA, idB]);
+    const { env } = await loadEnv({ SUPER_ADMIN_USER_IDS: ` ${ID_A}, ,${ID_B},${ID_A} ` });
+    expect(env.SUPER_ADMIN_USER_IDS).toEqual([ID_A, ID_B]);
   });
 
   it("is empty when unset", async () => {
@@ -112,7 +157,7 @@ describe("super-admin list", () => {
   });
 
   it("fails boot naming the variable on an entry that is not a UUID", async () => {
-    await expect(loadEnv({ SUPER_ADMIN_USER_IDS: `${idA},root-user` })).rejects.toThrow(
+    await expect(loadEnv({ SUPER_ADMIN_USER_IDS: `${ID_A},root-user` })).rejects.toThrow(
       /SUPER_ADMIN_USER_IDS/,
     );
   });
@@ -122,116 +167,35 @@ describe("super-admin list", () => {
   });
 });
 
-describe("admin session secret", () => {
+describe("secret length and client exposure", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  const production = {
-    NODE_ENV: "production",
-    NEXT_BUILDING: "",
-    NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-    NEXT_PUBLIC_SITE_URL: "https://a.example",
-  };
-
-  it("fails boot in production when unset", async () => {
-    await expect(loadEnv({ ...production, ADMIN_SESSION_SECRET: undefined })).rejects.toThrow(
-      /ADMIN_SESSION_SECRET/,
-    );
-  });
-
-  it("rejects a secret shorter than 32 characters", async () => {
-    await expect(loadEnv({ ADMIN_SESSION_SECRET: "short" })).rejects.toThrow(
-      /ADMIN_SESSION_SECRET/,
-    );
-  });
-
-  it("boots in production with a 32-character secret", async () => {
-    await expect(
-      loadEnv({
-        ...production,
-        ADMIN_SESSION_SECRET: "s".repeat(32),
-        POWERUP_PROOF_SECRET: "p".repeat(32),
-      }),
-    ).resolves.toBeDefined();
-  });
-
-  it("is server-only", () => {
-    const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
-    expect(clientBlock?.[1]).not.toContain("ADMIN_SESSION_SECRET");
-    expect(clientBlock?.[1]).not.toContain("SUPER_ADMIN_USER_IDS");
-  });
+  it.each(["ADMIN_SESSION_SECRET", "WORKER_SECRET", "POWERUP_PROOF_SECRET"])(
+    "rejects %s shorter than 32 characters and keeps it server-only",
+    async (secretKey) => {
+      await expect(loadEnv({ [secretKey]: "short" })).rejects.toThrow(new RegExp(secretKey));
+      const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
+      expect(clientBlock?.[1]).not.toContain(secretKey);
+    },
+  );
 });
 
-describe("power-up proof secret", () => {
+describe("NEXT_PUBLIC_CONTACT_EMAIL", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("fails boot in production when unset", async () => {
-    await expect(
-      loadEnv({
-        NODE_ENV: "production",
-        NEXT_BUILDING: "",
-        NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-        ADMIN_SESSION_SECRET: "s".repeat(32),
-        POWERUP_PROOF_SECRET: undefined,
-      }),
-    ).rejects.toThrow(/POWERUP_PROOF_SECRET/);
-  });
+  it("accepts a valid email, allows unset, and rejects a malformed value", async () => {
+    const { env: valid } = await loadEnv({ NEXT_PUBLIC_CONTACT_EMAIL: "support@example.com" });
+    expect(valid.NEXT_PUBLIC_CONTACT_EMAIL).toBe("support@example.com");
 
-  it("rejects a secret shorter than 32 characters and stays server-only", async () => {
-    await expect(loadEnv({ POWERUP_PROOF_SECRET: "short" })).rejects.toThrow(
-      /POWERUP_PROOF_SECRET/,
+    const { env: unset } = await loadEnv({ NEXT_PUBLIC_CONTACT_EMAIL: undefined });
+    expect(unset.NEXT_PUBLIC_CONTACT_EMAIL).toBeUndefined();
+
+    await expect(loadEnv({ NEXT_PUBLIC_CONTACT_EMAIL: "not-an-email" })).rejects.toThrow(
+      /NEXT_PUBLIC_CONTACT_EMAIL/,
     );
-    const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
-    expect(clientBlock?.[1]).not.toContain("POWERUP_PROOF_SECRET");
-  });
-});
-
-describe("site URL boot guard", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  const production = {
-    NODE_ENV: "production",
-    NEXT_BUILDING: "",
-    NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-    ADMIN_SESSION_SECRET: "s".repeat(32),
-    POWERUP_PROOF_SECRET: "p".repeat(32),
-  };
-
-  it("throws in production when neither site variable is set", async () => {
-    await expect(
-      loadEnv({
-        ...production,
-        NEXT_PUBLIC_SITE_URL: undefined,
-        NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: undefined,
-      }),
-    ).rejects.toThrow("Set NEXT_PUBLIC_SITE_URL or deploy on Vercel");
-  });
-
-  it("boots in production with either site variable", async () => {
-    await expect(
-      loadEnv({ ...production, NEXT_PUBLIC_SITE_URL: "https://a.example" }),
-    ).resolves.toBeDefined();
-    await expect(
-      loadEnv({ ...production, NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: "b.example" }),
-    ).resolves.toBeDefined();
-  });
-
-  it("does not throw during next build", async () => {
-    await expect(
-      loadEnv({
-        ...production,
-        NEXT_BUILDING: "1",
-        NEXT_PUBLIC_SITE_URL: undefined,
-        NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: undefined,
-      }),
-    ).resolves.toBeDefined();
   });
 });

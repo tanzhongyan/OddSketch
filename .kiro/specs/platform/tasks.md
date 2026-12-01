@@ -347,7 +347,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test:unit scripts/env-matrix.test.ts`
   - _Requirements: 10.1, 10.2, 10.4, 14.1_
 
-- [ ] 25. Boot guard for preview and production
+- [x] 25. Boot guard for preview and production
   - Files: modify `src/shared/config/env.js`, `src/shared/config/env.test.ts`
   - Produces: when `VERCEL_ENV` is `production` or `preview` (outside `next build`), boot fails naming the first unset variable marked "Req" for that environment in design "Environments"; `NEXT_PUBLIC_SITE_URL` is required in production only
   - Proof: `bun run test:unit src/shared/config/env.test.ts`
