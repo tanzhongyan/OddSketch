@@ -16,7 +16,7 @@ export interface SelectedItemProps {
   onAct: (item: Cosmetic, action: ItemAction) => void;
 }
 
-/** The action button for the selected item. A disabled buy stays focusable so a tap explains it. */
+/** The action button for the selected item. A disabled redeem stays focusable so a tap explains it. */
 function ActionButton({
   item,
   action,
@@ -24,7 +24,7 @@ function ActionButton({
   onAct,
   compact = false,
 }: SelectedItemProps & { compact?: boolean }) {
-  const soft = action.kind === "buy" && action.disabled;
+  const soft = action.kind === "redeem" && action.disabled;
   return (
     <CrayonButton
       tone="daily"

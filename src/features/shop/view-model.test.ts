@@ -67,13 +67,13 @@ describe("itemState priority", () => {
   it("is exclusive without a price", () => {
     expect(itemState({ ...base, pricePoints: null }, ctx({ isLinked: false }))).toBe("exclusive");
   });
-  it("is guest-buy for a guest, whatever the balance", () => {
-    expect(itemState(base, ctx({ isLinked: false }))).toBe("guest-buy");
-    expect(itemState(base, ctx({ isLinked: false, balance: 0 }))).toBe("guest-buy");
+  it("is guest-redeem for a guest, whatever the balance", () => {
+    expect(itemState(base, ctx({ isLinked: false }))).toBe("guest-redeem");
+    expect(itemState(base, ctx({ isLinked: false, balance: 0 }))).toBe("guest-redeem");
   });
-  it("is too-poor over the balance and buyable within it", () => {
+  it("is too-poor over the balance and redeemable within it", () => {
     expect(itemState(base, ctx({ balance: 299 }))).toBe("too-poor");
-    expect(itemState(base, ctx({ balance: 300 }))).toBe("buyable");
+    expect(itemState(base, ctx({ balance: 300 }))).toBe("redeemable");
   });
   it("keeps an owned item owned even when it has no price", () => {
     expect(itemState({ ...base, pricePoints: null }, ctx({ inventory: [own("x")] }))).toBe("owned");
@@ -94,9 +94,9 @@ describe("itemAction", () => {
   const spoon = FIXTURE_CATALOGUE.find((i) => i.id === "big-spoon") as Cosmetic;
   const goldie = FIXTURE_CATALOGUE.find((i) => i.id === "goldie") as Cosmetic;
   it.each([
-    ["buyable", 520, "buy", "Buy for 300 pts", false],
-    ["guest-buy", 520, "buy", "Buy for 300 pts", false],
-    ["too-poor", 20, "buy", "Need 280 more points", true],
+    ["redeemable", 520, "redeem", "Redeem for 300 pts", false],
+    ["guest-redeem", 520, "redeem", "Redeem for 300 pts", false],
+    ["too-poor", 20, "redeem", "Need 280 more points", true],
     ["owned", 520, "equip", "Equip", false],
     ["equipped", 520, "none", "Equipped", true],
     ["sold-out", 520, "none", "Sold out", true],
@@ -105,8 +105,8 @@ describe("itemAction", () => {
     const action = itemAction(spoon, state, balance);
     expect(action).toMatchObject({ kind, label, disabled: off });
   });
-  it("names the buy and equip buttons after the item", () => {
-    expect(itemAction(spoon, "buyable", 520).ariaLabel).toBe("Buy Big Spoon");
+  it("names the redeem and equip buttons after the item", () => {
+    expect(itemAction(spoon, "redeemable", 520).ariaLabel).toBe("Redeem Big Spoon");
     expect(itemAction(spoon, "owned", 520).ariaLabel).toBe("Equip Big Spoon");
   });
   it("sends a sponsor gift to the sponsor tier and locks a Request reward", () => {

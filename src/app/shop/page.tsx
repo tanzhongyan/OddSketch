@@ -31,7 +31,7 @@ export default async function Shop({ searchParams }: { searchParams: Query }) {
   return (
     <ShopScreen
       scenario={production ? undefined : parseScenario(first(query.scenario))}
-      resumeBuyId={first(query.buy) ?? null}
+      resumeRedeemId={first(query.redeem) ?? null}
     />
   );
 }

@@ -1,9 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Dialog } from "~/shared/components/ui/dialog";
 import type { Cosmetic } from "../ports";
 import type { ItemState } from "../view-model";
-import { BuyPanel } from "./buy-dialog";
 import { ItemCard } from "./item-card";
 
 const item: Cosmetic = {
@@ -27,17 +25,17 @@ const html = (state: ItemState, over: Partial<Cosmetic> = {}, selected = false) 
 
 describe("ItemCard", () => {
   it("shows the art with the name as alt, the rarity word and the description", () => {
-    const out = html("buyable");
+    const out = html("redeemable");
     expect(out).toContain('alt="Big Spoon"');
     expect(out).toContain(">common<");
     expect(out).toContain("Scoops soil like ice cream.");
   });
   it("is one select button that reports whether it is selected", () => {
-    expect(html("buyable")).toContain('aria-pressed="false"');
-    expect(html("buyable", {}, true)).toContain('aria-pressed="true"');
+    expect(html("redeemable")).toContain('aria-pressed="false"');
+    expect(html("redeemable", {}, true)).toContain('aria-pressed="true"');
   });
   it.each([
-    ["buyable", "300 pts"],
+    ["redeemable", "300 pts"],
     ["too-poor", "300 pts"],
     ["owned", "Owned"],
     ["equipped", "Equipped"],
@@ -64,46 +62,7 @@ describe("ItemCard", () => {
     expect(out).toContain(">Request<");
     expect(out).toContain("Win a Grave Grounds Coffee request");
   });
-  it("shows the stock left on a buyable item", () => {
-    expect(html("buyable", { stock: 3 })).toContain("3 left");
-  });
-});
-
-describe("BuyPanel", () => {
-  it("names the item, the price and the balance after", () => {
-    const out = renderToStaticMarkup(
-      <Dialog open>
-        <BuyPanel
-          item={item}
-          price={300}
-          balance={520}
-          pending={false}
-          error={null}
-          onConfirm={() => {}}
-          onCancel={() => {}}
-        />
-      </Dialog>,
-    );
-    expect(out).toContain("Buy Big Spoon?");
-    expect(out).toContain("300 points");
-    expect(out).toContain(">220<");
-  });
-  it("disables both buttons while pending and shows the error", () => {
-    const out = renderToStaticMarkup(
-      <Dialog open>
-        <BuyPanel
-          item={item}
-          price={300}
-          balance={520}
-          pending
-          error="Not enough points"
-          onConfirm={() => {}}
-          onCancel={() => {}}
-        />
-      </Dialog>,
-    );
-    expect(out.match(/ disabled=""/g)).toHaveLength(2);
-    expect(out).toContain("Not enough points");
-    expect(out).toContain("Buying...");
+  it("shows the stock left on a redeemable item", () => {
+    expect(html("redeemable", { stock: 3 })).toContain("3 left");
   });
 });

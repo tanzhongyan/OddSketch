@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Chip } from "~/shared/components/crayon/chip";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
+import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { itemCopy, sponsorTierLabel } from "../item-copy";
 import type { Cosmetic, CosmeticKind } from "../ports";
 import { appCodeOf } from "../ports";
-import { buyErrorMessage, useMe, useShop } from "../use-shop";
+import { redeemErrorMessage, useMe, useShop } from "../use-shop";
 import {
   equippedOf,
   type ItemAction,
@@ -19,7 +20,6 @@ import {
   lookOf,
   pointsShort,
 } from "../view-model";
-import { BuyDialog } from "./buy-dialog";
 import { sceneOf } from "./cosmetic-scene";
 import { ItemCard } from "./item-card";
 import { LinkDialog } from "./link-dialog";
@@ -46,13 +46,14 @@ export function ShopSkeleton() {
 }
 
 /** The /shop screen: the Try it on preview, one kind of item at a time, the sponsor gifts and the phone buy bar. */
-export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null }) {
+export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string | null }) {
   const { announce, region } = useStatusRegion();
   const { list, buy, equip } = useShop({ onAnnounce: announce });
   const me = useMe();
   const [confirming, setConfirming] = useState<Cosmetic | null>(null);
   const [linking, setLinking] = useState<Cosmetic | null>(null);
-  const [buyError, setBuyError] = useState<string | null>(null);
+  const [redeemError, setRedeemError] = useState<string | null>(null);
+  const redeemKey = useRef<string>("");
   const [tab, setTab] = useState<CosmeticKind>("tool");
   const [picked, setPicked] = useState<Partial<Record<CosmeticKind, string>>>({});
 
@@ -62,13 +63,23 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
   // Back from the link redirect: reopen the confirm dialog for the item the guest chose.
   const resumed = useRef(false);
   useEffect(() => {
-    if (resumed.current || !resumeBuyId || !data || !isLinked) return;
-    const item = data.catalogue.find((entry) => entry.id === resumeBuyId);
+    if (resumed.current || !resumeRedeemId || !data || !isLinked) return;
+    const item = data.catalogue.find((entry) => entry.id === resumeRedeemId);
     resumed.current = true;
-    if (item && !data.inventory.some((entry) => entry.cosmeticId === item.id)) setConfirming(item);
-  }, [resumeBuyId, data, isLinked]);
+    if (item && !data.inventory.some((entry) => entry.cosmeticId === item.id)) {
+      redeemKey.current = crypto.randomUUID();
+      setConfirming(item);
+    }
+  }, [resumeRedeemId, data, isLinked]);
 
-  const onBuy = (item: Cosmetic) => {
+  // One idempotency key per open dialog: a retry reuses it, a reopen makes a new one.
+  const openRedeem = (item: Cosmetic) => {
+    redeemKey.current = crypto.randomUUID();
+    setRedeemError(null);
+    setConfirming(item);
+  };
+
+  const onRedeem = (item: Cosmetic) => {
     if (!data || item.pricePoints === null) return;
     if (!isLinked) {
       setLinking(item);
@@ -79,14 +90,13 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
       announce(`Need ${short} more points`);
       return;
     }
-    setBuyError(null);
-    setConfirming(item);
+    openRedeem(item);
   };
 
-  const onConfirm = (item: Cosmetic, idempotencyKey: string) => {
-    setBuyError(null);
+  const onConfirm = (item: Cosmetic) => {
+    setRedeemError(null);
     buy.mutate(
-      { cosmeticId: item.id, idempotencyKey, name: item.name },
+      { cosmeticId: item.id, idempotencyKey: redeemKey.current, name: item.name },
       {
         onSuccess: () => setConfirming(null),
         onError: (error) => {
@@ -96,12 +106,12 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
             setLinking(item);
             return;
           }
-          const message = buyErrorMessage(error);
+          const message = redeemErrorMessage(error);
           if (code) {
             toast.error(message);
             setConfirming(null);
           } else {
-            setBuyError(message);
+            setRedeemError(message);
           }
           announce(message);
         },
@@ -141,7 +151,7 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
   };
 
   const onAct = (item: Cosmetic, action: ItemAction) => {
-    if (action.kind === "buy") onBuy(item);
+    if (action.kind === "redeem") onRedeem(item);
     else if (action.kind === "equip") equip.mutate({ cosmeticId: item.id, name: item.name });
     else if (action.kind === "sponsor") onSponsor(item);
   };
@@ -228,19 +238,22 @@ export function ShopClient({ resumeBuyId = null }: { resumeBuyId?: string | null
       {selected && selectedAction ? (
         <BuyBar item={selected} action={selectedAction} pending={equipPending} onAct={onAct} />
       ) : null}
-      <BuyDialog
-        item={confirming}
+      <RedeemDialog
+        open={confirming !== null}
+        reward={confirming?.name ?? ""}
+        detail={confirming ? itemCopy(confirming.id).description : ""}
+        cost={{ kind: "points", price: confirming?.pricePoints ?? 0 }}
         balance={data?.balance ?? 0}
-        pending={buy.isPending}
-        error={buyError}
-        onConfirm={onConfirm}
-        onClose={() => setConfirming(null)}
+        status={buy.isPending ? "pending" : redeemError ? "error" : "idle"}
+        error={redeemError ?? undefined}
+        onRedeem={() => (confirming ? onConfirm(confirming) : undefined)}
+        onCancel={() => setConfirming(null)}
       />
       <LinkDialog
         open={linking !== null}
         onClose={() => setLinking(null)}
         redirectTo={() =>
-          `${window.location.origin}/shop${linking ? `?buy=${encodeURIComponent(linking.id)}` : ""}`
+          `${window.location.origin}/shop${linking ? `?redeem=${encodeURIComponent(linking.id)}` : ""}`
         }
       />
     </main>

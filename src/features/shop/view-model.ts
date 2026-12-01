@@ -13,9 +13,9 @@ export type ItemState =
   | "revoked"
   | "sold-out"
   | "exclusive"
-  | "guest-buy"
+  | "guest-redeem"
   | "too-poor"
-  | "buyable";
+  | "redeemable";
 
 export interface ItemContext {
   inventory: readonly InventoryItem[];
@@ -44,17 +44,17 @@ export function itemState(item: Cosmetic, context: ItemContext): ItemState {
   if (owned) return context.equipped[item.kind] === item.id ? "equipped" : "owned";
   if (item.stock === 0) return "sold-out";
   if (item.pricePoints === null) return "exclusive";
-  if (!context.isLinked) return "guest-buy";
-  return canAfford(item.pricePoints, context.balance) ? "buyable" : "too-poor";
+  if (!context.isLinked) return "guest-redeem";
+  return canAfford(item.pricePoints, context.balance) ? "redeemable" : "too-poor";
 }
 
-export type ItemActionKind = "buy" | "equip" | "sponsor" | "none";
+export type ItemActionKind = "redeem" | "equip" | "sponsor" | "none";
 
 export interface ItemAction {
   kind: ItemActionKind;
   /** Full button text, for the preview panel. */
   label: string;
-  /** Short button text, for the phone buy bar. */
+  /** Short button text, for the phone action bar. */
   short: string;
   ariaLabel: string;
   /** The button is shown but does nothing. `too-poor` stays focusable and explains itself. */
@@ -67,7 +67,7 @@ const pts = (value: number) => `${value.toLocaleString("en")} pts`;
 
 /**
  * The one thing the player can do with the selected item, shared by the preview panel and the
- * phone buy bar so the two always agree.
+ * phone action bar so the two always agree.
  */
 export function itemAction(
   item: Cosmetic,
@@ -116,21 +116,21 @@ export function itemAction(
     case "too-poor": {
       const short = pointsShort(item.pricePoints ?? 0, balance);
       return {
-        kind: "buy",
+        kind: "redeem",
         label: `Need ${short.toLocaleString("en")} more points`,
         short: "Need more",
-        ariaLabel: `Buy ${item.name}`,
+        ariaLabel: `Redeem ${item.name}`,
         disabled: true,
         note: pts(item.pricePoints ?? 0),
       };
     }
-    case "guest-buy":
-    case "buyable":
+    case "guest-redeem":
+    case "redeemable":
       return {
-        kind: "buy",
-        label: `Buy for ${pts(item.pricePoints ?? 0)}`,
-        short: "Buy",
-        ariaLabel: `Buy ${item.name}`,
+        kind: "redeem",
+        label: `Redeem for ${pts(item.pricePoints ?? 0)}`,
+        short: "Redeem",
+        ariaLabel: `Redeem ${item.name}`,
         disabled: false,
         note: pts(item.pricePoints ?? 0),
       };

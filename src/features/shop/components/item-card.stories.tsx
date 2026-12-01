@@ -16,7 +16,7 @@ const meta: Meta<typeof ItemCard> = {
     onSelect: () => {},
     selected: false,
     item: pick("big-spoon"),
-    state: "buyable",
+    state: "redeemable",
   },
   decorators: [
     (Story) => (
@@ -29,7 +29,7 @@ const meta: Meta<typeof ItemCard> = {
 export default meta;
 type Story = StoryObj<typeof ItemCard>;
 
-export const Buyable: Story = {};
+export const Redeemable: Story = {};
 export const Selected: Story = { args: { selected: true } };
 export const Owned: Story = { args: { state: "owned", item: pick("toast-ghost") } };
 export const Equipped: Story = {

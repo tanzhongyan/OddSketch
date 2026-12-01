@@ -11,17 +11,16 @@ export const PROFILE_KEY = ["profile", "me"] as const;
 /** The balance in the top bar points pill, kept apart from the catalogue so a scenario never leaks. */
 const BALANCE_KEY = ["shop", "balance"] as const;
 
-const BUY_MESSAGES: Record<string, string> = {
+const REDEEM_MESSAGES: Record<string, string> = {
   insufficient_points: "Not enough points",
   sold_out: "Someone got the last one",
   already_owned: "You already have this",
-  link_required: "Link an account to buy",
 };
 
-/** The plain sentence for a failed buy, from the contract app code. */
-export function buyErrorMessage(error: unknown): string {
+/** The plain sentence for a failed redeem, from the contract app code. */
+export function redeemErrorMessage(error: unknown): string {
   const code = appCodeOf(error);
-  return (code && BUY_MESSAGES[code]) ?? "Could not buy that. Try again in a moment.";
+  return (code && REDEEM_MESSAGES[code]) ?? "Could not redeem that. Try again in a moment.";
 }
 
 /** The viewer's profile, shared by the shop and the profile page. */
@@ -30,7 +29,7 @@ export function useMe() {
   return useQuery({ queryKey: PROFILE_KEY, queryFn: () => port.me(), retry: 1 });
 }
 
-/** The catalogue, inventory and balance with buy and equip actions that patch the cached list. */
+/** The catalogue, inventory and balance with redeem and equip actions that patch the cached list. */
 export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } = {}) {
   const port = useShopPort();
   const client = useQueryClient();
@@ -44,7 +43,7 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
         data ? { ...data, ...withPurchase(data, result) } : data,
       );
       client.setQueryData(BALANCE_KEY, result.balance);
-      onAnnounce?.(`Bought ${input.name}`);
+      onAnnounce?.(`Redeemed ${input.name}`);
     },
     onError: (error) => {
       if (appCodeOf(error) !== null) void client.invalidateQueries({ queryKey: SHOP_KEY });
