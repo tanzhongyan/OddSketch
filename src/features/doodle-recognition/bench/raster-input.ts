@@ -1,11 +1,21 @@
 import { PALETTE } from "~/features/canvas-engine";
-import { INK_MARGIN, MODEL_INPUT_SIZE } from "./constants";
-import type { RasterImage } from "./types";
+import { MODEL_INPUT_SIZE } from "../constants";
+
+/** RGBA pixels, row-major, as in `ImageData`. */
+export interface RasterImage {
+  readonly data: Uint8ClampedArray;
+  readonly width: number;
+  readonly height: number;
+}
 
 const [PAPER_R, PAPER_G, PAPER_B] = PALETTE[0]?.rgb ?? [0, 0, 0];
 
-/** Area-averaged ink coverage of the padded square, 28x28, or null when there is no ink. */
-function downsample(image: RasterImage): Float32Array | null {
+/**
+ * The canvas pixels as a 28x28 input, for the S1 bench comparison only: crop to the ink, pad
+ * to a centred square with a 10% margin and area-average each cell's ink coverage. Null with
+ * no ink.
+ */
+export function rasterInput(image: RasterImage): Float32Array | null {
   const { data, width, height } = image;
   const isInk = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
@@ -31,7 +41,7 @@ function downsample(image: RasterImage): Float32Array | null {
   const boxW = maxX - minX + 1;
   const boxH = maxY - minY + 1;
   const side = Math.max(boxW, boxH);
-  const margin = Math.max(1, Math.ceil(side * INK_MARGIN));
+  const margin = Math.max(1, Math.ceil(side * 0.1));
   const square = side + 2 * margin;
   const originX = minX - margin - Math.floor((side - boxW) / 2);
   const originY = minY - margin - Math.floor((side - boxH) / 2);
@@ -40,7 +50,6 @@ function downsample(image: RasterImage): Float32Array | null {
   const cell = square / MODEL_INPUT_SIZE;
   for (let cy = 0; cy < MODEL_INPUT_SIZE; cy++) {
     for (let cx = 0; cx < MODEL_INPUT_SIZE; cx++) {
-      // Area average in square-relative coordinates, so the sum ignores the box position.
       const x0 = cx * cell;
       const x1 = x0 + cell;
       const y0 = cy * cell;
@@ -53,32 +62,8 @@ function downsample(image: RasterImage): Float32Array | null {
           covered += (Math.min(x1, sx + 1) - Math.max(x0, sx)) * wy;
         }
       }
-      const value = covered / (cell * cell);
-      out[cy * MODEL_INPUT_SIZE + cx] = value;
+      out[cy * MODEL_INPUT_SIZE + cx] = covered / (cell * cell);
     }
   }
   return out;
-}
-
-/**
- * Turns the canvas into the classifier input: crop to the ink, pad to a square, flatten every
- * colour to white on black and downsample to 28x28 (R1.7). Returns null for a blank canvas.
- *
- * The result depends only on the shape of the ink, never on where it sits or how large the
- * canvas is shown, so a translated doodle gives identical numbers (R2.12, R7.7).
- */
-export function preprocessDoodle(image: RasterImage): Float32Array | null {
-  const grid = downsample(image);
-  return grid === null ? null : normalise(grid);
-}
-
-/**
- * Scales the strongest cell to solid white, then lifts faint cells with a square root. A pixel
- * stroke covers only a share of a 28x28 cell, and without the lift the model reads it as rain
- * or stitches instead of a line.
- */
-function normalise(grid: Float32Array): Float32Array {
-  let peak = 0;
-  for (const value of grid) if (value > peak) peak = value;
-  return grid.map((value) => Math.sqrt(value / peak));
 }

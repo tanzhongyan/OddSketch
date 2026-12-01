@@ -28,7 +28,7 @@
   - Files: `.kiro/specs/recognition-and-confirm/design.md`, `tasks.md`
   - _Requirements: 1.1, 1.7, 3.1_
 
-- [ ] 2. Vector Model_Input
+- [x] 2. Vector Model_Input
   - Files: create `DR/vector-input.ts`, `DR/vector-input.test.ts`, `DR/vector-input.property.test.ts`; modify `DR/constants.ts` (add `QD_SIDE`, `QD_PADDING`, `QD_LINE_WIDTH`, `SUPERSAMPLE`, `SCALE_TOLERANCE`; drop `INK_MARGIN`); move the crop and area average of `DR/preprocess.ts` into `DR/bench/raster-input.ts` without the square-root lift, and delete `DR/preprocess.ts` and `DR/preprocess.test.ts`
   - Produces: `vectorInput(strokes: readonly Stroke[]): Float32Array | null`; `rasterInput(image: RasterImage): Float32Array | null` for the bench only
   - Tests (fixed stroke sets): no ink and eraser-only give `null`; a single dot is a centred round blob; a horizontal line sums to 1 to 2 in the middle column at three lengths and two pen sizes; an Eraser_Stroke over half a line removes that half; recoloured and resized strokes give equal arrays; a doodle drawn at 40 px and at 200 px across differ by at most `SCALE_TOLERANCE` per cell; every value lies in 0 to 1. Properties P1 to P4 of the design.

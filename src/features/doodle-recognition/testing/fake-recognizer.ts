@@ -1,4 +1,4 @@
-import { preprocessDoodle } from "../preprocess";
+import { rasterInput } from "../bench/raster-input";
 import type { Guess, Recognizer } from "../types";
 
 export interface FakeRecognizerOptions {
@@ -41,7 +41,7 @@ export function createFakeRecognizer(
     },
     async recognizeDoodle(pixels) {
       await wait(latencyMs);
-      if (preprocessDoodle(pixels) === null) return [];
+      if (rasterInput(pixels) === null) return [];
       const answer = script[Math.min(calls, script.length - 1)] ?? [];
       calls++;
       return answer.map((guess) => ({ ...guess }));

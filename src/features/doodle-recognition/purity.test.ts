@@ -7,7 +7,8 @@ const read = (rel: string) => readFileSync(new URL(rel, root), "utf8");
 const pureModules = [
   "constants.ts",
   "types.ts",
-  "preprocess.ts",
+  "vector-input.ts",
+  "bench/raster-input.ts",
   "top-guesses.ts",
   "inference-throttle.ts",
   "recognition-loop.ts",

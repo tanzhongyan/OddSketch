@@ -4,13 +4,6 @@ export interface Guess {
   confidence: number;
 }
 
-/** The pixels the recognizer reads: RGBA, row-major, as in `ImageData`. */
-export interface RasterImage {
-  readonly data: Uint8ClampedArray;
-  readonly width: number;
-  readonly height: number;
-}
-
 export type RecognizerStatus = "idle" | "loading" | "ready" | "error";
 
 /** The public contract (TRACKER T1). The real one runs in a worker; tests use a fake. */

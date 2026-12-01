@@ -1,4 +1,4 @@
-import { preprocessDoodle } from "./preprocess";
+import { rasterInput } from "./bench/raster-input";
 import type { Guess, Recognizer } from "./types";
 import type { WorkerReply, WorkerRequest } from "./worker/protocol";
 
@@ -53,7 +53,7 @@ export function createWorkerRecognizer(
   };
 
   const recognizeDoodle = async (pixels: ImageData): Promise<Guess[]> => {
-    const input = preprocessDoodle(pixels);
+    const input = rasterInput(pixels);
     if (input === null) return [];
     await preloadRecognizer();
     const reply = await send({ type: "predict", id: nextId++, input }, [input.buffer]);

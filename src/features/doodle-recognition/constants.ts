@@ -12,8 +12,20 @@ export const MODEL_INPUT_SIZE = 28;
 /** The recognizer returns this many guesses, best first (R1.2). */
 export const TOP_GUESS_COUNT = 3;
 
-/** Empty space kept around the doodle, as a share of its longer side (R1.7). */
-export const INK_MARGIN = 0.1;
+/** The doodle's longer side spans this many units, as in the Quick, Draw! bitmaps. */
+export const QD_SIDE = 256;
+
+/** Empty units on each side of the doodle, before half a line width. */
+export const QD_PADDING = 16;
+
+/** Line width, in the same units, for every stroke whatever its pen size. */
+export const QD_LINE_WIDTH = 16;
+
+/** Samples per cell side before the area average. */
+export const SUPERSAMPLE = 4;
+
+/** Largest change in any cell when the same doodle is drawn from half to twice the size. */
+export const SCALE_TOLERANCE = 0.15;
 
 /** How often the loop looks for a changed drawing; the throttle sets the actual run rate. */
 export const POLL_MS = 50;
