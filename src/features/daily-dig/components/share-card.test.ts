@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { site } from "~/shared/config/site";
 import { sampleRun } from "../run/fixtures";
 import { buildCard, paintShareCard, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from "./share-card";
 
@@ -49,7 +50,7 @@ describe("share card", () => {
         "OddSketch Daily Dig #7",
         "170 m deep",
         "Reached Clay Cellar",
-        "oddsketch.app",
+        site.host,
       ]),
     );
     expect(texts.join(" ")).not.toContain("cat");

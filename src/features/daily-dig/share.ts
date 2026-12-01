@@ -1,6 +1,5 @@
+import { site } from "~/shared/config/site";
 import { STRATA, type StratumId, stratumName } from "./rarity";
-
-export const SHARE_URL = "oddsketch.app";
 
 const STRATUM_EMOJI: Record<StratumId, string> = {
   lawn: "🟩",
@@ -32,7 +31,7 @@ export function buildShareText(
     line2 = strip.join("");
   }
 
-  const line3 = url ?? SHARE_URL;
+  const line3 = url ?? site.host;
 
   return `${line1}\n${line2}\n${line3}`;
 }

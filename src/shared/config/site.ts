@@ -6,9 +6,19 @@
 
 import { env } from "~/shared/config/env";
 
-/** Placeholder production domain until the owner confirms the real one; set NEXT_PUBLIC_SITE_URL to override. */
-const SITE_URL_FALLBACK = "https://oddsketch.app";
-const siteUrl = (env.NEXT_PUBLIC_SITE_URL ?? SITE_URL_FALLBACK).replace(/\/+$/, "");
+const LOCAL_SITE_URL = "http://localhost:3000";
+
+/** The app's origin: the explicit site URL, else the Vercel production host, else localhost. */
+export function resolveSiteUrl(input: { siteUrl?: string; vercelHost?: string }): string {
+  if (input.siteUrl) return new URL(input.siteUrl).origin;
+  if (input.vercelHost) return new URL(`https://${input.vercelHost}`).origin;
+  return LOCAL_SITE_URL;
+}
+
+const siteUrl = resolveSiteUrl({
+  siteUrl: env.NEXT_PUBLIC_SITE_URL,
+  vercelHost: env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
+});
 const siteHost = new URL(siteUrl).hostname;
 
 export interface NavLink {
@@ -37,6 +47,8 @@ export const site = {
     "OddSketch is a doodle game: a daily dig, ghost rooms with friends and Doodle Requests.",
   // TEMPLATE-BRAND(url): the canonical production URL, without a trailing slash.
   url: siteUrl,
+  /** The site URL's host, printed on share text and the share card. */
+  host: new URL(siteUrl).host,
   locale: "en_SG",
   /** Next.js metadata title template; page titles pass through this. */
   titleTemplate: "%s · OddSketch",

@@ -48,9 +48,14 @@ export const env = createEnv({
    * Client-side variables. Prefix each with `NEXT_PUBLIC_`.
    */
   client: {
-    /** Optional PostHog browser key; enables client AnalyticsProvider when set. */
-    /** Canonical site URL without a trailing slash; falls back to a placeholder in site.ts. */
+    /** Canonical site URL; wins over the Vercel host (`resolveSiteUrl` in site.ts). */
     NEXT_PUBLIC_SITE_URL: z.string().url().optional(),
+    /** Set by Vercel: the production host with no scheme, for example `example.vercel.app`. */
+    NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL: z
+      .string()
+      .regex(/^[a-z0-9.-]+(:\d+)?$/i)
+      .optional(),
+    /** Optional PostHog browser key; enables client AnalyticsProvider when set. */
     NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
     /** Enables privacy-masked PostHog session replay when NEXT_PUBLIC_POSTHOG_KEY is set. */
@@ -92,6 +97,8 @@ export const env = createEnv({
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     FEATURE_FLAGS_OVERRIDE: process.env.FEATURE_FLAGS_OVERRIDE,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL:
+      process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_POSTHOG_REPLAY: process.env.NEXT_PUBLIC_POSTHOG_REPLAY,
@@ -135,6 +142,13 @@ if (typeof window === "undefined") {
         "NEXT_PUBLIC_SUPABASE_ANON_KEY must be set in production and preview environments.",
       );
     }
+  }
+  if (
+    isRuntimeProd &&
+    !env.NEXT_PUBLIC_SITE_URL &&
+    !env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+  ) {
+    throw new Error("Set NEXT_PUBLIC_SITE_URL or deploy on Vercel");
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
     throw new Error("EMAIL_FROM is required when RESEND_API_KEY is set.");

@@ -57,7 +57,7 @@
 
 ## Tasks
 
-- [ ] 1. (FE, non-UI) Site URL from env
+- [x] 1. (FE, non-UI) Site URL from env
   - Files: modify `src/shared/config/env.js`, `src/shared/config/site.ts`, `src/features/daily-dig/share.ts`, `src/features/daily-dig/components/share-card.ts`, `src/features/daily-dig/index.ts`; create `src/shared/config/site.test.ts` and a no-domain scan test in `src/shared/config/`
   - Files, tests changed for the named contract change (`SHARE_URL` removed): `src/features/daily-dig/share.test.ts`, `src/features/daily-dig/share.property.test.ts`, `src/features/daily-dig/components/share-card.test.ts`
   - Produces: `resolveSiteUrl`, `site.url`, `site.host`; `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` in the client schema and `runtimeEnv`; the production boot error "Set NEXT_PUBLIC_SITE_URL or deploy on Vercel"; the share text and card print `site.host`; `SHARE_URL` and `SITE_URL_FALLBACK` gone; property P6; the scan test fails on the product domain written anywhere under `src/` or `packages/`
