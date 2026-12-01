@@ -15,8 +15,14 @@ const options: { value: ThemeChoice; label: string; icon: LucideIcon }[] = [
   { value: "dark", label: "Dark", icon: Moon },
 ];
 
-/** The Light, Auto and Dark segment in the top bar; labels show from 1180 px. */
-export function ThemeSwitch({ className }: { className?: string }) {
+/** The Light, Auto and Dark segment. Labels show from 1180 px, or always when `labelled`. */
+export function ThemeSwitch({
+  className,
+  labelled = false,
+}: {
+  className?: string;
+  labelled?: boolean;
+}) {
   const { choice, setChoice } = useThemeChoice();
   // The stored choice is only known in the browser, so the server render checks nothing.
   const hydrated = useSyncExternalStore(
@@ -40,14 +46,15 @@ export function ThemeSwitch({ className }: { className?: string }) {
           key={value}
           value={value}
           className={cn(
-            "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 px-0 text-sm font-bold text-foreground min-[1180px]:px-2.5",
+            "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 px-0 text-[13px] font-bold text-foreground min-[1180px]:px-2",
+            labelled && "gap-1.5 px-2.5 text-sm",
             "data-checked:bg-brand-purple data-checked:text-brand-purple-foreground",
             focusOutline,
             "focus-visible:-outline-offset-4",
           )}
         >
-          <Icon aria-hidden="true" className="size-5 shrink-0" strokeWidth={2.2} />
-          <span className="max-[1179px]:sr-only">{label}</span>
+          <Icon aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={2.2} />
+          <span className={cn(!labelled && "max-[1179px]:sr-only")}>{label}</span>
         </RadioGroupSegment>
       ))}
     </RadioGroup>

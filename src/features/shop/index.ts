@@ -28,5 +28,12 @@ export type {
 } from "./ports";
 export { PortsProvider, useProfilePort } from "./ports-provider";
 export { isShopEnabled, shopFlagFromQuery } from "./server/flag";
-export { PROFILE_KEY, SHOP_KEY, useMe, useShop } from "./use-shop";
+export {
+  PROFILE_KEY,
+  SHOP_KEY,
+  useBalance,
+  useCharacterArt,
+  useMe,
+  useShop,
+} from "./use-shop";
 export { lookOf } from "./view-model";

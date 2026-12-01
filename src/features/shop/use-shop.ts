@@ -86,3 +86,15 @@ export function useBalance() {
     retry: 1,
   });
 }
+
+/** The art of an equipped character from the catalogue, or null until it loads. */
+export function useCharacterArt(characterId: string | null): string | null {
+  const port = useShopPort();
+  const list = useQuery({
+    queryKey: SHOP_KEY,
+    queryFn: () => port.list(),
+    retry: 1,
+    enabled: characterId !== null,
+  });
+  return list.data?.catalogue.find((item) => item.id === characterId)?.image ?? null;
+}

@@ -91,7 +91,7 @@
   - Check: at 375 and 1440, in Light and Dark: as a guest on `/shop?scenario=guest`, pick Big Spoon and press Redeem, see "Save your bones" with Google and Discord; on a Request press "Draw it" as a guest and see the same body; open a vote screen as a guest and see it too; open `/profile` as a guest and read the guest line; open the conflict story and press "Stay a guest"; run axe on each
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 1.6_
 
-- [ ] 6. (FE, Opus 5.5) Account menu in the header
+- [x] 6. (FE, Opus 5.5) Account menu in the header
   - Files: run `make new-feature name=account`; create in `src/features/account/` the planned `use-account.ts`, `components/account-menu.tsx`, `components/account-panel.tsx`, a story for each state and a static markup test of `AccountPanelView`; modify `src/shared/components/site-header.tsx`, `src/shared/components/nav-links.tsx` (compact tabs from 700 to 1179 px), `src/app/layout.tsx`; create the planned `e2e/shell.spec.ts`
   - Produces: `AccountMenu`, `AccountPanelView`, `useAccount`; `SiteHeader` takes `account`; the header layouts per width of the design; the sign-in, conflict, failure and sign-out toasts; stories for loading, guest, linked, conflict and error; the e2e spec covers the guest panel, the linked panel on the shop fixture scenarios, Escape returning focus, no sideways scroll from 360 to 1920 px, and axe at 375 and 1440 in both themes
   - Proof: `bunx playwright test e2e/shell.spec.ts` with `make dev` running
