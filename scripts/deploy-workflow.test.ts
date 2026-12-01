@@ -75,3 +75,27 @@ describe("production deploy workflow", () => {
     expect(vercel.crons).toEqual([{ path: "/api/cron/retention", schedule: "0 19 * * *" }]);
   });
 });
+
+describe("preview checks workflow", () => {
+  const previewYml = read(".github/workflows/preview-checks.yml");
+  const jobs = parseJobs(previewYml);
+
+  it("migrates the preview database and deploys the preview Worker before running preview checks", () => {
+    expect(Object.keys(jobs)).toEqual(["prepare-preview", "preview"]);
+    const prepare = jobs["prepare-preview"] ?? "";
+    expect(prepare).toMatch(/environment:\s*preview/);
+    expect(prepare).toContain("DATABASE_DIRECT_URL");
+    expect(prepare).toContain("make db-migrate");
+    expect(prepare).toMatch(/working-directory:\s*workers/);
+    expect(prepare).toContain("wrangler deploy --env preview");
+    expect(prepare.indexOf("make db-migrate")).toBeLessThan(
+      prepare.indexOf("wrangler deploy --env preview"),
+    );
+
+    expect(jobs.preview).toMatch(/needs:\s*\[prepare-preview\]/);
+  });
+
+  it("pins every action reference in preview-checks.yml to a 40-char commit SHA", () => {
+    assertAllActionsPinnedBySha(previewYml);
+  });
+});

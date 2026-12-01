@@ -365,7 +365,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test:unit scripts/deploy-workflow.test.ts` (step order, `needs` chain, environment name, `vercel.json` keys)
   - _Requirements: 14.4, 14.7, 14.8_
 
-- [ ] 28. Preview database and Worker in preview checks
+- [x] 28. Preview database and Worker in preview checks
   - Files: modify `.github/workflows/preview-checks.yml`, `scripts/deploy-workflow.test.ts`
   - Produces: before the existing checks, in the GitHub environment `preview`: `make db-migrate` against the preview direct URL and `wrangler deploy --env preview`; the checks then run against the Vercel preview and the preview Worker
   - Proof: `bun run test:unit scripts/deploy-workflow.test.ts`
