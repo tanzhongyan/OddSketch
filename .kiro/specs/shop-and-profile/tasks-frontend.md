@@ -34,7 +34,7 @@
 
 ## Tasks
 
-- [ ] F1. (FE, non-UI) View model, filters and fixtures
+- [x] F1. (FE, non-UI) View model, filters and fixtures
   - Files: `src/features/shop/view-model.ts`, `view-model.test.ts`, create `filters.ts`, `filters.test.ts`; `ports.ts` and `fixtures.ts` gain `powerUps` and `buyPowerUp` and the `not_for_sale` and `held_limit` scenarios; delete the `COPY` table from `item-copy.ts`
   - Produces: `itemState` and `itemAction` with every row of the design's state table, `filterItems`, `sortItems`, `parseFilters`, `filtersToSearch`
   - Proof: `bun run test:unit src/features/shop`

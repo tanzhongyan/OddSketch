@@ -1,13 +1,11 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-vi.mock("~/server/db", () => ({ db: {} }));
+import { CATALOGUE_SEED } from "./catalogue";
+import { catalogueRowSchema, STARTER_SET } from "./rules";
 
-import { catalogueRowSchema, STARTER_SET } from "../rules";
-import { CATALOGUE_SEED } from "./catalogue-seed";
-
-const publicDir = path.resolve(import.meta.dirname, "../../../../public");
+const publicDir = path.resolve(import.meta.dirname, "../../../public");
 
 /** Seed items whose art the shop frontend has not drawn yet. Each art drop removes its ids. */
 const ART_PENDING = new Set([

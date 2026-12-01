@@ -7,7 +7,6 @@ import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import { itemCopy, sponsorTierLabel } from "../item-copy";
 import type { Cosmetic, CosmeticKind } from "../ports";
 import { appCodeOf } from "../ports";
 import { redeemErrorMessage, useMe, useShop } from "../use-shop";
@@ -122,7 +121,13 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
   const catalogue = data?.catalogue ?? [];
   const inventory = data?.inventory ?? [];
   const equipped = equippedOf(inventory, catalogue);
-  const context = { inventory, equipped, balance: data?.balance ?? 0, isLinked };
+  const context = {
+    inventory,
+    equipped,
+    balance: data?.balance ?? 0,
+    isLinked,
+    today: new Date().toISOString().slice(0, 10),
+  };
   const shown = catalogue.filter((item) => item.kind === tab && item.sponsorTier === null);
   const selected =
     shown.find((item) => item.id === picked[tab]) ??
@@ -131,12 +136,7 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
     null;
   const selectedState = selected ? itemState(selected, context) : null;
   const selectedAction =
-    selected && selectedState
-      ? itemAction(selected, selectedState, context.balance, {
-          requestReward: itemCopy(selected.id).requestReward,
-          sponsorLabel: sponsorTierLabel(selected.sponsorTier ?? ""),
-        })
-      : null;
+    selected && selectedState ? itemAction(selected, selectedState, context.balance) : null;
   const scene = sceneOf(lookOf(catalogue, equipped, selected));
   const starters = new Set(
     inventory.filter((entry) => entry.source === "starter").map((entry) => entry.cosmeticId),
@@ -151,7 +151,7 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
   };
 
   const onAct = (item: Cosmetic, action: ItemAction) => {
-    if (action.kind === "redeem") onRedeem(item);
+    if (action.kind === "redeem" || action.kind === "short") onRedeem(item);
     else if (action.kind === "equip") equip.mutate({ cosmeticId: item.id, name: item.name });
     else if (action.kind === "sponsor") onSponsor(item);
   };
@@ -241,7 +241,7 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
       <RedeemDialog
         open={confirming !== null}
         reward={confirming?.name ?? ""}
-        detail={confirming ? itemCopy(confirming.id).description : ""}
+        detail={confirming?.description ?? ""}
         cost={{ kind: "points", price: confirming?.pricePoints ?? 0 }}
         balance={data?.balance ?? 0}
         status={buy.isPending ? "pending" : redeemError ? "error" : "idle"}

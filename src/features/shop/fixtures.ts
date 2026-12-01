@@ -1,14 +1,24 @@
-import type { AppErrorCode } from "@repo/shared/contract";
+import {
+  type AppErrorCode,
+  POWER_UP_DEFS,
+  POWER_UP_IDS,
+  POWER_UP_SEED_PRICES,
+  POWERUP_DAILY_USES_MAX,
+  POWERUP_HELD_MAX,
+  type PowerUpId,
+} from "@repo/shared/contract";
+import { CATALOGUE_SEED, STARTER_SET, saleState } from "~/features/cosmetics";
 import {
   type BuyInput,
   type Cosmetic,
-  type CosmeticKind,
   type CosmeticsListOutput,
   type DailyHistory,
   type Equipped,
   type InventoryItem,
   PortError,
   type Ports,
+  type PowerUpBuyInput,
+  type PowerUpsListOutput,
   type Profile,
 } from "./ports";
 
@@ -17,7 +27,9 @@ const SCENARIOS = [
   "guest",
   "insufficient_points",
   "sold_out",
+  "not_for_sale",
   "already_owned",
+  "held_limit",
   "link_required",
   "slow",
   "empty",
@@ -55,196 +67,87 @@ function browserStore(): FixtureStore {
 const STORE_KEY = "oddsketch.fixture.shop";
 const STARTER_BALANCE = 520;
 
-function item(
-  id: string,
-  kind: CosmeticKind,
-  name: string,
-  rarity: Cosmetic["rarity"],
-  pricePoints: number | null,
-  extra: Partial<Pick<Cosmetic, "stock" | "endsAt" | "sponsorTier" | "obtain">> = {},
-): Cosmetic {
-  return {
-    id,
-    kind,
-    name,
-    description: "",
-    image: `/cosmetics/${id}.svg`,
-    rarity,
-    obtain: extra.obtain ?? (pricePoints === null ? "starter" : "points"),
-    pricePoints,
-    sponsorTier: extra.sponsorTier ?? null,
-    stock: extra.stock ?? null,
-    endsAt: extra.endsAt ?? null,
-    grantsPowerUp: null,
-  };
-}
+/** Edge states on top of the seed: one limited item sold out, one whose sale has ended. */
+const EDGE_STATES: Record<string, Partial<Cosmetic>> = {
+  "moon-rock-pick": { stock: 0 },
+  "candy-corn-pick": { endsAt: "2026-10-31" },
+};
 
-const LIMITED_UNTIL = "2027-01-31";
-const HALLOWEEN_UNTIL = "2027-10-31";
-
-/** A slice of the `docs/design/cosmetics.md` catalogue: starters, shop items and one of each edge state. */
-export const FIXTURE_CATALOGUE: Cosmetic[] = [
-  item("wobble-spade", "tool", "Wobble Spade", "common", null),
-  item("big-spoon", "tool", "Big Spoon", "common", 300),
-  item("sandcastle-scoop", "tool", "Sandcastle Scoop", "limited", 450, {
-    stock: 3,
-    endsAt: LIMITED_UNTIL,
-  }),
-  item("pointy-pete", "tool", "Pointy Pete", "rare", 800),
-  item("twirly-drill", "tool", "Twirly Drill", "limited", 1100, {
-    stock: 0,
-    endsAt: LIMITED_UNTIL,
-  }),
-  item("brrrt-hammer", "tool", "Brrrt Hammer", "epic", 1900),
-  item("chonk-digger", "tool", "Chonk Digger", "limited", 2800, {
-    stock: 250,
-    endsAt: LIMITED_UNTIL,
-  }),
-  item("candy-corn-pick", "tool", "Candy Corn Pick", "limited", 1200, {
-    stock: 500,
-    endsAt: HALLOWEEN_UNTIL,
-  }),
-  item("espresso-auger", "tool", "Espresso Auger", "unobtainable", null, { obtain: "request" }),
-  item("spoke-pick", "tool", "Spoke Pick", "unobtainable", null, { obtain: "request" }),
-  item("golden-spoon", "tool", "The Golden Spoon", "unobtainable", null, {
-    obtain: "sponsor",
-    sponsorTier: "sgd-50",
-  }),
-  item("blobby", "character", "Blobby", "common", null),
-  item("lil-cloud", "character", "Lil Cloud", "common", 300),
-  item("toast-ghost", "character", "Toast Ghost", "common", 400),
-  item("teacup-boo", "character", "Teacup Boo", "rare", 800),
-  item("sir-wiggles", "character", "Sir Wiggles", "rare", 1000),
-  item("mewsper", "character", "Mewsper", "epic", 1700),
-  item("big-bun", "character", "Big Bun", "limited", 2600, { stock: 250, endsAt: LIMITED_UNTIL }),
-  item("jack-o-lil", "character", "Jack O'Lil", "limited", 1600, {
-    stock: 300,
-    endsAt: HALLOWEEN_UNTIL,
-  }),
-  item("goldie", "character", "Goldie", "unobtainable", null, {
-    obtain: "sponsor",
-    sponsorTier: "sgd-15",
-  }),
-  item("plain-crayon", "pen", "Plain Crayon", "common", null),
-  item("crumbs", "pen", "Crumbs", "common", 350),
-  item("wobble-worm", "pen", "Wobble Worm", "rare", 800),
-  item("confetti-pop", "pen", "Confetti Pop", "epic", 1600),
-  item("glow-snail", "pen", "Glow Snail", "limited", 2500, { stock: 300, endsAt: LIMITED_UNTIL }),
-  item("moonbeam-chalk", "pen", "Moonbeam Chalk", "limited", 1500, {
-    stock: 400,
-    endsAt: HALLOWEEN_UNTIL,
-  }),
-  item("doodle-box", "frame", "Doodle Box", "common", null),
-  item("washi-tape", "frame", "Washi Tape", "common", 300),
-  item("sticker-sheet", "frame", "Sticker Sheet", "rare", 700),
-  item("paw-prints", "frame", "Paw Prints", "epic", 1400),
-  item("gold-star-chart", "frame", "Gold Star Chart", "limited", 2400, {
-    stock: 300,
-    endsAt: LIMITED_UNTIL,
-  }),
-  item("gold-sticker-pack", "frame", "Gold Sticker Pack", "unobtainable", null, {
-    obtain: "sponsor",
-    sponsorTier: "sgd-5",
-  }),
-];
-
-const STARTERS = ["wobble-spade", "blobby", "plain-crayon", "doodle-box"];
+/** The seed catalogue of sponsor-and-cosmetics, with the edge states above. */
+export const FIXTURE_CATALOGUE: Cosmetic[] = CATALOGUE_SEED.map((item) => ({
+  ...item,
+  ...EDGE_STATES[item.id],
+}));
 
 interface World {
   balance: number;
   inventory: InventoryItem[];
+  held: Partial<Record<PowerUpId, number>>;
   history: DailyHistory;
 }
 
+const owned = (
+  cosmeticId: string,
+  source: InventoryItem["source"],
+  extra: Partial<InventoryItem> = {},
+): InventoryItem => ({
+  cosmeticId,
+  source,
+  equipped: false,
+  revoked: false,
+  suspended: false,
+  ...extra,
+});
+
+const HISTORY: DailyHistory = [
+  { date: "2026-11-20", totalMetres: 245, layer: "clay-cellar", roundsPlayed: 7, assisted: false },
+  { date: "2026-11-19", totalMetres: 96, layer: "wormy-soil", roundsPlayed: 5, assisted: false },
+  { date: "2026-11-18", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7, assisted: true },
+  { date: "2026-11-17", totalMetres: 281, layer: "gem-pocket", roundsPlayed: 7, assisted: false },
+  { date: "2026-11-16", totalMetres: 42, layer: "sunny-lawn", roundsPlayed: 3, assisted: false },
+  { date: "2026-11-15", totalMetres: 140, layer: "junk-drawer", roundsPlayed: 6, assisted: false },
+  { date: "2026-11-14", totalMetres: 212, layer: "bone-attic", roundsPlayed: 7, assisted: false },
+];
+
 function initialWorld(scenario: Scenario): World {
-  const inventory: InventoryItem[] = STARTERS.map((cosmeticId) => ({
-    cosmeticId,
-    source: "starter",
-    equipped: true,
-    revoked: false,
-    suspended: false,
-  }));
+  const inventory = Object.values(STARTER_SET).map((id) =>
+    owned(id, "starter", { equipped: true }),
+  );
   if (scenario === "ok" || scenario === "slow" || scenario === "already_owned") {
-    inventory.push({
-      cosmeticId: "toast-ghost",
-      source: "shop",
-      equipped: false,
-      revoked: false,
-      suspended: false,
-    });
-    inventory.push({
-      cosmeticId: "washi-tape",
-      source: "shop",
-      equipped: false,
-      revoked: true,
-      suspended: false,
-    });
+    inventory.push(
+      owned("toast-ghost", "shop"),
+      owned("hourglass-pencil", "shop"),
+      owned("sticker-sheet", "shop", { revoked: true }),
+      owned("gold-sticker-pack", "sponsor", { suspended: true }),
+    );
   }
   return {
     balance: scenario === "insufficient_points" ? 40 : STARTER_BALANCE,
     inventory,
-    history: [
-      {
-        date: "2026-11-20",
-        totalMetres: 245,
-        layer: "clay-cellar",
-        roundsPlayed: 7,
-        assisted: false,
-      },
-      {
-        date: "2026-11-19",
-        totalMetres: 96,
-        layer: "wormy-soil",
-        roundsPlayed: 5,
-        assisted: false,
-      },
-      {
-        date: "2026-11-18",
-        totalMetres: 180,
-        layer: "clay-cellar",
-        roundsPlayed: 7,
-        assisted: false,
-      },
-      {
-        date: "2026-11-17",
-        totalMetres: 281,
-        layer: "gem-pocket",
-        roundsPlayed: 7,
-        assisted: false,
-      },
-      {
-        date: "2026-11-16",
-        totalMetres: 42,
-        layer: "sunny-lawn",
-        roundsPlayed: 3,
-        assisted: false,
-      },
-      {
-        date: "2026-11-15",
-        totalMetres: 140,
-        layer: "junk-drawer",
-        roundsPlayed: 6,
-        assisted: false,
-      },
-      {
-        date: "2026-11-14",
-        totalMetres: 212,
-        layer: "bone-attic",
-        roundsPlayed: 7,
-        assisted: false,
-      },
-    ],
+    held: scenario === "held_limit" ? { peek: POWERUP_HELD_MAX - 1 } : {},
+    history: HISTORY,
   };
 }
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-const SCENARIO_BUY_ERROR: Partial<Record<Scenario, AppErrorCode>> = {
+/** Scenarios that make every redeem fail with one code, whatever the item. */
+const SCENARIO_REDEEM_ERROR: Partial<Record<Scenario, AppErrorCode>> = {
   insufficient_points: "insufficient_points",
   sold_out: "sold_out",
+  not_for_sale: "not_for_sale",
   already_owned: "already_owned",
+  held_limit: "held_limit",
   link_required: "link_required",
   guest: "link_required",
+};
+
+/** The codes only one route can answer. */
+const ONLY_FOR: Partial<Record<AppErrorCode, "cosmetic" | "power-up">> = {
+  sold_out: "cosmetic",
+  not_for_sale: "cosmetic",
+  already_owned: "cosmetic",
+  held_limit: "power-up",
 };
 
 export interface FixtureOptions {
@@ -254,16 +157,33 @@ export interface FixtureOptions {
   latencyMs?: number;
 }
 
+const kindOf = (cosmeticId: string) => FIXTURE_CATALOGUE.find((c) => c.id === cosmeticId)?.kind;
+
 function equippedMap(world: World): Equipped {
-  const byKind: Record<string, string> = {};
+  const byKind: Equipped = { ...STARTER_SET };
   for (const entry of world.inventory) {
-    const kind = FIXTURE_CATALOGUE.find((c) => c.id === entry.cosmeticId)?.kind;
-    if (kind && entry.equipped && !entry.revoked) byKind[kind] = entry.cosmeticId;
+    const kind = kindOf(entry.cosmeticId);
+    if (kind && entry.equipped && !entry.revoked && !entry.suspended) {
+      byKind[kind] = entry.cosmeticId;
+    }
   }
-  return byKind as Equipped;
+  return byKind;
 }
 
-/** Both ports over one in-memory world saved to the store, so equips survive a reload. */
+/** Owned, unrevoked, unsuspended cosmetics that grant each power-up: one free use a day each. */
+function freeGrants(world: World): Partial<Record<PowerUpId, number>> {
+  const grants: Partial<Record<PowerUpId, number>> = {};
+  for (const entry of world.inventory) {
+    if (entry.revoked || entry.suspended) continue;
+    const grant = FIXTURE_CATALOGUE.find((c) => c.id === entry.cosmeticId)?.grantsPowerUp;
+    if (grant) grants[grant] = (grants[grant] ?? 0) + 1;
+  }
+  return grants;
+}
+
+const utcToday = () => new Date().toISOString().slice(0, 10);
+
+/** Both ports over one in-memory world saved to the store, so redeems and equips survive a reload. */
 export function createFixturePorts(options: FixtureOptions = {}): Ports {
   const scenario = options.scenario ?? "ok";
   const getStore = options.store ?? browserStore;
@@ -287,13 +207,17 @@ export function createFixturePorts(options: FixtureOptions = {}): Ports {
     await wait();
     if (scenario === "error") throw new PortError(null, "fixture error");
   };
+  const scenarioError = (route: "cosmetic" | "power-up") => {
+    const code = SCENARIO_REDEEM_ERROR[scenario];
+    if (code && (ONLY_FOR[code] ?? route) === route) throw new PortError(code);
+  };
 
   return {
     shop: {
       async list(): Promise<CosmeticsListOutput> {
         await guard();
         const world = read();
-        const soldOut = new Set(
+        const redeemed = new Set(
           world.inventory.filter((e) => e.source === "shop").map((e) => e.cosmeticId),
         );
         return {
@@ -301,7 +225,7 @@ export function createFixturePorts(options: FixtureOptions = {}): Ports {
             scenario === "empty"
               ? []
               : FIXTURE_CATALOGUE.map((c) =>
-                  c.stock !== null && soldOut.has(c.id) && c.stock > 0
+                  c.stock !== null && redeemed.has(c.id) && c.stock > 0
                     ? { ...c, stock: c.stock - 1 }
                     : c,
                 ),
@@ -311,41 +235,70 @@ export function createFixturePorts(options: FixtureOptions = {}): Ports {
       },
       async buy({ cosmeticId }: BuyInput) {
         await guard();
-        const code = SCENARIO_BUY_ERROR[scenario];
-        if (code) throw new PortError(code);
+        scenarioError("cosmetic");
         const world = read();
         const found = FIXTURE_CATALOGUE.find((c) => c.id === cosmeticId);
-        if (!found || found.pricePoints === null) throw new PortError("sold_out");
+        const sale = found ? saleState(found, utcToday()) : "not_for_sale";
+        if (!found || found.pricePoints === null || sale === "ended" || sale === "not_for_sale") {
+          throw new PortError("not_for_sale");
+        }
+        if (sale === "sold_out") throw new PortError("sold_out");
         if (world.inventory.some((e) => e.cosmeticId === cosmeticId)) {
           throw new PortError("already_owned");
         }
-        if (found.stock === 0) throw new PortError("sold_out");
         if (world.balance < found.pricePoints) throw new PortError("insufficient_points");
-        const bought: InventoryItem = {
-          cosmeticId,
-          source: "shop",
-          equipped: false,
-          revoked: false,
-          suspended: false,
-        };
+        const redeemed = owned(cosmeticId, "shop");
         world.balance -= found.pricePoints;
-        world.inventory.push(bought);
+        world.inventory.push(redeemed);
         write(world);
-        return { balance: world.balance, item: bought };
+        return { balance: world.balance, item: redeemed };
       },
       async equip(cosmeticId: string) {
         await guard();
         const world = read();
-        const target = world.inventory.find((e) => e.cosmeticId === cosmeticId && !e.revoked);
-        const kind = FIXTURE_CATALOGUE.find((c) => c.id === cosmeticId)?.kind;
+        const target = world.inventory.find(
+          (e) => e.cosmeticId === cosmeticId && !e.revoked && !e.suspended,
+        );
+        const kind = kindOf(cosmeticId);
         if (!target || !kind) throw new PortError(null, "not owned");
         for (const entry of world.inventory) {
-          if (FIXTURE_CATALOGUE.find((c) => c.id === entry.cosmeticId)?.kind === kind) {
-            entry.equipped = entry.cosmeticId === cosmeticId;
-          }
+          if (kindOf(entry.cosmeticId) === kind) entry.equipped = entry.cosmeticId === cosmeticId;
         }
         write(world);
         return { equipped: equippedMap(world) };
+      },
+      async powerUps(): Promise<PowerUpsListOutput> {
+        await guard();
+        const world = read();
+        const grants = freeGrants(world);
+        return {
+          powerUps:
+            scenario === "empty"
+              ? []
+              : POWER_UP_IDS.map((id) => ({
+                  id,
+                  ...POWER_UP_DEFS[id],
+                  modes: [...POWER_UP_DEFS[id].modes],
+                  pricePoints: POWER_UP_SEED_PRICES[id],
+                  held: world.held[id] ?? 0,
+                  freeToday: grants[id] ?? 0,
+                })),
+          balance: world.balance,
+          usesLeftToday: POWERUP_DAILY_USES_MAX,
+        };
+      },
+      async buyPowerUp({ powerUpId }: PowerUpBuyInput) {
+        await guard();
+        scenarioError("power-up");
+        const world = read();
+        const held = world.held[powerUpId] ?? 0;
+        if (held >= POWERUP_HELD_MAX) throw new PortError("held_limit");
+        const price = POWER_UP_SEED_PRICES[powerUpId];
+        if (world.balance < price) throw new PortError("insufficient_points");
+        world.balance -= price;
+        world.held[powerUpId] = held + 1;
+        write(world);
+        return { balance: world.balance, held: held + 1 };
       },
     },
     profile: {

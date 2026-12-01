@@ -8,7 +8,7 @@ const item: Cosmetic = {
   id: "big-spoon",
   kind: "tool",
   name: "Big Spoon",
-  description: "",
+  description: "Scoops soil like ice cream.",
   image: "/cosmetics/big-spoon.svg",
   rarity: "common",
   obtain: "points",
@@ -37,7 +37,7 @@ describe("ItemCard", () => {
   it.each([
     ["redeemable", "300 pts"],
     ["too-poor", "300 pts"],
-    ["owned", "Owned"],
+    ["owned", "Equip"],
     ["equipped", "Equipped"],
     ["revoked", "Refunded"],
     ["sold-out", "Sold out"],
@@ -45,7 +45,7 @@ describe("ItemCard", () => {
     expect(html(state)).toContain(shown);
   });
   it("marks a sponsor gift with the gold chip and its tier instead of a price", () => {
-    const out = html("exclusive", {
+    const out = html("sponsor", {
       id: "goldie",
       name: "Goldie",
       pricePoints: null,
@@ -57,12 +57,13 @@ describe("ItemCard", () => {
     expect(out).toContain("Sponsor SGD 15");
     expect(out).not.toContain(" pts");
   });
-  it("marks a Request reward with the Request chip and the requester", () => {
-    const out = html("exclusive", { id: "espresso-auger", pricePoints: null });
-    expect(out).toContain(">Request<");
-    expect(out).toContain("Win a Grave Grounds Coffee request");
+  it("marks a Request reward as a Request prize", () => {
+    const out = html("request", { id: "espresso-auger", pricePoints: null });
+    expect(out).toContain("Request prize");
   });
   it("shows the stock left on a redeemable item", () => {
-    expect(html("redeemable", { stock: 3 })).toContain("3 left");
+    expect(html("redeemable", { rarity: "limited", stock: 3, endsAt: "2027-01-31" })).toContain(
+      "3 left",
+    );
   });
 });

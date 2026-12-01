@@ -4,6 +4,8 @@ import type {
   DailyHistory,
   Equipped,
   InventoryItem,
+  PowerUpId,
+  PowerUpsListOutput,
   Profile,
 } from "@repo/shared/contract";
 
@@ -15,6 +17,8 @@ export type {
   DailyHistory,
   Equipped,
   InventoryItem,
+  PowerUpOffer,
+  PowerUpsListOutput,
   Profile,
 } from "@repo/shared/contract";
 
@@ -39,11 +43,18 @@ export interface BuyInput {
   idempotencyKey: string;
 }
 
-/** cosmetics.list, cosmetics.buy and cosmetics.equip. */
+export interface PowerUpBuyInput {
+  powerUpId: PowerUpId;
+  idempotencyKey: string;
+}
+
+/** cosmetics.list, cosmetics.buy, cosmetics.equip, powerups.list and powerups.buy. */
 export interface ShopPort {
   list(): Promise<CosmeticsListOutput>;
   buy(input: BuyInput): Promise<{ balance: number; item: InventoryItem }>;
   equip(cosmeticId: string): Promise<{ equipped: Equipped }>;
+  powerUps(): Promise<PowerUpsListOutput>;
+  buyPowerUp(input: PowerUpBuyInput): Promise<{ balance: number; held: number }>;
 }
 
 /** profile.me, daily.history and the streak read of daily.summary. */
