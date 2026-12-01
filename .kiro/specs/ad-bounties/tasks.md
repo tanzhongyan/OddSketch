@@ -66,7 +66,7 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 2.3, 2.5, 8.1, 8.2, 8.3, 8.4, 8.5_
 
-- [ ] 6. Schema for Request fields, prizes and ratings
+- [x] 6. Schema for Request fields, prizes and ratings
   - Files: modify `src/server/db/schema.ts`, the migration from `make db-generate`, `src/features/points/server/ledger.ts` (`LEDGER_REASONS`), `ABD/server/preconditions.db.test.ts`
   - Produces: the tables and columns of requirement 15. `campaigns` has `description`, `requester_name`, nullable `link` and `entry_points`. `campaign_places` and `campaign_images` hold places and pictures. `ad_entries` has `mu`, `sigma` and `place`. `votes` has `winner_side`. `LEDGER_REASONS` includes `ad_place` and `ad_vote`. Precondition tests pin each check and the retention of pinned drawings.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/preconditions.db.test.ts`

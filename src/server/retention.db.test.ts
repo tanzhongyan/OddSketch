@@ -130,10 +130,9 @@ const createCampaign = async (votingEndsAt: Date) => {
   const endsAt = new Date(votingEndsAt.getTime() - 1000 * 60 * 60 * 24);
   await db.insert(campaigns).values({
     id,
-    brand: "Acme",
-    brief: "Brand brief",
+    description: "Draw a test cup",
+    requesterName: "Test Requester",
     link: "https://example.com",
-    prize: "1000 bones",
     startsAt,
     endsAt,
     votingEndsAt,
@@ -434,6 +433,7 @@ describe("runRetention", () => {
           adLowId: lowId,
           adHighId: highId,
           winnerId: adOutside.id,
+          winnerSide: "left",
         })
         .returning(),
     );
@@ -519,6 +519,7 @@ describe("runRetention", () => {
           adLowId: lowOut,
           adHighId: highOut,
           winnerId: lowOut,
+          winnerSide: "left",
         })
         .returning(),
     );
@@ -532,6 +533,7 @@ describe("runRetention", () => {
           adLowId: lowOn,
           adHighId: highOn,
           winnerId: lowOn,
+          winnerSide: "left",
         })
         .returning(),
     );
@@ -545,6 +547,7 @@ describe("runRetention", () => {
           adLowId: lowIn,
           adHighId: highIn,
           winnerId: lowIn,
+          winnerSide: "left",
         })
         .returning(),
     );
@@ -906,6 +909,7 @@ describe("runRetention", () => {
           adLowId: lowId,
           adHighId: highId,
           winnerId: lowId,
+          winnerSide: "left",
         })
         .returning(),
     );
@@ -1197,6 +1201,7 @@ describe("Property P6: retention touches exactly the expired rows", () => {
                     adLowId: lowId,
                     adHighId: highId,
                     winnerId: lowId,
+                    winnerSide: "left",
                   })
                   .returning(),
               );
