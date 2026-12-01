@@ -41,7 +41,15 @@ describe("buildDevAllPlan", () => {
     });
     expect(plan.services).toEqual([
       { name: "worker", command: "make", args: ["workers-dev"] },
-      { name: "app", command: "make", args: ["dev"] },
+      {
+        name: "app",
+        command: "make",
+        args: ["dev"],
+        env: {
+          DATABASE_URL: LOCAL_SUPABASE_DB_URL,
+          DATABASE_DIRECT_URL: LOCAL_SUPABASE_DB_URL,
+        },
+      },
     ]);
   });
 });

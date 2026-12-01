@@ -1,14 +1,4 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
-
-// UI exports
-/** @public */
-export {
-  type PowerUpAppliedEvent,
-  powerUpErrorMessage,
-  type UsePowerUpOptions,
-  usePowerUp,
-} from "./components/use-power-up";
-/** @public */
 export {
   costOf,
   DAILY_ROUND_MS,
@@ -18,7 +8,6 @@ export {
   peekClassOf,
   roundMsAfter,
 } from "./effects";
-/** @public */
 export {
   fetchPeek,
   type PeekDoodle,
@@ -28,3 +17,21 @@ export {
   peekSlug,
   peekUrl,
 } from "./peek-file";
+
+// UI exports
+import {
+  createRedeemCallbacks,
+  type PowerUpAppliedEvent,
+  powerUpErrorMessage,
+  type UsePowerUpOptions,
+  usePowerUp,
+} from "./components/use-power-up";
+
+/** @public */
+export {
+  createRedeemCallbacks,
+  type PowerUpAppliedEvent,
+  powerUpErrorMessage,
+  type UsePowerUpOptions,
+  usePowerUp,
+};

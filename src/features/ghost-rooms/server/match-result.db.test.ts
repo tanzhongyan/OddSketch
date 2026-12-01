@@ -251,6 +251,79 @@ describe("POST /api/internal/rooms/match-result", () => {
     expect(await balanceOf(db, p3)).toBe(20);
   });
 
+  it("ensures a winner without a prior players row succeeds without FK violation and credits linked players", async () => {
+    const missingWinnerId = randomUUID();
+    trackedPlayerIds.push(missingWinnerId);
+    const linkedPeer = await makePlayer("PeerLinked");
+    const guestPeer = await makePlayer("PeerGuest", null);
+
+    const body = makeBody(
+      [
+        {
+          playerId: missingWinnerId,
+          handle: "InviteGuest",
+          linked: false,
+          points: 700,
+          answers: 5,
+          placement: 1,
+        },
+        { playerId: linkedPeer, handle: "LP", linked: true, points: 320, answers: 3, placement: 2 },
+        { playerId: guestPeer, handle: "GP", linked: false, points: 100, answers: 1, placement: 3 },
+      ],
+      { winnerId: missingWinnerId },
+    );
+
+    const res = await post(body);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      recorded: true,
+      credited: [{ playerId: linkedPeer, points: 32 }],
+    });
+    expect(await balanceOf(db, missingWinnerId)).toBe(0);
+    expect(await balanceOf(db, linkedPeer)).toBe(32);
+  });
+
+  it("serializes and caps ROOM_POINTS_DAILY_MAX concurrently even for linked players without prior players rows", async () => {
+    const p1 = randomUUID();
+    const p2 = randomUUID();
+    const p3 = randomUUID();
+    trackedPlayerIds.push(p1, p2, p3);
+
+    const matchA = makeBody(
+      [
+        { playerId: p1, handle: "New1", linked: true, points: 2000, answers: 8, placement: 1 },
+        { playerId: p2, handle: "New2", linked: true, points: 500, answers: 2, placement: 2 },
+        { playerId: p3, handle: "New3", linked: false, points: 100, answers: 1, placement: 3 },
+      ],
+      { winnerId: p1 },
+    );
+    const matchB = makeBody(
+      [
+        { playerId: p3, handle: "New3", linked: false, points: 100, answers: 1, placement: 3 },
+        { playerId: p1, handle: "New1", linked: true, points: 2000, answers: 8, placement: 1 },
+        { playerId: p2, handle: "New2", linked: true, points: 500, answers: 2, placement: 2 },
+      ],
+      { winnerId: p1 },
+    );
+
+    const [resA, resB] = await Promise.all([post(matchA), post(matchB)]);
+    expect(resA.status).toBe(200);
+    expect(resB.status).toBe(200);
+    const jsonA = (await resA.json()) as {
+      recorded: boolean;
+      credited: { playerId: string; points: number }[];
+    };
+    const jsonB = (await resB.json()) as {
+      recorded: boolean;
+      credited: { playerId: string; points: number }[];
+    };
+    const totalP1 =
+      (jsonA.credited.find((c) => c.playerId === p1)?.points ?? 0) +
+      (jsonB.credited.find((c) => c.playerId === p1)?.points ?? 0);
+    expect(totalP1).toBe(ROOM_POINTS_DAILY_MAX);
+    expect(await balanceOf(db, p1)).toBe(ROOM_POINTS_DAILY_MAX);
+  });
+
   it("P9: wanted credit is floor(points/10) + win bonus, daily room total never exceeds 300, and every match is stored", async () => {
     await fc.assert(
       fc.asyncProperty(

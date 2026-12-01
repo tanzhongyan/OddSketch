@@ -53,6 +53,41 @@ export interface UsePowerUpOptions {
 }
 
 /**
+ * Builds settlement callbacks for `powerups.use` that guard UI updates and `onApplied`
+ * against `dismiss()` (or opening another dialog) while a mutation is in flight.
+ */
+export function createRedeemCallbacks(deps: {
+  offer: PowerUpOffer;
+  idempotencyKey: string;
+  isCurrent: (idempotencyKey: string) => boolean;
+  invalidateList: () => void;
+  dismiss: () => void;
+  onApplied?: (event: PowerUpAppliedEvent) => void;
+  setError: (message: string) => void;
+}) {
+  return {
+    onSuccess: (result: PowerUpsUseOutput) => {
+      deps.invalidateList();
+      if (!deps.isCurrent(deps.idempotencyKey)) return;
+      deps.dismiss();
+      deps.onApplied?.({
+        powerUpId: deps.offer.id,
+        roundMs: roundMsAfter(deps.offer.id),
+        result,
+        message: `Redeemed ${deps.offer.name}`,
+      });
+    },
+    onError: (err: unknown) => {
+      if (powerUpAppCodeOf(err) !== null) {
+        deps.invalidateList();
+      }
+      if (!deps.isCurrent(deps.idempotencyKey)) return;
+      deps.setError(powerUpErrorMessage(err));
+    },
+  };
+}
+
+/**
  * Manages the `RedeemDialog` lifecycle for redeeming a power-up in Daily or Rooms.
  * Creates one idempotency key per open dialog and reuses it across retries.
  * @public
@@ -114,21 +149,17 @@ export function usePowerUp({ context, onOpen, onCancel, onApplied }: UsePowerUpO
         context,
         idempotencyKey,
       },
-      {
-        onSuccess: (result) => {
-          dismiss();
+      createRedeemCallbacks({
+        offer,
+        idempotencyKey,
+        isCurrent: (key) => idempotencyKeyRef.current === key,
+        invalidateList: () => {
           void queryClient.invalidateQueries({ queryKey: trpc.powerups.list.queryKey() });
-          onApplied?.({
-            powerUpId: offer.id,
-            roundMs: roundMsAfter(offer.id),
-            result,
-            message: `Redeemed ${offer.name}`,
-          });
         },
-        onError: (err) => {
-          setError(powerUpErrorMessage(err));
-        },
-      },
+        dismiss,
+        onApplied,
+        setError,
+      }),
     );
   }, [selected, useMut, context, dismiss, queryClient, trpc.powerups.list, onApplied]);
 

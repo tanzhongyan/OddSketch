@@ -7,7 +7,7 @@
  * HTML in the system temp folder.
  *
  * Usage:
- *   bun scripts/select-peek-doodles.ts [--class <name>] [--offline]
+ *   bun scripts/select-peek-doodles.ts [--class <name>]
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -204,43 +204,6 @@ async function streamQuickDrawLines(
   return lines;
 }
 
-/**
- * Generates deterministic offline NDJSON candidates when `--offline` is passed so every
- * class in `THEMES` has a valid schema-conformant peek file without network access.
- */
-function syntheticOfflineLines(className: string): string[] {
-  const rand = seededRandom(`offline-peek:${className}`);
-  const lines: string[] = [];
-
-  for (let d = 0; d < PEEK_DOODLES_PER_CLASS + 4; d++) {
-    const strokeCount = 2 + Math.floor(rand() * 4);
-    const drawing: PeekStroke[] = [];
-    for (let s = 0; s < strokeCount; s++) {
-      const pointCount = 4 + Math.floor(rand() * 5);
-      const xs: number[] = [];
-      const ys: number[] = [];
-      let x = 24 + Math.floor(rand() * 140);
-      let y = 24 + Math.floor(rand() * 140);
-      for (let p = 0; p < pointCount; p++) {
-        xs.push(Math.max(8, Math.min(247, x)));
-        ys.push(Math.max(8, Math.min(247, y)));
-        x += Math.floor((rand() - 0.35) * 60);
-        y += Math.floor((rand() - 0.35) * 60);
-      }
-      drawing.push([xs, ys]);
-    }
-    // Guarantee bounding box >= 64 on both axes.
-    drawing[0] = [
-      [24, 128, 224],
-      [32, 120, 216],
-    ];
-    const key = String(Math.floor(1_000_000_000_000 + rand() * 8_999_999_999_999));
-    lines.push(JSON.stringify({ key_id: key, recognized: true, drawing }));
-  }
-
-  return lines;
-}
-
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -287,9 +250,10 @@ function loadSkipMap(skipPath: string): Record<string, string[]> {
   return JSON.parse(readFileSync(skipPath, "utf8")) as Record<string, string[]>;
 }
 
+const CONCURRENCY = 12;
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
-  const offline = args.includes("--offline");
   const classFlagIdx = args.indexOf("--class");
   const singleClass = classFlagIdx >= 0 ? args[classFlagIdx + 1] : undefined;
 
@@ -302,18 +266,25 @@ async function main(): Promise<number> {
   const allClasses = [...new Set(THEMES.flatMap((t) => t.classes.map((c) => c.label)))].sort();
   const targetClasses = singleClass ? [singleClass] : allClasses;
 
-  const built: PeekFile[] = [];
-  for (const className of targetClasses) {
-    const skip = new Set(skipMap[className] ?? []);
-    const lines = offline
-      ? syntheticOfflineLines(className)
-      : await streamQuickDrawLines(className);
-    const file = pickPeekDoodles(lines, className, skip);
-    const serialized = serializePeekFile(file);
-    const outPath = path.join(peekDir, `${peekSlug(className)}.json`);
-    writeFileSync(outPath, serialized, "utf8");
-    built.push(file);
-  }
+  const built: PeekFile[] = Array.from({ length: targetClasses.length });
+  let nextIdx = 0;
+  const workerCount = Math.min(CONCURRENCY, targetClasses.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const idx = nextIdx++;
+      if (idx >= targetClasses.length) return;
+      const className = targetClasses[idx];
+      if (!className) return;
+      const skip = new Set(skipMap[className] ?? []);
+      const lines = await streamQuickDrawLines(className);
+      const file = pickPeekDoodles(lines, className, skip);
+      const serialized = serializePeekFile(file);
+      const outPath = path.join(peekDir, `${peekSlug(className)}.json`);
+      writeFileSync(outPath, serialized, "utf8");
+      built[idx] = file;
+    }
+  });
+  await Promise.all(workers);
 
   const sheetPath = path.join(tmpdir(), "oddsketch-peek-contact-sheet.html");
   writeFileSync(sheetPath, renderContactSheet(built), "utf8");

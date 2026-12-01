@@ -21,46 +21,51 @@ import {
 import { checkRotation } from "./check-rotation";
 import { filterClasses } from "./filter";
 import { parseRanking, rankPrompt, resolveRanking } from "./rank-prompt";
-import { RECOGNISED_SAMPLE_SIZE, recognisedRateFromLines } from "./recognised-rates";
+import {
+  RECOGNISED_SAMPLE_SIZE,
+  recognisedRateFromLines,
+  recognisedRates,
+} from "./recognised-rates";
 import { applyReview } from "./review";
 
 const DATA_DIR = path.resolve(import.meta.dirname, "data");
 
-function loadCommittedInputs(): BuildInputs {
+function loadCommittedFrequency() {
+  return JSON.parse(readFileSync(path.join(DATA_DIR, "frequency.json"), "utf8")) as {
+    wordfreqVersion: string;
+    scores: Record<string, number>;
+  };
+}
+
+function loadTestInputs(): BuildInputs {
   const themesFile = JSON.parse(readFileSync(path.join(DATA_DIR, "themes.json"), "utf8")) as {
     excluded: string[];
     themes: RawTheme[];
   };
-  const frequencyFile = JSON.parse(readFileSync(path.join(DATA_DIR, "frequency.json"), "utf8")) as {
-    wordfreqVersion: string;
-    scores: Record<string, number>;
-  };
-  const rankingFile = JSON.parse(readFileSync(path.join(DATA_DIR, "llm-ranking.json"), "utf8")) as {
-    model: string;
-    date: string;
-    rankings: Record<string, (string | string[])[]>;
-  };
+  const frequencyFile = loadCommittedFrequency();
   const reviewFile = JSON.parse(readFileSync(path.join(DATA_DIR, "review.json"), "utf8")) as {
     swaps: Record<string, [string, string][]>;
   };
-  const ratesFile = JSON.parse(
-    readFileSync(path.join(DATA_DIR, "recognised-rates.json"), "utf8"),
-  ) as {
-    sampleSize: number;
-    rates: Record<string, number>;
-  };
+
+  const rankings = Object.fromEntries(themesFile.themes.map((t) => [t.id, t.classes]));
+  const rates: Record<string, number> = {};
+  for (const theme of themesFile.themes) {
+    for (const label of theme.classes) {
+      rates[label] = 0.9;
+    }
+  }
 
   return {
     themes: themesFile.themes,
     excluded: themesFile.excluded,
     frequency: frequencyFile.scores,
     wordfreqVersion: frequencyFile.wordfreqVersion,
-    llmModel: rankingFile.model,
-    date: rankingFile.date,
-    rankings: rankingFile.rankings,
+    llmModel: "test-fixture-model",
+    date: "2026-12-01",
+    rankings,
     reviewSwaps: reviewFile.swaps,
-    recognisedRates: ratesFile.rates,
-    sampleSize: ratesFile.sampleSize,
+    recognisedRates: rates,
+    sampleSize: RECOGNISED_SAMPLE_SIZE,
   };
 }
 
@@ -152,6 +157,25 @@ describe("stage d: recognisedRates and filterClasses", () => {
     expect(recognisedRateFromLines(lines, 3)).toBeCloseTo(2 / 3);
   });
 
+  it("counts a trailing NDJSON line without a final newline when streaming", async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoder = new TextEncoder();
+        controller.enqueue(
+          encoder.encode(
+            `${JSON.stringify({ recognized: true })}\n${JSON.stringify({ recognized: false })}`,
+          ),
+        );
+        controller.close();
+      },
+    });
+    const rates = await recognisedRates(["cat"], {
+      sampleSize: 5,
+      fetcher: async () => new Response(body, { status: 200 }),
+    });
+    expect(rates.cat).toBe(0.5);
+  });
+
   it("drops classes below 0.80 (0.79) and keeps 0.80", () => {
     const result = filterClasses(
       ["a", "b", "c", "d", "e", "f"],
@@ -167,8 +191,16 @@ describe("stage d: recognisedRates and filterClasses", () => {
 });
 
 describe("stage e & f: buildPromptData, floors, determinism, and report", () => {
-  it("builds byte-identical output on repeated runs with committed data and valid header/report", () => {
-    const inputs = loadCommittedInputs();
+  it("frequency.json contains real wordfreq Zipf scores rather than synthetic placeholders", () => {
+    const freq = loadCommittedFrequency();
+    expect(freq.wordfreqVersion).not.toMatch(/^baseline-/);
+    expect(freq.wordfreqVersion).not.toBe("unknown");
+    expect(Object.keys(freq.scores)).toHaveLength(328);
+    expect(freq.scores.apple).toBeGreaterThan(freq.scores.asparagus ?? 0);
+  });
+
+  it("builds byte-identical output on repeated runs with fixture data and valid header/report", () => {
+    const inputs = loadTestInputs();
     expect(inputs.themes).toHaveLength(120);
     expect(inputs.excluded).toEqual([...EXCLUDED_CLASSES]);
 
@@ -196,7 +228,7 @@ describe("stage e & f: buildPromptData, floors, determinism, and report", () => 
   });
 
   it("assigns tiers using the remaining count after stage d filtering", () => {
-    const inputs = loadCommittedInputs();
+    const inputs = loadTestInputs();
     const firstTheme = inputs.themes[0];
     if (!firstTheme) throw new Error("expected first theme");
     const dropLabel = firstTheme.classes[0];
@@ -219,7 +251,7 @@ describe("stage e & f: buildPromptData, floors, determinism, and report", () => 
   });
 
   it("fails on each floor: theme < 5 classes, main < 70, spooky < 14, wildcard < 1", () => {
-    const base = loadCommittedInputs();
+    const base = loadTestInputs();
 
     // 1. Theme under 5 classes
     const tinyTheme = base.themes.find((t) => t.classes.length === 5);

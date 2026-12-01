@@ -86,13 +86,18 @@ export async function signInAsAdmin(
   let userId: string;
   let createdNewUser = false;
 
-  if (options.role === "super_admin" && (options.superAdminUserId ?? env.SUPER_ADMIN_USER_IDS[0])) {
+  if (options.role === "super_admin") {
     const targetId = options.superAdminUserId ?? env.SUPER_ADMIN_USER_IDS[0];
     if (!targetId) {
       throw new Error("No SUPER_ADMIN_USER_IDS configured for super_admin E2E sign-in");
     }
     const existing = await adminClient.auth.admin.getUserById(targetId);
     if (existing.data.user) {
+      if (existing.data.user.email && !existing.data.user.email.endsWith("@oddsketch.local")) {
+        throw new Error(
+          `Refusing to overwrite non-E2E super_admin user ${targetId} (${existing.data.user.email})`,
+        );
+      }
       userId = existing.data.user.id;
       const updated = await adminClient.auth.admin.updateUserById(userId, {
         email,
@@ -128,8 +133,30 @@ export async function signInAsAdmin(
     createdNewUser = true;
   }
 
-  const sql = postgres(databaseUrl, { max: 1 });
   let insertedAllowlist = false;
+  let enrolledFactorId: string | null = null;
+  const rollback = async () => {
+    if (insertedAllowlist) {
+      const cleanSql = postgres(databaseUrl, { max: 1 });
+      try {
+        await cleanSql`delete from admin_allowlist where user_id = ${userId}::uuid`;
+      } catch {
+        // Best-effort cleanup; continue tearing down auth state.
+      } finally {
+        await cleanSql.end().catch(() => {});
+      }
+    }
+    if (!createdNewUser && enrolledFactorId) {
+      await adminClient.auth.admin.mfa
+        .deleteFactor({ id: enrolledFactorId, userId })
+        .catch(() => {});
+    }
+    if (createdNewUser) {
+      await adminClient.auth.admin.deleteUser(userId).catch(() => {});
+    }
+  };
+
+  const sql = postgres(databaseUrl, { max: 1 });
   try {
     if (options.role === "staff") {
       const grantor = options.superAdminUserId ?? env.SUPER_ADMIN_USER_IDS[0] ?? userId;
@@ -154,6 +181,7 @@ export async function signInAsAdmin(
       throw enrolled.error ?? new Error("Failed to enrol TOTP factor");
     }
     const factorId = enrolled.data.id;
+    enrolledFactorId = factorId;
     const totpSecret = enrolled.data.totp.secret;
 
     const challenged = await userClient.auth.mfa.challenge({ factorId });
@@ -197,20 +225,11 @@ export async function signInAsAdmin(
       email,
       accessToken: session.access_token,
       totpSecret,
-      cleanup: async () => {
-        const cleanSql = postgres(databaseUrl, { max: 1 });
-        try {
-          if (insertedAllowlist) {
-            await cleanSql`delete from admin_allowlist where user_id = ${userId}::uuid`;
-          }
-        } finally {
-          await cleanSql.end();
-        }
-        if (createdNewUser) {
-          await adminClient.auth.admin.deleteUser(userId);
-        }
-      },
+      cleanup: rollback,
     };
+  } catch (err) {
+    await rollback();
+    throw err;
   } finally {
     await sql.end();
   }

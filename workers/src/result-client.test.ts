@@ -19,12 +19,12 @@ const row = (attempts = 0, firstTry = 0) => ({
   firstTry,
 });
 
-const answer = (status: number, body: unknown = { credited: [] }) =>
+const answer = (status: number, body: unknown = { recorded: true, credited: [] }) =>
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(body), { status }));
 
 describe("deliver", () => {
   it("posts to the result path with the Worker secret and reads the credit", async () => {
-    const spy = answer(200, { credited: [{ playerId: USERS.a, points: 12 }] });
+    const spy = answer(200, { recorded: true, credited: [{ playerId: USERS.a, points: 12 }] });
     expect(await deliver(row(), env, 0)).toEqual({
       kind: "done",
       credited: [{ playerId: USERS.a, points: 12 }],
@@ -66,9 +66,12 @@ describe("match result delivery", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
       calls.push(JSON.parse(String(init?.body)));
       const status = statuses.shift() ?? 200;
-      return new Response(JSON.stringify({ credited: [{ playerId: USERS.b, points: 3 }] }), {
-        status,
-      });
+      return new Response(
+        JSON.stringify({ recorded: true, credited: [{ playerId: USERS.b, points: 3 }] }),
+        {
+          status,
+        },
+      );
     });
     await initRoom(code, USERS.a, roomSettings({ startingLives: 1, fuseSeconds: 8 }));
     const a = await connect(code, USERS.a);

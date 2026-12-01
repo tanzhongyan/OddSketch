@@ -517,5 +517,6 @@ export const workerBodyFixtures = {
 };
 
 export const matchResultResponseFixture: MatchResultResponse = {
+  recorded: true,
   credited: [{ playerId: USER_A, points: 640 }],
 };

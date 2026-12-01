@@ -71,7 +71,15 @@ export function buildDevAllPlan(cwd: string): DevAllPlan {
     },
     services: [
       { name: "worker", command: "make", args: ["workers-dev"] },
-      { name: "app", command: "make", args: ["dev"] },
+      {
+        name: "app",
+        command: "make",
+        args: ["dev"],
+        env: {
+          DATABASE_URL: LOCAL_SUPABASE_DB_URL,
+          DATABASE_DIRECT_URL: LOCAL_SUPABASE_DB_URL,
+        },
+      },
     ],
   };
 }
@@ -155,7 +163,7 @@ export async function runDevAll(deps: DevAllDeps): Promise<number> {
     stopAll();
     await Promise.allSettled(running.map((proc) => proc.exited));
     await deps.runOnce(plan.supabaseStop);
-    return stopping && exitCode === 0 ? 0 : exitCode;
+    return exitCode;
   } finally {
     unregister();
   }
@@ -172,6 +180,14 @@ function killChildTree(child: ChildProcess): void {
       child.kill();
     });
     return;
+  }
+  if (process.platform !== "win32" && child.pid) {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+      return;
+    } catch {
+      // Process group may already have exited; fall back to direct signal.
+    }
   }
   child.kill("SIGTERM");
 }
@@ -200,6 +216,7 @@ function defaultDeps(): DevAllDeps {
         env: spec.env ? { ...process.env, ...spec.env } : process.env,
         stdio: ["ignore", "pipe", "pipe"],
         shell: useShell,
+        detached: process.platform !== "win32",
       });
       child.stdout?.on("data", (buf: Buffer) => callbacks.onStdout(buf.toString("utf8")));
       child.stderr?.on("data", (buf: Buffer) => callbacks.onStderr(buf.toString("utf8")));

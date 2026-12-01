@@ -135,7 +135,6 @@
           "src/**/*.{ts,tsx,js,jsx}",
           "packages/**/*.{ts,tsx}",
           "scripts/*.{ts,mjs}",
-          "supabase/smoke/rls-smoke.mjs",
           "*.{js,ts}"
         ]
       },

@@ -8,6 +8,19 @@ export function quickDrawDatasetName(label: string): string {
   return label.replace(/_/g, " ");
 }
 
+/** Parses one NDJSON line and returns its boolean `recognized` flag, or `null` when invalid. */
+function parseRecognisedLine(rawLine: string): boolean | null {
+  const trimmed = rawLine.trim();
+  if (!trimmed) return null;
+  let parsed: { recognized?: unknown };
+  try {
+    parsed = JSON.parse(trimmed) as { recognized?: unknown };
+  } catch {
+    return null;
+  }
+  return typeof parsed.recognized === "boolean" ? parsed.recognized : null;
+}
+
 /**
  * Computes the recognised share (0..1) from an iterable of Quick, Draw! NDJSON lines,
  * reading at most `limit` valid JSON lines.
@@ -21,17 +34,10 @@ export function recognisedRateFromLines(
 
   for (const raw of lines) {
     if (total >= limit) break;
-    const trimmed = raw.trim();
-    if (!trimmed) continue;
-    let parsed: { recognized?: unknown };
-    try {
-      parsed = JSON.parse(trimmed) as { recognized?: unknown };
-    } catch {
-      continue;
-    }
-    if (typeof parsed.recognized !== "boolean") continue;
+    const verdict = parseRecognisedLine(raw);
+    if (verdict === null) continue;
     total += 1;
-    if (parsed.recognized) recognised += 1;
+    if (verdict) recognised += 1;
   }
 
   return total === 0 ? 0 : Number((recognised / total).toFixed(4));
@@ -54,6 +60,13 @@ async function streamClassRecognisedRate(
   let total = 0;
   let recognised = 0;
 
+  const consumeLine = (line: string) => {
+    const verdict = parseRecognisedLine(line);
+    if (verdict === null) return;
+    total += 1;
+    if (verdict) recognised += 1;
+  };
+
   try {
     while (total < sampleSize) {
       const { value, done } = await reader.read();
@@ -62,21 +75,14 @@ async function streamClassRecognisedRate(
 
       let newlineIdx = buffer.indexOf("\n");
       while (newlineIdx !== -1 && total < sampleSize) {
-        const line = buffer.slice(0, newlineIdx).trim();
+        consumeLine(buffer.slice(0, newlineIdx));
         buffer = buffer.slice(newlineIdx + 1);
-        if (line) {
-          try {
-            const parsed = JSON.parse(line) as { recognized?: unknown };
-            if (typeof parsed.recognized === "boolean") {
-              total += 1;
-              if (parsed.recognized) recognised += 1;
-            }
-          } catch {
-            // Skip malformed NDJSON lines.
-          }
-        }
         newlineIdx = buffer.indexOf("\n");
       }
+    }
+    const tail = buffer.trim();
+    if (tail && total < sampleSize) {
+      consumeLine(tail);
     }
   } finally {
     await reader.cancel().catch(() => {});

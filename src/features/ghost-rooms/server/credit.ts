@@ -1,6 +1,7 @@
 import { type MatchResultBody, ROOM_POINTS_RATE, ROOM_WIN_BONUS } from "@repo/shared/contract";
 import { asc, inArray } from "drizzle-orm";
 import { earnPlayPoints } from "~/features/points";
+import { generateHandle } from "~/server/auth/players";
 import type { Db } from "~/server/db";
 import { matchResults, players } from "~/server/db/schema";
 
@@ -20,6 +21,22 @@ export async function recordMatchResult(
   body: MatchResultBody,
 ): Promise<RecordMatchResultOutput> {
   return db.transaction(async (tx) => {
+    const ensureIds = [
+      ...new Set([body.winnerId, ...body.standings.filter((s) => s.linked).map((s) => s.playerId)]),
+    ].sort();
+    if (ensureIds.length > 0) {
+      await tx
+        .insert(players)
+        .values(
+          ensureIds.map((id) => ({
+            id,
+            handle: generateHandle(Math.random),
+            linkedProvider: null,
+          })),
+        )
+        .onConflictDoNothing({ target: players.id });
+    }
+
     const lockIds = [...new Set([...body.standings.map((s) => s.playerId), body.winnerId])].sort();
     const playerRows =
       lockIds.length === 0

@@ -47,7 +47,7 @@ export const matchResultBodySchema = z.strictObject({
 
 export const matchResultResponseSchema = z.strictObject({
   /** True when this call stored the match; false on a repeat of a stored `matchId`. */
-  recorded: z.boolean().optional(),
+  recorded: z.boolean(),
   /** Linked players credited by the ledger on this call; empty on a repeat. */
   credited: z.array(z.strictObject({ playerId: userIdSchema, points: z.number().int().min(0) })),
 });

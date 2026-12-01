@@ -166,6 +166,12 @@ describe("committed public/peek files", () => {
       if (parsed.success) {
         expect(parsed.data.class).toBe(label);
         expect(parsed.data.credit).toBe(CREDIT_LINE);
+        for (const doodle of parsed.data.doodles) {
+          expect(doodle.strokes[0]).not.toEqual([
+            [24, 128, 224],
+            [32, 120, 216],
+          ]);
+        }
       }
     }
   });
