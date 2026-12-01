@@ -339,7 +339,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): zod schemas for the daily procedures`
   - _Requirements: 6.1, 6.7, 8.1, 8.2, 8.5, 8.6, 8.9_
 
-- [ ] 11. Pending-submit storage over an injected store
+- [x] 11. Pending-submit storage over an injected store
   - Files: create `src/features/daily-dig/pending.ts`, `src/features/daily-dig/pending.test.ts`
   - Consumes: `isSubmittableDate` (task 2); `SubmitInput`, `submitInputSchema` (task 10)
   - Produces: `PENDING_KEY = "oddsketch.daily.pending"`; `interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }` (structurally `Storage`); `savePending(store: KeyValueStore, entry: SubmitInput): boolean` (adds the entry, replacing one with the same date and round; false when the store throws, for example quota or private mode); `loadPending(store: KeyValueStore, now: Date): SubmitInput[]` (the unsent rounds sorted by date then round; removes any entry that does not parse, fails `submitInputSchema`, or whose date `isSubmittableDate(entry.date, now)` refuses); `removePending(store: KeyValueStore, entry: { date: string; round: number }): void` (one sent round); `clearPending(store: KeyValueStore): void`
