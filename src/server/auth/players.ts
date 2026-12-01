@@ -58,10 +58,6 @@ const NOUNS = [
   "Yeti",
 ];
 
-/** Handles already written by this process. Capped so the set cannot grow without limit. */
-const SEEN_CAP = 10_000;
-const seenIds = new Set<string>();
-
 const pick = (list: readonly string[], random: () => number): string => {
   const index = Math.min(list.length - 1, Math.floor(random() * list.length));
   return list[index] ?? "";
@@ -103,15 +99,11 @@ async function grantStarters(db: Db, playerId: string): Promise<void> {
  * after linking. The row is keyed by the Supabase user id, so a guest who links keeps the same player.
  */
 export async function ensurePlayer(db: Db, session: SessionUser): Promise<void> {
-  if (!seenIds.has(session.id)) {
-    if (seenIds.size >= SEEN_CAP) seenIds.clear();
-    await db
-      .insert(players)
-      .values({ id: session.id, handle: generateHandle(Math.random), linkedProvider: null })
-      .onConflictDoNothing({ target: players.id });
-    await grantStarters(db, session.id);
-    seenIds.add(session.id);
-  }
+  await db
+    .insert(players)
+    .values({ id: session.id, handle: generateHandle(Math.random), linkedProvider: null })
+    .onConflictDoNothing({ target: players.id });
+  await grantStarters(db, session.id);
 
   if (session.linked && session.provider) {
     await db

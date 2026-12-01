@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { seedCatalogue } from "~/features/cosmetics/server";
 import { db } from "~/server/db";
 import { cosmetics, inventory, playerEquipped, players, pointsLedger } from "~/server/db/schema";
@@ -82,16 +82,18 @@ describe("ensurePlayer", () => {
     expect(await pointsOf(id)).toBe(5);
   });
 
-  it("does not insert on the second call for the same id", async () => {
+  it("a later call grants a starter item the player is missing", async () => {
     const id = newId();
-    const insert = vi.spyOn(db, "insert");
-    try {
-      await ensurePlayer(db, guest(id));
-      await ensurePlayer(db, guest(id));
-      expect(insert).toHaveBeenCalledTimes(1);
-    } finally {
-      insert.mockRestore();
-    }
+    await ensurePlayer(db, guest(id));
+    await db.delete(playerEquipped).where(eq(playerEquipped.playerId, id));
+    await db.delete(inventory).where(eq(inventory.playerId, id));
+
+    await ensurePlayer(db, guest(id));
+
+    const owned = await db.select().from(inventory).where(eq(inventory.playerId, id));
+    expect(owned).toHaveLength(4);
+    const equipped = await db.select().from(playerEquipped).where(eq(playerEquipped.playerId, id));
+    expect(equipped).toHaveLength(4);
   });
 });
 
