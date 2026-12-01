@@ -371,7 +371,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test:unit scripts/deploy-workflow.test.ts`
   - _Requirements: 14.7, 14.8_
 
-- [ ] 29. Hosted Supabase Auth from config
+- [x] 29. Hosted Supabase Auth from config
   - Files: modify `supabase/config.toml` (`[remotes.preview]` and `[remotes.production]` with project refs, site URL and redirect URLs), `scripts/supabase-config.test.ts` (created by fe-be-contract task 27)
   - Produces: anonymous sign-in, manual linking, Google, Discord and TOTP on for both remotes; `supabase config push --project-ref <ref>` applies them; the JWT signing keys are switched to asymmetric in each project's dashboard once
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
