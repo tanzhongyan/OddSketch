@@ -1,7 +1,6 @@
 import { type Duel, VOTE_MIN_DUELS } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import type { Drawing } from "~/features/canvas-engine";
 import type { Tx } from "~/features/points";
 import { trackServer } from "~/server/analytics";
 import { appError } from "~/server/api/app-error";
@@ -101,11 +100,12 @@ export async function getDuel(
     return { done: true };
   }
 
+  type DuelStrokes = Extract<Duel, { done: false }>["left"]["strokes"];
   return {
     done: false,
     campaignId: campaign.id,
-    left: { adId: leftAd.id, strokes: leftAd.strokes as Drawing },
-    right: { adId: rightAd.id, strokes: rightAd.strokes as Drawing },
+    left: { adId: leftAd.id, strokes: leftAd.strokes as DuelStrokes },
+    right: { adId: rightAd.id, strokes: rightAd.strokes as DuelStrokes },
     description: campaign.description,
     referenceImage:
       campaign.altText !== null

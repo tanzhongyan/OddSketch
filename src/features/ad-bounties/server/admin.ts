@@ -1,7 +1,6 @@
 import type { AdminRole, ReportQueue } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
-import type { Drawing } from "~/features/canvas-engine";
 import type { Tx } from "~/features/points";
 import { recordAudit } from "~/server/auth/audit";
 import type { Db } from "~/server/db";
@@ -134,6 +133,6 @@ export async function reviewReports(db: Db): Promise<ReportQueue> {
     adId: row.adId,
     reports: row.reports,
     state: row.state as ReportQueue[number]["state"],
-    strokes: row.strokes as Drawing,
+    strokes: row.strokes as ReportQueue[number]["strokes"],
   }));
 }

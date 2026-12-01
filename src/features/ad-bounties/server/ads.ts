@@ -207,7 +207,7 @@ async function fetchPinnedDrawings(
     campaignId: row.campaignId,
     rank: row.rank ?? 1,
     place: row.place ?? null,
-    strokes: row.strokes as Drawing,
+    strokes: row.strokes as PinnedDrawing["strokes"],
     requesterName: row.requesterName,
     requesterLink: row.requesterLink,
     artistHandle: row.artistHandle ?? "Unknown ghost",

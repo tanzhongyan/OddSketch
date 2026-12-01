@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { SeedCampaignInput } from "@repo/shared/contract";
+import type { RouteInput, SeedCampaignInput } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
@@ -13,6 +13,9 @@ import { adEntries, adminAudit, adReports, campaigns, votes } from "~/server/db/
 import { requestRows } from "../testing/db-fixtures";
 
 const rows = requestRows();
+type SubmitStrokes = RouteInput<"ads.submit">["strokes"];
+const fakeStrokes = (seed: number): SubmitStrokes =>
+  makeFakeDrawing(seed) as unknown as SubmitStrokes;
 
 afterEach(async () => {
   await rows.cleanup();
@@ -73,7 +76,7 @@ describe("ad-bounties routers db tests", () => {
     const caller = callerAs(guest(guestId));
 
     const calls = [
-      () => caller.ads.submit({ campaignId: liveCampaign.id, strokes: makeFakeDrawing(2) }),
+      () => caller.ads.submit({ campaignId: liveCampaign.id, strokes: fakeStrokes(2) }),
       () => caller.ads.report({ adId: ad1.id }),
       () => caller.votes.duel({ campaignId: votingCampaign.id }),
       () => caller.votes.cast({ campaignId: votingCampaign.id, winnerId: ad1.id, loserId: ad2.id }),
@@ -106,7 +109,7 @@ describe("ad-bounties routers db tests", () => {
     const id = randomUUID();
 
     await expect(
-      caller.ads.submit({ campaignId: id, strokes: makeFakeDrawing(1) }),
+      caller.ads.submit({ campaignId: id, strokes: fakeStrokes(1) }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(caller.ads.report({ adId: id })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
@@ -175,7 +178,7 @@ describe("ad-bounties routers db tests", () => {
       if (!c) throw new Error("Missing campaign");
       const res = await caller.ads.submit({
         campaignId: c.id,
-        strokes: makeFakeDrawing(i + 1),
+        strokes: fakeStrokes(i + 1),
       });
       expect(res.adId).toBeTruthy();
     }
@@ -186,7 +189,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       caller.ads.submit({
         campaignId: sixthCampaign.id,
-        strokes: makeFakeDrawing(6),
+        strokes: fakeStrokes(6),
       }),
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
 
@@ -270,7 +273,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       submit({
         campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(1),
+        strokes: fakeStrokes(1),
         playerId: randomUUID(),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -278,7 +281,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       submit({
         campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(1),
+        strokes: fakeStrokes(1),
         mu: 99,
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -286,7 +289,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(
       submit({
         campaignId: liveCampaign.id,
-        strokes: makeFakeDrawing(1),
+        strokes: fakeStrokes(1),
         moderationState: "approved",
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -369,7 +372,7 @@ describe("ad-bounties routers db tests", () => {
     const live = await rows.campaign({ status: "live" });
 
     const submitErr = await voterCaller.ads
-      .submit({ campaignId: voting.id, strokes: makeFakeDrawing(1) })
+      .submit({ campaignId: voting.id, strokes: fakeStrokes(1) })
       .catch((e: unknown) => e);
     expect(appCodeOf(submitErr)).toBe("request_not_open");
 
@@ -396,7 +399,7 @@ describe("ad-bounties routers db tests", () => {
 
     const res = await caller.ads.submit({
       campaignId: liveCampaign.id,
-      strokes: makeFakeDrawing(3),
+      strokes: fakeStrokes(3),
     });
 
     const [row] = await db.select().from(adEntries).where(eq(adEntries.id, res.adId));

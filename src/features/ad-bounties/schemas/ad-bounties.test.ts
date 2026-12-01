@@ -160,7 +160,10 @@ describe("ad-bounties schemas and constants", () => {
     expect(adsListInputSchema.safeParse({ campaignId: id1 }).success).toBe(true);
     expect(advanceCampaignInputSchema.safeParse({ campaignId: id1 }).success).toBe(true);
 
-    const submitTypeCheck: SubmitAdInput = { campaignId: id1, strokes: makeFakeDrawing(1) };
+    const submitTypeCheck: SubmitAdInput = {
+      campaignId: id1,
+      strokes: makeFakeDrawing(1) as unknown as SubmitAdInput["strokes"],
+    };
     const seedTypeCheck: SeedCampaignInput = validSeedBase;
     expect(submitTypeCheck.campaignId).toBe(id1);
     expect(seedTypeCheck.slots).toBe(6);
