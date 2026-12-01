@@ -102,7 +102,7 @@
   - Proof: `bun run test:unit src/features/ad-bounties/lib/voting-simulation.test.ts`
   - _Requirements: 4.5, 6.8, 7.1, 7.2_
 
-- [ ] 12. Moderation calls
+- [x] 12. Moderation calls
   - Files: modify `ABD/server/moderation.ts`, `ABD/server/moderation.test.ts`; add server-only `OPENAI_API_KEY` to `src/shared/config/env.js` and `.env.example`, documented where `make policy` expects it
   - Produces: `moderateAd` renders the strokes to a PNG and calls omni-moderation with a 3-second timeout; `moderateImage` sends the picture bytes and throws on failure. Both take injected `deps`, so tests need no network. Tests: flagged, clean, failed and slow calls; only one image per call.
   - Proof: `bun run test:unit src/features/ad-bounties/server/moderation.test.ts`
