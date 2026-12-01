@@ -21,6 +21,7 @@ const LIMITS = {
   roomCreate: 10,
   read: 120,
   write: 30,
+  shop: 20,
 } as const;
 
 type ClassName = keyof typeof LIMITS;

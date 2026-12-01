@@ -2,7 +2,7 @@
 
 Owner: Weishen. Order across specs: `.kiro/specs/fe-be-contract/tasks-backend.md`.
 
-- [ ] P1. (BE) `shop` limit class
+- [x] P1. (BE) `shop` limit class
   - Files: `src/server/api/rate-limit.ts`, `src/server/api/limits.test.ts`
   - Produces: `limits.shop` at 20 an hour per user, listed in the "limit values match the spec" case
   - Proof: `bun run test:unit src/server/api/limits.test.ts`
