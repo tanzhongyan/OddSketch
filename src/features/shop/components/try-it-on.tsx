@@ -1,42 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { useDockRaise } from "~/shared/hooks/use-floating-dock";
-import { cn } from "~/shared/lib/utils";
 import type { Cosmetic } from "../ports";
 import type { ItemAction } from "../view-model";
 import { type Look, TryOnScene } from "./cosmetic-scene";
 import { ItemThumb } from "./item-art";
+import { ActionButton } from "./item-card";
 
 export interface SelectedItemProps {
   item: Cosmetic;
   action: ItemAction;
   pending?: boolean;
   onAct: (item: Cosmetic, action: ItemAction) => void;
-}
-
-/** The action button for the selected item. A disabled redeem stays focusable so a tap explains it. */
-function ActionButton({
-  item,
-  action,
-  pending = false,
-  onAct,
-  compact = false,
-}: SelectedItemProps & { compact?: boolean }) {
-  const soft = action.kind === "short";
-  return (
-    <CrayonButton
-      tone="daily"
-      aria-label={action.ariaLabel}
-      disabled={action.kind === "none" || pending}
-      aria-disabled={soft || undefined}
-      data-disabled={soft ? "" : undefined}
-      onClick={() => onAct(item, action)}
-      className={cn(compact ? "min-h-12 shrink-0 text-xl" : "min-h-12 self-start text-2xl")}
-    >
-      {action.label}
-    </CrayonButton>
-  );
 }
 
 /** The "Try it on" sticker: the selected item on the player, its copy and the one action. */
@@ -59,7 +34,7 @@ export function TryItOn({
         <p className="m-0 text-sm text-pretty text-muted-foreground">{item.description}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3 max-[699px]:hidden">
-        <ActionButton {...props} />
+        <ActionButton {...props} className="min-h-12 text-2xl" />
       </div>
       <p className="m-0 text-sm text-muted-foreground max-[699px]:col-span-2">
         Cosmetics change looks and sound only. They never change score.
@@ -103,7 +78,7 @@ export function BuyBar(props: SelectedItemProps) {
         <p className="m-0 truncate font-heading text-xl leading-tight">{item.name}</p>
         <p className="m-0 truncate text-sm">{item.description}</p>
       </div>
-      <ActionButton {...props} compact />
+      <ActionButton {...props} className="min-h-12 shrink-0" />
     </StickerCard>
   );
 }
