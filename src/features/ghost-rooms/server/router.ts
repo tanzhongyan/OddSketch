@@ -28,12 +28,12 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
           throw new TRPCError({ code: "BAD_REQUEST", message: "Theme not found" });
         }
 
-        return await ctx.db.transaction(async (tx) => {
-          const now = new Date();
-          const code = await pickFreeCode(
-            async (candidate) => {
+        const code = await pickFreeCode(
+          async (candidate) => {
+            const inserted = await ctx.db.transaction(async (tx) => {
+              const now = new Date();
               await releaseExpiredRoomCode(tx, candidate, now);
-              const [inserted] = await tx
+              const [row] = await tx
                 .insert(rooms)
                 .values({
                   code: candidate,
@@ -44,30 +44,35 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
                 })
                 .onConflictDoNothing()
                 .returning({ code: rooms.code });
-              if (!inserted) return false;
-              const init = await initOnWorker(worker, candidate, ctx.session.id, input);
-              if (init === "public_rooms_full") {
-                throw new TRPCError({ code: "CONFLICT", message: "public_rooms_full" });
-              }
-              if (init === "room_exists") {
-                await tx.delete(rooms).where(eq(rooms.code, candidate));
-                return false;
-              }
-              return true;
-            },
-            deps?.random ?? Math.random,
-            CODE_TRIES,
-          );
-
-          if (!code) {
-            throw new TRPCError({
-              code: "INTERNAL_SERVER_ERROR",
-              message: "Failed to generate unique room code",
+              return row !== undefined;
             });
-          }
+            if (!inserted) return false;
+            const drop = () => ctx.db.delete(rooms).where(eq(rooms.code, candidate));
+            const init = await initOnWorker(worker, candidate, ctx.session.id, input).catch(
+              async (error: unknown) => {
+                await drop();
+                throw error;
+              },
+            );
+            if (init === "ok") return true;
+            await drop();
+            if (init === "public_rooms_full") {
+              throw new TRPCError({ code: "CONFLICT", message: "public_rooms_full" });
+            }
+            return false;
+          },
+          deps?.random ?? Math.random,
+          CODE_TRIES,
+        );
 
-          return { code, settings: input };
-        });
+        if (!code) {
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Failed to generate unique room code",
+          });
+        }
+
+        return { code, settings: input };
       }),
 
     lookup: protectedProcedure

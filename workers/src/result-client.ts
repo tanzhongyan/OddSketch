@@ -8,6 +8,8 @@ import {
 import { logLine } from "./log";
 import type { PendingRow } from "./room-storage";
 
+/** A call the app has not answered in this long counts as failed and is retried. */
+const DELIVERY_TIMEOUT_MS = 5000;
 /** First retry delay; each later one doubles. */
 const RETRY_FIRST_MS = 2000;
 /** Longest wait between two tries. */
@@ -36,6 +38,7 @@ export async function deliver(
       method: "POST",
       headers: { "content-type": "application/json", [WORKER_SECRET_HEADER]: env.WORKER_SECRET },
       body: row.body,
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
     });
     status = response.status;
     if (response.ok && row.kind === "result") {

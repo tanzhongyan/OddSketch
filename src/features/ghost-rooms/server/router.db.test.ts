@@ -282,6 +282,23 @@ describe("rooms router db tests", () => {
     expect(JSON.stringify(calls[0]?.body)).not.toMatch(/classes|tier/);
   });
 
+  it("create calls the Worker only after the room row is committed", async () => {
+    const seen: number[] = [];
+    const worker: WorkerClient = {
+      async initRoom(code) {
+        seen.push((await db.select().from(rooms).where(eq(rooms.code, code))).length);
+        return { ok: true, code };
+      },
+      lobbyCards: async () => [],
+    };
+    const caller = callerAs(
+      guest(randomUUID()),
+      createRoomsRouter({ worker, random: sequenceRandom(["NONE"]) }),
+    );
+    expect((await caller.create(defaultSettings(FIXTURE_THEME_POOL))).code).toBe("NONE");
+    expect(seen).toEqual([1]);
+  });
+
   it("create retries with a new code when the Worker says the code is taken", async () => {
     const { worker, calls } = fakeWorker([{ ok: false, reason: "room_exists" }]);
     const caller = callerAs(

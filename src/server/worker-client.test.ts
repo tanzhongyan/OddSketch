@@ -59,6 +59,25 @@ describe("workerClient.initRoom", () => {
   });
 });
 
+describe("worker call timeout", () => {
+  it("aborts a Worker call that hangs past its timeout", async () => {
+    const hang = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    const slow = createWorkerClient({
+      baseUrl: "http://worker.test",
+      secret: "s".repeat(32),
+      fetch: hang,
+      timeoutMs: 20,
+    });
+    await expect(slow.lobbyCards()).rejects.toThrow(WorkerUnavailableError);
+    expect(hang.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
 describe("workerClient.lobbyCards", () => {
   it("reads the cards with the secret and refuses a body off the contract", async () => {
     const fetchFn = reply(200, workerBodyFixtures.lobbyCards);

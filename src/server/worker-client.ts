@@ -8,6 +8,9 @@ import {
 } from "@repo/shared/contract";
 import { env } from "~/shared/config/env";
 
+/** A Worker call that has not answered in this long fails as unavailable. */
+const WORKER_CALL_TIMEOUT_MS = 5000;
+
 export type InitRoomResult =
   | { ok: true; code: string }
   | { ok: false; reason: "room_exists" | "public_rooms_full" };
@@ -31,8 +34,10 @@ export function createWorkerClient(options: {
   baseUrl: string | undefined;
   secret: string | undefined;
   fetch?: typeof fetch;
+  timeoutMs?: number;
 }): WorkerClient {
   const doFetch = options.fetch ?? fetch;
+  const timeoutMs = options.timeoutMs ?? WORKER_CALL_TIMEOUT_MS;
 
   async function call(path: string, init: RequestInit = {}): Promise<Response> {
     if (!options.baseUrl || !options.secret) {
@@ -42,7 +47,11 @@ export function createWorkerClient(options: {
     headers.set(WORKER_SECRET_HEADER, options.secret);
     if (init.body !== undefined) headers.set("content-type", "application/json");
     try {
-      return await doFetch(`${options.baseUrl.replace(/\/$/, "")}${path}`, { ...init, headers });
+      return await doFetch(`${options.baseUrl.replace(/\/$/, "")}${path}`, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
     } catch {
       throw new WorkerUnavailableError(`Worker call to ${path} failed`);
     }

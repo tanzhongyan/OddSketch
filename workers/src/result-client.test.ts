@@ -32,6 +32,7 @@ describe("deliver", () => {
     const [url, init] = spy.mock.calls[0] ?? [];
     expect(String(url)).toBe(`${env.APP_URL}${MATCH_RESULT_PATH}`);
     expect(new Headers(init?.headers).get(WORKER_SECRET_HEADER)).toBe(env.WORKER_SECRET);
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("retries a 5xx, a 429 and a network error with doubling delays up to 10 minutes", async () => {
