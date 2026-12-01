@@ -92,15 +92,15 @@ All planned files sit in a new crayon folder under `src/shared/components/`, one
 
 ### Submit button states
 
-A planned pure function `submitState({ canvasEmpty, guess })` in submit-state.ts decides the state, so the button holds no rule of its own. The threshold is `CONFIRM_CONFIDENCE_MIN` from the contract package (fe-be-contract task 1). If that task has not landed, task 7 waits for it and defines no second copy.
+A pure function `submitState({ canvasEmpty, guess })` in submit-state.ts decides the state, so the button holds no rule of its own. No state reads the confidence (decisions S25, S60); recognition-and-confirm design "Submit_Button states" owns the rule.
 
-| State   | When                                                                                  | Button                                                                        |
-| ------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `empty` | the canvas is empty                                                                   | disabled, "Draw something", no guess shown                                    |
-| `low`   | the canvas has strokes and the top guess is missing or below `CONFIRM_CONFIDENCE_MIN` | disabled, "Keep drawing"                                                      |
-| `ready` | the canvas has strokes and the top guess is at or above the threshold                 | enabled, "<verb>: <label>"; a tap calls `onSubmit` with the exact guess shown |
+| State     | When                                         | Button                                                                        |
+| --------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
+| `empty`   | the canvas is empty                          | disabled, "Draw something", no guess shown                                    |
+| `pending` | the canvas has strokes and no guess yet      | disabled, "<verb>: …"                                                         |
+| `ready`   | the canvas has strokes and a top guess shows | enabled, "<verb>: <label>"; a tap calls `onSubmit` with the exact guess shown |
 
-The verb is `Bury it` in the Daily and `Pass it` for the room Holder (decision S59), so the Daily shows "Bury it: pizza" and a room shows "Pass it: bicycle". `offPrompt` adds the "off prompt" mark on a `ready` button and keeps it enabled (recognition-and-confirm R6.9). The shake on `submit_rejected` and the round flow belong to the pillar plans.
+The verb is `Bury it` in the Daily and `Pass it` for the room Holder (decision S59), so the Daily shows "Bury it: pizza" and a room shows "Pass it: bicycle". `offPrompt` adds the "off prompt" mark on a `ready` button and keeps it enabled (recognition-and-confirm Requirement 6). The shake on `submit_rejected` and the round flow belong to the pillar plans.
 
 ## Data Models
 
@@ -192,14 +192,14 @@ The template's pairs stay in the list.
 - **P1. Contrast.** Every pair in `contrastPairs` meets its minimum in Light and Dark. Validates: 2.4.
 - **P2. Tokens match DESIGN.md.** For every token row in DESIGN.md section 2, the `oklch()` value in `tokens.ts` converts back to the DESIGN.md hex within 1 per sRGB channel, in each theme. `tokens.ts` exports `oklchToSrgb`, built on its luminance math. Validates: 2.3, 2.6.
 - **P3. Theme choice round-trip.** For every `ThemeChoice` c, `fromNextTheme(toNextTheme(c))` is c; for any other string, `fromNextTheme` is `"auto"`. Validates: 4.2, 4.6.
-- **P4. Submit state.** For any `canvasEmpty` and any guess, the state is `ready` exactly when the canvas is not empty and the confidence is at least `CONFIRM_CONFIDENCE_MIN`, and a `ready` state carries the guess label unchanged. Validates: recognition-and-confirm R5.1 to R5.3.
+- **P4. Submit state.** For any `canvasEmpty` and any guess, the state is `ready` exactly when the canvas is not empty and a guess exists, whatever its confidence, and a `ready` state carries the guess label unchanged. Validates: recognition-and-confirm Requirement 6.
 
 ## Conflicts for the owner
 
 | #   | Conflict                                                                                                                                                  | Recommended default                                                                           | Answer                                                                                                                                   |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | R4.1 and `docs/product/experience.md` put the theme choice in the top-bar settings menu; DESIGN.md sections 1 and 4 put a three-way toggle in the header. | The settings menu holds the `ThemeSwitch`; the header shows no second toggle.                 | Default adopted, BE owner confirms at C1                                                                                                 |
-| D2  | DESIGN.md labels the room Holder's button "Pass it: bicycle"; recognition-and-confirm and ghost-rooms said `Bury it: <top guess>` in rooms too.           | `SubmitButton` takes the verb as a prop; the owner picks the room verb.                       | Settled by the owner, who approved the prototype: rooms use `Pass it: <top guess>`, the Daily uses `Bury it: <top guess>` (decision S59) |
+| D2  | DESIGN.md labels the room Holder's button "Pass it: bicycle"; the room verb needs an owner call.                                                          | `SubmitButton` takes the verb as a prop; the owner picks the room verb.                       | Settled by the owner, who approved the prototype: rooms use `Pass it: <top guess>`, the Daily uses `Bury it: <top guess>` (decision S59) |
 | D3  | canvas-engine `PALETTE` (paper, Ink, Slate and so on) differs from the 16 colours and the canvas paper in DESIGN.md section 2.                            | DESIGN.md wins; canvas-engine updates `PALETTE` in its own task.                              | Default adopted, BE owner confirms at C1                                                                                                 |
 | D4  | DESIGN.md gives wood, wood text, sponsor gold and white-on-purple values without token names.                                                             | The names in the New tokens table; add them to DESIGN.md section 2.                           | Default adopted, BE owner confirms at C1                                                                                                 |
 | D5  | recognition-and-confirm has no frontend plan yet, and ghost-rooms lists the submit button under recognition-and-confirm.                                  | This spec builds `SubmitButton` and `GuessBubble` once; both pillars import them.             | Default adopted, BE owner confirms at C1                                                                                                 |

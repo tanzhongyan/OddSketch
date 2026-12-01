@@ -171,7 +171,7 @@ Each has a recommended default that the design uses until answered.
 - **Q3. Keys for pens 11 to 15?** `docs/product/experience.md` gives 1 to 9 and 0, which is 10 keys for 15 pens. Default: 1 to 9 select pens 1 to 9, 0 selects pen 10, and pens 11 to 15 are reached by clicking or by arrow keys inside the swatch group.
 - **Q4. (resolved) Handoff to doodle-recognition.** Decided in the cross-spec review: canvas-engine exports `strokesToImageData(strokes): ImageData` (R10), default white ink on black, final say to doodle-recognition after spike S1. Callers do `recognizeDoodle(strokesToImageData(strokes))`.
 - **Q5. How do cosmetic pens fit?** Rainbow Pen is an unlockable cosmetic, but a stroke has one colour index. Default: out of scope and the format does not change; a later spec may emit one normal stroke per colour change, which spends the 200-stroke budget.
-- **Q6. Is a longest drawing time needed?** Daily is 20 s and Doodle Requests 30 s (`docs/product/ui-brief.md`, `experience.md`), but timers are not this spec's job. Default: no time cap in the schema except t at most 600000 (10 minutes), see A4.
+- **Q6. Is a longest drawing time needed?** Daily rounds and Doodle Requests are both 30 s (decisions S5, S57), but timers are not this spec's job. Default: no time cap in the schema except t at most 600000 (10 minutes), see A4.
 
 ### Assumptions
 
