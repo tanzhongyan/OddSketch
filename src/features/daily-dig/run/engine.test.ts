@@ -107,14 +107,16 @@ describe("submit", () => {
     });
   });
 
-  it("refuses an empty canvas and a guess below the confidence floor", async () => {
+  it("refuses a submit before the first guess, then submits a guess at any confidence", async () => {
     const { engine, submit } = setup();
     await toDrawing(engine);
     engine.submit();
-    engine.setGuess({ label: "cat", confidence: 0.02 });
-    expect(engine.getSnapshot().canSubmit).toBe(false);
-    engine.submit();
     expect(submit).not.toHaveBeenCalled();
+    engine.setGuess({ label: "cat", confidence: 0.02 });
+    expect(engine.getSnapshot().canSubmit).toBe(true);
+    engine.submit();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[0]).toMatchObject({ label: "cat", confidence: 0.02 });
   });
 
   it("fails a label outside the theme for 0 m", async () => {

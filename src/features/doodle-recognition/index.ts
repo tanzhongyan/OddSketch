@@ -4,6 +4,7 @@ export {
   type BenchmarkSample,
   type BenchmarkSummary,
   type BenchmarkVerdict,
+  type InputKind,
   judgeBenchmark,
   percentile,
   S1_BARS,
@@ -18,9 +19,12 @@ export {
 export { S1Benchmark } from "./components/s1-benchmark";
 export { INFERENCE_INTERVAL_MS, MODEL_INPUT_SIZE, MODEL_URL, TOP_GUESS_COUNT } from "./constants";
 export { type UseRecognizerOptions, useRecognizer } from "./hooks/use-recognizer";
-export { MODEL_LABELS } from "./model-labels";
-export { preprocessDoodle } from "./preprocess";
-export { createWorkerRecognizer, preloadRecognizer, recognizeDoodle } from "./recognizer";
+export {
+  createWorkerRecognizer,
+  preloadRecognizer,
+  recognizeDoodle,
+  type WorkerRecognizer,
+} from "./recognizer";
 export { RecognizerProvider, useRecognizerPort } from "./recognizer-context";
 export {
   createFakeRecognizer,

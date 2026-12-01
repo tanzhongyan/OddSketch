@@ -28,7 +28,7 @@
   - Files: `.kiro/specs/recognition-and-confirm/design.md`, `tasks.md`
   - _Requirements: 1.1, 1.7, 3.1_
 
-- [ ] 2. Vector Model_Input
+- [x] 2. Vector Model_Input
   - Files: create `DR/vector-input.ts`, `DR/vector-input.test.ts`, `DR/vector-input.property.test.ts`; modify `DR/constants.ts` (add `QD_SIDE`, `QD_PADDING`, `QD_LINE_WIDTH`, `SUPERSAMPLE`, `SCALE_TOLERANCE`; drop `INK_MARGIN`); move the crop and area average of `DR/preprocess.ts` into `DR/bench/raster-input.ts` without the square-root lift, and delete `DR/preprocess.ts` and `DR/preprocess.test.ts`
   - Produces: `vectorInput(strokes: readonly Stroke[]): Float32Array | null`; `rasterInput(image: RasterImage): Float32Array | null` for the bench only
   - Tests (fixed stroke sets): no ink and eraser-only give `null`; a single dot is a centred round blob; a horizontal line sums to 1 to 2 in the middle column at three lengths and two pen sizes; an Eraser_Stroke over half a line removes that half; recoloured and resized strokes give equal arrays; a doodle drawn at 40 px and at 200 px across differ by at most `SCALE_TOLERANCE` per cell; every value lies in 0 to 1. Properties P1 to P4 of the design.
@@ -47,7 +47,7 @@
   - Proof: `make build` and a check that the TF.js code sits in a worker chunk, not in the page chunks
   - _Requirements: 1.1, 1.2, 1.7, 3.1_
 
-- [ ] 5. Strokes in the public contract
+- [x] 5. Strokes in the public contract
   - Files: modify `DR/types.ts` (`recognizeDoodle(strokes)`, `RecognitionSource.strokes()`; drop `pixels()`), `DR/recognizer.ts` (call `vectorInput`), `DR/testing/fake-recognizer.ts`, `DR/testing/fake-recognizer.test.ts`, `DR/recognition-loop.ts`, `DR/recognition-loop.test.ts`, `DR/hooks/use-recognizer.ts`, `DR/model.test.ts`; modify `src/features/canvas-engine/hooks/use-drawing-canvas.ts` (`recognitionSource.strokes()` returns the recorder's strokes; `isEmpty()` is true with no Ink_Stroke points); modify `src/features/daily-dig/components/recognizer-bridge.tsx` and every other caller of `recognizeDoodle` found by `rg "recognizeDoodle|pixels\(\)" src`
   - Produces: the contract of design "Frontend contract", named in TRACKER T1
   - Proof: `bun run test:unit src/features/doodle-recognition`
@@ -59,14 +59,14 @@
   - Proof: `make stories-build`
   - _Requirements: 3.5, 3.6, 3.7, 3.8_
 
-- [ ] 7. (FE, Opus 5.5) Top-1 always: no confidence gate
+- [x] 7. (FE, Opus 5.5) Top-1 always: no confidence gate
   - Files: modify `src/shared/components/crayon/submit-state.ts` (kinds `empty`, `pending`, `ready`), `submit-state.test.ts`, `submit-button.tsx`, `submit-button.test.tsx`, `submit-button.stories.tsx`, `guess-bubble.tsx` (one style, no "Ghost thinks" state), `guess-bubble.stories.tsx`; modify `DR/components/recognition-controls.tsx` and its stories; modify `packages/shared/contract/rates.ts`, `rates.test.ts`, `purity.test.ts` (remove `CONFIRM_CONFIDENCE_MIN`); modify `src/features/ghost-rooms/testing/mock-room.ts` (accept on Class_List and Tombstone only); modify `src/features/daily-dig/validity.ts` and `validity.test.ts` as daily-dig task 4 specifies
   - Produces: the Submit_Button table of the design; `rg CONFIRM_CONFIDENCE_MIN` prints nothing
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/daily`, press Dig, draw one short scribble and see "Bury it: <label>" enabled as soon as the first guess shows, whatever its confidence; clear and see "Draw something"; press "Bury it" and see the dig. Open a mock room (`make mock-rooms`), take the Holder turn and see "Pass it: <label>" enabled after one stroke. Run the axe check on `/daily` and the room page at both widths and themes.
   - Proof: `bun run test:unit src/shared/components/crayon packages/shared/contract src/features/daily-dig/validity.test.ts`
   - _Requirements: 3.6, 4.5, 6.1, 6.2, 6.3, 6.4, 6.7, 7.1, 7.9_
 
-- [ ] 8. (FE, Opus 5.5) S1_Bench input comparison
+- [x] 8. (FE, Opus 5.5) S1_Bench input comparison
   - Files: create `DR/bench/bench-set.ts`, `DR/bench/bench-set.test.ts`; modify `DR/benchmark.ts`, `DR/benchmark.test.ts` (samples and verdicts per input kind, `vector` and `raster`), `DR/components/s1-benchmark.tsx`, `src/app/dev/s1/page.tsx`
   - Produces: record, import, export, run and compare of design "S1_Bench"; `parseBenchSet`, `serialiseBenchSet`; the barrel exports nothing from `bench/`
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/dev/s1`, draw a cat, pick `cat`, add it, draw a house, pick `house`, add it, export the set, reload, import the file, run the bench, read top-1, top-3 and timings for both inputs, then select the cat and compare the two 28×28 grids and their top 3. Import a file with an unknown label and read the error. Run the axe check on `/dev/s1` at both widths and themes.

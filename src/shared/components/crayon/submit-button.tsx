@@ -14,9 +14,9 @@ export interface SubmitButtonProps {
 }
 
 /**
- * Submits the guess on show, any time while drawing; inert until the Ghost is sure enough.
- * One button serves every state and stays focusable when inert, so keyboard focus survives
- * "Bury it: pizza" turning into "Keep drawing" while the player draws.
+ * Submits the guess on show, any time while drawing; inert only on an empty canvas or before
+ * the first guess. One button serves every state and stays focusable when inert, so keyboard
+ * focus survives "Bury it: …" turning into "Bury it: pizza" while the player draws.
  */
 export function SubmitButton({
   guess,
@@ -55,7 +55,7 @@ export function SubmitButton({
       ) : state.kind === "empty" ? (
         "Draw something"
       ) : (
-        "Keep drawing"
+        `${verb}: …`
       )}
     </CrayonButton>
   );

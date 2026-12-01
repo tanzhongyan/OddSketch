@@ -205,10 +205,7 @@ export async function submitDaily(
 
   return await db.transaction(async (tx) => {
     const prompt = await ensurePrompt(tx, input.date);
-    const valid = isValidAnswer(
-      { label: input.label, confidence: input.confidence },
-      prompt.classes,
-    );
+    const valid = isValidAnswer(input.label, prompt.classes);
 
     const inserted = await insertSubmission(tx, {
       playerId,

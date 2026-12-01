@@ -1,4 +1,3 @@
-import { CONFIRM_CONFIDENCE_MIN } from "@repo/shared/contract";
 import { isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -9,15 +8,33 @@ const noop = () => {};
 
 describe("SubmitButton", () => {
   it.each([
-    [true, null, "Draw something"],
-    [false, null, "Keep drawing"],
-    [false, { label: "pizza", confidence: 0.01 }, "Keep drawing"],
-  ])("is disabled when canvasEmpty is %s and the guess is %o", (canvasEmpty, guess, text) => {
+    [true, null, "Bury it", "Draw something"],
+    [true, { label: "pizza", confidence: 0.9 }, "Bury it", "Draw something"],
+    [false, null, "Bury it", "Bury it: …"],
+    [false, null, "Pass it", "Pass it: …"],
+  ] as const)(
+    "is disabled when canvasEmpty is %s and the guess is %o (%s)",
+    (canvasEmpty, guess, verb, text) => {
+      const html = renderToStaticMarkup(
+        <SubmitButton canvasEmpty={canvasEmpty} guess={guess} verb={verb} onSubmit={noop} />,
+      );
+      expect(html).toContain('aria-disabled="true"');
+      expect(html).toContain(`>${text}<`);
+    },
+  );
+
+  it.each([0, 0.001, 0.05, 0.99])("is enabled for a guess at confidence %f", (confidence) => {
     const html = renderToStaticMarkup(
-      <SubmitButton canvasEmpty={canvasEmpty} guess={guess} verb="Bury it" onSubmit={noop} />,
+      <SubmitButton
+        canvasEmpty={false}
+        guess={{ label: "pizza", confidence }}
+        verb="Bury it"
+        onSubmit={noop}
+      />,
     );
-    expect(html).toContain('aria-disabled="true"');
-    expect(html).toContain(`>${text}<`);
+    expect(html).not.toContain('aria-disabled="true"');
+    expect(html).toContain("Bury it: pizza");
+    expect(html).not.toContain("Keep drawing");
   });
 
   it.each(["Bury it", "Pass it"] as const)("shows %s with the spaced label", (verb) => {
@@ -85,20 +102,21 @@ describe("GuessBubble", () => {
     expect(html).not.toMatch(/<p[^>]*aria-live/);
   });
 
-  it("turns dashed and says Ghost thinks below the confirm confidence", () => {
+  it("shows the confidence as a whole percentage", () => {
     const html = renderToStaticMarkup(
-      <GuessBubble guess={{ label: "pizza", confidence: CONFIRM_CONFIDENCE_MIN / 2 }} />,
+      <GuessBubble guess={{ label: "pizza", confidence: 0.624 }} />,
     );
-    expect(html).toContain('data-low="true"');
-    expect(html).toContain("Ghost thinks: <b");
-    expect(html).not.toContain("Ghost says");
+    expect(html).toContain(">62%<");
   });
 
-  it("stays solid at the confirm confidence", () => {
-    const html = renderToStaticMarkup(
-      <GuessBubble guess={{ label: "pizza", confidence: CONFIRM_CONFIDENCE_MIN }} />,
+  it("looks the same for a sure and an unsure guess", () => {
+    const strip = (html: string) => html.replace(/>\d+%</, "><");
+    const unsure = renderToStaticMarkup(
+      <GuessBubble guess={{ label: "pizza", confidence: 0.01 }} />,
     );
-    expect(html).not.toContain(`data-low="`);
-    expect(html).toContain("Ghost says: <b");
+    const sure = renderToStaticMarkup(<GuessBubble guess={{ label: "pizza", confidence: 0.95 }} />);
+    expect(strip(unsure)).toBe(strip(sure));
+    expect(unsure).toContain("Ghost says: <b");
+    expect(unsure).not.toContain("Ghost thinks");
   });
 });

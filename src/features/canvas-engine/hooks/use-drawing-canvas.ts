@@ -23,16 +23,26 @@ import {
   strokeColor,
   type ToolState,
 } from "../tool-state";
-import type { CanvasOp, Drawing, LimitHit, PaletteIndex, PenSize, Point, Tool } from "../types";
+import type {
+  CanvasOp,
+  Drawing,
+  LimitHit,
+  PaletteIndex,
+  PenSize,
+  Point,
+  Stroke,
+  Tool,
+} from "../types";
 import { useShortcuts } from "./use-shortcuts";
 
 /** A live read-only view of the drawing, for a recognizer that polls it. */
 export type DrawingSource = {
   /** Increases on every change, including each point added mid-stroke. */
   version(): number;
+  /** True while no ink stroke (any colour but 0, the eraser) holds a point. */
   isEmpty(): boolean;
-  /** The current canvas as RGBA pixels. */
-  pixels(): ImageData;
+  /** The recorder's live stroke list, not a copy; read it when a run starts. */
+  strokes(): readonly Stroke[];
 };
 
 export type DrawingController = {
@@ -313,12 +323,8 @@ export function useDrawingCanvas(options: DrawingCanvasOptions = {}): DrawingCon
 
   const [recognitionSource] = useState<DrawingSource>(() => ({
     version: () => changesRef.current,
-    isEmpty: () => recorder.strokes.length === 0,
-    pixels: () => {
-      const rgba = new Uint8ClampedArray(CANVAS_WIDTH * CANVAS_HEIGHT * 4);
-      indexBufferToRgba(buf, rgba);
-      return new ImageData(rgba, CANVAS_WIDTH, CANVAS_HEIGHT);
-    },
+    isEmpty: () => !recorder.strokes.some((s) => s.color !== 0 && s.points.length > 0),
+    strokes: () => recorder.strokes,
   }));
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: version marks recorder changes

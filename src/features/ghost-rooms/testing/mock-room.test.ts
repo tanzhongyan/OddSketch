@@ -33,16 +33,14 @@ describe("createMockRoom", () => {
     expect(t.last("b", "error").code).toBe("not_host");
   });
 
-  it("rejects an off-theme submit, then accepts a class and passes the turn", () => {
+  it("rejects an off-theme submit, then accepts a class at any confidence and passes the turn", () => {
     const t = setup();
     t.send("a", { type: "start" });
     const turn = t.last("a", "turn_start");
     expect(turn.holderId).toBe("a");
     t.send("a", { type: "submit", turnId: turn.turnId, label: "banana", confidence: 0.9 });
     expect(t.types("a").at(-1)).toBe("submit_rejected");
-    t.send("a", { type: "submit", turnId: turn.turnId, label: "cat", confidence: 0.05 });
-    expect(t.types("a").at(-1)).toBe("submit_rejected");
-    t.send("a", { type: "submit", turnId: turn.turnId, label: "cat", confidence: 0.6 });
+    t.send("a", { type: "submit", turnId: turn.turnId, label: "cat", confidence: 0.01 });
     const result = t.last("a", "turn_result");
     expect(result).toMatchObject({ outcome: "confirmed", tombstone: "cat" });
     expect(result.points.a).toBeGreaterThanOrEqual(100);

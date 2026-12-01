@@ -48,7 +48,7 @@ async function insertOne(
   classes: readonly string[],
   drawingSeed: number,
 ): Promise<boolean> {
-  const valid = isValidAnswer({ label, confidence }, classes);
+  const valid = isValidAnswer(label, classes);
   const strokes = makeFakeDrawing(drawingSeed >>> 0);
   const inserted = await insertSubmission(db, {
     playerId,

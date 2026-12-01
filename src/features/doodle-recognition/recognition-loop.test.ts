@@ -1,16 +1,17 @@
+import type { Stroke } from "@repo/shared/contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRecognitionLoop } from "./recognition-loop";
 import type { Guess, RecognitionSource, Recognizer } from "./types";
 
 const pizza: Guess = { label: "pizza", confidence: 0.6 };
-const image = {} as ImageData;
+const drawing: Stroke[] = [{ color: 1, size: 2, points: [[10, 10, 0]] }];
 
 function setup(initial = { version: 1, empty: false }) {
   const state = { ...initial };
   const source: RecognitionSource = {
     version: () => state.version,
     isEmpty: () => state.empty,
-    pixels: () => image,
+    strokes: () => drawing,
   };
   const pending: Array<(guesses: Guess[]) => void> = [];
   const recognizer: Recognizer = {
@@ -48,6 +49,7 @@ describe("createRecognitionLoop", () => {
     const t = setup();
     t.loop.start();
     expect(t.runs()).toBe(1);
+    expect(t.recognizer.recognizeDoodle).toHaveBeenCalledWith(drawing);
     await t.settle([pizza, { label: "bread", confidence: 0.1 }]);
     expect(t.shown).toEqual([pizza]);
     t.loop.stop();
@@ -124,7 +126,7 @@ describe("createRecognitionLoop", () => {
     let version = 1;
     const shown: Array<Guess | null> = [];
     const loop = createRecognitionLoop({
-      source: { version: () => version, isEmpty: () => false, pixels: () => image },
+      source: { version: () => version, isEmpty: () => false, strokes: () => drawing },
       recognizer,
       intervalMs: 250,
       pollMs: 50,

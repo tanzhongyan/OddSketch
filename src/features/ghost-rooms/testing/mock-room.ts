@@ -1,4 +1,4 @@
-import { CONFIRM_CONFIDENCE_MIN, TURN_PAUSE_MS } from "@repo/shared/contract";
+import { TURN_PAUSE_MS } from "@repo/shared/contract";
 import type { Clock } from "../realtime/clock";
 import {
   type ClientMessage,
@@ -358,10 +358,7 @@ export function createMockRoom(options: {
           break;
         case "submit": {
           if (!turn || turn.ended || turn.turnId !== message.turnId || turn.holderId !== id) return;
-          const ok =
-            turn.classes.includes(message.label) &&
-            !tombstones.includes(message.label) &&
-            message.confidence >= CONFIRM_CONFIDENCE_MIN;
+          const ok = turn.classes.includes(message.label) && !tombstones.includes(message.label);
           if (ok) settle("confirmed", message.label);
           else
             connections

@@ -1,18 +1,24 @@
-import { preprocessDoodle } from "./preprocess";
+import type { Stroke } from "@repo/shared/contract";
 import type { Guess, Recognizer } from "./types";
+import { hasInk } from "./vector-input";
 import type { WorkerReply, WorkerRequest } from "./worker/protocol";
 
 type Pending = { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void };
 
+/** The worker-backed recognizer, plus a raw 28x28 predict for the S1 bench. */
+export type WorkerRecognizer = Recognizer & {
+  predictInput(input: Float32Array): Promise<Guess[]>;
+};
+
 /**
  * The real recognizer. The worker (and with it TF.js and the model) is created on first use,
- * so importing this module costs nothing. Preprocessing runs here because it is cheap and
- * keeps the message to 3 KB.
+ * so importing this module costs nothing. The worker also builds the model input from the
+ * strokes, so the drawing thread only copies the stroke list.
  */
 export function createWorkerRecognizer(
   makeWorker: () => Worker = () =>
     new Worker(new URL("./worker/recognizer.worker.ts", import.meta.url), { type: "module" }),
-): Recognizer {
+): WorkerRecognizer {
   let worker: Worker | null = null;
   let loading: Promise<void> | null = null;
   let nextId = 1;
@@ -42,6 +48,11 @@ export function createWorkerRecognizer(
     });
   };
 
+  const guessesOf = (reply: WorkerReply): Guess[] => {
+    if (reply.type === "error") throw new Error(reply.message);
+    return reply.type === "result" ? reply.guesses : [];
+  };
+
   const preloadRecognizer = (): Promise<void> => {
     loading ??= send({ type: "load", id: nextId++ }).then((reply) => {
       if (reply.type === "error") {
@@ -52,16 +63,18 @@ export function createWorkerRecognizer(
     return loading;
   };
 
-  const recognizeDoodle = async (pixels: ImageData): Promise<Guess[]> => {
-    const input = preprocessDoodle(pixels);
-    if (input === null) return [];
+  const recognizeDoodle = async (strokes: readonly Stroke[]): Promise<Guess[]> => {
+    if (!hasInk(strokes)) return [];
     await preloadRecognizer();
-    const reply = await send({ type: "predict", id: nextId++, input }, [input.buffer]);
-    if (reply.type === "error") throw new Error(reply.message);
-    return reply.type === "result" ? reply.guesses : [];
+    return guessesOf(await send({ type: "recognize", id: nextId++, strokes }));
   };
 
-  return { recognizeDoodle, preloadRecognizer };
+  const predictInput = async (input: Float32Array): Promise<Guess[]> => {
+    await preloadRecognizer();
+    return guessesOf(await send({ type: "predict", id: nextId++, input }, [input.buffer]));
+  };
+
+  return { recognizeDoodle, preloadRecognizer, predictInput };
 }
 
 let shared: Recognizer | null = null;
@@ -70,9 +83,9 @@ const sharedRecognizer = (): Recognizer => {
   return shared;
 };
 
-/** The app-wide recognizer: `recognizeDoodle(pixels)` returns the top 3 guesses (TRACKER T1). */
-export const recognizeDoodle = (pixels: ImageData): Promise<Guess[]> =>
-  sharedRecognizer().recognizeDoodle(pixels);
+/** The app-wide recognizer: `recognizeDoodle(strokes)` returns the top 3 guesses (TRACKER T1). */
+export const recognizeDoodle = (strokes: readonly Stroke[]): Promise<Guess[]> =>
+  sharedRecognizer().recognizeDoodle(strokes);
 
 /** Starts fetching TF.js and the model without waiting for the first drawing. */
 export const preloadRecognizer = (): Promise<void> => sharedRecognizer().preloadRecognizer();

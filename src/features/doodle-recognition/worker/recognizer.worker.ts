@@ -1,7 +1,9 @@
 /// <reference lib="webworker" />
+
+import { MODEL_LABELS } from "@repo/shared/contract";
 import { MODEL_URL, TOP_GUESS_COUNT } from "../constants";
-import { MODEL_LABELS } from "../model-labels";
 import { topGuesses } from "../top-guesses";
+import { vectorInput } from "../vector-input";
 import { createModelSession, type ModelSession } from "./model-session";
 import type { WorkerReply, WorkerRequest } from "./protocol";
 
@@ -28,7 +30,12 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       reply({ type: "ready", id: request.id });
       return;
     }
-    const probabilities = await loaded.predict(request.input);
+    const input = request.type === "predict" ? request.input : vectorInput(request.strokes);
+    if (input === null) {
+      reply({ type: "result", id: request.id, guesses: [] });
+      return;
+    }
+    const probabilities = await loaded.predict(input);
     reply({
       type: "result",
       id: request.id,

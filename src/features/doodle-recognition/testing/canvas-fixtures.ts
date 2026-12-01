@@ -1,5 +1,5 @@
 import { PALETTE } from "~/features/canvas-engine";
-import type { RasterImage } from "../types";
+import type { RasterImage } from "../bench/raster-input";
 
 const [PAPER_R, PAPER_G, PAPER_B] = PALETTE[0]?.rgb ?? [0, 0, 0];
 const [INK_R, INK_G, INK_B] = PALETTE[1]?.rgb ?? [0, 0, 0];
