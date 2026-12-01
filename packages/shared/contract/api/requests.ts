@@ -13,6 +13,35 @@ export const REFERENCE_IMAGE_MAX_SIDE_PX = 1024;
 /** Base64 is 4 characters per 3 bytes. */
 export const REFERENCE_IMAGE_MAX_BASE64_CHARS = Math.ceil(REFERENCE_IMAGE_MAX_BYTES / 3) * 4;
 
+/** Fewest counted duels a drawing needs before its rank shows. */
+export const VOTE_MIN_DUELS = 10;
+/** A voter with this many votes, all on one side, has none of them counted. */
+export const ONE_SIDED_MIN_VOTES = 10;
+export const PRIZE_PLACES_MAX = 3;
+export const REQUEST_ENTRY_POINTS_DEFAULT = 50;
+export const REQUEST_ENTRY_POINTS_MAX = 200;
+export const REQUEST_PLACE_POINTS_MAX = 500;
+
+/** Entry points for every approved drawing, and a cosmetic with optional points per place 1 to n. */
+export const requestPrizesSchema = z
+  .strictObject({
+    entryPoints: z.number().int().min(0).max(REQUEST_ENTRY_POINTS_MAX),
+    places: z
+      .array(
+        z.strictObject({
+          place: z.number().int().min(1).max(PRIZE_PLACES_MAX),
+          cosmeticId: cosmeticIdSchema,
+          points: z.number().int().min(1).max(REQUEST_PLACE_POINTS_MAX).nullable(),
+        }),
+      )
+      .min(1)
+      .max(PRIZE_PLACES_MAX),
+  })
+  .refine((prizes) => prizes.places.every((entry, index) => entry.place === index + 1), {
+    message: "Places run 1 to n in order, with no gaps",
+    path: ["places"],
+  });
+
 export const MAX_AD_DURATION_MS = 35_000;
 export const MAX_SLOTS = 12;
 export const MAX_SKIP_KEYS = 20;
@@ -56,7 +85,7 @@ export const requestSchema = z.strictObject({
   /** Null for a team-made Request. Then `requesterLink` is null too. */
   requesterName: z.string().min(1).max(60).nullable(),
   requesterLink: linkSchema.nullable(),
-  rewardCosmeticId: cosmeticIdSchema,
+  prizes: requestPrizesSchema,
   status: z.enum(["live", "voting", "pinned"]),
   drawEndsAt: timestampSchema,
   voteEndsAt: timestampSchema,
@@ -67,10 +96,11 @@ export const pinnedDrawingSchema = z.strictObject({
   id: uuidSchema,
   campaignId: uuidSchema,
   rank: z.number().int().min(1),
+  /** The prize place won, or null for a pinned drawing below the prize places. */
+  place: z.number().int().min(1).max(PRIZE_PLACES_MAX).nullable(),
   strokes: drawingSchema,
   requesterName: z.string().nullable(),
   requesterLink: linkSchema.nullable(),
-  rewardCosmeticId: cosmeticIdSchema,
   artistHandle: z.string(),
   artistCharacter: cosmeticIdSchema,
 });
@@ -125,6 +155,7 @@ export const votesCastInputSchema = z
     path: ["loserId"],
   });
 
+export type RequestPrizes = z.infer<typeof requestPrizesSchema>;
 export type ReferenceImage = z.infer<typeof referenceImageSchema>;
 export type DoodleRequest = z.infer<typeof requestSchema>;
 export type PinnedDrawing = z.infer<typeof pinnedDrawingSchema>;

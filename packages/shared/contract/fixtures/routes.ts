@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { DoodleRequest, ReferenceImage } from "../api/requests";
+import type { DoodleRequest, ReferenceImage, RequestPrizes } from "../api/requests";
 import type {
   AdminRoomView,
   LobbyCardsResponse,
@@ -47,13 +47,23 @@ export const fixtureReferenceImage: ReferenceImage = {
   alt: "A steaming cup of coffee with a bone for a handle",
 };
 
+/** 50 points per approved drawing, the Request reward to places 1 to 3, points on top for 1st and 2nd. */
+export const fixturePrizes: RequestPrizes = {
+  entryPoints: 50,
+  places: [
+    { place: 1, cosmeticId: "espresso-auger", points: 300 },
+    { place: 2, cosmeticId: "espresso-auger", points: 150 },
+    { place: 3, cosmeticId: "espresso-auger", points: null },
+  ],
+};
+
 const baseRequest: DoodleRequest = {
   id: CAMPAIGN_ID,
   description: "Draw a cup of coffee for a skeleton",
   referenceImage: fixtureReferenceImage,
   requesterName: "Grave Grounds Coffee",
   requesterLink: "https://example.com/grave-grounds",
-  rewardCosmeticId: "espresso-auger",
+  prizes: fixturePrizes,
   status: "live",
   drawEndsAt: "2026-11-20T12:00:00.000Z",
   voteEndsAt: "2026-11-22T12:00:00.000Z",
@@ -152,10 +162,10 @@ export const routeFixtures = {
         id: AD_LEFT,
         campaignId: CAMPAIGN_ID,
         rank: 1,
+        place: 1,
         strokes: fixtureDrawing,
         requesterName: "Grave Grounds Coffee",
         requesterLink: "https://example.com/grave-grounds",
-        rewardCosmeticId: "espresso-auger",
         artistHandle: "Moody Teapot 4821",
         artistCharacter: "blobby",
       },
@@ -289,6 +299,62 @@ export const routeFixtures = {
   "admin.rejectAd": { ok: true },
   "admin.reviewReports": [{ adId: AD_LEFT, reports: 3, state: "hidden", strokes: fixtureDrawing }],
   "admin.seedCampaign": { campaignId: CAMPAIGN_ID },
+  "admin.requests.list": {
+    items: [
+      {
+        campaignId: CAMPAIGN_ID,
+        status: "draft",
+        description: "Draw a cup of coffee for a skeleton",
+        requesterName: "Grave Grounds Coffee",
+        link: "https://example.com/grave-grounds",
+        referenceImage: fixtureReferenceImage,
+        prizes: fixturePrizes,
+        startsAt: "2026-11-18T12:00:00.000Z",
+        endsAt: "2026-11-20T12:00:00.000Z",
+        votingEndsAt: "2026-11-22T12:00:00.000Z",
+        slots: 6,
+        entryCount: 0,
+        reportCount: 0,
+      },
+    ],
+    nextCursor: null,
+  },
+  "admin.requests.get": {
+    request: {
+      campaignId: CAMPAIGN_ID,
+      status: "voting",
+      description: "Draw a cup of coffee for a skeleton",
+      requesterName: null,
+      link: null,
+      referenceImage: null,
+      prizes: fixturePrizes,
+      startsAt: "2026-11-18T12:00:00.000Z",
+      endsAt: "2026-11-20T12:00:00.000Z",
+      votingEndsAt: "2026-11-22T12:00:00.000Z",
+      slots: 6,
+      entryCount: 2,
+      reportCount: 1,
+    },
+    entries: [
+      {
+        adId: AD_LEFT,
+        artistHandle: "Moody Teapot 4821",
+        state: "approved",
+        reports: 0,
+        rank: 1,
+        strokes: fixtureDrawing,
+      },
+      {
+        adId: AD_RIGHT,
+        artistHandle: "Soggy Biscuit 17",
+        state: "pending",
+        reports: 1,
+        rank: null,
+        strokes: fixtureDrawing,
+      },
+    ],
+  },
+  "admin.requests.updateDraft": { campaignId: CAMPAIGN_ID },
   "admin.advanceCampaign": { campaignId: CAMPAIGN_ID, status: "voting" },
   "admin.daily.schedule": [
     {

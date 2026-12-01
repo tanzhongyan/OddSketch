@@ -12,6 +12,7 @@ import {
   REFERENCE_IMAGE_MAX_BYTES,
   REQUEST_DESCRIPTION_MAX_CHARS,
   requestDescriptionSchema,
+  requestPrizesSchema,
   routeContract,
   seedCampaignInputSchema,
   votesCastInputSchema,
@@ -21,7 +22,7 @@ const seed = {
   description: "Draw a coffee cup",
   requesterName: "Grave Grounds Coffee",
   link: "https://example.com/x",
-  rewardCosmeticId: "espresso-auger",
+  prizes: { entryPoints: 50, places: [{ place: 1, cosmeticId: "espresso-auger", points: 300 }] },
   referenceImage: null,
   startsAt: "2026-11-20T00:00:00.000Z",
   endsAt: "2026-11-21T00:00:00.000Z",
@@ -201,5 +202,39 @@ describe("admin daily schedule", () => {
     expect(input.safeParse({ from: "2026-10-01", to: "2027-01-29" }).success).toBe(true);
     expect(input.safeParse({ from: "2026-10-01", to: "2027-01-30" }).success).toBe(false);
     expect(input.safeParse({ from: "2026-10-02", to: "2026-10-01" }).success).toBe(false);
+  });
+});
+
+describe("Request prizes", () => {
+  const place = (n: number) => ({ place: n, cosmeticId: "espresso-auger", points: null });
+
+  it("numbers places 1 to n with no gaps, at most 3", () => {
+    expect(
+      requestPrizesSchema.safeParse({ entryPoints: 50, places: [place(1), place(2)] }).success,
+    ).toBe(true);
+    expect(
+      requestPrizesSchema.safeParse({ entryPoints: 50, places: [place(1), place(3)] }).success,
+    ).toBe(false);
+    expect(requestPrizesSchema.safeParse({ entryPoints: 50, places: [] }).success).toBe(false);
+    const four = [place(1), place(2), place(3), { ...place(4), place: 4 }];
+    expect(requestPrizesSchema.safeParse({ entryPoints: 50, places: four }).success).toBe(false);
+  });
+
+  it("caps entry points at 200 and place points at 500", () => {
+    expect(requestPrizesSchema.safeParse({ entryPoints: 201, places: [place(1)] }).success).toBe(
+      false,
+    );
+    const rich = { ...place(1), points: 501 };
+    expect(requestPrizesSchema.safeParse({ entryPoints: 0, places: [rich] }).success).toBe(false);
+  });
+
+  it("refuses more prize places than slots, on create and on a draft update", () => {
+    const prizes = { entryPoints: 50, places: [place(1), place(2), place(3)] };
+    expect(seedCampaignInputSchema.safeParse({ ...seed, prizes, slots: 2 }).success).toBe(false);
+    const update = routeContract["admin.requests.updateDraft"].input;
+    const draft = { ...seed, campaignId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+    expect(update.safeParse(draft).success).toBe(true);
+    expect(update.safeParse({ ...draft, prizes, slots: 2 }).success).toBe(false);
+    expect(update.safeParse({ ...draft, requesterName: null }).success).toBe(false);
   });
 });

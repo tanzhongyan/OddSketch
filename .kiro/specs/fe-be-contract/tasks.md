@@ -277,10 +277,11 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - Done: `assisted` on the summary and each history row, `powerUp` per summary round; `admin.daily.schedule`, `admin.daily.override` and `admin.daily.clearOverride` with `scheduleDaySchema` (`source` is `rotation` or `override`) and a 121-day read window (admin-console Requirement 2.1). The override schema checks 7 distinct ids; `validDay` in daily-dig checks the shared-class rule on the server. The admin limit class stays `read`/`write` until admin-access backend task 1 adds `admin`.
 
-- [ ] 19.7 (Both) Requests: prizes, admin list, vote side
+- [x] 19.7 (Both) Requests: prizes, admin list, vote side
   - Files: modify `packages/shared/contract/api/requests.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`
   - Needs: ad-bounties design (prizes per A32, OpenSkill pairing, the one-side rule of A7)
   - Proof: `bun run test:unit packages/shared/contract`
+  - Done: `requestPrizesSchema` and the ad-bounties constants; `prizes` replaces `rewardCosmeticId` on the Request and the seed input, `place` replaces it on a pinned drawing; `admin.requests.list` (`pageSchema(requestRowSchema)`), `admin.requests.get` (`requestDetailSchema`) and `admin.requests.updateDraft` (the seed rules plus `campaignId`). The vote side needs no wire change: `votes.cast` stays `{ campaignId, winnerId, loserId }` and the server recomputes the side with `duelSides`.
 
 - [x] 19.8 (Both) Economy constants
   - Files: create `packages/shared/contract/economy.ts`, `economy.test.ts`; export them from `packages/shared/contract/index.ts`
