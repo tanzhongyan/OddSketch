@@ -1,3 +1,4 @@
+import type { RoomSettings } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import { createFuseTimer } from "../lib/fuse";
 import type {
@@ -7,7 +8,6 @@ import type {
   TurnResultMsg,
   TurnStartMsg,
 } from "../schemas/messages";
-import type { RoomSettings } from "../schemas/settings";
 import type { FakeRoom } from "../testing/fake-channel";
 import { createFakeRoom } from "../testing/fake-channel";
 import { createFakeClock } from "../testing/fake-clock";

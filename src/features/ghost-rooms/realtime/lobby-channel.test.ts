@@ -1,7 +1,7 @@
+import { defaultSettings, type RoomCode } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
 import { buildRoomCard } from "../lib/card";
 import type { RoomCard, RoomPresence } from "../schemas/messages";
-import { defaultSettings, type RoomCode } from "../schemas/settings";
 import { createFakeRoom, type FakeRoom } from "../testing/fake-channel";
 import { createFakeClock } from "../testing/fake-clock";
 import type { ChannelLike } from "./channel";

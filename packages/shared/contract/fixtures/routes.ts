@@ -1,14 +1,26 @@
 import type { z } from "zod";
-import type { DoodleRequest, ReferenceImage } from "../api/requests";
-import type { MatchResultBody, MatchResultResponse } from "../api/rooms";
+import type { DoodleRequest, ReferenceImage, RequestPrizes } from "../api/requests";
+import type {
+  AdminRoomView,
+  LobbyCardsResponse,
+  MatchResultBody,
+  MatchResultResponse,
+  RoomInitBody,
+  RoomKickBody,
+  roomInitConflictSchema,
+  roomInitResponseSchema,
+} from "../api/rooms";
 import type { RouteOutput, RoutePath } from "../api/routes";
 import type { drawingSchema } from "../drawing";
+import { defaultSettings } from "../room-settings";
+import { FIXTURE_IDS } from "./ids";
+import { purchaseProofFixture } from "./purchase-proof";
 
-const USER_A = "11111111-1111-4111-8111-111111111111";
-const USER_B = "22222222-2222-4222-8222-222222222222";
-const CAMPAIGN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const AD_LEFT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const AD_RIGHT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const USER_A = FIXTURE_IDS.userA;
+const USER_B = FIXTURE_IDS.userB;
+const CAMPAIGN_ID = FIXTURE_IDS.campaign;
+const AD_LEFT = FIXTURE_IDS.adLeft;
+const AD_RIGHT = FIXTURE_IDS.adRight;
 
 /** A short valid drawing: one diagonal stroke. */
 export const fixtureDrawing: z.output<typeof drawingSchema> = [
@@ -35,13 +47,23 @@ export const fixtureReferenceImage: ReferenceImage = {
   alt: "A steaming cup of coffee with a bone for a handle",
 };
 
+/** 50 points per approved drawing, the Request reward to places 1 to 3, points on top for 1st and 2nd. */
+export const fixturePrizes: RequestPrizes = {
+  entryPoints: 50,
+  places: [
+    { place: 1, cosmeticId: "espresso-auger", points: 300 },
+    { place: 2, cosmeticId: "espresso-auger", points: 150 },
+    { place: 3, cosmeticId: "espresso-auger", points: null },
+  ],
+};
+
 const baseRequest: DoodleRequest = {
   id: CAMPAIGN_ID,
   description: "Draw a cup of coffee for a skeleton",
   referenceImage: fixtureReferenceImage,
   requesterName: "Grave Grounds Coffee",
   requesterLink: "https://example.com/grave-grounds",
-  rewardCosmeticId: "espresso-auger",
+  prizes: fixturePrizes,
   status: "live",
   drawEndsAt: "2026-11-20T12:00:00.000Z",
   voteEndsAt: "2026-11-22T12:00:00.000Z",
@@ -106,17 +128,24 @@ export const routeFixtures = {
     date: "2026-11-20",
     dayNumber: 12,
     rounds: [
-      { round: 1, drawing: fixtureDrawing, label: "hot_dog", tier: 3, metres: 15 },
-      { round: 2, drawing: null, label: null, tier: null, metres: 0 },
+      { round: 1, drawing: fixtureDrawing, label: "hot_dog", tier: 3, metres: 15, powerUp: "hint" },
+      { round: 2, drawing: null, label: null, tier: null, metres: 0, powerUp: null },
     ],
     totalMetres: 15,
     layer: "wormy-soil",
     streak: 4,
+    assisted: true,
     beatPercent: 62,
   },
   "daily.history": [
-    { date: "2026-11-20", totalMetres: 15, layer: "wormy-soil", roundsPlayed: 2 },
-    { date: "2026-11-19", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7 },
+    { date: "2026-11-20", totalMetres: 15, layer: "wormy-soil", roundsPlayed: 2, assisted: true },
+    {
+      date: "2026-11-19",
+      totalMetres: 180,
+      layer: "clay-cellar",
+      roundsPlayed: 7,
+      assisted: false,
+    },
   ],
   "rooms.create": { code: "ABCD" },
   "rooms.lookup": {
@@ -133,10 +162,10 @@ export const routeFixtures = {
         id: AD_LEFT,
         campaignId: CAMPAIGN_ID,
         rank: 1,
+        place: 1,
         strokes: fixtureDrawing,
         requesterName: "Grave Grounds Coffee",
         requesterLink: "https://example.com/grave-grounds",
-        rewardCosmeticId: "espresso-auger",
         artistHandle: "Moody Teapot 4821",
         artistCharacter: "blobby",
       },
@@ -205,13 +234,157 @@ export const routeFixtures = {
     wins: 3,
     matches: 9,
   },
+  "powerups.list": {
+    powerUps: [
+      {
+        id: "peek",
+        name: "Peek",
+        effect: "See how real people drew the deepest answer.",
+        modes: ["ranked", "practice", "room"],
+        pricePoints: 150,
+        held: 1,
+        freeToday: 0,
+      },
+      {
+        id: "hint",
+        name: "Depth hint",
+        effect: "See how deep every answer in this theme digs.",
+        modes: ["ranked", "practice", "room"],
+        pricePoints: 100,
+        held: 0,
+        freeToday: 1,
+      },
+      {
+        id: "extra_time",
+        name: "Extra time",
+        effect: "Get 10 more seconds this round.",
+        modes: ["practice"],
+        pricePoints: 50,
+        held: 0,
+        freeToday: 0,
+      },
+    ],
+    balance: 420,
+    usesLeftToday: 3,
+  },
+  "powerups.buy": { balance: 270, held: 2 },
+  "powerups.use": { balance: 420, held: 0, paidWith: "held", proof: purchaseProofFixture.token },
+  "sponsor.tiers": {
+    tiers: [
+      {
+        tier: "sgd-15",
+        priceMinor: 1500,
+        currency: "SGD",
+        cosmetic: {
+          id: "goldie",
+          kind: "character",
+          name: "Goldie",
+          image: "/cosmetics/goldie.png",
+          rarity: "legendary",
+          pricePoints: null,
+          sponsorTier: "sgd-15",
+          stock: null,
+        },
+        bonusPoints: 1500,
+        owned: false,
+      },
+    ],
+    open: true,
+  },
+  "sponsor.checkout": { url: "https://checkout.example.com/session/cs_test_123" },
+  "flags.get": { cosmetics_shop: true, sponsor_page: false },
+  "account.mergeGuest": { merged: true, points: 120, items: 1 },
   "admin.whoami": { role: "staff" },
   "admin.hideAd": { ok: true },
   "admin.approveAd": { ok: true },
   "admin.rejectAd": { ok: true },
   "admin.reviewReports": [{ adId: AD_LEFT, reports: 3, state: "hidden", strokes: fixtureDrawing }],
   "admin.seedCampaign": { campaignId: CAMPAIGN_ID },
+  "admin.requests.list": {
+    items: [
+      {
+        campaignId: CAMPAIGN_ID,
+        status: "draft",
+        description: "Draw a cup of coffee for a skeleton",
+        requesterName: "Grave Grounds Coffee",
+        link: "https://example.com/grave-grounds",
+        referenceImage: fixtureReferenceImage,
+        prizes: fixturePrizes,
+        startsAt: "2026-11-18T12:00:00.000Z",
+        endsAt: "2026-11-20T12:00:00.000Z",
+        votingEndsAt: "2026-11-22T12:00:00.000Z",
+        slots: 6,
+        entryCount: 0,
+        reportCount: 0,
+      },
+    ],
+    nextCursor: null,
+  },
+  "admin.requests.get": {
+    request: {
+      campaignId: CAMPAIGN_ID,
+      status: "voting",
+      description: "Draw a cup of coffee for a skeleton",
+      requesterName: null,
+      link: null,
+      referenceImage: null,
+      prizes: fixturePrizes,
+      startsAt: "2026-11-18T12:00:00.000Z",
+      endsAt: "2026-11-20T12:00:00.000Z",
+      votingEndsAt: "2026-11-22T12:00:00.000Z",
+      slots: 6,
+      entryCount: 2,
+      reportCount: 1,
+    },
+    entries: [
+      {
+        adId: AD_LEFT,
+        artistHandle: "Moody Teapot 4821",
+        state: "approved",
+        reports: 0,
+        rank: 1,
+        strokes: fixtureDrawing,
+      },
+      {
+        adId: AD_RIGHT,
+        artistHandle: "Soggy Biscuit 17",
+        state: "pending",
+        reports: 1,
+        rank: null,
+        strokes: fixtureDrawing,
+      },
+    ],
+  },
+  "admin.requests.updateDraft": { campaignId: CAMPAIGN_ID },
   "admin.advanceCampaign": { campaignId: CAMPAIGN_ID, status: "voting" },
+  "admin.daily.schedule": [
+    {
+      date: "2026-11-20",
+      themeIds: ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+      source: "rotation",
+      played: true,
+    },
+    {
+      date: "2026-11-21",
+      themeIds: ["theme-8", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+      source: "override",
+      played: false,
+      override: { by: USER_A, at: "2026-11-19T08:00:00.000Z" },
+    },
+  ],
+  "admin.daily.override": {
+    date: "2026-11-21",
+    themeIds: ["theme-8", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+    source: "override",
+    played: false,
+    override: { by: USER_A, at: "2026-11-19T08:00:00.000Z" },
+  },
+  "admin.daily.clearOverride": {
+    date: "2026-11-21",
+    themeIds: ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+    source: "rotation",
+    played: false,
+  },
   "admin.themeFailRates": [{ themeId: "theme-1", rounds: 240, failRate: 0.18 }],
   "feedback.submit": { success: true, id: 1 },
   "feedback.listMine": [
@@ -230,7 +403,7 @@ export const routeFixtures = {
 
 /** The body the Room object posts to `MATCH_RESULT_PATH`, and the answer. */
 export const matchResultBodyFixture: MatchResultBody = {
-  matchId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  matchId: FIXTURE_IDS.match,
   roomCode: "ABCD",
   endedAt: "2026-11-20T12:30:00.000Z",
   winnerId: USER_A,
@@ -253,6 +426,45 @@ export const matchResultBodyFixture: MatchResultBody = {
     },
   ],
 };
+/** The Worker bodies the app sends and reads. */
+export const workerBodyFixtures = {
+  roomInit: { hostId: USER_A, settings: defaultSettings() },
+  roomInitResponse: { code: "ABCD" },
+  roomInitConflict: { code: "public_rooms_full" },
+  roomKick: { userId: USER_B },
+  lobbyCards: {
+    cards: [
+      {
+        code: "ABCD",
+        name: "Creaky Attic",
+        hostHandle: "Moody Teapot 4821",
+        playerCount: 3,
+        maxPlayers: 8,
+        poolSize: 4,
+        phase: "lobby",
+      },
+    ],
+  },
+  adminRoomView: {
+    code: "ABCD",
+    name: "Creaky Attic",
+    hostId: USER_A,
+    settings: defaultSettings(),
+    phase: "playing",
+    players: [
+      { id: USER_A, handle: "Moody Teapot 4821", hearts: 2, linked: true },
+      { id: USER_B, handle: "Soggy Biscuit 17", hearts: 1, linked: false },
+    ],
+  },
+} satisfies {
+  roomInit: RoomInitBody;
+  roomInitResponse: z.input<typeof roomInitResponseSchema>;
+  roomInitConflict: z.input<typeof roomInitConflictSchema>;
+  roomKick: RoomKickBody;
+  lobbyCards: LobbyCardsResponse;
+  adminRoomView: AdminRoomView;
+};
+
 export const matchResultResponseFixture: MatchResultResponse = {
   credited: [{ playerId: USER_A, points: 640 }],
 };

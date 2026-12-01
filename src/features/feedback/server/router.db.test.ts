@@ -48,8 +48,17 @@ describe("feedback router", () => {
     const caller = callerFor("feedback-owner");
     await expect(caller.feedback.submit({ kind: "bug", body: "", page: "/" })).rejects.toThrow();
     await expect(
-      caller.feedback.submit({ kind: "nps", score: 11, body: "x", page: "/" }),
+      caller.feedback.submit({ kind: "rating", score: 4, body: "", page: "/" }),
     ).rejects.toThrow();
+  });
+
+  it("stores the score of a rating and no score for a note", async () => {
+    const caller = callerFor(`feedback-rating-${Date.now()}`);
+    await caller.feedback.submit({ kind: "rating", score: 3, body: "", page: "/daily" });
+    await caller.feedback.submit({ kind: "praise", body: "Lovely", page: "/" });
+    const rows = await caller.feedback.listMine();
+    expect(rows.find((row) => row.kind === "rating")?.score).toBe(3);
+    expect(rows.find((row) => row.kind === "praise")?.score).toBeNull();
   });
 
   it("rate-limits excessive feedback submissions per caller", async () => {

@@ -1,2 +1,25 @@
-# TEMPLATE-TODO(owners): replace with the owners of your repository
-* @tanzhongyan
+# Last match wins. Both owners review the contract package.
+*                                  @tanzhongyan @weishenl
+/src/app/                          @tanzhongyan
+/src/features/*/components/        @tanzhongyan
+/src/features/doodle-recognition/  @tanzhongyan
+/src/features/canvas-engine/       @tanzhongyan
+/src/shared/components/            @tanzhongyan
+/e2e/                              @tanzhongyan
+/.storybook/                       @tanzhongyan
+/scripts/mock-room-server.ts       @tanzhongyan
+/src/server/                       @weishenl
+/src/features/*/server/            @weishenl
+/drizzle/                          @weishenl
+/supabase/                         @weishenl
+/workers/                          @tanzhongyan
+/src/features/ghost-rooms/         @tanzhongyan
+/src/app/api/internal/rooms/       @tanzhongyan
+/src/app/api/internal/powerups/    @weishenl
+/.kiro/specs/*/tasks.md            @weishenl
+/.kiro/specs/*/tasks-backend.md    @weishenl
+/.kiro/specs/*/tasks-frontend.md   @tanzhongyan
+/.kiro/specs/frontend-design-direction/tasks.md  @tanzhongyan
+/.kiro/specs/ghost-rooms/          @tanzhongyan
+/.kiro/specs/room-realtime-do/     @tanzhongyan
+/packages/shared/contract/         @tanzhongyan @weishenl

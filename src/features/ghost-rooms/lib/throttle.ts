@@ -1,4 +1,4 @@
-import type { UserId } from "../schemas/settings";
+import type { UserId } from "@repo/shared/contract";
 
 export const GATES = {
   stroke: 50,

@@ -1,14 +1,25 @@
 import { type ZodType, z } from "zod";
+import { mergeGuestInputSchema, mergeGuestOutputSchema } from "./account";
 import {
   adminAdInputSchema,
+  adminDailyClearOverrideInputSchema,
+  adminDailyOverrideInputSchema,
+  adminRequestsGetInputSchema,
+  adminRequestsListInputSchema,
+  adminRequestsListOutputSchema,
+  adminScheduleInputSchema,
+  adminScheduleOutputSchema,
   adminWhoamiSchema,
   advanceCampaignInputSchema,
   advanceCampaignOutputSchema,
   reportQueueSchema,
+  requestDetailSchema,
+  scheduleDaySchema,
   seedCampaignInputSchema,
   seedCampaignOutputSchema,
   themeFailRatesInputSchema,
   themeFailRatesSchema,
+  updateDraftInputSchema,
 } from "./admin";
 import { okSchema } from "./common";
 import {
@@ -30,7 +41,15 @@ import {
   dailyTodaySchema,
 } from "./daily";
 import { feedbackItemSchema, feedbackSubmitResultSchema, submitFeedbackSchema } from "./feedback";
+import { flagsSchema } from "./flags";
 import { pointsBalanceSchema } from "./points";
+import {
+  powerUpsBuyInputSchema,
+  powerUpsBuyOutputSchema,
+  powerUpsListOutputSchema,
+  powerUpsUseInputSchema,
+  powerUpsUseOutputSchema,
+} from "./power-ups";
 import { profileSchema } from "./profile";
 import {
   adsListInputSchema,
@@ -48,6 +67,11 @@ import {
   roomsLookupInputSchema,
   roomsLookupOutputSchema,
 } from "./rooms";
+import {
+  sponsorCheckoutInputSchema,
+  sponsorCheckoutOutputSchema,
+  sponsorTiersOutputSchema,
+} from "./sponsor";
 
 /** Who may call: `public` any request, `protected` a session (a guest is enough), `linked` a linked account, `admin` allowlist and AAL2. */
 export type RouteLevel = "public" | "protected" | "linked" | "admin";
@@ -196,6 +220,55 @@ export const routeContract = {
     input: none,
     output: profileSchema,
   },
+  "powerups.list": {
+    kind: "query",
+    level: "protected",
+    limit: "read",
+    input: none,
+    output: powerUpsListOutputSchema,
+  },
+  "powerups.buy": {
+    kind: "mutation",
+    level: "linked",
+    limit: "shop",
+    input: powerUpsBuyInputSchema,
+    output: powerUpsBuyOutputSchema,
+  },
+  "powerups.use": {
+    kind: "mutation",
+    level: "linked",
+    limit: "shop",
+    input: powerUpsUseInputSchema,
+    output: powerUpsUseOutputSchema,
+  },
+  "sponsor.tiers": {
+    kind: "query",
+    level: "public",
+    limit: "read",
+    input: none,
+    output: sponsorTiersOutputSchema,
+  },
+  "sponsor.checkout": {
+    kind: "mutation",
+    level: "linked",
+    limit: "shop",
+    input: sponsorCheckoutInputSchema,
+    output: sponsorCheckoutOutputSchema,
+  },
+  "flags.get": {
+    kind: "query",
+    level: "public",
+    limit: "read",
+    input: none,
+    output: flagsSchema,
+  },
+  "account.mergeGuest": {
+    kind: "mutation",
+    level: "linked",
+    limit: "write",
+    input: mergeGuestInputSchema,
+    output: mergeGuestOutputSchema,
+  },
   "admin.whoami": {
     kind: "query",
     level: "admin",
@@ -238,12 +311,54 @@ export const routeContract = {
     input: seedCampaignInputSchema,
     output: seedCampaignOutputSchema,
   },
+  "admin.requests.list": {
+    kind: "query",
+    level: "admin",
+    limit: "read",
+    input: adminRequestsListInputSchema,
+    output: adminRequestsListOutputSchema,
+  },
+  "admin.requests.get": {
+    kind: "query",
+    level: "admin",
+    limit: "read",
+    input: adminRequestsGetInputSchema,
+    output: requestDetailSchema,
+  },
+  "admin.requests.updateDraft": {
+    kind: "mutation",
+    level: "admin",
+    limit: "write",
+    input: updateDraftInputSchema,
+    output: seedCampaignOutputSchema,
+  },
   "admin.advanceCampaign": {
     kind: "mutation",
     level: "admin",
     limit: "write",
     input: advanceCampaignInputSchema,
     output: advanceCampaignOutputSchema,
+  },
+  "admin.daily.schedule": {
+    kind: "query",
+    level: "admin",
+    limit: "read",
+    input: adminScheduleInputSchema,
+    output: adminScheduleOutputSchema,
+  },
+  "admin.daily.override": {
+    kind: "mutation",
+    level: "admin",
+    limit: "write",
+    input: adminDailyOverrideInputSchema,
+    output: scheduleDaySchema,
+  },
+  "admin.daily.clearOverride": {
+    kind: "mutation",
+    level: "admin",
+    limit: "write",
+    input: adminDailyClearOverrideInputSchema,
+    output: scheduleDaySchema,
   },
   "admin.themeFailRates": {
     kind: "query",

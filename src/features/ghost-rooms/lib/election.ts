@@ -1,5 +1,5 @@
+import type { UserId } from "@repo/shared/contract";
 import type { RoomPresence } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 
 export function electHost(
   presence: Readonly<Record<UserId, Pick<RoomPresence, "joinedAt">>>,

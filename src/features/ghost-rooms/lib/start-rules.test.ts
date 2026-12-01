@@ -1,7 +1,7 @@
+import type { RoomSettings, UserId } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import type { Theme } from "~/features/daily-dig";
 import type { RoomPresence } from "../schemas/messages";
-import type { RoomSettings, UserId } from "../schemas/settings";
 import { startBlocker } from "./start-rules";
 
 function fixtureTheme(id: string, classCount: number): Theme {

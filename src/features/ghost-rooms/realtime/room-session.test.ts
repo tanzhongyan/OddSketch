@@ -1,8 +1,8 @@
+import type { RoomCode, UserId } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
 import type { CanvasOp, Drawing } from "~/features/canvas-engine";
 import type { Theme } from "~/features/daily-dig";
 import type { Guess, RoomCard } from "../schemas/messages";
-import type { RoomCode, UserId } from "../schemas/settings";
 import { createFakeRoom } from "../testing/fake-channel";
 import { createFakeClock } from "../testing/fake-clock";
 import { makeMatchState, makeRoomView } from "../testing/fixtures";

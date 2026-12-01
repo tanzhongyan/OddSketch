@@ -1,6 +1,6 @@
+import type { RoomCode } from "@repo/shared/contract";
 import { createRateGate, GATES } from "../lib/throttle";
 import { parseRoomCard, type RoomCard } from "../schemas/messages";
-import type { RoomCode } from "../schemas/settings";
 import type { ChannelLike } from "./channel";
 import type { Clock } from "./clock";
 

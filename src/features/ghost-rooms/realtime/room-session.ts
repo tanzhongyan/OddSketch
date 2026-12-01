@@ -1,3 +1,9 @@
+import {
+  defaultSettings,
+  type RoomCode,
+  type RoomSettings,
+  type UserId,
+} from "@repo/shared/contract";
 import type { CanvasOp } from "~/features/canvas-engine";
 import type { Theme } from "~/features/daily-dig";
 import { buildRoomCard } from "../lib/card";
@@ -13,12 +19,6 @@ import type {
   RoomPresence,
   TurnResultMsg,
 } from "../schemas/messages";
-import {
-  defaultSettings,
-  type RoomCode,
-  type RoomSettings,
-  type UserId,
-} from "../schemas/settings";
 import type { ChannelLike } from "./channel";
 import type { Clock } from "./clock";
 import { createDrawerController, type DrawerDeps } from "./drawer-controller";

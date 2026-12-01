@@ -1,3 +1,4 @@
+import type { UserId } from "@repo/shared/contract";
 import { electHost } from "../lib/election";
 import { type FuseTimer, fuseMs } from "../lib/fuse";
 import { createGraceTracker, GRACE_MS } from "../lib/grace";
@@ -18,7 +19,6 @@ import type {
   TurnResultMsg,
   TurnStartMsg,
 } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import type { Clock } from "./clock";
 import type { RoomChannel } from "./room-channel";
 

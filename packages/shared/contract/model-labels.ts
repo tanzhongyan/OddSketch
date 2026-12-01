@@ -1,6 +1,8 @@
-// The 345 DoodleNet classes in model output order (public/models/doodlenet, ml5 class_names.txt).
-// The only label source: every theme class must be one of these.
-export const MODEL_LABELS: readonly string[] = [
+/**
+ * The 345 DoodleNet labels in model output order (Quick, Draw! data CC BY 4.0, Google Creative Lab).
+ * Index i of the model's output is `CLASS_NAMES[i]`.
+ */
+export const CLASS_NAMES: readonly string[] = [
   "flashlight",
   "belt",
   "mushroom",

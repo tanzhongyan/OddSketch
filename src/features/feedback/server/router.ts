@@ -1,8 +1,8 @@
+import { submitFeedbackSchema } from "@repo/shared/contract";
 import { desc, eq } from "drizzle-orm";
 import { rateLimit } from "~/server/api/rate-limit";
 import { adminProcedure, createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { feedback } from "~/server/db/schema";
-import { submitFeedbackSchema } from "../schemas/feedback";
 
 const submitFeedbackProcedure = protectedProcedure.use(
   rateLimit({ limit: 10, windowMs: 60_000, keyPrefix: "feedback.submit" }),
@@ -15,7 +15,7 @@ export const feedbackRouter = createTRPCRouter({
       .values({
         ownerId: ctx.ownerId,
         kind: input.kind,
-        score: input.score ?? null,
+        score: input.kind === "rating" ? input.score : null,
         body: input.body,
         page: input.page,
       })

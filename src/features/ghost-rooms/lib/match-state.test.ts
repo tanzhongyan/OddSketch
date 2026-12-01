@@ -1,7 +1,7 @@
+import { defaultSettings, type UserId } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { AnswerMsg, MatchState, ThemeRef, TurnStartMsg } from "../schemas/messages";
-import { defaultSettings, type UserId } from "../schemas/settings";
 import { hostEventsArb, SAMPLE_THEMES } from "../testing/arbitraries";
 import { fuseMs } from "./fuse";
 import {

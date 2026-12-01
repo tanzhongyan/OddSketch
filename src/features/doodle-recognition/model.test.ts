@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { MODEL_LABELS } from "@repo/shared/contract";
+import { CLASS_NAMES } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import { topGuesses } from "./top-guesses";
 import { vectorInput } from "./vector-input";
@@ -51,7 +51,7 @@ describe("vendored DoodleNet", () => {
       ]);
       const probabilities = await (await session).predict(input as Float32Array);
       expect(probabilities).toHaveLength(345);
-      expect(topGuesses(probabilities, MODEL_LABELS, 3)[0]?.label).toBe(label);
+      expect(topGuesses(probabilities, CLASS_NAMES, 3)[0]?.label).toBe(label);
     },
     30_000,
   );

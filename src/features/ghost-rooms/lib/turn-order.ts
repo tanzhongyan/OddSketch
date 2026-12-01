@@ -1,4 +1,4 @@
-import type { UserId } from "../schemas/settings";
+import type { UserId } from "@repo/shared/contract";
 
 /**
  * Returns the next living player to hold the ghost in turn order.

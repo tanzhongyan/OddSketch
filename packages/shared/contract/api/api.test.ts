@@ -4,11 +4,15 @@ import {
   adsSubmitInputSchema,
   cosmeticsBuyInputSchema,
   dailySubmitInputSchema,
+  FLAG_NAMES,
+  FLAG_REGISTRY,
+  flagsSchema,
   matchResultBodySchema,
   REFERENCE_IMAGE_MAX_BASE64_CHARS,
   REFERENCE_IMAGE_MAX_BYTES,
   REQUEST_DESCRIPTION_MAX_CHARS,
   requestDescriptionSchema,
+  requestPrizesSchema,
   routeContract,
   seedCampaignInputSchema,
   votesCastInputSchema,
@@ -18,7 +22,7 @@ const seed = {
   description: "Draw a coffee cup",
   requesterName: "Grave Grounds Coffee",
   link: "https://example.com/x",
-  rewardCosmeticId: "espresso-auger",
+  prizes: { entryPoints: 50, places: [{ place: 1, cosmeticId: "espresso-auger", points: 300 }] },
   referenceImage: null,
   startsAt: "2026-11-20T00:00:00.000Z",
   endsAt: "2026-11-21T00:00:00.000Z",
@@ -160,5 +164,111 @@ describe("routeContract", () => {
   it("makes every mutation that spends or writes for a player a linked or protected call", () => {
     expect(routeContract["cosmetics.buy"].level).toBe("linked");
     expect(routeContract["cosmetics.equip"].level).toBe("protected");
+  });
+});
+
+describe("sponsor checkout", () => {
+  it("accepts only a ticked age confirmation", () => {
+    const input = routeContract["sponsor.checkout"].input;
+    expect(input.safeParse({ tier: "sgd-15", ageConfirmed: true }).success).toBe(true);
+    expect(input.safeParse({ tier: "sgd-15", ageConfirmed: false }).success).toBe(false);
+    expect(input.safeParse({ tier: "sgd-15" }).success).toBe(false);
+    expect(input.safeParse({ tier: "sgd-99", ageConfirmed: true }).success).toBe(false);
+  });
+});
+
+describe("flags", () => {
+  it("registers the two kill switches, both safe-off, and flags.get returns exactly them", () => {
+    expect(FLAG_NAMES).toEqual(["cosmetics_shop", "sponsor_page"]);
+    for (const name of FLAG_NAMES) expect(FLAG_REGISTRY[name].safeDefault).toBe(false);
+    expect(Object.keys(flagsSchema.shape)).toEqual(FLAG_NAMES);
+  });
+});
+
+describe("admin daily schedule", () => {
+  const seven = ["a", "b", "c", "d", "e", "f", "g"];
+
+  it("takes 7 distinct themes for an override", () => {
+    const input = routeContract["admin.daily.override"].input;
+    expect(input.safeParse({ date: "2026-11-21", themeIds: seven }).success).toBe(true);
+    expect(input.safeParse({ date: "2026-11-21", themeIds: seven.slice(1) }).success).toBe(false);
+    expect(
+      input.safeParse({ date: "2026-11-21", themeIds: [...seven.slice(1), "a", "a"] }).success,
+    ).toBe(false);
+  });
+
+  it("reads at most 121 days, in order", () => {
+    const input = routeContract["admin.daily.schedule"].input;
+    expect(input.safeParse({ from: "2026-10-01", to: "2027-01-29" }).success).toBe(true);
+    expect(input.safeParse({ from: "2026-10-01", to: "2027-01-30" }).success).toBe(false);
+    expect(input.safeParse({ from: "2026-10-02", to: "2026-10-01" }).success).toBe(false);
+  });
+});
+
+describe("Request prizes", () => {
+  const place = (n: number) => ({ place: n, cosmeticId: "espresso-auger", points: null });
+
+  it("numbers places 1 to n with no gaps, at most 3", () => {
+    expect(
+      requestPrizesSchema.safeParse({ entryPoints: 50, places: [place(1), place(2)] }).success,
+    ).toBe(true);
+    expect(
+      requestPrizesSchema.safeParse({ entryPoints: 50, places: [place(1), place(3)] }).success,
+    ).toBe(false);
+    expect(requestPrizesSchema.safeParse({ entryPoints: 50, places: [] }).success).toBe(false);
+    const four = [place(1), place(2), place(3), { ...place(4), place: 4 }];
+    expect(requestPrizesSchema.safeParse({ entryPoints: 50, places: four }).success).toBe(false);
+  });
+
+  it("caps entry points at 200 and place points at 500", () => {
+    expect(requestPrizesSchema.safeParse({ entryPoints: 201, places: [place(1)] }).success).toBe(
+      false,
+    );
+    const rich = { ...place(1), points: 501 };
+    expect(requestPrizesSchema.safeParse({ entryPoints: 0, places: [rich] }).success).toBe(false);
+  });
+
+  it("refuses more prize places than slots, on create and on a draft update", () => {
+    const prizes = { entryPoints: 50, places: [place(1), place(2), place(3)] };
+    expect(seedCampaignInputSchema.safeParse({ ...seed, prizes, slots: 2 }).success).toBe(false);
+    const update = routeContract["admin.requests.updateDraft"].input;
+    const draft = { ...seed, campaignId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" };
+    expect(update.safeParse(draft).success).toBe(true);
+    expect(update.safeParse({ ...draft, prizes, slots: 2 }).success).toBe(false);
+    expect(update.safeParse({ ...draft, requesterName: null }).success).toBe(false);
+  });
+});
+
+describe("account.mergeGuest", () => {
+  it("takes one guest token of 1 to 4096 characters and nothing else", () => {
+    const input = routeContract["account.mergeGuest"].input;
+    expect(input.safeParse({ guestToken: "eyJ" }).success).toBe(true);
+    expect(input.safeParse({ guestToken: "" }).success).toBe(false);
+    expect(input.safeParse({ guestToken: "x".repeat(4097) }).success).toBe(false);
+    expect(input.safeParse({ guestToken: "eyJ", guestId: "x" }).success).toBe(false);
+    expect(routeContract["account.mergeGuest"].level).toBe("linked");
+  });
+});
+
+describe("feedback.submit", () => {
+  const input = routeContract["feedback.submit"].input;
+
+  it("takes a note with a body and no score", () => {
+    expect(input.safeParse({ kind: "idea", body: "More pens", page: "/" }).success).toBe(true);
+    expect(input.safeParse({ kind: "bug", body: "", page: "/" }).success).toBe(false);
+    expect(input.safeParse({ kind: "idea", score: 2, body: "x", page: "/" }).success).toBe(false);
+  });
+
+  it("takes a rating of 1 to 3 with an empty body allowed", () => {
+    expect(input.safeParse({ kind: "rating", score: 3, body: "", page: "/daily" }).success).toBe(
+      true,
+    );
+    expect(input.safeParse({ kind: "rating", score: 0, body: "", page: "/" }).success).toBe(false);
+    expect(input.safeParse({ kind: "rating", score: 4, body: "", page: "/" }).success).toBe(false);
+    expect(input.safeParse({ kind: "rating", body: "", page: "/" }).success).toBe(false);
+  });
+
+  it("has no nps kind", () => {
+    expect(input.safeParse({ kind: "nps", score: 9, body: "x", page: "/" }).success).toBe(false);
   });
 });

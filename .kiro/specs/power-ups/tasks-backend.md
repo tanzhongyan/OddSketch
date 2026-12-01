@@ -30,11 +30,12 @@
 
 ## Tasks
 
-- [ ] B1. (Both) Contract module for power-ups
+- [x] B1. (Both) Contract module for power-ups
   - Files: create `packages/shared/contract/power-ups.ts`, `power-ups.test.ts`, `power-ups.property.test.ts`, `api/power-ups.ts`; export them from `packages/shared/contract/index.ts`
   - Produces: `POWER_UP_IDS`, `powerUpIdSchema`, `POWER_UP_MODES`, `POWER_UP_DEFS`, `POWER_UP_SEED_PRICES`, `POWER_UP_PRICE_FLOOR`, `EXTRA_TIME_MS`, `PEEK_DOODLES_PER_CLASS`, `POWERUP_PROOF_TTL_MS`, `POWERUP_PROOF_SKEW_MS`, `POWERUP_PROOF_MAX_CHARS`, `proofClaimsSchema`, `encodeClaims`, `decodeProof`, `signProof`, `verifyProof`, `POWER_UP_REJECT_REASONS`, `powerUpVoidBodySchema`, and the route schemas of the design with `usesLeftToday` on the list output; the never-profitable property over the prompt data with the seed prices and the economy constants. fe-be-contract registers the routes, the five app codes and the room messages
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 1.1, 1.2, 1.3, 7.1, 7.3, 7.7, 7.8, 12.4, 12.6, 12.7_
+  - Done (fe-be-contract 19.2): also `createProofKey(secret)` (the Web Crypto key both sides build), `newProofNonce`, `POWER_UP_VOID_REASONS` and `powerUpVoidResponseSchema`; `fixtures/purchase-proof.ts` holds the shared token. The never-profitable test checks the seed prices against `POWER_UP_PRICE_FLOOR` and the best room credit; it moves onto every class of the prompt data when daily-dig task 1 lands, and `POWER_UP_PRICE_FLOOR` then reads `TIER_METRES[6]`.
 
 - [ ] B2. (BE) Tables, trigger and seed
   - Files: `src/server/db/schema.ts` (`power_ups`, `power_up_ledger`, `power_up_uses`), a custom migration for the append-only trigger on `power_up_ledger`, `scripts/seed.ts` (three `power_ups` rows from `POWER_UP_SEED_PRICES`: 150, 100 and 50), `src/features/points/server/ledger.ts` (`LEDGER_REASONS` gains `powerup_purchase` and `powerup_refund`, platform spec); then `make db-generate`

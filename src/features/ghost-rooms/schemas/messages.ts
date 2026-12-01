@@ -1,6 +1,10 @@
-import { canvasOpSchema } from "@repo/shared/contract";
+import {
+  canvasOpSchema,
+  type RoomSettings,
+  roomSettingsSchema,
+  type UserId,
+} from "@repo/shared/contract";
 import { z } from "zod";
-import { type RoomSettings, roomSettingsSchema, type UserId } from "./settings";
 
 export const EVENT_NAMES = [
   "stroke",

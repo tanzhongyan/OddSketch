@@ -1,6 +1,6 @@
+import { defaultSettings } from "@repo/shared/contract";
 import type { ChatLine, RoomStatus, RoomView } from "../realtime/room-session";
 import type { MatchState } from "../schemas/messages";
-import { defaultSettings } from "../schemas/settings";
 
 export type { ChatLine, RoomStatus, RoomView };
 

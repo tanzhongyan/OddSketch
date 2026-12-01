@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { defaultSettings } from "@repo/shared/contract";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +7,6 @@ import { callerAs } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { matchResults, players, pointsLedger, rooms } from "~/server/db/schema";
-import { defaultSettings } from "../schemas/settings";
 import { createRoomsRouter, recordMatchInput } from "./router";
 
 const trackedRooms: string[] = [];

@@ -1,4 +1,4 @@
-import type { RoomCode } from "../schemas/settings";
+import type { RoomCode } from "@repo/shared/contract";
 
 export function generateRoomCode(random: () => number = Math.random): RoomCode {
   let code = "";

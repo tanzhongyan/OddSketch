@@ -1,8 +1,8 @@
+import type { RoomSettings, UserId } from "@repo/shared/contract";
+import { defaultSettings } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { MatchState, PlayerState } from "../schemas/messages";
-import type { RoomSettings, UserId } from "../schemas/settings";
-import { defaultSettings } from "../schemas/settings";
 import { evaluateEnd } from "./match-end";
 import { rankStandings } from "./standings";
 

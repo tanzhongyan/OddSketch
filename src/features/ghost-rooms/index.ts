@@ -1,5 +1,15 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
 
+export {
+  defaultSettings,
+  type Label,
+  type RoomCode,
+  type RoomSettings,
+  roomCodeSchema,
+  roomSettingsSchema,
+  SETTING_LIMITS,
+  type UserId,
+} from "@repo/shared/contract";
 // UI exports
 export { JoinByCode } from "./components/join-by-code";
 export { RoomNotice } from "./components/room-notice";
@@ -38,14 +48,4 @@ export {
   type ThemeRef,
   type TurnResultMsg,
 } from "./schemas/messages";
-export {
-  defaultSettings,
-  type Label,
-  type RoomCode,
-  type RoomSettings,
-  roomCodeSchema,
-  roomSettingsSchema,
-  SETTING_LIMITS,
-  type UserId,
-} from "./schemas/settings";
 export { makeMatchState, makeRoomView } from "./testing/fixtures";

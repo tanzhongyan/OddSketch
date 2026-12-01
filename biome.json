@@ -15,6 +15,7 @@
       "!**/dist",
       "!**/coverage",
       "!drizzle/meta",
+      "!packages/shared/contract/room-messages.protocol.json",
       "!scripts/repo-policy.mjs",
       "!docs/design/prototypes",
       "!public/models",

@@ -1,6 +1,6 @@
 "use client";
 
-import { MODEL_LABELS } from "@repo/shared/contract";
+import { CLASS_NAMES } from "@repo/shared/contract";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   CANVAS_HEIGHT,
@@ -39,7 +39,7 @@ import { InputGrid } from "./input-grid";
 const STORAGE_KEY = "oddsketch.s1.set";
 const KINDS: readonly InputKind[] = ["vector", "raster"];
 const KIND_NAMES: Record<InputKind, string> = { vector: "Vector input", raster: "Raster input" };
-const LABEL_SET = new Set<string>(MODEL_LABELS);
+const LABEL_SET = new Set<string>(CLASS_NAMES);
 
 type Answers = Record<InputKind, Guess[]>;
 
@@ -346,14 +346,14 @@ export function S1Benchmark() {
                 onChange={(event) => setLabel(event.target.value.trim())}
               />
               <datalist id="s1-labels">
-                {MODEL_LABELS.map((name) => (
+                {CLASS_NAMES.map((name) => (
                   <option key={name} value={name} />
                 ))}
               </datalist>
               <span id="s1-label-hint" className="text-sm text-muted-foreground">
                 {label !== "" && !labelOk
                   ? "Not a model class."
-                  : `${MODEL_LABELS.length} classes; type to search.`}
+                  : `${CLASS_NAMES.length} classes; type to search.`}
               </span>
             </div>
             <CrayonButton disabled={!canAdd} focusableWhenDisabled onClick={add}>

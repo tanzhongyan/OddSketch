@@ -1,6 +1,6 @@
+import type { UserId } from "@repo/shared/contract";
 import type { EventName, Payload, RoomPresence } from "../schemas/messages";
 import { parseMessage, parsePresence } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import type { ChannelLike, ChannelStatus } from "./channel";
 
 export interface RoomChannel {

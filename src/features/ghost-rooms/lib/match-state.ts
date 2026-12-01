@@ -1,3 +1,4 @@
+import type { Label, RoomSettings, UserId } from "@repo/shared/contract";
 import type {
   AnswerMsg,
   Guess,
@@ -9,7 +10,6 @@ import type {
   TurnResultMsg,
   TurnStartMsg,
 } from "../schemas/messages";
-import type { Label, RoomSettings, UserId } from "../schemas/settings";
 import { fuseMs } from "./fuse";
 import { nextHolder } from "./turn-order";
 

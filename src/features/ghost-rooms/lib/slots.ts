@@ -1,5 +1,5 @@
+import type { UserId } from "@repo/shared/contract";
 import type { RoomPresence } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 
 function comparePresence(
   a: { id: UserId; joinedAt: number },

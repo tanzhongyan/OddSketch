@@ -1,8 +1,8 @@
+import { defaultSettings, type UserId } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import type { CanvasOp, Drawing } from "~/features/canvas-engine";
 import { parseSyncStrokes } from "../lib/sync-strokes";
 import type { Guess, MatchState, SyncReplyMsg } from "../schemas/messages";
-import { defaultSettings, type UserId } from "../schemas/settings";
 import { createFakeRoom, type FakeRoom } from "../testing/fake-channel";
 import { createFakeClock } from "../testing/fake-clock";
 import type { ChannelLike } from "./channel";

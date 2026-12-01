@@ -1,4 +1,4 @@
-import { MODEL_LABELS } from "@repo/shared/contract";
+import { CLASS_NAMES } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
@@ -28,7 +28,7 @@ describe("parseBenchSet", () => {
       fc.property(
         fc.array(
           fc.record({
-            label: fc.constantFrom(...MODEL_LABELS),
+            label: fc.constantFrom(...CLASS_NAMES),
             strokes: fc.nat().map((seed) => makeFakeDrawing(seed)),
           }),
         ),

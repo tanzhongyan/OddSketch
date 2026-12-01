@@ -1,4 +1,4 @@
-import { drawingSchema, MODEL_LABELS, type Stroke } from "@repo/shared/contract";
+import { CLASS_NAMES, drawingSchema, type Stroke } from "@repo/shared/contract";
 import { z } from "zod";
 
 /** One bench doodle: the class the team member meant and the strokes they drew. */
@@ -11,7 +11,7 @@ export type ParsedBenchSet =
   | { ok: true; entries: BenchEntry[] }
   | { ok: false; error: string; index?: number };
 
-const labels = new Set<string>(MODEL_LABELS);
+const labels = new Set<string>(CLASS_NAMES);
 const entrySchema = z.strictObject({ label: z.string(), strokes: drawingSchema });
 
 /**

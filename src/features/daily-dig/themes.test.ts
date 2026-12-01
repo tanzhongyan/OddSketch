@@ -1,5 +1,5 @@
+import { CLASS_NAMES } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import { CLASS_NAMES } from "./fixtures/class-names";
 import {
   CREDIT_LINE,
   EXCLUDED_CLASSES,

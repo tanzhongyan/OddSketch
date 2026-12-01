@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { drawingSchema } from "../drawing";
 import { dateSchema, labelSchema, themeIdSchema, timestampSchema } from "../ids";
+import { powerUpIdSchema } from "../power-ups";
 
 /** Rounds in one ranked run. */
 export const ROUNDS_PER_RUN = 7;
@@ -22,7 +23,8 @@ export const LAYER_IDS = [
 ] as const;
 export const layerIdSchema = z.enum(LAYER_IDS);
 
-const roundSchema = z.number().int().min(1).max(ROUNDS_PER_RUN);
+/** Round number in a ranked run, 1 to 7. */
+export const roundSchema = z.number().int().min(1).max(ROUNDS_PER_RUN);
 const metresSchema = z.number().int().min(0);
 
 export const dailyResultSchema = z.strictObject({
@@ -98,12 +100,16 @@ export const dailySummarySchema = z.strictObject({
         label: labelSchema.nullable(),
         tier: tierSchema.nullable(),
         metres: metresSchema,
+        /** The power-up used in this round, if any. */
+        powerUp: powerUpIdSchema.nullable(),
       }),
     )
     .max(ROUNDS_PER_RUN),
   totalMetres: metresSchema,
   layer: layerIdSchema,
   streak: z.number().int().min(0),
+  /** True when any round of the run used a power-up: the run shows "Dug with help". */
+  assisted: z.boolean(),
   /** Share of players with less depth that day, 0 to 100, or null when fewer than 10 players ran. */
   beatPercent: z.number().min(0).max(100).nullable(),
 });
@@ -117,6 +123,7 @@ export const dailyHistorySchema = z.array(
     totalMetres: metresSchema,
     layer: layerIdSchema,
     roundsPlayed: z.number().int().min(0).max(ROUNDS_PER_RUN),
+    assisted: z.boolean(),
   }),
 );
 

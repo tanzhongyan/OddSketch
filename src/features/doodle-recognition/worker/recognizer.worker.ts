@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { MODEL_LABELS } from "@repo/shared/contract";
+import { CLASS_NAMES } from "@repo/shared/contract";
 import { MODEL_URL, TOP_GUESS_COUNT } from "../constants";
 import { topGuesses } from "../top-guesses";
 import { vectorInput } from "../vector-input";
@@ -39,7 +39,7 @@ scope.onmessage = async (event: MessageEvent<WorkerRequest>) => {
     reply({
       type: "result",
       id: request.id,
-      guesses: topGuesses(probabilities, MODEL_LABELS, TOP_GUESS_COUNT),
+      guesses: topGuesses(probabilities, CLASS_NAMES, TOP_GUESS_COUNT),
     });
   } catch (error) {
     reply({

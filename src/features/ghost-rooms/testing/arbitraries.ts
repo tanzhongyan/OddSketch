@@ -1,10 +1,10 @@
+import { defaultSettings, type RoomSettings, type UserId } from "@repo/shared/contract";
 import fc from "fast-check";
 import { fuseMs } from "../lib/fuse";
 import { evaluateEnd } from "../lib/match-end";
 import { applyEvent, buildTurnResult, type MatchEvent, startMatchState } from "../lib/match-state";
 import { nextHolder } from "../lib/turn-order";
 import type { ThemeRef, TurnResultMsg, TurnStartMsg } from "../schemas/messages";
-import { defaultSettings, type RoomSettings, type UserId } from "../schemas/settings";
 
 export const SAMPLE_THEMES: readonly ThemeRef[] = [
   {

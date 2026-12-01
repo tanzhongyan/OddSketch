@@ -1,6 +1,6 @@
+import type { RoomCode, RoomSettings } from "@repo/shared/contract";
 import type { Theme } from "~/features/daily-dig";
 import type { RoomCard, RoomPresence } from "../schemas/messages";
-import type { RoomCode, RoomSettings } from "../schemas/settings";
 
 export function buildRoomCard(args: {
   code: RoomCode;

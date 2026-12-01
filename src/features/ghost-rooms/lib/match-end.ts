@@ -1,5 +1,5 @@
+import type { UserId } from "@repo/shared/contract";
 import type { MatchEndMsg, MatchState, Standing } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import { rankStandings } from "./standings";
 
 export type EvaluateEndContext = {
