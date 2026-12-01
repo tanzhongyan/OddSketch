@@ -6,7 +6,7 @@ import { useDuel } from "../hooks/use-duel";
 import { useRequestsPort } from "../hooks/use-requests-port";
 import { errorCode, isLinkRequired } from "../lib/requests-port";
 import { BillboardGridSkeleton } from "./billboard-grid";
-import { LinkRequiredNotice } from "./link-required-notice";
+import { LinkPrompt } from "./link-required-notice";
 import { RequestNotice } from "./request-notice";
 import { VoteDuel } from "./vote-duel";
 
@@ -30,7 +30,7 @@ export function VoteDuelView({ campaignId }: { campaignId: string }) {
 
   const back = { href: `/board/${campaignId}`, label: "Back to the Request" };
   if (isLoading) return <BillboardGridSkeleton />;
-  if (isLinkRequired(error) && error) return <LinkRequiredNotice message={error.message} />;
+  if (isLinkRequired(error)) return <LinkPrompt note="Voting needs a linked account." />;
   if (errorCode(error) === "FORBIDDEN" && error) {
     return (
       <RequestNotice role="status" title="Voting is not open" message={error.message} back={back} />

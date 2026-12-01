@@ -84,7 +84,7 @@
   - Proof: `bun run test:unit src/features/auth`
   - _Requirements: 1.3, 1.5, 1.6, 1.7, 1.8, 2.5, 16.1, 16.11, 16.12_
 
-- [ ] 5. (FE, Opus 5.5) One sign-in body for every prompt
+- [x] 5. (FE, Opus 5.5) One sign-in body for every prompt
   - Files: modify `src/shared/components/crayon/link-cta.tsx` and `link-cta.stories.tsx`; create `src/shared/components/crayon/link-cta.test.tsx`; modify `src/features/shop/components/link-dialog.tsx`, `src/features/shop/components/shop-client.tsx`, `src/features/ad-bounties/components/link-required-notice.tsx` and its story, `src/features/ad-bounties/components/draw-ad-form.tsx`, `src/features/ad-bounties/components/vote-duel-view.tsx`, `src/features/profile/components/profile-client.tsx`
   - Produces: `LinkCtaView` with the conflict step and `density`; the connected `LinkCta` wrapper deleted; the shop Redeem prompt and the Request draw and vote prompts render `LinkCtaView` with `useSignIn` and keep their own note; the Profile "Save your bones" card replaced by the guest line; the admin queue keeps its message-only notice
   - Proof: `bun run test:unit src/shared/components/crayon/link-cta.test.tsx`
