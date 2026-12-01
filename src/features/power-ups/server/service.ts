@@ -136,11 +136,29 @@ export async function listPowerUps(db: Db, playerId: string, now: Date) {
   };
 }
 
-/** Redeems points for one held unit. A repeated key returns the first result and charges once. */
+/**
+ * Redeems points for one held unit. A repeated key returns the first result and charges once.
+ * A key whose points were taken without a held unit to show for it is a CONFLICT.
+ */
 export async function buyPowerUp(
   db: Db,
   input: { playerId: string; powerUpId: PowerUpId; idempotencyKey: string },
 ): Promise<{ balance: number; held: number }> {
+  try {
+    return await buyOnce(db, input);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new TRPCError({ code: "CONFLICT", message: "That purchase key was already used" });
+    }
+    throw error;
+  }
+}
+
+function buyOnce(
+  db: Db,
+  input: { playerId: string; powerUpId: PowerUpId; idempotencyKey: string },
+): Promise<{ balance: number; held: number }> {
+  const refKey = `buy:${input.idempotencyKey}`;
   return db.transaction(async (tx) => {
     await lockPlayer(tx, input.playerId);
     const [repeat] = await tx
@@ -150,7 +168,7 @@ export async function buyPowerUp(
         and(
           eq(powerUpLedger.playerId, input.playerId),
           eq(powerUpLedger.reason, "buy"),
-          eq(powerUpLedger.refKey, input.idempotencyKey),
+          eq(powerUpLedger.refKey, refKey),
         ),
       );
     if (!repeat) {
@@ -163,7 +181,7 @@ export async function buyPowerUp(
           playerId: input.playerId,
           cost: row.pricePoints,
           reason: "powerup_purchase",
-          refKey: input.idempotencyKey,
+          refKey,
         });
         if (!spent.ok) throw appError("insufficient_points", "Not enough points");
       }
@@ -172,7 +190,7 @@ export async function buyPowerUp(
         powerUpId: input.powerUpId,
         delta: 1,
         reason: "buy",
-        refKey: input.idempotencyKey,
+        refKey,
       });
     }
     return {
@@ -274,14 +292,14 @@ export async function redeemPowerUpUse(
           powerUpId,
           delta: -1,
           reason: "use",
-          refKey: input.idempotencyKey,
+          refKey: `use:${input.idempotencyKey}`,
         });
       } else if (row.pricePoints > 0) {
         const spent = await spendPoints(tx, {
           playerId: input.playerId,
           cost: row.pricePoints,
           reason: "powerup_purchase",
-          refKey: input.idempotencyKey,
+          refKey: `use:${input.idempotencyKey}`,
         });
         if (!spent.ok) throw appError("insufficient_points", "Not enough points");
         pointsCost = row.pricePoints;

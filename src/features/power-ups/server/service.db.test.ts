@@ -11,7 +11,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seedCatalogue } from "~/features/cosmetics/server";
 import { balanceOf, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
-import { dailySubmissions, inventory, players, powerUpUses } from "~/server/db/schema";
+import {
+  dailySubmissions,
+  inventory,
+  players,
+  pointsLedger,
+  powerUpUses,
+} from "~/server/db/schema";
 import { env } from "~/shared/config/env";
 import { seedPowerUps } from "./seed";
 import { buyPowerUp, freeGrantsOf, heldOf, redeemPowerUpUse } from "./service";
@@ -74,6 +80,29 @@ describe("buyPowerUp", () => {
     const key = randomUUID();
     await buy(id, "hint", key);
     await expect(buy(id, "hint", key)).resolves.toEqual({ balance: 400, held: 1 });
+  });
+
+  it("a buy and a use that share one key each charge once and both succeed", async () => {
+    const id = await player(500);
+    const key = randomUUID();
+    await expect(use(id, practice, "hint", key)).resolves.toMatchObject({
+      paidWith: "points",
+      balance: 400,
+    });
+    await expect(buy(id, "hint", key)).resolves.toEqual({ balance: 300, held: 1 });
+    await expect(buy(id, "hint", key)).resolves.toEqual({ balance: 300, held: 1 });
+  });
+
+  it("a key already charged with no held unit behind it is CONFLICT, not a server error", async () => {
+    const id = await player(500);
+    const key = randomUUID();
+    await db.insert(pointsLedger).values({
+      playerId: id,
+      delta: -100,
+      reason: "powerup_purchase",
+      refKey: `buy:${key}`,
+    });
+    await expect(buy(id, "hint", key)).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
   it("refuses held_limit at POWERUP_HELD_MAX held units", async () => {
