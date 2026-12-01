@@ -98,6 +98,29 @@ describe("roomSettingsSchema", () => {
   });
 });
 
+describe("roomSettingsSchema edges", () => {
+  const base = { ...defaultSettings(POOL), startingLives: 1, maxLives: 5 };
+  it.each([
+    ["startingLives", 1, 5],
+    ["maxLives", 1, 5],
+    ["fuseSeconds", 8, 30],
+    ["fuseShrinkSeconds", 0, 3],
+    ["healPoints", 100, 1000],
+    ["maxPoints", 500, 5000],
+    ["maxPlayers", 2, 8],
+  ] as const)("%s accepts %i and %i and nothing past them", (key, min, max) => {
+    const at = (value: number) => {
+      const settings = { ...base, [key]: value };
+      if (key === "startingLives") settings.maxLives = Math.max(value, 1);
+      return roomSettingsSchema.safeParse(settings).success;
+    };
+    expect(at(min)).toBe(true);
+    expect(at(max)).toBe(true);
+    expect(at(min - 1)).toBe(false);
+    expect(at(max + 1)).toBe(false);
+  });
+});
+
 describe("roomCodeSchema", () => {
   it("accepts four upper-case letters only", () => {
     expect(roomCodeSchema.safeParse("ABCD").success).toBe(true);

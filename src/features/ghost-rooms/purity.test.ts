@@ -58,7 +58,20 @@ describe("ghost-rooms purity", () => {
     }
   });
 
-  it("exports the public pure surface", () => {
+  it("exports every name of the public pure surface", async () => {
+    const content = readFileSync(path.join(FEATURE_DIR, "index.ts"), "utf8");
+    const pure = content.slice(0, content.indexOf("// UI exports"));
+    const names = [...pure.matchAll(/export\s*\{([^}]*)\}/g)].flatMap((m) =>
+      (m[1] ?? "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter((part) => part !== "" && !part.startsWith("type "))
+        .map((part) => part.split(/\s+as\s+/).at(-1) ?? part),
+    );
+    expect(names).toContain("roomCodeSchema");
+    const barrel: Record<string, unknown> = await import("./index");
+    for (const name of names) expect(barrel[name], name).toBeDefined();
     expect(roomCodeSchema.safeParse("ABCD").success).toBe(true);
+    expect(roomCodeSchema.safeParse("abcd").success).toBe(false);
   });
 });
