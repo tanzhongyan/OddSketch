@@ -316,7 +316,7 @@
   - Proof: `bun run test:unit src/server/worker-client.test.ts`
   - _Requirements: 7.4, 9.4_
 
-- [ ] 27. (BE) Local Supabase auth
+- [x] 27. (BE) Local Supabase auth
   - Files: modify `supabase/config.toml`, `.env.example` (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `_SECRET`, and the Discord pair); create `scripts/supabase-config.test.ts`
   - Produces: the settings of design "Local development": anonymous sign-in, manual linking, Google and Discord through `env()`, TOTP enrol and verify, `[realtime] enabled = false`
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
