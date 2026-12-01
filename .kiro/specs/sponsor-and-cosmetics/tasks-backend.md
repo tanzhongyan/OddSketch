@@ -16,7 +16,7 @@
 
 ## Tasks
 
-- [ ] S1. (Both) Contract: rarity, Obtain and new fields
+- [x] S1. (Both) Contract: rarity, Obtain and new fields
   - Files: `packages/shared/contract/api/cosmetics.ts`, `packages/shared/contract/errors.ts`, `packages/shared/contract/fixtures/routes.ts`, `packages/shared/contract/api/api.test.ts`
   - Produces: the five rarities, `COSMETIC_OBTAIN`, `description`, `obtain`, `endsAt`, `grantsPowerUp`, inventory `suspended` and source `event`, the Requirement 1 refinement, app code `not_for_sale`; fixtures updated to pass the refinement
   - Proof: `bun run test:unit packages/shared/contract`

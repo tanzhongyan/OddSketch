@@ -18,17 +18,22 @@ const base: Cosmetic = {
   id: "x",
   kind: "tool",
   name: "X",
+  description: "",
   image: "/x.svg",
   rarity: "common",
+  obtain: "points",
   pricePoints: 300,
   sponsorTier: null,
   stock: null,
+  endsAt: null,
+  grantsPowerUp: null,
 };
 const own = (cosmeticId: string, extra: Partial<InventoryItem> = {}): InventoryItem => ({
   cosmeticId,
   source: "shop",
   equipped: false,
   revoked: false,
+  suspended: false,
   ...extra,
 });
 const ctx = (over: Partial<Parameters<typeof itemState>[1]> = {}) => ({

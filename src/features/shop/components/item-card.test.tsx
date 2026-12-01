@@ -10,11 +10,15 @@ const item: Cosmetic = {
   id: "big-spoon",
   kind: "tool",
   name: "Big Spoon",
+  description: "",
   image: "/cosmetics/big-spoon.svg",
   rarity: "common",
+  obtain: "points",
   pricePoints: 300,
   sponsorTier: null,
   stock: null,
+  endsAt: null,
+  grantsPowerUp: null,
 };
 const html = (state: ItemState, over: Partial<Cosmetic> = {}, selected = false) =>
   renderToStaticMarkup(
@@ -48,7 +52,8 @@ describe("ItemCard", () => {
       name: "Goldie",
       pricePoints: null,
       sponsorTier: "sgd-15",
-      rarity: "legendary",
+      rarity: "unobtainable",
+      obtain: "sponsor",
     });
     expect(out).toContain(">Sponsor<");
     expect(out).toContain("Sponsor SGD 15");

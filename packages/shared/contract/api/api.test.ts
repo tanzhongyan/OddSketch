@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { fixtureDrawing, matchResultBodyFixture } from "../fixtures/routes";
 import {
   ADMIN_ACTIONS,
+  APP_ERROR_TABLE,
   adsSubmitInputSchema,
+  cosmeticSchema,
   cosmeticsBuyInputSchema,
   dailySubmitInputSchema,
   FLAG_NAMES,
@@ -208,6 +210,60 @@ describe("timestamps on the wire", () => {
     const input = routeContract["admin.seedCampaign"].input;
     expect(input.safeParse(seed).success).toBe(true);
     expect(input.safeParse({ ...seed, startsAt: new Date(seed.startsAt) }).success).toBe(false);
+  });
+});
+
+describe("cosmetic rules", () => {
+  const limited = {
+    id: "chonk-digger",
+    kind: "tool",
+    name: "Chonk Digger",
+    description: "Fat toy digger truck",
+    image: "/cosmetics/chonk-digger.svg",
+    rarity: "limited",
+    obtain: "points",
+    pricePoints: 2800,
+    sponsorTier: null,
+    stock: 250,
+    endsAt: "2027-01-31",
+    grantsPowerUp: null,
+  } as const;
+
+  it("accepts a limited points item with stock and an end date", () => {
+    expect(cosmeticSchema.safeParse(limited).success).toBe(true);
+  });
+
+  it.each([
+    ["a points item without a price", { pricePoints: null }],
+    [
+      "a price on a sponsor item",
+      {
+        obtain: "sponsor",
+        rarity: "unobtainable",
+        sponsorTier: "sgd-5",
+        stock: null,
+        endsAt: null,
+      },
+    ],
+    ["a limited item without stock", { stock: null }],
+    ["a limited item without an end date", { endsAt: null }],
+    ["stock on a common item", { rarity: "common", endsAt: null }],
+    [
+      "a sponsor item without a tier",
+      { obtain: "sponsor", rarity: "unobtainable", pricePoints: null, stock: null, endsAt: null },
+    ],
+    [
+      "a request item that is not unobtainable",
+      { obtain: "request", rarity: "rare", pricePoints: null, stock: null, endsAt: null },
+    ],
+    ["an unobtainable points item", { rarity: "unobtainable", stock: null, endsAt: null }],
+    ["a zero price", { pricePoints: 0 }],
+  ])("rejects %s", (_name, change) => {
+    expect(cosmeticSchema.safeParse({ ...limited, ...change }).success).toBe(false);
+  });
+
+  it("not_for_sale travels as CONFLICT", () => {
+    expect(APP_ERROR_TABLE.not_for_sale.trpc).toBe("CONFLICT");
   });
 });
 
