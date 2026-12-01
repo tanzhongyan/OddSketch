@@ -73,7 +73,7 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
   - Proof: `bun run test:unit packages/shared/contract/match/answer.test.ts`
   - _Requirements: 6.8, 7.1, 7.2, 7.8, 7.9, 7.11_
 
-- [ ] 5. (BE) Standings, end check, host election, profanity filter
+- [x] 5. (BE) Standings, end check, host election, profanity filter
   - Files: create `match/standings.ts`, `match/host.ts`, `match/profanity.ts` and tests under `packages/shared/contract/`
   - Produces: `rankStandings`, `evaluateEnd` (last standing, max points, nobody left, pool exhausted), `electHost`, `filterText` with an in-repo word list and no dependency; properties P4 and P5
   - Proof: `bun run test:unit packages/shared/contract/match`
