@@ -73,7 +73,7 @@
   - Proof: `make test-workers` (a 3-player match with the host leaving, a rejected then accepted submit, a fuse burn, a grace expiry, an eviction mid-turn, a 31st message in one second, a frame one byte over its cap)
   - _Requirements: 1.2 to 1.9, 1.13 to 1.17, 2.6, 2.8 to 2.12, 3.3, 3.5 to 3.7_
 
-- [ ] 7. Purchase_Proof verification in the Room_DO
+- [x] 7. Purchase_Proof verification in the Room_DO
   - Files: create `workers/src/proof.ts`, `workers/src/proof.test.ts`; modify `workers/src/room-do.ts`, `workers/src/room-do.test.ts`
   - Consumes: `verifyProof`, `POWERUP_PROOF_MAX_CHARS` and the `fixtures/purchase-proof.ts` vector from the contract (power-ups backend B1)
   - Produces: `proofKey(env)` on Web Crypto; the `power_up` message path, `power_up_applied` to all and `power_up_rejected` to the sender only; a `pending_void` row and the retried `POST /api/internal/powerups/void` with `{ nonce, reason }` for each reject reason marked "yes" in the design table

@@ -139,6 +139,7 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   createProofKey: "function",
   POWER_UP_REJECT_REASONS: "list",
   powerUpVoidBodySchema: "schema",
+  POWERUP_VOID_PATH: "string",
   purchaseProofFixture: "record",
   SPONSOR_TIER_IDS: "list",
   sponsorCheckoutInputSchema: "schema",

@@ -1,8 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  checkProof,
   clientMessageSchema,
   initialRoomState,
   lobbyCardOf,
+  type MatchResultBody,
   ROOM_THEMES,
   type RoomEffect,
   type RoomInitBody,
@@ -14,6 +16,8 @@ import {
 } from "@repo/shared/contract";
 import { USER_HEADERS } from "./headers";
 import { logLine } from "./log";
+import { proofKey } from "./proof";
+import { deliver } from "./result-client";
 import { RoomStorage } from "./room-storage";
 
 interface Attachment {
@@ -107,8 +111,12 @@ export class RoomDO extends DurableObject<Env> {
     const now = Date.now();
     const read = readMessage(clientMessageSchema, data);
     if (!read.ok) return this.apply({ kind: "bad_frame", conn, reason: read.reason, now });
-    if (read.message.type === "power_up") return;
-    await this.apply({ kind: "message", conn, message: read.message, now });
+    const message = read.message;
+    if (message.type === "power_up") {
+      const proof = await checkProof(message.proof, await proofKey(this.env), now);
+      return this.apply({ kind: "proof", conn, turnId: message.turnId, proof, now: Date.now() });
+    }
+    await this.apply({ kind: "message", conn, message, now });
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
@@ -133,7 +141,24 @@ export class RoomDO extends DurableObject<Env> {
       if (!due) break;
       await this.apply({ kind: "deadline", timer: due[0] as TimerKind, now });
     }
+    await this.deliverDue(now);
     await this.schedule();
+  }
+
+  /** Sends the stored result and void calls that are due, keeping failures for a later retry. */
+  private async deliverDue(now: number) {
+    for (const row of this.store.due(now)) {
+      const outcome = await deliver(row, this.env, now);
+      if (outcome.kind === "retry") {
+        this.store.retryAt(row.id, row.attempts + 1, outcome.at);
+        continue;
+      }
+      this.store.drop(row.id);
+      if (outcome.kind === "done" && outcome.credited && row.kind === "result") {
+        const { matchId } = JSON.parse(row.body) as MatchResultBody;
+        await this.apply({ kind: "credited", matchId, credited: outcome.credited });
+      }
+    }
   }
 
   /** Steps the machine, saves the state and runs every effect in order. */

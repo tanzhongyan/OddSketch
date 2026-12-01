@@ -98,7 +98,10 @@ export const POWER_UP_VOID_REASONS = [
   "power_up_limit",
 ] as const satisfies readonly PowerUpRejectReason[];
 
-/** Body the Room object posts to `POST /api/internal/powerups/void`. */
+/** Server-only app route the Room object posts a rejected proof's nonce to, so the player is refunded. */
+export const POWERUP_VOID_PATH = "/api/internal/powerups/void";
+
+/** Body the Room object posts to `POWERUP_VOID_PATH`. */
 export const powerUpVoidBodySchema = z.strictObject({
   nonce: proofNonceSchema,
   reason: z.enum(POWER_UP_VOID_REASONS),
