@@ -16,6 +16,7 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   STROKE_BATCH_MS: "number",
   PUBLIC_ROOMS_MAX: "number",
   roomNameSchema: "schema",
+  ROOM_NAMES: "list",
   roomInitBodySchema: "schema",
   roomKickBodySchema: "schema",
   lobbyCardsResponseSchema: "schema",

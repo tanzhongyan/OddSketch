@@ -48,7 +48,7 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
 
 ## Tasks
 
-- [ ] 1. (Both) Room_Name and power-up state in the contract
+- [x] 1. (Both) Room_Name and power-up state in the contract
   - Files: create `packages/shared/contract/room-names.ts` and `room-names.test.ts`; modify `packages/shared/contract/room-state.ts`, `room-state.test.ts` and `index.ts`
   - Produces: `ROOM_NAMES` (at least 40 distinct spooky names, each at most 18 characters, no brand names); `name` on `lobbyCardSchema`; a nullable `name` on `roomSnapshotSchema`; `powerUpUsed` on `turnSchema`; `PROTOCOL_VERSION` bumped. `PUBLIC_ROOMS_MAX` and `public_rooms_full` come from fe-be-contract task 19.4, and the `power_up` messages from task 19.2
   - Proof: `bun run test:unit packages/shared/contract`

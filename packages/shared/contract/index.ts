@@ -26,6 +26,7 @@ export * from "./model-labels";
 export * from "./power-ups";
 export * from "./rates";
 export * from "./room-messages";
+export * from "./room-names";
 export * from "./room-settings";
 export * from "./room-state";
 export * from "./testing/fake-channel";
