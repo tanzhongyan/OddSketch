@@ -1,6 +1,9 @@
+import { sponsorTierIdSchema } from "@repo/shared/contract";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { z } from "zod";
 import { balanceOf, earnPoints, spendPoints, type Tx } from "~/features/points";
-import { inventory, players, pointsLedger } from "~/server/db/schema";
+import { inventory, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
+import type { NormalizedPaymentEvent } from "~/server/payments/types";
 import { type SponsorTier, sponsorTier } from "../sponsor-tiers";
 import { reequipStarter } from "./service";
 
@@ -30,10 +33,15 @@ const ownedRow = (order: SponsorOrder) =>
     eq(inventory.orderId, order.orderId),
   );
 
-/** Paid: the tier's item with source `sponsor` and the bonus points, once per order. */
+/** Paid: the tier's item with source `sponsor` and the bonus points, once per order. A revoked order grants nothing. */
 async function grant(tx: Tx, order: SponsorOrder): Promise<void> {
   const tier = sponsorTier(order.tier);
   await lockPlayer(tx, order.playerId);
+  const [revoked] = await tx
+    .select({ orderId: sponsorRevocations.orderId })
+    .from(sponsorRevocations)
+    .where(eq(sponsorRevocations.orderId, order.orderId));
+  if (revoked) return;
   await tx
     .insert(inventory)
     .values({
@@ -55,10 +63,20 @@ async function grant(tx: Tx, order: SponsorOrder): Promise<void> {
   });
 }
 
-/** Full refund or lost dispute: revoke the item and take back the unspent bonus, once. */
+/**
+ * Full refund or lost dispute: record the revocation, revoke the item and take back the unspent
+ * bonus, once. A revocation recorded before `paid` arrives stops that order from ever granting.
+ */
 async function revoke(tx: Tx, order: SponsorOrder): Promise<void> {
   const tier = sponsorTier(order.tier);
   await lockPlayer(tx, order.playerId);
+  const recorded = await tx
+    .insert(sponsorRevocations)
+    .values({ orderId: order.orderId, playerId: order.playerId })
+    .onConflictDoNothing()
+    .returning({ orderId: sponsorRevocations.orderId });
+  if (recorded.length === 0) return;
+
   const revoked = await tx
     .update(inventory)
     .set({ revokedAt: new Date(), suspendedAt: null })
@@ -66,16 +84,6 @@ async function revoke(tx: Tx, order: SponsorOrder): Promise<void> {
     .returning({ id: inventory.id });
   if (revoked.length > 0) await reequipStarter(tx, order.playerId, tier.cosmeticId);
 
-  const [taken] = await tx
-    .select({ id: pointsLedger.id })
-    .from(pointsLedger)
-    .where(
-      and(
-        eq(pointsLedger.playerId, order.playerId),
-        eq(pointsLedger.reason, "sponsor_bonus_revoke"),
-        eq(pointsLedger.refKey, order.orderId),
-      ),
-    );
   const [bonus] = await tx
     .select({ id: pointsLedger.id })
     .from(pointsLedger)
@@ -86,7 +94,7 @@ async function revoke(tx: Tx, order: SponsorOrder): Promise<void> {
         eq(pointsLedger.refKey, order.orderId),
       ),
     );
-  if (taken || !bonus) return;
+  if (!bonus) return;
   const amount = Math.min(tier.bonusPoints, await balanceOf(tx, order.playerId));
   if (amount > 0) {
     await spendPoints(tx, {
@@ -140,4 +148,37 @@ export async function applySponsorEvent(
     case "partially_refunded":
       return;
   }
+}
+
+const sponsorMetadataSchema = z.object({
+  orderId: z.uuid(),
+  playerId: z.uuid(),
+  tier: sponsorTierIdSchema,
+  productKey: z.string(),
+});
+
+const sponsorEventOf = (event: NormalizedPaymentEvent): SponsorEvent | null => {
+  switch (event.type) {
+    case "checkout.completed":
+      return "paid";
+    case "payment.refunded":
+      return event.refund === "full" ? "refunded" : "partially_refunded";
+    case "payment.disputed":
+      return "dispute_opened";
+    default:
+      return null;
+  }
+};
+
+/**
+ * The payment port's entitlement hook. Turns a verified payment event for a sponsor checkout
+ * into a sponsor event for its order; any other event changes nothing.
+ */
+export async function sponsorPaymentHook(tx: Tx, event: NormalizedPaymentEvent): Promise<void> {
+  const sponsorEvent = sponsorEventOf(event);
+  const metadata = sponsorMetadataSchema.safeParse(event.metadata);
+  if (sponsorEvent === null || !metadata.success) return;
+  const { orderId, playerId, tier, productKey } = metadata.data;
+  if (sponsorTier(tier).productKey !== productKey) return;
+  await applySponsorEvent(tx, sponsorEvent, { orderId, playerId, tier });
 }

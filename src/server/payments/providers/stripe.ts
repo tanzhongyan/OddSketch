@@ -54,6 +54,14 @@ const normalizeStripeEvent = (parsed: {
       ? obj.client_reference_id
       : null;
 
+  const metadata: Record<string, string> = {};
+  if (isRecord(obj.metadata)) {
+    for (const [key, value] of Object.entries(obj.metadata)) {
+      if (typeof value === "string") metadata[key] = value;
+    }
+  }
+  const refund = type === "payment.refunded" ? (obj.refunded === true ? "full" : "partial") : null;
+
   return {
     ok: true,
     event: {
@@ -66,6 +74,8 @@ const normalizeStripeEvent = (parsed: {
       amountMinor,
       currency,
       sessionId,
+      metadata,
+      refund,
       payload: parsed as Record<string, unknown>,
     },
   };

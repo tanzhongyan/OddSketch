@@ -16,6 +16,10 @@ export interface NormalizedPaymentEvent {
   amountMinor: number | null;
   currency: string | null;
   sessionId?: string;
+  /** String metadata set at checkout, copied by the provider onto the payment it refunds or disputes. */
+  metadata: Record<string, string>;
+  /** On `payment.refunded`, whether the whole payment came back; null on other events. */
+  refund: "full" | "partial" | null;
   payload: Record<string, unknown>;
 }
 

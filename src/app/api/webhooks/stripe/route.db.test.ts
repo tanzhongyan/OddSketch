@@ -1,9 +1,9 @@
-import { createHmac } from "node:crypto";
-import { count, eq } from "drizzle-orm";
+import { createHmac, randomUUID } from "node:crypto";
+import { and, count, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { __setAnalyticsAdapterForTests } from "~/server/analytics";
 import { db } from "~/server/db";
-import { webhookEvents } from "~/server/db/schema";
+import { inventory, players, pointsLedger, webhookEvents } from "~/server/db/schema";
 import { handlePaymentWebhook } from "~/server/payments/webhook";
 import { POST } from "./route";
 
@@ -125,5 +125,87 @@ describe("stripe webhook route", () => {
       .where(eq(webhookEvents.eventId, eventId));
     expect(afterRetry).toHaveLength(1);
     expect(afterRetry[0]?.status).toBe("processed");
+  });
+
+  it("a paid sponsor checkout grants the item and bonus once per order, and a refund takes them back", async () => {
+    const playerId = randomUUID();
+    await db.insert(players).values({ id: playerId, handle: `sponsor-${playerId.slice(0, 8)}` });
+    const metadata = {
+      orderId: randomUUID(),
+      playerId,
+      tier: "sgd-15",
+      productKey: "sponsor_sgd_15",
+    };
+    const send = (id: string, type: string, object: Record<string, unknown>) => {
+      const body = JSON.stringify({ id, type, data: { object: { ...object, metadata } } });
+      return postEvent(body, sign(body, "whsec_test_secret"));
+    };
+    const paid = { id: "cs_sponsor", amount_total: 1500, currency: "sgd" };
+    const goldie = () =>
+      db
+        .select()
+        .from(inventory)
+        .where(and(eq(inventory.playerId, playerId), eq(inventory.cosmeticId, "goldie")));
+    const bonusRows = () =>
+      db
+        .select()
+        .from(pointsLedger)
+        .where(and(eq(pointsLedger.playerId, playerId), eq(pointsLedger.reason, "sponsor_bonus")));
+
+    expect(
+      (await send(`evt_paid_${randomUUID()}`, "checkout.session.completed", paid)).status,
+    ).toBe(200);
+    expect(
+      (await send(`evt_paid_${randomUUID()}`, "checkout.session.completed", paid)).status,
+    ).toBe(200);
+    expect(await goldie()).toMatchObject([{ source: "sponsor", orderId: metadata.orderId }]);
+    expect((await bonusRows()).map((row) => row.delta)).toEqual([1500]);
+
+    const refund = {
+      id: "ch_sponsor",
+      amount: 1500,
+      amount_refunded: 1500,
+      refunded: true,
+      currency: "sgd",
+    };
+    expect((await send(`evt_refund_${randomUUID()}`, "charge.refunded", refund)).status).toBe(200);
+    expect((await goldie())[0]?.revokedAt).not.toBeNull();
+
+    await db.delete(players).where(eq(players.id, playerId));
+  });
+
+  it("a refund webhook that arrives before the paid webhook leaves the order with nothing", async () => {
+    const playerId = randomUUID();
+    await db.insert(players).values({ id: playerId, handle: `sponsor-${playerId.slice(0, 8)}` });
+    const metadata = {
+      orderId: randomUUID(),
+      playerId,
+      tier: "sgd-5",
+      productKey: "sponsor_sgd_5",
+    };
+    const send = (id: string, type: string, object: Record<string, unknown>) => {
+      const body = JSON.stringify({ id, type, data: { object: { ...object, metadata } } });
+      return postEvent(body, sign(body, "whsec_test_secret"));
+    };
+
+    await send(`evt_refund_${randomUUID()}`, "charge.refunded", {
+      id: "ch_early",
+      amount: 500,
+      amount_refunded: 500,
+      refunded: true,
+      currency: "sgd",
+    });
+    await send(`evt_paid_${randomUUID()}`, "checkout.session.completed", {
+      id: "cs_late",
+      amount_total: 500,
+      currency: "sgd",
+    });
+
+    const owned = await db.select().from(inventory).where(eq(inventory.playerId, playerId));
+    const ledger = await db.select().from(pointsLedger).where(eq(pointsLedger.playerId, playerId));
+    expect(owned).toEqual([]);
+    expect(ledger).toEqual([]);
+
+    await db.delete(players).where(eq(players.id, playerId));
   });
 });

@@ -136,6 +136,38 @@ describe("sponsor entitlement hook", () => {
     expect((await caller.points.balance()).balance).toBe(0);
   });
 
+  it("a refund that arrives before paid makes the later paid grant nothing", async () => {
+    const { id, caller } = await player();
+    const order = { orderId: randomUUID(), playerId: id };
+    await apply("refunded", order);
+    await apply("paid", order);
+    expect(await goldieRow(id)).toBeUndefined();
+    expect((await caller.points.balance()).balance).toBe(0);
+  });
+
+  it("a paid that arrives again after a refund of a spent bonus grants nothing back", async () => {
+    const { id, caller } = await player();
+    const order = { orderId: randomUUID(), playerId: id };
+    await apply("paid", order);
+    await db.transaction((tx) =>
+      spendPoints(tx, { playerId: id, cost: 1500, reason: "shop_purchase" }),
+    );
+    await apply("refunded", order);
+    await apply("paid", order);
+    expect((await goldieRow(id))?.revokedAt).not.toBeNull();
+    expect((await caller.points.balance()).balance).toBe(0);
+  });
+
+  it("a new order after a refund grants the item again", async () => {
+    const { id } = await player();
+    const first = { orderId: randomUUID(), playerId: id };
+    await apply("paid", first);
+    await apply("refunded", first);
+    const second = { orderId: randomUUID(), playerId: id };
+    await apply("paid", second);
+    expect(await goldieRow(id)).toMatchObject({ orderId: second.orderId, revokedAt: null });
+  });
+
   it("a partial refund keeps the item and the points", async () => {
     const { id, caller } = await player();
     const order = { orderId: randomUUID(), playerId: id };

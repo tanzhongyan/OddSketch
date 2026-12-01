@@ -252,6 +252,49 @@ describe("stripe payment provider", () => {
     }
   });
 
+  it("normalises string metadata and whether a refund was full", () => {
+    const now = 1_700_000_000;
+    const verify = (body: string) =>
+      stripeProvider.verifyWebhook(
+        body,
+        new Headers({ "stripe-signature": signHeader(body, now) }),
+        now,
+      );
+    const refund = (id: string, refunded: boolean) =>
+      JSON.stringify({
+        id,
+        type: "charge.refunded",
+        data: {
+          object: {
+            id: "ch_1",
+            amount: 1500,
+            amount_refunded: refunded ? 1500 : 500,
+            refunded,
+            currency: "sgd",
+            metadata: { orderId: "order-1", count: 3 },
+          },
+        },
+      });
+
+    const full = verify(refund("evt_full", true));
+    const partial = verify(refund("evt_partial", false));
+    const checkout = verify(
+      JSON.stringify({
+        id: "evt_paid",
+        type: "checkout.session.completed",
+        data: { object: { id: "cs_1", amount_total: 1500, currency: "sgd" } },
+      }),
+    );
+
+    expect(full.ok && full.event).toMatchObject({
+      type: "payment.refunded",
+      refund: "full",
+      metadata: { orderId: "order-1" },
+    });
+    expect(partial.ok && partial.event).toMatchObject({ refund: "partial" });
+    expect(checkout.ok && checkout.event).toMatchObject({ refund: null, metadata: {} });
+  });
+
   it("fails createCheckout and createBillingPortal with not_configured when STRIPE_SECRET_KEY is unset", async () => {
     vi.resetModules();
     vi.stubEnv("STRIPE_SECRET_KEY", "");

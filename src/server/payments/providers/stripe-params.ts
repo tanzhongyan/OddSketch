@@ -54,6 +54,9 @@ export function toCheckoutSessionParams(
     success_url: params.successUrl,
     cancel_url: params.cancelUrl,
     ...(params.metadata !== undefined ? { metadata: params.metadata } : {}),
+    ...(params.metadata !== undefined && mode === "payment"
+      ? { payment_intent_data: { metadata: params.metadata } }
+      : {}),
   };
 }
 

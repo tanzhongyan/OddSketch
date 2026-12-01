@@ -1,3 +1,4 @@
+import { sponsorPaymentHook } from "~/features/cosmetics/server";
 import { handlePaymentWebhook } from "~/server/payments/webhook";
 
 /**
@@ -6,5 +7,5 @@ import { handlePaymentWebhook } from "~/server/payments/webhook";
  */
 export async function POST(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
-  return handlePaymentWebhook(request, provider);
+  return handlePaymentWebhook(request, provider, { onEvent: sponsorPaymentHook });
 }

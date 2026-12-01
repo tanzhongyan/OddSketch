@@ -339,6 +339,13 @@ export const inventory = pgTable(
   ],
 ).enableRLS();
 
+/** Sponsor orders refunded or lost in a dispute. A revoked order never grants, even if `paid` arrives later. */
+export const sponsorRevocations = pgTable("sponsor_revocations", (d) => ({
+  orderId: d.uuid("order_id").primaryKey(),
+  playerId: d.uuid("player_id").notNull(),
+  createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+})).enableRLS();
+
 /** The one equipped cosmetic per player and kind. */
 export const playerEquipped = pgTable(
   "player_equipped",

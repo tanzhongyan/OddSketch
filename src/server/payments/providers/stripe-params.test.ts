@@ -30,6 +30,7 @@ describe("stripe-params", () => {
         success_url: "https://app.test/success",
         cancel_url: "https://app.test/cancel",
         metadata: { pack: "starter" },
+        payment_intent_data: { metadata: { pack: "starter" } },
       });
     });
 
