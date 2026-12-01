@@ -294,7 +294,7 @@ export const routeFixtures = {
   "sponsor.checkout": { url: "https://checkout.example.com/session/cs_test_123" },
   "flags.get": { cosmetics_shop: true, sponsor_page: false },
   "account.mergeGuest": { merged: true, points: 120, items: 1 },
-  "admin.whoami": { role: "staff" },
+  "admin.whoami": { step: "ready", role: "staff" },
   "admin.hideAd": { ok: true },
   "admin.approveAd": { ok: true },
   "admin.rejectAd": { ok: true },
@@ -385,6 +385,13 @@ export const routeFixtures = {
     source: "rotation",
     played: false,
   },
+  "admin.staff.list": {
+    superAdmins: [USER_A],
+    staff: [{ userId: USER_B, grantedBy: USER_A, grantedAt: "2026-11-20T09:00:00.000Z" }],
+  },
+  "admin.staff.grant": { userId: USER_B, grantedBy: USER_A, grantedAt: "2026-11-20T09:00:00.000Z" },
+  "admin.staff.revoke": { ok: true },
+  "admin.staff.resetFactor": { ok: true },
   "admin.themeFailRates": [{ themeId: "theme-1", rounds: 240, failRate: 0.18 }],
   "feedback.submit": { success: true, id: 1 },
   "feedback.listMine": [
@@ -398,7 +405,6 @@ export const routeFixtures = {
       createdAt: "2026-11-20T09:00:00.000Z",
     },
   ],
-  "feedback.listAll": [],
 } satisfies { [P in RoutePath]: RouteOutput<P> };
 
 /** The body the Room object posts to `MATCH_RESULT_PATH`, and the answer. */

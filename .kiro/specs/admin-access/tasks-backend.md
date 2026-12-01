@@ -45,7 +45,7 @@
 
 ## Tasks
 
-- [ ] 1. (Both) Admin gate contract
+- [x] 1. (Both) Admin gate contract
   - Files: `packages/shared/contract/api/admin.ts`, `packages/shared/contract/api/routes.ts`, `packages/shared/contract/fixtures/routes.ts`, `packages/shared/contract/api/api.test.ts`
   - Produces: `ADMIN_ACTIONS`; `adminWhoamiSchema` as `{ step: "verify" } | { step: "ready", role }`; `grantStaffInputSchema`, `revokeStaffInputSchema`, `resetStaffFactorInputSchema`, `staffListSchema`; `RouteLevel` value `superAdmin`; limit class `admin`; the four staff routes in `routeContract` with fixtures; `feedback.listAll` removed from `routeContract`
   - Proof: `bun run test:unit packages/shared/contract`

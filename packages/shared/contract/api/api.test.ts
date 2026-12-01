@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fixtureDrawing, matchResultBodyFixture } from "../fixtures/routes";
 import {
+  ADMIN_ACTIONS,
   adsSubmitInputSchema,
   cosmeticsBuyInputSchema,
   dailySubmitInputSchema,
@@ -155,15 +156,55 @@ describe("routeContract", () => {
     }
   });
 
-  it("puts every admin.* route at the admin level", () => {
+  it("puts every admin.* route on an admin level and the admin limit class", () => {
     for (const [path, spec] of entries) {
-      if (path.startsWith("admin.")) expect(spec.level, path).toBe("admin");
+      if (!path.startsWith("admin.")) continue;
+      expect(["admin", "superAdmin", "gate"], path).toContain(spec.level);
+      expect(spec.limit, path).toBe("admin");
     }
+  });
+
+  it("only admin.* routes use an admin level", () => {
+    for (const [path, spec] of entries) {
+      if (["admin", "superAdmin", "gate"].includes(spec.level)) {
+        expect(path.startsWith("admin."), path).toBe(true);
+      }
+    }
+  });
+
+  it("makes admin.whoami the one gate route and the staff routes super-admin only", () => {
+    const gates = entries.filter(([, spec]) => spec.level === "gate").map(([path]) => path);
+    expect(gates).toEqual(["admin.whoami"]);
+    for (const path of [
+      "admin.staff.list",
+      "admin.staff.grant",
+      "admin.staff.revoke",
+      "admin.staff.resetFactor",
+    ] as const) {
+      expect(routeContract[path].level, path).toBe("superAdmin");
+    }
+    expect(routeContract).not.toHaveProperty("feedback.listAll");
+  });
+
+  it("admin.whoami answers verify with no role, or ready with one", () => {
+    const output = routeContract["admin.whoami"].output;
+    expect(output.safeParse({ step: "verify" }).success).toBe(true);
+    expect(output.safeParse({ step: "verify", role: "staff" }).success).toBe(false);
+    expect(output.safeParse({ step: "ready", role: "super_admin" }).success).toBe(true);
+    expect(output.safeParse({ step: "ready" }).success).toBe(false);
   });
 
   it("makes every mutation that spends or writes for a player a linked or protected call", () => {
     expect(routeContract["cosmetics.buy"].level).toBe("linked");
     expect(routeContract["cosmetics.equip"].level).toBe("protected");
+  });
+});
+
+describe("admin audit actions", () => {
+  it("lists each action once", () => {
+    expect(new Set(ADMIN_ACTIONS).size).toBe(ADMIN_ACTIONS.length);
+    expect(ADMIN_ACTIONS).toContain("access.denied");
+    expect(ADMIN_ACTIONS).toContain("staff.reset_factor");
   });
 });
 

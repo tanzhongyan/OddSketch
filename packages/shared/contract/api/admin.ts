@@ -12,9 +12,68 @@ import {
   requestStatusSchema,
 } from "./requests";
 
-/** The gate probe. A caller who is not an admin at AAL2 gets NOT_FOUND, the same as an unknown route. */
 export const ADMIN_ROLES = ["staff", "super_admin"] as const;
-export const adminWhoamiSchema = z.strictObject({ role: z.enum(ADMIN_ROLES) });
+export const adminRoleSchema = z.enum(ADMIN_ROLES);
+export type AdminRole = z.infer<typeof adminRoleSchema>;
+
+/**
+ * The gate probe. A Listed_User below AAL2 or past the 8-hour admin session gets `verify`;
+ * an admin gets `ready` with the role; everyone else gets NOT_FOUND, the same as an unknown route.
+ */
+export const adminWhoamiSchema = z.discriminatedUnion("step", [
+  z.strictObject({ step: z.literal("verify") }),
+  z.strictObject({ step: z.literal("ready"), role: adminRoleSchema }),
+]);
+
+/** Every action an `admin_audit` row may name. */
+export const ADMIN_ACTIONS = [
+  "access.denied",
+  "staff.grant",
+  "staff.revoke",
+  "staff.reset_factor",
+  "daily.override",
+  "daily.clear_override",
+  "request.create",
+  "request.update",
+  "request.advance",
+  "entry.approve",
+  "entry.reject",
+  "entry.hide",
+  "entry.restore",
+  "room.close",
+  "room.kick",
+  "item.create",
+  "item.update",
+  "item.retire",
+  "item.art_upload",
+  "power_up.update",
+  "user.view",
+  "user.adjust_points",
+  "user.ban",
+  "user.unban",
+  "feedback.mark",
+  "payment.reconcile",
+] as const;
+export type AdminAction = (typeof ADMIN_ACTIONS)[number];
+
+const staffTargetSchema = z.strictObject({ userId: userIdSchema });
+export const grantStaffInputSchema = staffTargetSchema;
+export const revokeStaffInputSchema = staffTargetSchema;
+export const resetStaffFactorInputSchema = staffTargetSchema;
+
+/** One `admin_allowlist` row. */
+export const staffRowSchema = z.strictObject({
+  userId: userIdSchema,
+  grantedBy: userIdSchema,
+  grantedAt: timestampSchema,
+});
+export type StaffRow = z.infer<typeof staffRowSchema>;
+
+/** Super-admins come from env; staff from the allowlist. */
+export const staffListSchema = z.strictObject({
+  superAdmins: z.array(userIdSchema),
+  staff: z.array(staffRowSchema),
+});
 
 export const adminAdInputSchema = z.strictObject({ adId: uuidSchema });
 
