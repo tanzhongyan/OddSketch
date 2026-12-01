@@ -270,7 +270,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/round.test.ts`
   - _Requirements: 1.7, 1.8, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.11, 4.12, 4.14, 12.3, 12.5, 17.2, 17.3, 17.4, 17.6, 17.7_
 
-- [ ] 8.1 Property test: Property 8, a pause never adds drawing time
+- [x] 8.1 Property test: Property 8, a pause never adds drawing time
   - Files: create `src/features/daily-dig/round.property.test.ts`
   - Produces: design property 8 over random sequences of `TICK`, `POWER_UP_OPEN`, `POWER_UP_CANCEL` and `POWER_UP_APPLIED` with non-decreasing times
   - Proof: `bun run test:unit src/features/daily-dig/round.property.test.ts`
