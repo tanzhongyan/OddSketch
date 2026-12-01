@@ -1,0 +1,63 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { LinkCtaView, type LinkCtaViewProps } from "./link-cta";
+
+const base: LinkCtaViewProps = {
+  pending: null,
+  error: null,
+  conflict: null,
+  onLink: () => {},
+  onSwitch: () => {},
+  onStay: () => {},
+};
+const render = (props: Partial<LinkCtaViewProps> = {}) =>
+  renderToStaticMarkup(<LinkCtaView {...base} {...props} />);
+const text = (html: string) => html.replace(/<[^>]+>/g, "");
+const disabledButtons = (html: string) => (html.match(/<button[^>]* disabled=""/g) ?? []).length;
+
+describe("LinkCtaView", () => {
+  it("offers Google and Discord with the Save your bones heading", () => {
+    const html = render();
+    expect(text(html)).toContain("Save your bones");
+    expect(text(html)).toContain("Sign in with Google");
+    expect(text(html)).toContain("Sign in with Discord");
+    expect(disabledButtons(html)).toBe(0);
+  });
+
+  it("reads Opening Google... on the chosen button and disables both", () => {
+    const html = render({ pending: "google" });
+    expect(text(html)).toContain("Opening Google...");
+    expect(text(html)).toContain("Sign in with Discord");
+    expect(disabledButtons(html)).toBe(2);
+  });
+
+  it("shows the error as an alert", () => {
+    const html = render({ error: "Could not open Discord. Try again." });
+    expect(html).toContain('role="alert"');
+    expect(text(html)).toContain("Could not open Discord. Try again.");
+  });
+
+  it("shows the conflict step with its two choices and no provider buttons", () => {
+    const t = text(render({ conflict: "discord" }));
+    expect(t).toContain("That Discord account already has a player.");
+    expect(t).toContain(
+      "Your guest points and items move to that player. Your guest dig history stays behind.",
+    );
+    expect(t).toContain("Switch to that player");
+    expect(t).toContain("Stay a guest");
+    expect(t).not.toContain("Sign in with Google");
+  });
+
+  it("keeps the caller's note", () => {
+    expect(text(render({ note: "Buying needs a linked account." }))).toContain(
+      "Buying needs a linked account.",
+    );
+  });
+
+  it("drops the card chrome when compact and takes the heading level", () => {
+    const html = render({ density: "compact", headingLevel: 3 });
+    expect(html).not.toContain('data-variant="dashed"');
+    expect(html).toContain("<h3");
+    expect(render()).toContain('data-variant="dashed"');
+  });
+});

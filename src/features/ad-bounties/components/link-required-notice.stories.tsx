@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { LinkRequiredNotice } from "./link-required-notice";
+import { LinkPrompt, LinkRequiredNotice } from "./link-required-notice";
 
 const meta: Meta<typeof LinkRequiredNotice> = {
   title: "Doodle Requests/LinkRequiredNotice",
@@ -10,4 +10,6 @@ export default meta;
 type Story = StoryObj<typeof LinkRequiredNotice>;
 
 export const Ready: Story = {};
-export const WithButton: Story = { args: { onLink: () => {} } };
+export const SignInPrompt: Story = {
+  render: () => <LinkPrompt note="Voting needs a linked account." />,
+};

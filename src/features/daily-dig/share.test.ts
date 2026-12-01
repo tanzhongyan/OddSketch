@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildShareText, SHARE_URL } from "./share";
+import { site } from "~/shared/config/site";
+import { buildShareText } from "./share";
 
 describe("buildShareText", () => {
   it("catacombs result", () => {
@@ -24,9 +25,9 @@ describe("buildShareText", () => {
     );
   });
 
-  it("the third line defaults to SHARE_URL", () => {
+  it("the third line defaults to the site host", () => {
     expect(buildShareText({ dayNumber: 1, depth: 0, stratum: "lawn" }).split("\n")[2]).toBe(
-      SHARE_URL,
+      site.host,
     );
   });
 

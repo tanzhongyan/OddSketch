@@ -167,4 +167,31 @@ describe("brand tokens", () => {
     }
     expect(mismatches).toEqual([]);
   });
+
+  it("keeps every Dark surface at an OKLCH chroma of 0.03 or less", () => {
+    const surfaces: readonly TokenName[] = [
+      "background",
+      "card",
+      "popover",
+      "secondary",
+      "muted",
+      "accent",
+      "sidebar",
+      "sidebar-accent",
+      "paper-line",
+      "sky-scene",
+      "shadow",
+      "hole",
+    ];
+    const loud = surfaces
+      .map((name) => ({ name, chroma: Number(tokens[name].dark.split(/[ (]/)[2]) }))
+      .filter(({ chroma }) => !(chroma <= 0.03));
+    expect(loud).toEqual([]);
+  });
+
+  it("keeps Dark body text on paper between 12:1 and 16:1", () => {
+    const ratio = contrastRatio(tokens.foreground.dark, tokens.background.dark);
+    expect(ratio).toBeGreaterThanOrEqual(12);
+    expect(ratio).toBeLessThanOrEqual(16);
+  });
 });

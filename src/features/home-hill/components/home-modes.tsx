@@ -19,6 +19,7 @@ import { ResetCountdown } from "./countdown";
 import { DesktopLand, StackedGround } from "./land";
 import { AugerIcon, Cloud, CupIcon, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
 import { RoomActions } from "./room-actions";
+import { ScribbleLayer } from "./scribble-layer";
 import { StackedVillage, Village } from "./village";
 
 export interface HomeModesProps {
@@ -76,6 +77,7 @@ function ModeSign({
 }) {
   return (
     <LabelTag
+      data-no-scribble=""
       tilt="none"
       className={cn(
         "flex max-w-full flex-col gap-1 self-start px-4 pt-2.5 pb-3 transition-transform duration-150 group-hover/zone:-rotate-2 group-focus-within/zone:-rotate-2 motion-reduce:transition-none min-[700px]:max-w-[46ch]",
@@ -153,6 +155,7 @@ function DigTag({ daily }: { daily: HomeDaily }) {
   const { status } = dailyCopy(daily);
   return (
     <LabelTag
+      data-no-scribble=""
       tilt="none"
       className="grid w-full max-w-[190px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 text-[15px] min-[700px]:w-[188px]"
     >
@@ -169,6 +172,7 @@ function DigTag({ daily }: { daily: HomeDaily }) {
 function LegalLinks() {
   return (
     <nav
+      data-no-scribble=""
       aria-label="Legal"
       className="flex flex-wrap gap-x-3 rounded-[10px_4px_10px_4px] border-2 border-border bg-card px-3 py-1 text-sm shadow-[2px_2px_0_var(--color-shadow)]"
     >
@@ -192,7 +196,10 @@ function NoticeBoard({ request }: { request: HomeRequest | null }) {
   const pin =
     "before:absolute before:top-[-6px] before:left-1/2 before:z-[1] before:-ml-[5px] before:size-[11px] before:rounded-full before:border-2 before:border-shadow before:bg-house-red before:content-['']";
   return (
-    <div className="relative max-w-[520px] self-stretch pb-10 before:absolute before:bottom-0 before:left-[18%] before:-z-10 before:h-12 before:w-2.5 before:rounded-b-[2px] before:border-[2.5px] before:border-t-0 before:border-shadow before:bg-pole before:content-[''] after:absolute after:right-[18%] after:bottom-0 after:-z-10 after:h-12 after:w-2.5 after:rounded-b-[2px] after:border-[2.5px] after:border-t-0 after:border-shadow after:bg-pole after:content-['']">
+    <div
+      data-no-scribble=""
+      className="relative max-w-[520px] self-stretch pb-10 before:absolute before:bottom-0 before:left-[18%] before:-z-10 before:h-12 before:w-2.5 before:rounded-b-[2px] before:border-[2.5px] before:border-t-0 before:border-shadow before:bg-pole before:content-[''] after:absolute after:right-[18%] after:bottom-0 after:-z-10 after:h-12 after:w-2.5 after:rounded-b-[2px] after:border-[2.5px] after:border-t-0 after:border-shadow after:bg-pole after:content-['']"
+    >
       <div className="grid grid-cols-[minmax(0,1fr)_112px] gap-2 rounded-[4px_8px_4px_8px] border-[6px] border-pole bg-cork p-2 shadow-[4px_5px_0_var(--color-shadow)] outline-[2.5px] outline-shadow min-[700px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] min-[700px]:gap-3 min-[700px]:p-3">
         {request ? (
           <>
@@ -268,10 +275,7 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
   const dCopy = dailyCopy(daily);
   const live = roomsLine(rooms);
   const sky = cn("relative z-[2] flex min-w-0 flex-col justify-end gap-4", "min-[1180px]:pt-3");
-  const ground = cn(
-    "relative isolate z-[1] flex min-w-0 flex-col items-start gap-3 pt-[18px] pb-5",
-    "min-[1180px]:isolation-auto",
-  );
+  const ground = "relative flex min-w-0 flex-col items-start gap-3 pt-[18px] pb-5";
   const groundBand = cn(
     "absolute -inset-x-3 -top-[70px] bottom-0 -z-10 min-[700px]:-inset-x-6",
     "min-[1180px]:hidden",
@@ -282,7 +286,8 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
   );
 
   return (
-    <main className="relative isolate flex flex-1 flex-col overflow-x-clip">
+    <main data-paper="" className="relative isolate flex flex-1 flex-col overflow-x-clip">
+      <ScribbleLayer />
       <WobbleFilter />
       <DesktopLand
         className={cn("absolute inset-x-0 bottom-0 -z-10 hidden", "min-[1180px]:block")}
@@ -308,8 +313,8 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
           "min-[1180px]:grid min-[1180px]:grid-cols-[minmax(480px,1.2fr)_minmax(0,1.35fr)_minmax(0,1fr)] min-[1180px]:grid-rows-[1fr_auto] min-[1180px]:gap-x-[clamp(14px,1.4vw,40px)] min-[1180px]:px-[clamp(14px,1.4vw,40px)]",
         )}
       >
-        <section aria-labelledby="home-daily" className={zone}>
-          <div className={cn(sky, "pt-[34px]")}>
+        <section data-paper="" aria-labelledby="home-daily" className={zone}>
+          <div data-paper="" className={cn(sky, "pt-[34px]")}>
             <ModeSign
               mode="daily"
               id="home-daily"
@@ -330,7 +335,7 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
               </div>
             </div>
           </div>
-          <div className={cn(ground, "pt-0")}>
+          <div data-paper="" className={cn(ground, "pt-0")}>
             <StackedGround id="home-g-daily" className={cn(groundBand, "-bottom-[46px]")} />
             <div className="flex w-full flex-col items-start gap-3 pt-3.5 min-[700px]:pl-[clamp(0px,3vw,48px)]">
               <Link
@@ -347,8 +352,8 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
           </div>
         </section>
 
-        <section aria-labelledby="home-rooms" className={zone}>
-          <div className={cn(sky, "pt-[46px]")}>
+        <section data-paper="" aria-labelledby="home-rooms" className={zone}>
+          <div data-paper="" className={cn(sky, "pt-[46px]")}>
             <ModeSign
               mode="multiplayer"
               id="home-rooms"
@@ -390,14 +395,14 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
               </Link>
             )}
           </div>
-          <div className={ground}>
+          <div data-paper="" className={ground}>
             <StackedGround id="home-g-rooms" river className={cn(groundBand, "-bottom-[46px]")} />
             <RoomActions />
           </div>
         </section>
 
-        <section aria-labelledby="home-draw" className={zone}>
-          <div className={cn(sky, "pt-[46px]")}>
+        <section data-paper="" aria-labelledby="home-draw" className={zone}>
+          <div data-paper="" className={cn(sky, "pt-[46px]")}>
             <ModeSign
               mode="draw"
               id="home-draw"
@@ -410,10 +415,14 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
             </ModeSign>
             <NoticeBoard request={request} />
           </div>
-          <div className={ground}>
+          <div data-paper="" className={ground}>
             <StackedGround id="home-g-draw" className={groundBand} />
             {request ? (
-              <LabelTag tilt="none" className="flex max-w-[46ch] items-center gap-2.5 text-base">
+              <LabelTag
+                data-no-scribble=""
+                tilt="none"
+                className="flex max-w-[46ch] items-center gap-2.5 text-base"
+              >
                 <span className="flex size-[52px] shrink-0 items-center justify-center rounded-[10px] border-2 border-shadow bg-chip">
                   <AugerIcon className="size-11" />
                 </span>

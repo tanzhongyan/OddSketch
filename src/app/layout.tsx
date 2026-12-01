@@ -1,6 +1,8 @@
 import "~/styles/globals.css";
 
 import type { Metadata } from "next";
+import { AccountMenu } from "~/features/account";
+import { FeedbackDock } from "~/features/feedback";
 import { PointsPill } from "~/features/shop";
 import { AnalyticsProvider } from "~/shared/components/analytics-provider";
 import { TabBar } from "~/shared/components/nav-links";
@@ -34,9 +36,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <TRPCReactProvider>
             <AnalyticsProvider>
               {/* The balance reads fixture ports until the real shop port lands, so production hides it. */}
-              <SiteHeader points={env.NODE_ENV === "production" ? null : <PointsPill />} />
+              <SiteHeader
+                points={env.NODE_ENV === "production" ? null : <PointsPill />}
+                account={<AccountMenu fixtures={env.NODE_ENV !== "production"} />}
+              />
               <div className="flex flex-1 flex-col">{children}</div>
               <TabBar items={site.nav.primary} />
+              <FeedbackDock />
               <Toaster />
             </AnalyticsProvider>
           </TRPCReactProvider>

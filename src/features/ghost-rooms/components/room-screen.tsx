@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { linkProvider } from "~/features/auth";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
+import { useDockHidden } from "~/shared/hooks/use-floating-dock";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { useExpiring } from "../hooks/use-expiring";
 import { useGhostRoom } from "../hooks/use-ghost-room";
@@ -36,6 +37,7 @@ export function RoomScreen({ code }: { code: string }) {
 
   const chat = (text: string) => store?.chat(text) ?? false;
   const playing = state.phase === "playing";
+  useDockHidden(playing);
 
   let body: React.ReactNode;
   if (!available) {

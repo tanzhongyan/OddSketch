@@ -75,10 +75,14 @@ test("the profile shows the avatar, stats and the last seven digs", async ({ pag
   await expect(page.getByRole("listitem").filter({ hasText: "Clay Cellar" }).first()).toBeVisible();
 });
 
-test("a guest profile offers to link", async ({ page }) => {
+test("a guest profile points to sign-in at the top right", async ({ page }) => {
   await page.goto("/profile?scenario=guest");
-  await expect(page.getByRole("heading", { name: "Save your bones" })).toBeVisible();
-  await expect(page.getByText("Room wins are not stored for guests.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "You are playing as a guest. Sign in at the top right to keep your points, cosmetics and streak.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Save your bones" })).toHaveCount(0);
 });
 
 for (const path of ["/", "/shop", "/profile", "/profile?scenario=guest"]) {

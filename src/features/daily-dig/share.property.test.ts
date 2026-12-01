@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { site } from "~/shared/config/site";
 import { type StratumId, stratumName } from "./rarity";
-import { buildShareText, SHARE_URL } from "./share";
+import { buildShareText } from "./share";
 
 const STRATA_ORDER: readonly StratumId[] = [
   "lawn",
@@ -61,7 +62,7 @@ describe("Property 4: the share card has a fixed shape and takes no answer text"
           expect(lines[1]).toBe(expectedStrip);
         }
 
-        expect(lines[2]).toBe(url ?? SHARE_URL);
+        expect(lines[2]).toBe(url ?? site.host);
       }),
       { numRuns: 1000 },
     );

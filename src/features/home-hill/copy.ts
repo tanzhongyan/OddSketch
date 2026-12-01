@@ -4,7 +4,7 @@ import { ROUND_MS } from "~/features/daily-dig";
 export const HOME_COPY = {
   title: "Pick a spot on the",
   titleMark: "crayon hill",
-  intro: "Three ways to play. Pick a place on the hill and start drawing.",
+  intro: "Three ways to play. Drag on the paper or the grass to scribble.",
   daily: {
     title: "Daily Dig",
     line: `Draw 7 things, ${ROUND_MS / 1000} seconds each. Rarer answers dig deeper.`,

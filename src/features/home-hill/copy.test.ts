@@ -29,6 +29,10 @@ describe("home copy", () => {
     expect(JSON.stringify(HOME_COPY)).not.toMatch(BANNED_WORDS);
   });
 
+  it("invites players to scribble in the intro", () => {
+    expect(HOME_COPY.intro).toBe("Three ways to play. Drag on the paper or the grass to scribble.");
+  });
+
   it("matches the banned words as whole words only", () => {
     expect("ad".match(BANNED_WORDS)).not.toBeNull();
     expect("a sponsor".match(BANNED_WORDS)).not.toBeNull();
