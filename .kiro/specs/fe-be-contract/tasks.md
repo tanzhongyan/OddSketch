@@ -109,14 +109,14 @@
   - _Requirements: 1.4, 1.6_
   - Done: `CLASS_NAMES` and `index.test.ts`, which checks the kind of every public runtime name. The prompt data names join the barrel and that test with daily-dig task 1, which writes `prompt-tiers.ts`. `src/features/doodle-recognition/model-labels.ts` still holds an identical `MODEL_LABELS` copy; doodle-recognition switches to `CLASS_NAMES` and deletes it.
 
-- [ ] 6. (Both) Route shapes and routeContract
+- [x] 6. (Both) Route shapes and routeContract
   - Files: create `packages/shared/contract/api/daily.ts`, `api/rooms.ts`, `api/requests.ts`, `api/points.ts`, `api/cosmetics.ts`, `api/profile.ts`, `api/admin.ts`, `api/feedback.ts`, `api/routes.ts` and a test for each
   - Files, moved shapes: move the route shapes of `src/features/daily-dig/schemas/daily.ts` (without `stratumId` and `labelRarity`) and `src/features/ad-bounties/schemas/ad-bounties.ts` (keeping `parseDescription` and the other server-only helpers there); move `src/features/feedback/schemas/feedback.ts` whole and delete it
   - Files, import rewritten: daily-dig `index.ts`, `pending.ts`, `server/{router,service}.ts` and the tests named in the Global Constraints; ad-bounties `index.ts`, `lib/client-rules.ts`, `server/{ads,campaigns,ads-router,votes-router,admin-router}.ts`; feedback `server/router.ts`
   - Produces: the schemas of the design tables for `daily`, `rooms`, `ads`, `votes`, `points`, `admin` and `feedback`, and `routeContract` with one key per browser-facing procedure (the `example.*` procedures are excluded); cosmetics and profile route names follow the K3 answer
   - Proof: `make verify`
   - _Requirements: 1.1, 1.7, 1.8_
-  - Contract half done: `api/{daily,rooms,requests,points,cosmetics,profile,admin,feedback,common,routes}.ts` with `routeContract` (28 routes, each with kind, level and limit class), the error tables, tests in `api/api.test.ts` and `errors.test.ts`. K1 to K3 default answers are applied. Not done: moving the feature `schemas/` files and switching the routers; that is task 11 (BE), listed in `tasks-backend.md`.
+  - Contract half done: `api/{daily,rooms,requests,points,cosmetics,profile,admin,feedback,common,routes}.ts` with `routeContract` (28 routes, each with kind, level and limit class), the error tables, tests in `api/api.test.ts` and `errors.test.ts`. K1 to K3 default answers are applied. The feature `schemas/` moves and the router switch are task 11 (BE) with `tasks-backend.md` B4, B5 and B8; feedback moves with app-shell-and-comfort task 7. The admin level, limit and `whoami` changes are admin-access backend task 1.
 
 - [ ] 7. (Both) Fixtures, scripted match and fake channel
   - Files: create `packages/shared/contract/fixtures/routes.ts`, `fixtures/messages.ts`, `fixtures/scripted-match.ts`, `fixtures/fixtures.test.ts`, `testing/fake-channel.ts`, `testing/fake-channel.test.ts`
