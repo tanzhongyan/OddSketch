@@ -128,7 +128,9 @@ function TodayList({
   return (
     <StickerCard className="shrink-0 gap-0 px-4 py-3.5" role="region" aria-label="Today's dig">
       <h3 className="m-0 font-heading text-2xl leading-tight">Today&apos;s dig</h3>
-      <p className="m-0 mb-2 text-sm text-muted-foreground">Seven rounds, 20 s each.</p>
+      <p className="m-0 mb-2 text-sm text-muted-foreground">
+        Seven rounds, {ROUND_MS / 1000} s each.
+      </p>
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
         {themes.map((theme) => {
           const result = results[theme.round - 1];
@@ -301,7 +303,8 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
           ) : (
             <>
               <p className="m-0 max-w-md text-lg text-pretty">
-                Draw the prompt in 20 seconds. The Ghost names it, and rarer answers dig deeper.
+                Draw the prompt in {ROUND_MS / 1000} seconds. The Ghost names it, and rarer answers
+                dig deeper.
               </p>
               {phase === "loading" ? (
                 <div

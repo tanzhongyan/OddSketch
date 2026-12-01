@@ -218,7 +218,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Step 5: if a gate forced a change, commit `fix(daily-dig): satisfy frontend final gates` with the exact changed paths; otherwise no commit.
   - _Requirements: 15.3, 15.8_
 
-- [ ] F12. (FE, Opus 5.5) 30-second rounds everywhere
+- [x] F12. (FE, Opus 5.5) 30-second rounds everywhere
   - Files: modify `src/features/daily-dig/components/daily-round.tsx` (both copy lines), `src/app/daily/page.tsx` (page description), `src/features/home-hill/copy.ts` (the Daily line), `src/features/daily-dig/components/daily-round.stories.tsx`, `src/shared/components/crayon/timer-bar.stories.tsx`, `src/features/daily-dig/run/engine.test.ts`, `e2e/daily.spec.ts`
   - Consumes: `ROUND_MS` (backend task 8)
   - Produces: every line of design "Copy that names the round length" reads `ROUND_MS / 1000`; `rg -n "20 s|20-second|20 seconds" src` prints nothing for the Daily

@@ -1,3 +1,5 @@
+import { ROUND_MS } from "~/features/daily-dig";
+
 /** Home copy. It never uses the words ad, ads, advert, sponsor, brand or bounty (decision S58). */
 export const HOME_COPY = {
   title: "Pick a spot on the",
@@ -5,8 +7,8 @@ export const HOME_COPY = {
   intro: "Three ways to play. Pick a place on the hill and start drawing.",
   daily: {
     title: "Daily Dig",
-    line: "Draw 7 things, 20 seconds each. Rarer answers dig deeper.",
-    facts: ["Just you", "About 3 min", "Once a day"],
+    line: `Draw 7 things, ${ROUND_MS / 1000} seconds each. Rarer answers dig deeper.`,
+    facts: ["Just you", "About 5 min", "Once a day"],
     href: "/daily",
   },
   multiplayer: {
