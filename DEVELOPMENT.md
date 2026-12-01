@@ -2,6 +2,45 @@
 
 Setup, commands and gates are in [README.md](README.md) and [AGENTS.md](AGENTS.md). This file holds local-only tooling notes.
 
+## Local game
+
+`make dev-all` runs the full playable game on one machine without cloud services:
+
+| Process        | Command inside `make dev-all`                   | Address                                                                     |
+| -------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| Local Supabase | `supabase start`                                | API `127.0.0.1:54321`, Postgres `127.0.0.1:54322`, Studio `127.0.0.1:54323` |
+| Migrations     | `DATABASE_URL=<local Supabase> make db-migrate` | Applied once before the app and Worker start                                |
+| Worker         | `make workers-dev` (`wrangler dev`)             | `http://127.0.0.1:8787`                                                     |
+| App            | `make dev`                                      | `http://localhost:3000`                                                     |
+
+One `Ctrl-C` stops the app, the Worker, and local Supabase together.
+
+### First-time setup
+
+1. Copy `.env.example` to `.env`, set `NEXT_PUBLIC_ROOMS_URL="ws://127.0.0.1:8787"` and `WORKER_URL="http://127.0.0.1:8787"`, and fill `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from `supabase status`.
+2. Copy `workers/.dev.vars.example` to `workers/.dev.vars`. Set `WORKER_SECRET` and `POWERUP_PROOF_SECRET` to the same 32+ character strings in both `.env` and `workers/.dev.vars`. Leave `SUPABASE_JWT_SECRET` set from `supabase status` when running local Supabase.
+3. Run `make dev-all`. Note that `make mock-rooms` listens on the same port (`8787`) as `make workers-dev`, so run only one of the two at a time.
+
+### OAuth provider secrets
+
+`supabase/config.toml` enables anonymous sign-ins, manual linking, and the Google and Discord providers with secrets read via `env()`:
+
+- `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`
+- `SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET`
+
+Set the callback URL to `http://127.0.0.1:54321/auth/v1/callback` in each OAuth app. Without provider keys, anonymous Daily play and rooms still work; account linking, Request voting, and admin sign-in need at least one provider.
+
+### Local admin TOTP enrolment
+
+1. Create or link a user in local Supabase and copy its UUID into `SUPER_ADMIN_USER_IDS` in `.env`, along with a 32+ character `ADMIN_SESSION_SECRET`.
+2. Sign in as that user and visit `/admin`. Because `[auth.mfa.totp]` has `enroll_enabled = true` and `verify_enabled = true` in `supabase/config.toml`, the admin gate prompts for TOTP enrolment and verification before opening the console.
+
+### Which database tests use
+
+- `make test-unit` and `make db-check` need no database.
+- `make test` (`*.db.test.ts`) always targets compose Postgres from `compose.yaml` (`postgresql://postgres:password@127.0.0.1:5432/OddSketch`), never local Supabase.
+- `make dev-all` and `make smoke-rls` target local Supabase Postgres (`127.0.0.1:54322`).
+
 ## Mock room server
 
 `make mock-rooms` starts a local stand-in for the realtime Worker, so the room screens run with no Worker and no Supabase.

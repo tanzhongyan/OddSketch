@@ -339,7 +339,7 @@
   - Proof: `make knip`
   - _Requirements: 3.7, 8.4_
 
-- [ ] 31. (Both) Document the local game
+- [x] 31. (Both) Document the local game
   - Files: modify `DEVELOPMENT.md` (a "Local game" section: `make dev-all`, provider secrets, `workers/.dev.vars`, local admin TOTP enrolment, which database the tests use), `.env.example`
   - Proof: `make policy`
   - _Requirements: 10.4, 10.6_
