@@ -328,7 +328,7 @@
   - Proof: `bun run test:unit scripts/dev-all.test.ts` (the process plan and the missing-file exit, with the spawner faked)
   - _Requirements: 10.3, 10.5_
 
-- [ ] 29. (BE) Remove Supabase Realtime
+- [x] 29. (BE) Remove Supabase Realtime
   - Files: delete `supabase/migrations/20261126094711_ghost_room_realtime_channels.sql` and `supabase/smoke/realtime-smoke.mjs`; modify `Makefile` (drop `smoke-realtime`), the knip globs in `package.json`
   - Before deleting: run `supabase migration list --linked`. If the hosted project applied the migration, drop its two policies on `realtime.messages` there and run `supabase migration repair --status reverted 20261126094711`
   - Proof: `! git grep -n -e "realtime.messages" -e "smoke-realtime" -e "realtime-smoke" -- supabase Makefile package.json scripts src`

@@ -35,6 +35,7 @@
       "docs/specs/**",
       "docs/archive/**",
       ".agents/**",
+      ".kiro/log.md",
       ".kiro/specs/**",
       ".kiro/skills/**",
       ".worktrees/**"
