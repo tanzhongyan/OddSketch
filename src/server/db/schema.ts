@@ -316,7 +316,7 @@ export const inventory = pgTable(
     playerId: d
       .uuid("player_id")
       .notNull()
-      .references(() => players.id),
+      .references(() => players.id, { onDelete: "cascade" }),
     cosmeticId: d
       .varchar("cosmetic_id", { length: 64 })
       .notNull()
@@ -343,7 +343,7 @@ export const playerEquipped = pgTable(
     playerId: d
       .uuid("player_id")
       .notNull()
-      .references(() => players.id),
+      .references(() => players.id, { onDelete: "cascade" }),
     kind: d.varchar("kind", { length: 16 }).notNull(),
     cosmeticId: d
       .varchar("cosmetic_id", { length: 64 })

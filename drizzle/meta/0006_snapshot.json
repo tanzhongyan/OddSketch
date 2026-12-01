@@ -1,5 +1,5 @@
 {
-  "id": "93adc1b4-e6c9-4b5a-b067-23e31e1ecbcf",
+  "id": "a3e131bd-664e-4c57-a2e8-5e28d6fdf996",
   "prevId": "92c7c3b6-2747-4d67-a90d-0cc5ce06b4e6",
   "version": "7",
   "dialect": "postgresql",
@@ -1025,7 +1025,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "inventory_cosmetic_id_cosmetics_id_fk": {
@@ -1186,7 +1186,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "player_equipped_cosmetic_id_cosmetics_id_fk": {

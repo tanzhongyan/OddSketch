@@ -1,6 +1,7 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { STARTER_SET } from "~/features/cosmetics";
 import type { Db } from "~/server/db";
-import { players } from "~/server/db/schema";
+import { cosmetics, inventory, playerEquipped, players } from "~/server/db/schema";
 import type { SessionUser } from "./index";
 
 const ADJECTIVES = [
@@ -74,9 +75,32 @@ export function generateHandle(random: () => number): string {
   return `${adjective} ${noun} ${digits}`;
 }
 
+const STARTER_IDS = Object.values(STARTER_SET);
+
 /**
- * Create the player row on first sight and fill `linked_provider` once after linking.
- * The row is keyed by the Supabase user id, so a guest who links keeps the same player.
+ * Give the player the Starter_Set, owned and equipped, for every starter item in the catalogue.
+ * Never replaces an item the player has already equipped.
+ */
+async function grantStarters(db: Db, playerId: string): Promise<void> {
+  const starterIds = sql.join(
+    STARTER_IDS.map((id) => sql`${id}`),
+    sql`, `,
+  );
+  await db.execute(sql`
+    insert into ${inventory} (player_id, cosmetic_id, source)
+    select ${playerId}::uuid, ${cosmetics.id}, 'starter' from ${cosmetics}
+    where ${cosmetics.id} in (${starterIds})
+    on conflict do nothing`);
+  await db.execute(sql`
+    insert into ${playerEquipped} (player_id, kind, cosmetic_id)
+    select ${playerId}::uuid, ${cosmetics.kind}, ${cosmetics.id} from ${cosmetics}
+    where ${cosmetics.id} in (${starterIds})
+    on conflict do nothing`);
+}
+
+/**
+ * Create the player row on first sight with the Starter_Set, and fill `linked_provider` once
+ * after linking. The row is keyed by the Supabase user id, so a guest who links keeps the same player.
  */
 export async function ensurePlayer(db: Db, session: SessionUser): Promise<void> {
   if (!seenIds.has(session.id)) {
@@ -85,6 +109,7 @@ export async function ensurePlayer(db: Db, session: SessionUser): Promise<void> 
       .insert(players)
       .values({ id: session.id, handle: generateHandle(Math.random), linkedProvider: null })
       .onConflictDoNothing({ target: players.id });
+    await grantStarters(db, session.id);
     seenIds.add(session.id);
   }
 

@@ -28,7 +28,7 @@
   - Proof: `make db-check`
   - _Requirements: 1.1 to 1.6, 4.1, 10.3_
 
-- [ ] S3. (BE) Rules and seed
+- [x] S3. (BE) Rules and seed
   - Needs: frontend F2 (art for the new items)
   - Files: create `src/features/cosmetics/rules.ts`, `rules.test.ts`, `server/catalogue-seed.ts`, `server/catalogue-seed.test.ts`; `scripts/seed.ts` calls `seedCatalogue`
   - Produces: `saleState`, `validateCatalogueWrite`, the 46 seed rows of `catalogue.md`, insert-missing-only seeding, a test that every seed image exists under `public/cosmetics/`, starter rows and equips for a new player in `ensurePlayer`

@@ -5,6 +5,7 @@
  * Usage: bun scripts/seed.ts
  */
 
+import { seedCatalogue } from "../src/features/cosmetics/server";
 import { db } from "../src/server/db";
 import { examples, feedback } from "../src/server/db/schema";
 import { assertLocalDev } from "../src/shared/config/dev-guard";
@@ -49,5 +50,9 @@ for (const ownerId of tenants) {
   });
 }
 
-console.log("seed: 2 tenants, sample examples and feedback seeded");
+const catalogue = await seedCatalogue(db);
+
+console.log(
+  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items added`,
+);
 process.exit(0);

@@ -36,14 +36,17 @@ ALTER TABLE "player_equipped" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 -- Rows keyed by the retired placeholder item names have no catalogue row to point at.
 DELETE FROM "inventory";--> statement-breakpoint
 ALTER TABLE "inventory" DROP CONSTRAINT "inventory_player_item_uniq";--> statement-breakpoint
+ALTER TABLE "inventory" DROP CONSTRAINT "inventory_player_id_players_id_fk";
+--> statement-breakpoint
 ALTER TABLE "inventory" ADD COLUMN "cosmetic_id" varchar(64) NOT NULL;--> statement-breakpoint
 ALTER TABLE "inventory" ADD COLUMN "source" varchar(16) NOT NULL;--> statement-breakpoint
 ALTER TABLE "inventory" ADD COLUMN "order_id" uuid;--> statement-breakpoint
 ALTER TABLE "inventory" ADD COLUMN "revoked_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "inventory" ADD COLUMN "suspended_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "player_equipped" ADD CONSTRAINT "player_equipped_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_equipped" ADD CONSTRAINT "player_equipped_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player_equipped" ADD CONSTRAINT "player_equipped_cosmetic_id_cosmetics_id_fk" FOREIGN KEY ("cosmetic_id") REFERENCES "public"."cosmetics"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory" ADD CONSTRAINT "inventory_cosmetic_id_cosmetics_id_fk" FOREIGN KEY ("cosmetic_id") REFERENCES "public"."cosmetics"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "inventory" ADD CONSTRAINT "inventory_player_id_players_id_fk" FOREIGN KEY ("player_id") REFERENCES "public"."players"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "inventory" DROP COLUMN "item";--> statement-breakpoint
 ALTER TABLE "inventory" ADD CONSTRAINT "inventory_player_cosmetic_uniq" UNIQUE("player_id","cosmetic_id");--> statement-breakpoint
 ALTER TABLE "inventory" ADD CONSTRAINT "inventory_source_values" CHECK ("inventory"."source" in ('starter', 'shop', 'sponsor', 'campaign', 'event'));
