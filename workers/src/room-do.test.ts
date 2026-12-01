@@ -1,10 +1,17 @@
 import { evictDurableObject, runDurableObjectAlarm } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { MESSAGE_SIZE_CAPS, readMessage, serverMessageSchema } from "@repo/shared/contract";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connect, initRoom, roomSettings, secretHeaders, tick, USERS } from "./test-support";
 
+beforeEach(() => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async () => new Response(JSON.stringify({ credited: [] }), { status: 200 }),
+  );
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 

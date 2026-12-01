@@ -86,7 +86,7 @@
   - Proof: `make test-workers` (a 500 then a 200 sends twice and clears the row; a 400 sends once and drops it)
   - _Requirements: 6.1, 6.3, 6.4, 6.6_
 
-- [ ] 9. Admin room endpoints
+- [x] 9. Admin room endpoints
   - Files: modify `workers/src/index.ts`, `workers/src/room-do.ts`, `workers/src/index.test.ts`, `workers/src/room-do.test.ts`
   - Consumes: `roomKickBodySchema` and `adminRoomViewSchema` from the contract
   - Produces: `GET /rooms/<CODE>/view`, `POST /rooms/<CODE>/close` and `POST /rooms/<CODE>/kick` behind the Worker_Secret, with close codes `room_closed` (4010) and `kicked` (4003); a kicked user id is refused on rejoin

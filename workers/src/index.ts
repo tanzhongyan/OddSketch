@@ -3,6 +3,7 @@ import {
   ROOM_THEMES,
   roomCodeSchema,
   roomInitBodySchema,
+  roomKickBodySchema,
 } from "@repo/shared/contract";
 import { verifyAccessToken } from "./auth";
 import { USER_HEADERS } from "./headers";
@@ -71,6 +72,20 @@ async function route(request: Request, env: Env): Promise<Response> {
       return outcome.status === 201
         ? json({ code: code.data }, 201)
         : json({ code: outcome.code }, 409);
+    }
+    if (admin[2] === "view" && request.method === "GET") {
+      const view = await room.view();
+      return view ? json(view) : json({ error: "not_found" }, 404);
+    }
+    if (admin[2] === "close" && request.method === "POST") {
+      return (await room.close()) ? json(null, 204) : json({ error: "not_found" }, 404);
+    }
+    if (admin[2] === "kick" && request.method === "POST") {
+      const body = roomKickBodySchema.safeParse(await request.json().catch(() => null));
+      if (!body.success) return json({ error: "bad_body" }, 400);
+      return (await room.kick(body.data.userId)) === "kicked"
+        ? json(null, 204)
+        : json({ error: "not_found" }, 404);
     }
     return json({ error: "not_found" }, 404);
   }

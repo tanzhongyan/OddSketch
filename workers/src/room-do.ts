@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import {
+  type AdminRoomView,
   checkProof,
   clientMessageSchema,
   initialRoomState,
@@ -79,6 +80,37 @@ export class RoomDO extends DurableObject<Env> {
     if (card) await this.lobby().upsert(card);
     await this.schedule();
     return { status: 201 };
+  }
+
+  async view(): Promise<AdminRoomView | null> {
+    const state = this.state;
+    if (!state) return null;
+    return {
+      code: state.code,
+      name: state.name,
+      hostId: state.hostId,
+      settings: state.settings,
+      phase: state.phase,
+      players: state.players.map((p) => ({
+        id: p.id,
+        handle: p.handle,
+        hearts: p.hearts,
+        linked: p.linked,
+      })),
+    };
+  }
+
+  /** Closes every socket with `room_closed`, unlists the room and clears its state. False when unknown. */
+  async close(): Promise<boolean> {
+    if (!this.state) return false;
+    await this.apply({ kind: "admin", action: "close" });
+    return true;
+  }
+
+  async kick(userId: string): Promise<"kicked" | "not_found"> {
+    if (!this.state?.players.some((p) => p.id === userId)) return "not_found";
+    await this.apply({ kind: "admin", action: "kick", userId, now: Date.now() });
+    return "kicked";
   }
 
   async fetch(request: Request): Promise<Response> {
