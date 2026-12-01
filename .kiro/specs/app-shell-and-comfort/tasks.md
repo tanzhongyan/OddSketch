@@ -98,12 +98,13 @@
   - Check: at 375 and 1440, in Light and Dark: as a guest tap "Sign in" in the header, see both providers and, at 375, the Theme row, then switch to Dark from the panel; with the linked fixture open the avatar menu, read the handle, provider and points, follow "Profile" and come back, press "Sign out" and read the toast; drag the window from 360 to 1920 px and see no sideways scroll; press Escape and see focus return to the Account_Button; on the conflict fixture read "Your guest points and items move to that player.", press "Switch to that player", come back on the merge fixture and read "Signed in as <handle>. Your guest points and items came with you.", then repeat on the failed-merge fixture and read "Your guest points stayed behind."; run axe with the panel open
   - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 1.9, 16.11, 16.12, 2.1, 2.2, 2.3, 2.4, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 15.1, 15.2_
 
-- [ ] 7. (Both) Feedback rating kind in the contract
+- [x] 7. (Both) Feedback rating kind in the contract
   - Files: modify `packages/shared/contract/api/feedback.ts`, `packages/shared/contract/api/api.test.ts`, `packages/shared/contract/fixtures/routes.ts`, `src/features/feedback/schemas/feedback.ts`, `src/features/feedback/server/router.ts`
   - Files, test changed for this named contract change: `src/features/feedback/server/router.db.test.ts` (the `nps` score case becomes a `rating` score case)
   - Produces: `FEEDBACK_KINDS` with `rating` and without `nps`; `submitFeedbackSchema` as the discriminated union of the design; the router stores `score` for a rating and `null` for a note; a contract test that a rating takes an empty body and a note does not
   - Proof: `make test`
   - _Requirements: 6.6_
+  - Done: the feature copy `src/features/feedback/schemas/feedback.ts` is deleted rather than changed; the router reads `submitFeedbackSchema` from `@repo/shared/contract` (fe-be-contract K7).
 
 - [ ] 8. (FE, Opus 5.5) Feedback dock on every page
   - Files: create the planned `use-floating-dock.ts` in `src/shared/hooks/` and its test; create `src/features/feedback/components/feedback-dock.tsx` and its story; modify `src/features/feedback/components/feedback-dialog.tsx` (trigger prop and copy), `src/features/feedback/index.ts`, `src/app/layout.tsx`, `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/refund/page.tsx`, `src/shared/components/site-footer.tsx` (the `action` prop goes)

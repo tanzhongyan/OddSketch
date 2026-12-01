@@ -249,3 +249,26 @@ describe("account.mergeGuest", () => {
     expect(routeContract["account.mergeGuest"].level).toBe("linked");
   });
 });
+
+describe("feedback.submit", () => {
+  const input = routeContract["feedback.submit"].input;
+
+  it("takes a note with a body and no score", () => {
+    expect(input.safeParse({ kind: "idea", body: "More pens", page: "/" }).success).toBe(true);
+    expect(input.safeParse({ kind: "bug", body: "", page: "/" }).success).toBe(false);
+    expect(input.safeParse({ kind: "idea", score: 2, body: "x", page: "/" }).success).toBe(false);
+  });
+
+  it("takes a rating of 1 to 3 with an empty body allowed", () => {
+    expect(input.safeParse({ kind: "rating", score: 3, body: "", page: "/daily" }).success).toBe(
+      true,
+    );
+    expect(input.safeParse({ kind: "rating", score: 0, body: "", page: "/" }).success).toBe(false);
+    expect(input.safeParse({ kind: "rating", score: 4, body: "", page: "/" }).success).toBe(false);
+    expect(input.safeParse({ kind: "rating", body: "", page: "/" }).success).toBe(false);
+  });
+
+  it("has no nps kind", () => {
+    expect(input.safeParse({ kind: "nps", score: 9, body: "x", page: "/" }).success).toBe(false);
+  });
+});
