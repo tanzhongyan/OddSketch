@@ -9,6 +9,7 @@ const pureModules = [
   "types.ts",
   "vector-input.ts",
   "bench/raster-input.ts",
+  "bench/bench-set.ts",
   "top-guesses.ts",
   "inference-throttle.ts",
   "recognition-loop.ts",
@@ -24,6 +25,10 @@ describe("doodle-recognition layering", () => {
       expect(source, rel).not.toMatch(/~\/server|server-only/);
       expect(source, rel).not.toMatch(/\bself\b|postMessage/);
     }
+  });
+
+  it("keeps the bench inputs out of the public barrel", () => {
+    expect(read("index.ts")).not.toMatch(/\.\/bench\//);
   });
 
   it("loads TF.js only through dynamic imports", () => {

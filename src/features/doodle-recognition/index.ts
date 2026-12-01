@@ -4,6 +4,7 @@ export {
   type BenchmarkSample,
   type BenchmarkSummary,
   type BenchmarkVerdict,
+  type InputKind,
   judgeBenchmark,
   percentile,
   S1_BARS,

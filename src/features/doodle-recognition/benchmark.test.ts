@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { judgeBenchmark, percentile, summarizeBenchmark } from "./benchmark";
 
-const sample = (labels: string[], ms: number) => ({
-  guesses: labels.map((label) => ({ label, confidence: 0.5 })),
+const sample = (label: string, guesses: string[], ms: number) => ({
+  label,
+  guesses: guesses.map((name) => ({ label: name, confidence: 0.5 })),
   ms,
 });
 
@@ -23,27 +24,39 @@ describe("percentile", () => {
 });
 
 describe("summarizeBenchmark", () => {
-  it("counts top-1 and top-3 hits and timings", () => {
-    const summary = summarizeBenchmark("cat", [
-      sample(["cat", "dog", "cow"], 10),
-      sample(["dog", "cat", "cow"], 20),
-      sample(["dog", "cow", "pig", "cat"], 30),
-      sample([], 40),
+  it("scores each doodle against its own label, per input kind", () => {
+    const summary = summarizeBenchmark("vector", [
+      sample("cat", ["cat", "dog", "cow"], 10),
+      sample("house", ["barn", "house", "cow"], 20),
+      sample("cat", ["dog", "cow", "pig", "cat"], 30),
+      sample("cat", [], 40),
     ]);
-    expect(summary).toMatchObject({ doodles: 4, top1Hits: 1, top3Hits: 2, top3Rate: 0.5 });
+    expect(summary).toMatchObject({
+      kind: "vector",
+      doodles: 4,
+      top1Hits: 1,
+      top3Hits: 2,
+      top1Rate: 0.25,
+      top3Rate: 0.5,
+    });
     expect(summary.medianMs).toBe(20);
     expect(summary.p95Ms).toBe(40);
   });
 
-  it("handles no samples", () => {
-    expect(summarizeBenchmark("cat", []).top3Rate).toBe(0);
+  it("keeps the kind and gives zero rates for no samples", () => {
+    expect(summarizeBenchmark("raster", [])).toMatchObject({
+      kind: "raster",
+      doodles: 0,
+      top1Rate: 0,
+      top3Rate: 0,
+    });
   });
 });
 
 describe("judgeBenchmark", () => {
   const summary = summarizeBenchmark(
-    "cat",
-    Array.from({ length: 200 }, () => sample(["cat"], 12)),
+    "vector",
+    Array.from({ length: 200 }, () => sample("cat", ["cat"], 12)),
   );
 
   it("passes when every bar is met", () => {

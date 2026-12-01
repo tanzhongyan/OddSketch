@@ -66,7 +66,7 @@
   - Proof: `bun run test:unit src/shared/components/crayon packages/shared/contract src/features/daily-dig/validity.test.ts`
   - _Requirements: 3.6, 4.5, 6.1, 6.2, 6.3, 6.4, 6.7, 7.1, 7.9_
 
-- [ ] 8. (FE, Opus 5.5) S1_Bench input comparison
+- [x] 8. (FE, Opus 5.5) S1_Bench input comparison
   - Files: create `DR/bench/bench-set.ts`, `DR/bench/bench-set.test.ts`; modify `DR/benchmark.ts`, `DR/benchmark.test.ts` (samples and verdicts per input kind, `vector` and `raster`), `DR/components/s1-benchmark.tsx`, `src/app/dev/s1/page.tsx`
   - Produces: record, import, export, run and compare of design "S1_Bench"; `parseBenchSet`, `serialiseBenchSet`; the barrel exports nothing from `bench/`
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/dev/s1`, draw a cat, pick `cat`, add it, draw a house, pick `house`, add it, export the set, reload, import the file, run the bench, read top-1, top-3 and timings for both inputs, then select the cat and compare the two 28×28 grids and their top 3. Import a file with an unknown label and read the error. Run the axe check on `/dev/s1` at both widths and themes.
