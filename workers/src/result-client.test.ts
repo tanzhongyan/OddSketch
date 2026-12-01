@@ -44,7 +44,14 @@ describe("deliver", () => {
     expect(await deliver(row(20), env, 1000)).toEqual({ kind: "retry", at: 1000 + RETRY_MAX_MS });
   });
 
-  it("drops a 4xx other than 429, and anything still failing after 24 hours", async () => {
+  it("retries a 404 while the app route is not deployed, up to the 24 hour limit", async () => {
+    answer(404);
+    expect(await deliver(row(0), env, 1000)).toEqual({ kind: "retry", at: 3000 });
+    answer(404);
+    expect(await deliver(row(9, 0), env, GIVE_UP_MS)).toEqual({ kind: "drop" });
+  });
+
+  it("drops a 4xx other than 404 and 429, and anything still failing after 24 hours", async () => {
     answer(400);
     expect(await deliver(row(), env, 0)).toEqual({ kind: "drop" });
     answer(503);

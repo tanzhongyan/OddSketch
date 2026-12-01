@@ -22,6 +22,9 @@ export type Delivery =
   | { kind: "drop" }
   | { kind: "retry"; at: number };
 
+/** 404 means the app route is not deployed yet; 429 means slow down. Both retry. */
+const RETRYABLE_4XX = new Set([404, 429]);
+
 const PATHS = { result: MATCH_RESULT_PATH, void: POWERUP_VOID_PATH } as const;
 
 /** Posts one stored result or void call to the app with the Worker secret and says what to do next. */
@@ -49,7 +52,7 @@ export async function deliver(
     status = 0;
   }
   if (status >= 200 && status < 300) return { kind: "done", credited };
-  if (status >= 400 && status < 500 && status !== 429) {
+  if (status >= 400 && status < 500 && !RETRYABLE_4XX.has(status)) {
     logLine({ event: "delivery_dropped", path, status });
     return { kind: "drop" };
   }
