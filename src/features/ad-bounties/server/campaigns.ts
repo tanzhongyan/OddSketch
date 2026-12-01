@@ -1,42 +1,95 @@
+import type { SeedCampaignInput } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { earnPlayPoints, type Tx } from "~/features/points";
+import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
-import { adEntries, campaigns } from "~/server/db/schema";
+import {
+  adEntries,
+  campaignImages,
+  campaignPlaces,
+  campaigns,
+  cosmetics,
+} from "~/server/db/schema";
 import { type CampaignStatus, nextCampaignStatus } from "../lib/lifecycle";
 import { pickPinned, rankAds } from "../lib/ranking";
-import type { SeedCampaignInput } from "../schemas/ad-bounties";
+import { sniffImage } from "../lib/request-fields";
+import { moderateImage } from "./moderation";
 
-/**
- * Creates a new campaign in draft status.
- * Requirement: 1.3, 9.1
- */
-export async function seedCampaign(db: Db, input: SeedCampaignInput): Promise<{ id: string }> {
-  const [row] = await db
-    .insert(campaigns)
-    .values({
-      brand: input.brand,
-      brief: input.brief,
-      link: input.link,
-      prize: input.prize,
-      startsAt: new Date(input.startsAt),
-      endsAt: new Date(input.endsAt),
-      votingEndsAt: new Date(input.votingEndsAt),
-      slots: input.slots,
-      status: "draft",
-    })
-    .returning({ id: campaigns.id });
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-  if (!row) {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Failed to create campaign",
-    });
+type SeedDeps = { moderateImage?: typeof moderateImage };
+
+/** Decodes, sniffs and moderates a picture upload. Nothing is stored here. */
+async function checkPicture(
+  upload: NonNullable<SeedCampaignInput["referenceImage"]>,
+  moderate: typeof moderateImage,
+) {
+  const bytes = BASE64.test(upload.base64)
+    ? new Uint8Array(Buffer.from(upload.base64, "base64"))
+    : null;
+  const sniffed = bytes ? sniffImage(bytes) : null;
+  if (!bytes || !sniffed) {
+    throw appError(
+      "reference_image_invalid",
+      "The picture must be a PNG, JPEG or WebP within the limits",
+    );
   }
-
-  return { id: row.id };
+  let verdict: "clean" | "flagged";
+  try {
+    verdict = await moderate({ bytes, contentType: sniffed.contentType });
+  } catch {
+    throw appError("moderation_unavailable", "Moderation is not answering; try again");
+  }
+  if (verdict === "flagged")
+    throw appError("moderation_flagged", "That picture was flagged by moderation");
+  return { bytes, contentType: sniffed.contentType, altText: upload.alt };
 }
 
+/** Creates a draft Request with its places and picture in one transaction. */
+export async function seedCampaign(
+  db: Db,
+  input: SeedCampaignInput,
+  deps: SeedDeps = {},
+): Promise<{ campaignId: string }> {
+  const picture = input.referenceImage
+    ? await checkPicture(input.referenceImage, deps.moderateImage ?? moderateImage)
+    : null;
+
+  return await db.transaction(async (tx) => {
+    const cosmeticIds = [...new Set(input.prizes.places.map((p) => p.cosmeticId))];
+    const known = await tx
+      .select({ id: cosmetics.id })
+      .from(cosmetics)
+      .where(inArray(cosmetics.id, cosmeticIds));
+    if (known.length !== cosmeticIds.length) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "A place names a cosmetic outside the catalogue",
+      });
+    }
+    const [row] = await tx
+      .insert(campaigns)
+      .values({
+        description: input.description,
+        requesterName: input.requesterName,
+        link: input.link,
+        entryPoints: input.prizes.entryPoints,
+        startsAt: new Date(input.startsAt),
+        endsAt: new Date(input.endsAt),
+        votingEndsAt: new Date(input.votingEndsAt),
+        slots: input.slots,
+        status: "draft",
+      })
+      .returning({ id: campaigns.id });
+    if (!row) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Request not stored" });
+    await tx
+      .insert(campaignPlaces)
+      .values(input.prizes.places.map((place) => ({ campaignId: row.id, ...place })));
+    if (picture) await tx.insert(campaignImages).values({ campaignId: row.id, ...picture });
+    return { campaignId: row.id };
+  });
+}
 /**
  * Pins top-ranked approved ads and awards 500 points to each winner.
  * Sets the campaign status to "pinned".

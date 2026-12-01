@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
+import { LEDGER_REASONS } from "~/features/points";
 import { db } from "~/server/db";
-import { adEntries, adReports, campaigns, players, votes } from "~/server/db/schema";
+import {
+  adEntries,
+  adReports,
+  campaignImages,
+  campaignPlaces,
+  campaigns,
+  players,
+  votes,
+} from "~/server/db/schema";
 import { runRetention } from "~/server/retention";
 
 const tracked = {
@@ -62,10 +71,9 @@ const createCampaign = async (overrides: Partial<typeof campaigns.$inferInsert> 
   const [row] = await db
     .insert(campaigns)
     .values({
-      brand: "Test Brand",
-      brief: "Test Brief",
+      description: "Draw a test cup",
+      requesterName: "Test Requester",
       link: "https://example.com",
-      prize: "$100",
       startsAt,
       endsAt,
       votingEndsAt,
@@ -193,6 +201,7 @@ describe("ad-bounties platform schema preconditions", () => {
         adLowId: high,
         adHighId: low,
         winnerId: high,
+        winnerSide: "left",
       }),
       "23514",
     );
@@ -205,6 +214,7 @@ describe("ad-bounties platform schema preconditions", () => {
         adLowId: low,
         adHighId: low,
         winnerId: low,
+        winnerSide: "left",
       }),
       "23514",
     );
@@ -236,6 +246,7 @@ describe("ad-bounties platform schema preconditions", () => {
         adLowId: low,
         adHighId: high,
         winnerId: low,
+        winnerSide: "left",
       })
       .returning();
     if (!vote) {
@@ -294,5 +305,157 @@ describe("ad-bounties platform schema preconditions", () => {
       .from(adEntries)
       .where(eq(adEntries.id, unpinnedAd.id));
     expect(deletedUnpinned).toBeUndefined();
+  });
+});
+
+const columnsOf = async (table: string) =>
+  (
+    await db.execute<{ column_name: string; is_nullable: string }>(sql`
+      select column_name, is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = ${table}
+    `)
+  ).reduce<Record<string, boolean>>((acc, row) => {
+    acc[row.column_name] = row.is_nullable === "YES";
+    return acc;
+  }, {});
+
+describe("Request fields, prizes, pictures and ratings", () => {
+  it("campaigns hold the Request fields; only requester_name and link are nullable", async () => {
+    const columns = await columnsOf("campaigns");
+    expect(Object.keys(columns).sort()).toEqual(
+      [
+        "description",
+        "ends_at",
+        "entry_points",
+        "id",
+        "is_seed",
+        "link",
+        "requester_name",
+        "slots",
+        "starts_at",
+        "status",
+        "voting_ends_at",
+      ].sort(),
+    );
+    const nullable = Object.entries(columns).filter(([, isNull]) => isNull);
+    expect(nullable.map(([name]) => name).sort()).toEqual(["link", "requester_name"]);
+  });
+
+  it("campaigns default entry points to 50 and reject a link with no requester", async () => {
+    const campaign = await createCampaign();
+    expect(campaign.entryPoints).toBe(50);
+    await expectPgError(createCampaign({ requesterName: null }), "23514");
+    const team = await createCampaign({ requesterName: null, link: null });
+    expect(team.link).toBeNull();
+  });
+
+  it("campaigns reject entry points past 200, a 141-character description and 13 slots", async () => {
+    await expectPgError(createCampaign({ entryPoints: 201 }), "23514");
+    await expectPgError(createCampaign({ entryPoints: -1 }), "23514");
+    await expectPgError(createCampaign({ description: "x".repeat(141) }), "23514");
+    await expectPgError(createCampaign({ slots: 13 }), "23514");
+  });
+
+  it("campaign_places keeps one row per place 1 to 3 with a catalogue cosmetic", async () => {
+    const campaign = await createCampaign();
+    const place = (n: number, extra: Partial<typeof campaignPlaces.$inferInsert> = {}) =>
+      db.insert(campaignPlaces).values({
+        campaignId: campaign.id,
+        place: n,
+        cosmeticId: "espresso-auger",
+        points: null,
+        ...extra,
+      });
+    await place(1, { points: 500 });
+    await expectPgError(place(1), "23505");
+    await expectPgError(place(4), "23514");
+    await expectPgError(place(2, { points: 0 }), "23514");
+    await expectPgError(place(2, { points: 501 }), "23514");
+    await expectPgError(place(2, { cosmeticId: "no-such-cosmetic" }), "23503");
+  });
+
+  it("campaign_images holds one PNG, JPEG or WebP of at most 256 KiB per Request", async () => {
+    const campaign = await createCampaign();
+    const image = (extra: Partial<typeof campaignImages.$inferInsert> = {}) =>
+      db.insert(campaignImages).values({
+        campaignId: campaign.id,
+        contentType: "image/png",
+        bytes: new Uint8Array([1, 2, 3]),
+        altText: "A cup",
+        ...extra,
+      });
+    await expectPgError(image({ contentType: "image/gif" }), "23514");
+    await expectPgError(image({ bytes: new Uint8Array(262_145) }), "23514");
+    await expectPgError(image({ altText: "" }), "23514");
+    await image({ bytes: new Uint8Array(262_144) });
+    await expectPgError(image(), "23505");
+    const [stored] = await db
+      .select({ bytes: campaignImages.bytes })
+      .from(campaignImages)
+      .where(eq(campaignImages.campaignId, campaign.id));
+    expect(stored?.bytes).toBeInstanceOf(Uint8Array);
+    expect(stored?.bytes.length).toBe(262_144);
+  });
+
+  it("deleting a Request deletes its places and picture", async () => {
+    const campaign = await createCampaign();
+    await db
+      .insert(campaignPlaces)
+      .values({ campaignId: campaign.id, place: 1, cosmeticId: "espresso-auger" });
+    await db.insert(campaignImages).values({
+      campaignId: campaign.id,
+      contentType: "image/webp",
+      bytes: new Uint8Array([1]),
+      altText: "A cup",
+    });
+    await db.delete(campaigns).where(eq(campaigns.id, campaign.id));
+    const places = await db
+      .select()
+      .from(campaignPlaces)
+      .where(eq(campaignPlaces.campaignId, campaign.id));
+    const images = await db
+      .select({ id: campaignImages.campaignId })
+      .from(campaignImages)
+      .where(eq(campaignImages.campaignId, campaign.id));
+    expect(places).toEqual([]);
+    expect(images).toEqual([]);
+  });
+
+  it("ad_entries start at mu 25 and sigma 25/3 and take a place 1 to 3 or null", async () => {
+    const campaign = await createCampaign();
+    const ad = await createAd(campaign.id, await createPlayer());
+    expect(ad.mu).toBe(25);
+    expect(ad.sigma).toBeCloseTo(25 / 3, 12);
+    expect(ad.place).toBeNull();
+    expect(Object.keys(await columnsOf("ad_entries"))).not.toContain("elo");
+    await expectPgError(createAd(campaign.id, await createPlayer(), { place: 4 }), "23514");
+  });
+
+  it("votes record the winner's side as left or right", async () => {
+    const campaign = await createCampaign();
+    const voterId = await createPlayer();
+    const adA = await createAd(campaign.id, await createPlayer());
+    const adB = await createAd(campaign.id, await createPlayer());
+    const [low, high] = [adA.id, adB.id].sort() as [string, string];
+    const vote = (winnerSide: string) =>
+      db
+        .insert(votes)
+        .values({
+          campaignId: campaign.id,
+          voterId,
+          adLowId: low,
+          adHighId: high,
+          winnerId: low,
+          winnerSide,
+        })
+        .returning({ id: votes.id });
+    await expectPgError(vote("up"), "23514");
+    const [row] = await vote("right");
+    if (row) tracked.votes.push(row.id);
+    expect(row).toBeDefined();
+  });
+
+  it("the ledger accepts the Request reasons", () => {
+    expect(LEDGER_REASONS).toEqual(expect.arrayContaining(["ad_approved", "ad_place", "ad_vote"]));
   });
 });

@@ -14,6 +14,7 @@ import {
   REFERENCE_IMAGE_MAX_BASE64_CHARS,
   REFERENCE_IMAGE_MAX_BYTES,
   REQUEST_DESCRIPTION_MAX_CHARS,
+  referenceImageSchema,
   requestDescriptionSchema,
   requestPrizesSchema,
   routeContract,
@@ -54,6 +55,28 @@ describe("Request description", () => {
     expect(requestDescriptionSchema.parse("  hello  ")).toBe("hello");
     expect(requestDescriptionSchema.safeParse("   ").success).toBe(false);
     expect(requestDescriptionSchema.safeParse("two\nlines").success).toBe(false);
+  });
+});
+
+describe("reference picture URL", () => {
+  const parse = (url: string) => referenceImageSchema.safeParse({ url, alt: "A cup" }).success;
+
+  it("accepts any same-origin path", () => {
+    expect(parse("/api/requests/7d0e6f0a-2b9c-4c55-9d3e-0b6f5d1c2a10/reference")).toBe(true);
+    expect(parse("/requests/cocoa-ghost.webp")).toBe(true);
+  });
+
+  it("rejects other origins and script URLs", () => {
+    for (const url of [
+      "https://evil.example/x.png",
+      "//evil.example/x.png",
+      "/\\evil.example/x.png",
+      "javascript:alert(1)",
+      "/requests/a b.webp",
+      "",
+    ]) {
+      expect(parse(url)).toBe(false);
+    }
   });
 });
 

@@ -55,14 +55,13 @@ export const requestDescriptionSchema = z
   .refine((value) => [...value].length <= REQUEST_DESCRIPTION_MAX_CHARS, {
     message: `At most ${REQUEST_DESCRIPTION_MAX_CHARS} characters`,
   })
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control characters is the point
-  .refine((value) => !/[\u0000-\u001f\u007f]/.test(value), {
+  .refine((value) => !/[\p{Cc}\u2028\u2029]/u.test(value), {
     message: "No control characters or line breaks",
   });
 
-/** What a list or duel returns: a served picture, never bytes. `url` is on the app's own domain. */
+/** What a list or duel returns: a served picture, never bytes. `url` is a path on the app's own domain. */
 export const referenceImageSchema = z.strictObject({
-  url: z.string().regex(/^\/api\/requests\/[0-9a-f-]{36}\/reference$/),
+  url: z.string().regex(/^\/(?![/\\])[^\s\\]*$/),
   alt: z.string().min(1).max(REFERENCE_ALT_MAX_CHARS),
 });
 

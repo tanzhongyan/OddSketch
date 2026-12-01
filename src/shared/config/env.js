@@ -41,6 +41,8 @@ export const env = createEnv({
     WORKER_SECRET: z.string().min(32).optional(),
     /** Signs power-up Purchase_Proofs. The Worker holds the same value as a secret binding. */
     POWERUP_PROOF_SECRET: z.string().min(32).optional(),
+    /** OpenAI key for omni-moderation of Request drawings and pictures. Unset sends every drawing to staff review. */
+    OPENAI_API_KEY: z.string().min(1).optional(),
     /** Override PostgreSQL prepared statement behaviour. Defaults to false for pooler URLs. */
     DB_PREPARE_STATEMENTS: z.stringbool().optional(),
     /** Maximum connections in the Postgres pool per server process. */
@@ -114,6 +116,7 @@ export const env = createEnv({
     SUPER_ADMIN_USER_IDS: process.env.SUPER_ADMIN_USER_IDS,
     ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
     POWERUP_PROOF_SECRET: process.env.POWERUP_PROOF_SECRET,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
     WORKER_SECRET: process.env.WORKER_SECRET,
     DB_PREPARE_STATEMENTS: process.env.DB_PREPARE_STATEMENTS,
     DB_MAX_CONNECTIONS: process.env.DB_MAX_CONNECTIONS,

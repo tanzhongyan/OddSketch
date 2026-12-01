@@ -68,10 +68,9 @@ const createCampaign = async (overrides: Partial<typeof campaigns.$inferInsert> 
   const [c] = await db
     .insert(campaigns)
     .values({
-      brand: `Brand-${randomUUID().slice(0, 8)}`,
-      brief: "A test campaign",
+      description: "Draw a test cup",
+      requesterName: "Test Requester",
       link: "https://example.com",
-      prize: "100 pts",
       startsAt,
       endsAt,
       votingEndsAt,
@@ -220,6 +219,7 @@ describe("unseed script", () => {
       adLowId: low1,
       adHighId: high1,
       winnerId: low1,
+      winnerSide: "left",
     });
 
     // 2. Normal player voted on [seedAd, normalAd] (vote referencing seed ad)
@@ -230,6 +230,7 @@ describe("unseed script", () => {
       adLowId: low1,
       adHighId: high1,
       winnerId: high1,
+      winnerSide: "left",
     });
 
     // Run unseed
