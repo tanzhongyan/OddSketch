@@ -11,9 +11,13 @@ import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { rooms } from "~/server/db/schema";
 import { releaseExpiredRoomCode } from "~/server/retention";
+import { type WorkerClient, WorkerUnavailableError, workerClient } from "~/server/worker-client";
 import { pickFreeCode } from "./code";
 
-export function createRoomsRouter(deps?: { random?: () => number }) {
+const CODE_TRIES = 5;
+
+export function createRoomsRouter(deps?: { random?: () => number; worker?: WorkerClient }) {
+  const worker = deps?.worker ?? workerClient;
   return createTRPCRouter({
     create: protectedProcedure
       .use(limits.roomCreate)
@@ -40,10 +44,19 @@ export function createRoomsRouter(deps?: { random?: () => number }) {
                 })
                 .onConflictDoNothing()
                 .returning({ code: rooms.code });
-              return Boolean(inserted);
+              if (!inserted) return false;
+              const init = await initOnWorker(worker, candidate, ctx.session.id, input);
+              if (init === "public_rooms_full") {
+                throw new TRPCError({ code: "CONFLICT", message: "public_rooms_full" });
+              }
+              if (init === "room_exists") {
+                await tx.delete(rooms).where(eq(rooms.code, candidate));
+                return false;
+              }
+              return true;
             },
             deps?.random ?? Math.random,
-            5,
+            CODE_TRIES,
           );
 
           if (!code) {
@@ -80,6 +93,28 @@ export function createRoomsRouter(deps?: { random?: () => number }) {
         };
       }),
   });
+}
+
+/** Starts the Room object for `code` with the host and settings only; no class data travels. */
+async function initOnWorker(
+  worker: WorkerClient,
+  code: string,
+  hostId: string,
+  settings: RoomSettings,
+): Promise<"ok" | "room_exists" | "public_rooms_full"> {
+  try {
+    const result = await worker.initRoom(code, { hostId, settings });
+    return result.ok ? "ok" : result.reason;
+  } catch (error) {
+    if (error instanceof WorkerUnavailableError) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Rooms are unavailable",
+        cause: error,
+      });
+    }
+    throw error;
+  }
 }
 
 export const roomsRouter = createRoomsRouter();

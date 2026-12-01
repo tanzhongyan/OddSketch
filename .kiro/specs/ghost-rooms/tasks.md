@@ -79,12 +79,13 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
   - Proof: `bun run test:unit packages/shared/contract/match`
   - _Requirements: 8.1, 8.2, 8.3, 10.2, 12.3_
 
-- [ ] 9. (BE) `rooms` router
+- [x] 9. (BE) `rooms` router
   - Files: modify `src/features/ghost-rooms/server/router.ts`, `server/code.ts`, `server/router.db.test.ts`
   - Needs: fe-be-contract task 26 (`src/server/worker-client.ts`)
   - Produces: `rooms.create` (validates with `roomSettingsSchema`, picks a code, calls the Worker init endpoint through the shared Worker client with the Worker_Secret and the settings only, retries on a taken code, maps `409 public_rooms_full` to `CONFLICT` with `appCode` `public_rooms_full`) and `rooms.lookup`; `create` uses `limits.roomCreate`
   - Tests: invalid settings create nothing; a taken code retries; a full lobby rejects with `public_rooms_full` and no retry; the 11th call in 10 minutes is rejected with a retry time; the init call carries the settings and no class data
   - Proof: `bun run test src/features/ghost-rooms/server/router.db.test.ts`
+  - Open: a full lobby raises `CONFLICT` with the message `public_rooms_full`; it moves to `data.appCode` once the shared `appError` helper from the backend lane is on `main`. `rooms.lookup` keeps its design shape, since the contract shape is still an open review point.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.7, 14.6_
 
 - [ ] 10. (BE) Server-only result route

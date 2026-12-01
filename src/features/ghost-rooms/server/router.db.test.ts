@@ -6,7 +6,30 @@ import { callerAs } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { matchResults, players, rooms } from "~/server/db/schema";
-import { createRoomsRouter } from "./router";
+import {
+  type InitRoomResult,
+  type WorkerClient,
+  WorkerUnavailableError,
+} from "~/server/worker-client";
+import { createRoomsRouter as buildRouter } from "./router";
+
+/** A Worker stand-in that records every init call and answers from `answers`, then ok. */
+function fakeWorker(answers: (InitRoomResult | "down")[] = []) {
+  const calls: { code: string; body: unknown }[] = [];
+  const worker: WorkerClient = {
+    async initRoom(code, body) {
+      calls.push({ code, body });
+      const answer = answers.shift() ?? { ok: true, code };
+      if (answer === "down") throw new WorkerUnavailableError("down");
+      return answer.ok ? { ok: true, code } : answer;
+    },
+    lobbyCards: async () => [],
+  };
+  return { worker, calls };
+}
+
+const createRoomsRouter = (deps: { random?: () => number; worker?: WorkerClient } = {}) =>
+  buildRouter({ worker: fakeWorker().worker, ...deps });
 
 const trackedRooms: string[] = [];
 const trackedMatchIds: string[] = [];
@@ -242,5 +265,58 @@ describe("rooms router db tests", () => {
 
     const room = await caller.lookup({ code: res.code });
     expect(room.code).toBe(res.code);
+  });
+
+  it("create sends the Worker the host and settings only, and stores the room", async () => {
+    const hostId = randomUUID();
+    const { worker, calls } = fakeWorker();
+    const caller = callerAs(
+      guest(hostId),
+      createRoomsRouter({ worker, random: sequenceRandom(["EXPD"]) }),
+    );
+    const result = await caller.create(defaultSettings(FIXTURE_THEME_POOL));
+    expect(result.code).toBe("EXPD");
+    expect(calls).toEqual([
+      { code: "EXPD", body: { hostId, settings: defaultSettings(FIXTURE_THEME_POOL) } },
+    ]);
+    expect(JSON.stringify(calls[0]?.body)).not.toMatch(/classes|tier/);
+  });
+
+  it("create retries with a new code when the Worker says the code is taken", async () => {
+    const { worker, calls } = fakeWorker([{ ok: false, reason: "room_exists" }]);
+    const caller = callerAs(
+      guest(randomUUID()),
+      createRoomsRouter({ worker, random: sequenceRandom(["TEST", "ACTV"]) }),
+    );
+    const result = await caller.create(defaultSettings(FIXTURE_THEME_POOL));
+    expect(result.code).toBe("ACTV");
+    expect(calls.map((c) => c.code)).toEqual(["TEST", "ACTV"]);
+    expect(await db.select().from(rooms).where(eq(rooms.code, "TEST"))).toEqual([]);
+  });
+
+  it("create rejects a full lobby with CONFLICT public_rooms_full, stores nothing and does not retry", async () => {
+    const { worker, calls } = fakeWorker([{ ok: false, reason: "public_rooms_full" }]);
+    const caller = callerAs(
+      guest(randomUUID()),
+      createRoomsRouter({ worker, random: sequenceRandom(["NONE", "AAAA"]) }),
+    );
+    await expect(caller.create(defaultSettings(FIXTURE_THEME_POOL))).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "public_rooms_full",
+    });
+    expect(calls).toHaveLength(1);
+    expect(await db.select().from(rooms).where(eq(rooms.code, "NONE"))).toEqual([]);
+  });
+
+  it("create fails with INTERNAL_SERVER_ERROR and stores nothing when the Worker is down", async () => {
+    const { worker } = fakeWorker(["down"]);
+    const caller = callerAs(
+      guest(randomUUID()),
+      createRoomsRouter({ worker, random: sequenceRandom(["CCCC"]) }),
+    );
+    await expect(caller.create(defaultSettings(FIXTURE_THEME_POOL))).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+    expect(await db.select().from(rooms).where(eq(rooms.code, "CCCC"))).toEqual([]);
   });
 });
