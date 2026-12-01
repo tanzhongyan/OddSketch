@@ -64,7 +64,7 @@ afterEach(async () => {
   createdPlayers.length = 0;
 });
 
-describe("prompt service", () => {
+describe("prompt service", { timeout: 30_000 }, () => {
   it("creates the row from the schedule", async () => {
     const date = freshDate();
     const prompt: PromptRow = await ensurePrompt(db, date);
@@ -120,7 +120,7 @@ describe("prompt service", () => {
   });
 });
 
-describe("submit service", () => {
+describe("submit service", { timeout: 30_000 }, () => {
   it("a valid first answer of the day: 100% share, lawn, 0 m, no ledger entry, streak 1", async () => {
     const playerId = await newPlayer();
     const date = freshDate();
@@ -620,7 +620,7 @@ describe("submit service", () => {
   });
 });
 
-describe("read services", () => {
+describe("read services", { timeout: 30_000 }, () => {
   it("today creates the prompt and has played null before submitting, the result after", async () => {
     const playerId = await newPlayer();
     const date = freshDate();

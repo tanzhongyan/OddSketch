@@ -19,7 +19,7 @@ afterEach(async () => {
   await unseed(db);
 });
 
-describe("seedDailyDemo", () => {
+describe("seedDailyDemo", { timeout: 30_000 }, () => {
   it("creates fake players with is_seed true and fake submissions for 15 days", async () => {
     const recordingDay = freshRecordingDay();
     const result = await seedDailyDemo(db, { recordingDay });

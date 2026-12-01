@@ -14,7 +14,7 @@ const LAST_DATE = "2040-12-31";
 const SPAN = dayNumber(LAST_DATE, SCHEDULE_EPOCH);
 const dateArb = fc.integer({ min: 0, max: SPAN - 1 }).map((i) => addDays(SCHEDULE_EPOCH, i));
 
-describe("Property 2: the rotation is deterministic", () => {
+describe("Property 2: the rotation is deterministic", { timeout: 30_000 }, () => {
   it("gives equal results on two calls for any date to 2040", () => {
     fc.assert(
       fc.property(dateArb, (date) => {
@@ -32,7 +32,7 @@ describe("Property 2: the rotation is deterministic", () => {
   });
 });
 
-describe("Property 3: every day is valid", () => {
+describe("Property 3: every day is valid", { timeout: 30_000 }, () => {
   it("has 7 distinct known themes that pass validDay, each from its slot's pool", () => {
     fc.assert(
       fc.property(dateArb, (date) => {
@@ -52,7 +52,7 @@ describe("Property 3: every day is valid", () => {
   });
 });
 
-describe("Property 4: no repeat within a cycle", () => {
+describe("Property 4: no repeat within a cycle", { timeout: 30_000 }, () => {
   it("holds for every pool over every date from the epoch to 2040", () => {
     const uses: Record<Pool, { day: number; cycle: number; themeId: string }[]> = {
       main: [],

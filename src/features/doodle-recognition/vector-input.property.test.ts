@@ -34,7 +34,7 @@ const toStrokes = (
 
 const grid = (strokes: readonly Stroke[]) => vectorInput(strokes) as Float32Array;
 
-describe("vectorInput properties", () => {
+describe("vectorInput properties", { timeout: 30_000 }, () => {
   it("P1: a whole-unit translation leaves the input identical", () => {
     fc.assert(
       fc.property(

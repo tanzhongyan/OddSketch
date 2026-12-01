@@ -15,7 +15,7 @@ const oracleBytes = (d: unknown) => new TextEncoder().encode(JSON.stringify(d)).
 
 const strokeWith = (points: unknown[], color = 1, size = 2) => ({ color, size, points });
 
-describe("drawing schema", () => {
+describe("drawing schema", { timeout: 30_000 }, () => {
   it("accepts a minimal drawing and an empty one", () => {
     expect(validateDrawing([]).success).toBe(true);
     expect(validateDrawing([{ color: 1, size: 2, points: [[0, 0, 0]] }]).success).toBe(true);

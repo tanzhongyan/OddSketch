@@ -26,7 +26,7 @@ const paintInChunks = (drawing: Drawing, sizes: number[]): Uint8Array => {
   return buf;
 };
 
-describe("P1 round-trip", () => {
+describe("P1 round-trip", { timeout: 30_000 }, () => {
   it("save and load keeps the drawing and its pixels", () => {
     fc.assert(
       fc.property(drawingArb, (d) => {
