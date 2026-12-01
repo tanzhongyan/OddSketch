@@ -1,4 +1,4 @@
-.PHONY: setup dev test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
+.PHONY: setup dev dev-all test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
 	anti-slop knip dupes db-generate db-push db-migrate db-check tokens contrast brand-check \
 	licenses security restore-drill seed new-feature clean-examples doctor \
 	e2e crawl a11y lighthouse static-routes stories stories-build mock-rooms \
@@ -13,6 +13,10 @@ setup:
 
 dev:
 	bun run dev
+
+# Starts local Supabase, runs Drizzle migrations against it, and runs Worker + Next.js together.
+dev-all:
+	bun scripts/dev-all.ts
 
 test:
 	bun run test --coverage

@@ -322,7 +322,7 @@
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
   - _Requirements: 10.1, 10.2_
 
-- [ ] 28. (Room) `make dev-all`
+- [x] 28. (Room) `make dev-all`
   - Files: create `scripts/dev-all.ts`, `scripts/dev-all.test.ts`; modify `Makefile` (`dev-all` in `.PHONY`)
   - Produces: starts local Supabase, waits for its health check, runs `make db-migrate` against it, then runs `make workers-dev` and `make dev` with prefixed output; one Ctrl-C stops all; a missing `workers/.dev.vars` prints the one-line fix and exits 1
   - Proof: `bun run test:unit scripts/dev-all.test.ts` (the process plan and the missing-file exit, with the spawner faked)
