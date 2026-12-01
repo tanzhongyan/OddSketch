@@ -302,12 +302,13 @@
   - Proof: `! git grep -n CONFIRM_CONFIDENCE_MIN -- src packages scripts workers`
   - _Requirements: 1.5_
 
-- [ ] 24. (BE) `flags` route
+- [x] 24. (BE) `flags` route
   - Files: create `src/features/shop/server/flags-router.ts`, `flags-router.test.ts`; modify `src/features/shop/server/flag.ts`, `src/server/api/root.ts`
   - Needs: task 19.3, feature-flags Requirement 1
   - Produces: public `flags.get` with `{ cosmetics_shop, sponsor_page }` from the feature-flags reader
   - Proof: `bun run test:unit src/features/shop/server/flags-router.test.ts`
   - _Requirements: 7.2, 9.1, 9.4_
+  - Done: `readFlags` in `flag.ts` reads every `FLAG_REGISTRY` name from `FEATURE_FLAGS_OVERRIDE` with the existing fallback (off in production, on elsewhere); feature-flags F8 swaps it for `isFeatureEnabled` behind the same call.
 
 - [ ] 26. (Room) Worker client
   - Files: create `src/server/worker-client.ts`, `src/server/worker-client.test.ts`; modify `src/shared/config/env.js` (`WORKER_URL`, `WORKER_SECRET`)
