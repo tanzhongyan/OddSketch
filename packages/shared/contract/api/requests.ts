@@ -60,9 +60,9 @@ export const requestDescriptionSchema = z
     message: "No control characters or line breaks",
   });
 
-/** What a list or duel returns: a served picture, never bytes. `url` is on the app's own domain. */
+/** What a list or duel returns: a served picture, never bytes. `url` is a path on the app's own domain. */
 export const referenceImageSchema = z.strictObject({
-  url: z.string().regex(/^\/api\/requests\/[0-9a-f-]{36}\/reference$/),
+  url: z.string().regex(/^\/(?![/\\])[^\s\\]*$/),
   alt: z.string().min(1).max(REFERENCE_ALT_MAX_CHARS),
 });
 

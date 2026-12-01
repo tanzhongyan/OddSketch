@@ -60,7 +60,7 @@
   - Proof: `bun run test:unit packages/shared/contract/random.test.ts`
   - _Requirements: 4.10, 6.5_
 
-- [ ] 5. (Both) Contract: prizes, places and voting constants
+- [x] 5. (Both) Contract: prizes, places and voting constants
   - Files: modify `packages/shared/contract/api/requests.ts`, `packages/shared/contract/api/admin.ts`, `packages/shared/contract/fixtures/routes.ts` (`requestVariants`), `packages/shared/contract/api/api.test.ts`
   - Produces: the constants `VOTE_MIN_DUELS`, `ONE_SIDED_MIN_VOTES`, `PRIZE_PLACES_MAX`, `REQUEST_ENTRY_POINTS_DEFAULT`, `REQUEST_ENTRY_POINTS_MAX` (200) and `REQUEST_PLACE_POINTS_MAX` (500). `requestPrizesSchema` is new. `requestSchema.prizes` and `pinnedDrawingSchema.place` replace `rewardCosmeticId`. `seedCampaignInputSchema.prizes` is refined so places never outnumber slots. `referenceImageSchema.url` accepts any same-origin path, so fixtures can point at files under `public/`. Tests: places 1..n without gaps; 0 and 4 places rejected; entry points 201 and place points 501 rejected; a seed with 2 slots and 3 places rejected.
   - Proof: `bun run test:unit packages/shared/contract`
