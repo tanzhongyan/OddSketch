@@ -1,0 +1,18 @@
+id: workers-contract-only
+language: TypeScript
+severity: error
+message: "workers/ imports only @repo/shared/contract, jose, Cloudflare modules, its own files and its test tools; never src/, ~/server or ~/features."
+files:
+  - "workers/**"
+rule:
+  any:
+    - kind: import_statement
+    - kind: export_statement
+  has:
+    field: source
+    kind: string
+  not:
+    has:
+      field: source
+      kind: string
+      regex: "^.(@repo/shared/contract|jose|cloudflare:[a-z]+|@cloudflare/vitest-plugin|vitest|vitest/config|node:path|\\./|\\.\\./[^.])"

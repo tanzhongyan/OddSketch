@@ -1,0 +1,14 @@
+id: workers-contract-only
+valid:
+  - "import { stepRoom } from '@repo/shared/contract';"
+  - "import { jwtVerify } from 'jose';"
+  - "import { DurableObject } from 'cloudflare:workers';"
+  - "import { proofKey } from './proof';"
+  - "import { RoomDO } from '../src/room-do';"
+  - "import { describe, it } from 'vitest';"
+invalid:
+  - "import { db } from '~/server/db';"
+  - "import { RoomScreen } from '~/features/ghost-rooms';"
+  - "import { env } from '../../src/shared/config/env';"
+  - "export { x } from '../../packages/shared/contract/match/fuse';"
+  - "import { z } from 'zod';"

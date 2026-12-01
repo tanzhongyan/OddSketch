@@ -151,7 +151,7 @@
   - Proof: `make verify`
   - _Requirements: 1.7, 1.8, 1.9_
 
-- [ ] 12. (Room) Worker import boundary
+- [x] 12. (Room) Worker import boundary
   - Files: create the planned `.ast-grep/rules/boundary-workers-contract-only.yml` and its test under `.ast-grep/tests/`; the workers tsconfig maps `@repo/shared/*`
   - Produces: `make anti-slop` fails when a file under `workers/` imports `src/`, `~/server/**` or `~/features/**`
   - Proof: `make anti-slop`
