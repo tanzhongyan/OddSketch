@@ -4,7 +4,7 @@ import { balanceOf, earnPoints, spendPoints } from "~/features/points";
 import { appError } from "~/server/api/app-error";
 import { verifyAccessToken } from "~/server/auth/verify";
 import type { Db } from "~/server/db";
-import { inventory, players } from "~/server/db/schema";
+import { adEntries, inventory, players } from "~/server/db/schema";
 
 const GUEST_TOKEN_INVALID = "guest_token_invalid";
 const NOTHING_MERGED: MergeGuestOutput = { merged: false, points: 0, items: 0 };
@@ -69,6 +69,20 @@ export async function mergeGuest(
         ),
       )
       .returning({ id: inventory.id });
+
+    const campaignsEnteredByPlayer = tx
+      .select({ campaignId: adEntries.campaignId })
+      .from(adEntries)
+      .where(eq(adEntries.playerId, input.playerId));
+    await tx
+      .update(adEntries)
+      .set({ playerId: input.playerId })
+      .where(
+        and(
+          eq(adEntries.playerId, guestId),
+          notInArray(adEntries.campaignId, campaignsEnteredByPlayer),
+        ),
+      );
 
     await tx
       .update(players)

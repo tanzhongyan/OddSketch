@@ -86,6 +86,8 @@ export const env = createEnv({
       .string()
       .regex(/^[a-z0-9.-]+(:\d+)?$/i)
       .optional(),
+    /** Optional contact address for legal and refund pages; defaults to privacy@/support@ on the site host. */
+    NEXT_PUBLIC_CONTACT_EMAIL: z.email().optional(),
     /** Optional PostHog browser key; enables client AnalyticsProvider when set. */
     NEXT_PUBLIC_POSTHOG_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_POSTHOG_HOST: z.string().url().optional(),
@@ -135,6 +137,7 @@ export const env = createEnv({
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL:
       process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
+    NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_POSTHOG_REPLAY: process.env.NEXT_PUBLIC_POSTHOG_REPLAY,
@@ -144,7 +147,7 @@ export const env = createEnv({
     NEXT_PUBLIC_ROOMS_URL: process.env.NEXT_PUBLIC_ROOMS_URL,
   },
   /**
-   * Set `SKIP_ENV_VALIDATION` to skip validation, for example in Docker builds.
+   * Set `SKIP_ENV_VALIDATION` to skip validation in tooling such as Storybook or knip.
    */
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
   /**
@@ -175,36 +178,42 @@ export const env = createEnv({
 export const isEnvTrue = (value) => value === true || value === "true";
 
 /**
- * Fail closed at boot on the server: identity needs Supabase in production and preview
- * environments (Docker/self-host or Vercel), and mail needs a sender when it is on.
+ * Fail closed at boot on the server: preview and production require every "Req" variable
+ * of the environment matrix, production also requires `NEXT_PUBLIC_SITE_URL`, and mail
+ * needs a sender when it is on.
  */
 if (typeof window === "undefined") {
-  const isVercelProdOrPreview = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview";
-  const isRuntimeProd = env.NODE_ENV === "production" && process.env.NEXT_BUILDING !== "1";
-  if (isVercelProdOrPreview || isRuntimeProd) {
-    if (!env.NEXT_PUBLIC_SUPABASE_URL) {
-      throw new Error(
-        "NEXT_PUBLIC_SUPABASE_URL must be set in production and preview environments.",
-      );
-    }
-    if (!env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      throw new Error(
-        "NEXT_PUBLIC_SUPABASE_ANON_KEY must be set in production and preview environments.",
-      );
-    }
-    if (!env.ADMIN_SESSION_SECRET) {
-      throw new Error("ADMIN_SESSION_SECRET must be set in production and preview environments.");
-    }
-    if (!env.POWERUP_PROOF_SECRET) {
-      throw new Error("POWERUP_PROOF_SECRET must be set in production and preview environments.");
+  const isBuilding = process.env.NEXT_BUILDING === "1";
+  const isPreview = !isBuilding && env.VERCEL_ENV === "preview";
+  const isProduction =
+    !isBuilding &&
+    (env.VERCEL_ENV === "production" ||
+      (env.NODE_ENV === "production" && env.VERCEL_ENV !== "preview"));
+
+  if (isPreview || isProduction) {
+    /** @type {readonly [string, unknown][]} */
+    const required = [
+      ["NEXT_PUBLIC_SUPABASE_URL", env.NEXT_PUBLIC_SUPABASE_URL],
+      ["NEXT_PUBLIC_SUPABASE_ANON_KEY", env.NEXT_PUBLIC_SUPABASE_ANON_KEY],
+      ["SUPER_ADMIN_USER_IDS", env.SUPER_ADMIN_USER_IDS.length > 0],
+      ["ADMIN_SESSION_SECRET", env.ADMIN_SESSION_SECRET],
+      ["WORKER_URL", env.WORKER_URL],
+      ["WORKER_SECRET", env.WORKER_SECRET],
+      ["POWERUP_PROOF_SECRET", env.POWERUP_PROOF_SECRET],
+      ["NEXT_PUBLIC_ROOMS_URL", env.NEXT_PUBLIC_ROOMS_URL],
+      ["OPENAI_API_KEY", env.OPENAI_API_KEY],
+      ["STRIPE_SECRET_KEY", env.STRIPE_SECRET_KEY],
+      ["STRIPE_WEBHOOK_SECRET", env.STRIPE_WEBHOOK_SECRET],
+      ["CRON_SECRET", env.CRON_SECRET],
+    ];
+    for (const [name, present] of required) {
+      if (!present) {
+        throw new Error(`${name} must be set in production and preview environments.`);
+      }
     }
   }
-  if (
-    isRuntimeProd &&
-    !env.NEXT_PUBLIC_SITE_URL &&
-    !env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
-  ) {
-    throw new Error("Set NEXT_PUBLIC_SITE_URL or deploy on Vercel");
+  if (isProduction && !env.NEXT_PUBLIC_SITE_URL) {
+    throw new Error("NEXT_PUBLIC_SITE_URL must be set in production environments.");
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
     throw new Error("EMAIL_FROM is required when RESEND_API_KEY is set.");

@@ -10,7 +10,7 @@ vi.mock("~/server/auth/verify", () => ({ verifyAccessToken: verify }));
 import { seedCatalogue } from "~/features/cosmetics/server";
 import { balanceOf, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
-import { inventory, players, pointsLedger } from "~/server/db/schema";
+import { adEntries, campaigns, inventory, players, pointsLedger } from "~/server/db/schema";
 import { mergeGuest } from "./merge-guest";
 
 const noDelete = vi.fn(async () => {});
@@ -124,6 +124,87 @@ describe("mergeGuest", () => {
       items: 0,
     });
     expect(noDelete).not.toHaveBeenCalledWith(orphan);
+  });
+
+  it("transfers guest ad_entries to the player and skips campaigns the player already entered", async () => {
+    const player = await newPlayer();
+    const guest = await newGuest();
+    const now = Date.now();
+    const [campaignOnlyGuest] = await db
+      .insert(campaigns)
+      .values({
+        description: "Draw a haunted mug",
+        startsAt: new Date(now - 60_000),
+        endsAt: new Date(now + 60_000),
+        votingEndsAt: new Date(now + 120_000),
+        status: "live",
+        slots: 3,
+      })
+      .returning({ id: campaigns.id });
+    const [campaignBoth] = await db
+      .insert(campaigns)
+      .values({
+        description: "Draw a sleepy bat",
+        startsAt: new Date(now - 60_000),
+        endsAt: new Date(now + 60_000),
+        votingEndsAt: new Date(now + 120_000),
+        status: "live",
+        slots: 3,
+      })
+      .returning({ id: campaigns.id });
+    if (!campaignOnlyGuest || !campaignBoth) throw new Error("campaign insert failed");
+
+    try {
+      const [guestTransferEntry] = await db
+        .insert(adEntries)
+        .values({
+          campaignId: campaignOnlyGuest.id,
+          playerId: guest.id,
+          strokes: [{ points: [[1, 2]] }],
+          moderationState: "approved",
+        })
+        .returning({ id: adEntries.id });
+      const [guestConflictEntry] = await db
+        .insert(adEntries)
+        .values({
+          campaignId: campaignBoth.id,
+          playerId: guest.id,
+          strokes: [{ points: [[3, 4]] }],
+          moderationState: "approved",
+        })
+        .returning({ id: adEntries.id });
+      const [playerExistingEntry] = await db
+        .insert(adEntries)
+        .values({
+          campaignId: campaignBoth.id,
+          playerId: player,
+          strokes: [{ points: [[5, 6]] }],
+          moderationState: "approved",
+        })
+        .returning({ id: adEntries.id });
+
+      const result = await merge(player, guest.token);
+      expect(result.merged).toBe(true);
+
+      const playerEntries = await db
+        .select({ id: adEntries.id, campaignId: adEntries.campaignId })
+        .from(adEntries)
+        .where(eq(adEntries.playerId, player));
+      expect(playerEntries.map((r) => r.id).sort()).toEqual(
+        [guestTransferEntry?.id, playerExistingEntry?.id].sort(),
+      );
+
+      const guestEntries = await db
+        .select({ id: adEntries.id })
+        .from(adEntries)
+        .where(eq(adEntries.playerId, guest.id));
+      expect(guestEntries.map((r) => r.id)).toEqual([guestConflictEntry?.id]);
+    } finally {
+      await db.delete(adEntries).where(eq(adEntries.campaignId, campaignOnlyGuest.id));
+      await db.delete(adEntries).where(eq(adEntries.campaignId, campaignBoth.id));
+      await db.delete(campaigns).where(eq(campaigns.id, campaignOnlyGuest.id));
+      await db.delete(campaigns).where(eq(campaigns.id, campaignBoth.id));
+    }
   });
 
   it("leaves the guest's daily rounds and ledger history with the guest", async () => {

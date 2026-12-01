@@ -6,13 +6,13 @@ vi.mock("~/server/auth/players", () => ({ ensurePlayer: async () => {} }));
 import { appRouter } from "./root";
 
 /**
- * Routes that still answer on their pillar's old shapes. Each pillar's router rewrite removes its
- * own: ad-bounties (Requests), admin-console (Request admin) and the rooms Worker client.
+ * Routes that still answer on their pillar's old shapes. Currently empty: daily, rooms, ads and
+ * votes are all on `routeContract`.
  */
-const PENDING: readonly RoutePath[] = ["rooms.create", "rooms.lookup"];
+const PENDING: readonly RoutePath[] = [];
 
-/** Old procedures the same rewrites delete. */
-const RETIRING = ["rooms.recordMatch"];
+/** Old procedures deleted by pillar rewrites. Currently empty. */
+const RETIRING: readonly string[] = [];
 
 type ProcedureDef = { _def: { inputs: unknown[]; output?: unknown; type: string } };
 const procedures = appRouter._def.procedures as unknown as Record<string, ProcedureDef>;

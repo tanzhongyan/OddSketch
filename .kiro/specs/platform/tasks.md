@@ -340,38 +340,38 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `chore(cron): schedule retention nightly`
   - _Requirements: 8.6_
 
-- [ ] 24. Environment matrix and its drift test
+- [x] 24. Environment matrix and its drift test
   - Files: modify `DEVELOPMENT.md` (an "Environments" table with the rows and columns of design "Environments"), `.env.example`; create `scripts/env-matrix.test.ts`
   - Consumes: the variables the owning tasks add to `env.js`: `SUPER_ADMIN_USER_IDS` and `ADMIN_SESSION_SECRET` (admin-access), `WORKER_URL` and `WORKER_SECRET` (fe-be-contract task 26), `POWERUP_PROOF_SECRET` (power-ups backend B8), `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` (app-shell-and-comfort task 1), `OPENAI_API_KEY` (ad-bounties), `EDGE_CONFIG` (feature-flags), the Adyen keys (payments-provider-port)
   - Produces: a test that reads the `server` and `client` keys of `env.js`, the names in `.env.example` and the first column of the `DEVELOPMENT.md` table, and fails on any difference; `ADMIN_USER_IDS` appears in none of them
   - Proof: `bun run test:unit scripts/env-matrix.test.ts`
   - _Requirements: 10.1, 10.2, 10.4, 14.1_
 
-- [ ] 25. Boot guard for preview and production
+- [x] 25. Boot guard for preview and production
   - Files: modify `src/shared/config/env.js`, `src/shared/config/env.test.ts`
   - Produces: when `VERCEL_ENV` is `production` or `preview` (outside `next build`), boot fails naming the first unset variable marked "Req" for that environment in design "Environments"; `NEXT_PUBLIC_SITE_URL` is required in production only
   - Proof: `bun run test:unit src/shared/config/env.test.ts`
   - _Requirements: 14.2_
 
-- [ ] 26. Remove the Docker production stack
+- [x] 26. Remove the Docker production stack
   - Files: delete `Dockerfile`, `.dockerignore`, `docker-compose.prod.yml`; modify `scripts/repo-policy.json` (drop the `docker-compose.prod.yml` version source), `RUNBOOK.md` (drop the Docker exit and `docker compose logs` lines), `next.config.js` (drop `output: "standalone"` when a repository search finds no other consumer)
   - Also closes repo-cleanup Requirement 1.3, which points here
   - Proof: `test ! -e Dockerfile && test ! -e docker-compose.prod.yml && test -e compose.yaml && make policy`
   - _Requirements: 14.10_
 
-- [ ] 27. Production deploy workflow
+- [x] 27. Production deploy workflow
   - Files: create `.github/workflows/deploy.yml`, `scripts/deploy-workflow.test.ts`; delete `.github/workflows/migrate.yml`; modify `vercel.json` (`git.deploymentEnabled.main: false`, keeping `regions` and `crons`)
   - Produces: on push to `main`, in the GitHub environment `production`: `make db-migrate` with `DATABASE_DIRECT_URL`, then `wrangler deploy --env production` in `workers/`, then `vercel deploy --prod`, each step gated on the one before; actions pinned by SHA like the other workflows
   - Proof: `bun run test:unit scripts/deploy-workflow.test.ts` (step order, `needs` chain, environment name, `vercel.json` keys)
   - _Requirements: 14.4, 14.7, 14.8_
 
-- [ ] 28. Preview database and Worker in preview checks
+- [x] 28. Preview database and Worker in preview checks
   - Files: modify `.github/workflows/preview-checks.yml`, `scripts/deploy-workflow.test.ts`
   - Produces: before the existing checks, in the GitHub environment `preview`: `make db-migrate` against the preview direct URL and `wrangler deploy --env preview`; the checks then run against the Vercel preview and the preview Worker
   - Proof: `bun run test:unit scripts/deploy-workflow.test.ts`
   - _Requirements: 14.7, 14.8_
 
-- [ ] 29. Hosted Supabase Auth from config
+- [x] 29. Hosted Supabase Auth from config
   - Files: modify `supabase/config.toml` (`[remotes.preview]` and `[remotes.production]` with project refs, site URL and redirect URLs), `scripts/supabase-config.test.ts` (created by fe-be-contract task 27)
   - Produces: anonymous sign-in, manual linking, Google, Discord and TOTP on for both remotes; `supabase config push --project-ref <ref>` applies them; the JWT signing keys are switched to asymmetric in each project's dashboard once
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
@@ -383,7 +383,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `cf billing spend-policies list` shows four enabled policies, two per product
   - _Requirements: 14.9; room-realtime-do 7.7_
 
-- [ ] 31. Launch checklist in the runbook
+- [x] 31. Launch checklist in the runbook
   - Files: modify `RUNBOOK.md` ("Deploy" section for `deploy.yml`, "Rotate secrets" with `WORKER_SECRET` and `POWERUP_PROOF_SECRET` rotated in the app and the Worker together, "Launch checklist" with the lines of design "Launch checklist"); create `scripts/runbook.test.ts`
   - Produces: every checklist line has one command in backticks and a pass condition; no line mentions Docker
   - Proof: `bun run test:unit scripts/runbook.test.ts`

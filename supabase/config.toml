@@ -368,3 +368,57 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+# Hosted Supabase remote overrides applied via `supabase config push --project-ref <ref>`.
+# Switch each hosted project's JWT signing keys to asymmetric once in the Supabase dashboard.
+[remotes.preview]
+project_id = "env(SUPABASE_PREVIEW_PROJECT_REF)"
+
+[remotes.preview.realtime]
+enabled = false
+
+[remotes.preview.auth]
+site_url = "https://preview.oddsketch.example"
+additional_redirect_urls = ["https://preview.oddsketch.example/**"]
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+
+[remotes.preview.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.preview.auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+[remotes.preview.auth.external.discord]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"
+
+[remotes.production]
+project_id = "env(SUPABASE_PRODUCTION_PROJECT_REF)"
+
+[remotes.production.realtime]
+enabled = false
+
+[remotes.production.auth]
+site_url = "https://oddsketch.example"
+additional_redirect_urls = ["https://oddsketch.example/**"]
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+
+[remotes.production.auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[remotes.production.auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+
+[remotes.production.auth.external.discord]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"

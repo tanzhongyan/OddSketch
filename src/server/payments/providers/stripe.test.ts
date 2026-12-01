@@ -16,12 +16,20 @@ describe("stripe payment provider", () => {
     vi.unstubAllGlobals();
   });
 
-  it("verifies a valid signature and normalizes checkout.session.completed", () => {
+  it("verifies a valid signature and normalizes paid checkout.session.completed", () => {
     const now = 1_700_000_000;
     const body = JSON.stringify({
       id: "evt_123",
       type: "checkout.session.completed",
-      data: { object: { id: "cs_123", customer: "cus_123", amount_total: 1999, currency: "sgd" } },
+      data: {
+        object: {
+          id: "cs_123",
+          customer: "cus_123",
+          payment_status: "paid",
+          amount_total: 1999,
+          currency: "sgd",
+        },
+      },
     });
     const result = stripeProvider.verifyWebhook(
       body,
@@ -41,6 +49,81 @@ describe("stripe payment provider", () => {
         amountMinor: 1999,
         currency: "SGD",
         sessionId: "cs_123",
+        dispute: null,
+      }),
+    });
+  });
+
+  it("does not treat unpaid or missing payment_status checkout.session.completed as paid", () => {
+    const now = 1_700_000_000;
+    const verify = (body: string) =>
+      stripeProvider.verifyWebhook(
+        body,
+        new Headers({ "stripe-signature": signHeader(body, now) }),
+        now,
+      );
+
+    const unpaid = verify(
+      JSON.stringify({
+        id: "evt_paynow_pending",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            id: "cs_paynow",
+            payment_status: "unpaid",
+            amount_total: 1500,
+            currency: "sgd",
+          },
+        },
+      }),
+    );
+    expect(unpaid.ok && unpaid.event).toMatchObject({
+      type: "unhandled",
+      rawType: "checkout.session.completed",
+      dispute: null,
+    });
+
+    const missingStatus = verify(
+      JSON.stringify({
+        id: "evt_missing_status",
+        type: "checkout.session.completed",
+        data: { object: { id: "cs_none", amount_total: 1500, currency: "sgd" } },
+      }),
+    );
+    expect(missingStatus.ok && missingStatus.event).toMatchObject({ type: "unhandled" });
+  });
+
+  it("normalizes checkout.session.async_payment_succeeded as checkout.completed", () => {
+    const now = 1_700_000_000;
+    const body = JSON.stringify({
+      id: "evt_async_paid",
+      type: "checkout.session.async_payment_succeeded",
+      data: {
+        object: {
+          id: "cs_paynow",
+          customer: "cus_paynow",
+          payment_status: "paid",
+          amount_total: 1500,
+          currency: "sgd",
+          metadata: { orderId: "order-async" },
+        },
+      },
+    });
+    const result = stripeProvider.verifyWebhook(
+      body,
+      new Headers({ "stripe-signature": signHeader(body, now) }),
+      now,
+    );
+    expect(result).toEqual({
+      ok: true,
+      event: expect.objectContaining({
+        eventId: "evt_async_paid",
+        type: "checkout.completed",
+        rawType: "checkout.session.async_payment_succeeded",
+        amountMinor: 1500,
+        currency: "SGD",
+        sessionId: "cs_paynow",
+        metadata: { orderId: "order-async" },
       }),
     });
   });
@@ -94,10 +177,65 @@ describe("stripe payment provider", () => {
     expect(dispute.ok).toBe(true);
     if (dispute.ok) {
       expect(dispute.event.type).toBe("payment.disputed");
+      expect(dispute.event.dispute).toBe("opened");
       expect(dispute.event.customerId).toBeNull();
       expect(dispute.event.amountMinor).toBe(2500);
       expect(dispute.event.currency).toBe("EUR");
     }
+
+    const verify = (body: string) =>
+      stripeProvider.verifyWebhook(
+        body,
+        new Headers({ "stripe-signature": signHeader(body, now) }),
+        now,
+      );
+
+    const won = verify(
+      JSON.stringify({
+        id: "evt_disp_won",
+        type: "charge.dispute.closed",
+        data: {
+          object: {
+            id: "dp_1",
+            status: "won",
+            amount: 1500,
+            currency: "sgd",
+            charge: { metadata: { orderId: "order-from-charge" } },
+          },
+        },
+      }),
+    );
+    expect(won.ok && won.event).toMatchObject({
+      type: "payment.disputed",
+      dispute: "won",
+      amountMinor: 1500,
+      currency: "SGD",
+      metadata: { orderId: "order-from-charge" },
+    });
+
+    const lost = verify(
+      JSON.stringify({
+        id: "evt_disp_lost",
+        type: "charge.dispute.closed",
+        data: { object: { id: "dp_2", status: "lost", amount: 1500, currency: "sgd" } },
+      }),
+    );
+    expect(lost.ok && lost.event).toMatchObject({
+      type: "payment.disputed",
+      dispute: "lost",
+    });
+
+    const otherStatus = verify(
+      JSON.stringify({
+        id: "evt_disp_other",
+        type: "charge.dispute.closed",
+        data: { object: { id: "dp_3", status: "under_review", amount: 1500, currency: "sgd" } },
+      }),
+    );
+    expect(otherStatus.ok && otherStatus.event).toMatchObject({
+      type: "unhandled",
+      dispute: null,
+    });
   });
 
   it("rejects non-integer amounts, negative amounts, and missing currency on money events", () => {
@@ -106,7 +244,7 @@ describe("stripe payment provider", () => {
       {
         id: "evt_float",
         type: "checkout.session.completed",
-        data: { object: { amount_total: 19.99, currency: "usd" } },
+        data: { object: { payment_status: "paid", amount_total: 19.99, currency: "usd" } },
       },
       {
         id: "evt_neg",
@@ -121,7 +259,7 @@ describe("stripe payment provider", () => {
       {
         id: "evt_missing_currency",
         type: "checkout.session.completed",
-        data: { object: { amount_total: 500 } },
+        data: { object: { payment_status: "paid", amount_total: 500 } },
       },
     ];
 
@@ -221,6 +359,7 @@ describe("stripe payment provider", () => {
           id: "cs_ref",
           customer: null,
           client_reference_id: "player_42",
+          payment_status: "paid",
           amount_total: 1000,
           currency: "usd",
         },
@@ -239,7 +378,9 @@ describe("stripe payment provider", () => {
     const withoutRefBody = JSON.stringify({
       id: "evt_ref_2",
       type: "checkout.session.completed",
-      data: { object: { id: "cs_noref", amount_total: 1000, currency: "usd" } },
+      data: {
+        object: { id: "cs_noref", payment_status: "paid", amount_total: 1000, currency: "usd" },
+      },
     });
     const withoutRef = stripeProvider.verifyWebhook(
       withoutRefBody,
@@ -282,7 +423,9 @@ describe("stripe payment provider", () => {
       JSON.stringify({
         id: "evt_paid",
         type: "checkout.session.completed",
-        data: { object: { id: "cs_1", amount_total: 1500, currency: "sgd" } },
+        data: {
+          object: { id: "cs_1", payment_status: "paid", amount_total: 1500, currency: "sgd" },
+        },
       }),
     );
 

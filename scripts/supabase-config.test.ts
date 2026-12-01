@@ -74,4 +74,38 @@ describe("supabase/config.toml local auth and realtime settings", () => {
     expect(envExample).toContain("SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID");
     expect(envExample).toContain("SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET");
   });
+
+  it.each(["preview", "production"] as const)(
+    "defines [remotes.%s] with project ref, site/redirect URLs, auth providers, TOTP, and realtime off",
+    (remote) => {
+      const prefix = `remotes.${remote}`;
+      expect(toml[prefix]?.project_id).toMatch(/^"[^"]+"$/);
+      expect(toml[`${prefix}.realtime`]?.enabled).toBe("false");
+
+      const auth = toml[`${prefix}.auth`];
+      expect(auth?.site_url).toMatch(/^"https:\/\//);
+      expect(auth?.additional_redirect_urls).toMatch(/^\["https:\/\//);
+      expect(auth?.enable_anonymous_sign_ins).toBe("true");
+      expect(auth?.enable_manual_linking).toBe("true");
+
+      expect(toml[`${prefix}.auth.mfa.totp`]?.enroll_enabled).toBe("true");
+      expect(toml[`${prefix}.auth.mfa.totp`]?.verify_enabled).toBe("true");
+
+      expect(toml[`${prefix}.auth.external.google`]?.enabled).toBe("true");
+      expect(toml[`${prefix}.auth.external.google`]?.client_id).toBe(
+        '"env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"',
+      );
+      expect(toml[`${prefix}.auth.external.google`]?.secret).toBe(
+        '"env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"',
+      );
+
+      expect(toml[`${prefix}.auth.external.discord`]?.enabled).toBe("true");
+      expect(toml[`${prefix}.auth.external.discord`]?.client_id).toBe(
+        '"env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"',
+      );
+      expect(toml[`${prefix}.auth.external.discord`]?.secret).toBe(
+        '"env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"',
+      );
+    },
+  );
 });

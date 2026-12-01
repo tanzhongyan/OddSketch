@@ -33,8 +33,8 @@ const unbuilt: string[] = [
 /** A valid input for an unbuilt route that takes one, so the call reaches its body. */
 const stubInputs: Record<string, unknown> = {};
 
-/** Old routes the ghost-rooms router rewrite deletes. */
-const retiring = ["rooms.recordMatch"];
+/** Old routes retired by pillar rewrites. Currently empty. */
+const retiring: string[] = [];
 
 const guest = (id: string): SessionUser => ({
   id,

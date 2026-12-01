@@ -11,10 +11,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const EVENT_TYPE_MAP: Record<string, PaymentEventType> = {
-  "checkout.session.completed": "checkout.completed",
   "customer.subscription.deleted": "subscription.cancelled",
   "charge.refunded": "payment.refunded",
-  "charge.dispute.created": "payment.disputed",
 };
 
 const MONEY_EVENT_TYPES = new Set<PaymentEventType>([
@@ -23,13 +21,60 @@ const MONEY_EVENT_TYPES = new Set<PaymentEventType>([
   "payment.disputed",
 ]);
 
+function resolveStripeEvent(
+  rawType: string,
+  obj: Record<string, unknown>,
+): { type: PaymentEventType; dispute: NormalizedPaymentEvent["dispute"] } {
+  if (rawType === "checkout.session.completed") {
+    return {
+      type: obj.payment_status === "paid" ? "checkout.completed" : "unhandled",
+      dispute: null,
+    };
+  }
+  if (rawType === "checkout.session.async_payment_succeeded") {
+    return {
+      type: obj.payment_status === "unpaid" ? "unhandled" : "checkout.completed",
+      dispute: null,
+    };
+  }
+  if (rawType === "charge.dispute.created") {
+    return { type: "payment.disputed", dispute: "opened" };
+  }
+  if (rawType === "charge.dispute.closed") {
+    if (obj.status === "won" || obj.status === "warning_closed") {
+      return { type: "payment.disputed", dispute: "won" };
+    }
+    if (obj.status === "lost") {
+      return { type: "payment.disputed", dispute: "lost" };
+    }
+    return { type: "unhandled", dispute: null };
+  }
+  return { type: EVENT_TYPE_MAP[rawType] ?? "unhandled", dispute: null };
+}
+
+function readStringMetadata(obj: Record<string, unknown>): Record<string, string> {
+  const metadata: Record<string, string> = {};
+  const source =
+    isRecord(obj.metadata) && Object.keys(obj.metadata).length > 0
+      ? obj.metadata
+      : isRecord(obj.charge) && isRecord(obj.charge.metadata)
+        ? obj.charge.metadata
+        : null;
+  if (source) {
+    for (const [key, value] of Object.entries(source)) {
+      if (typeof value === "string") metadata[key] = value;
+    }
+  }
+  return metadata;
+}
+
 const normalizeStripeEvent = (parsed: {
   id: string;
   type: string;
   data?: unknown;
 }): { ok: true; event: NormalizedPaymentEvent } | { ok: false; status: 400; reason: string } => {
-  const type: PaymentEventType = EVENT_TYPE_MAP[parsed.type] ?? "unhandled";
   const obj = isRecord(parsed.data) && isRecord(parsed.data.object) ? parsed.data.object : {};
+  const { type, dispute } = resolveStripeEvent(parsed.type, obj);
   const customerId =
     typeof obj.customer === "string" && obj.customer.length > 0 ? obj.customer : null;
   const rawAmount = obj.amount_total ?? obj.amount_refunded ?? obj.amount;
@@ -54,12 +99,7 @@ const normalizeStripeEvent = (parsed: {
       ? obj.client_reference_id
       : null;
 
-  const metadata: Record<string, string> = {};
-  if (isRecord(obj.metadata)) {
-    for (const [key, value] of Object.entries(obj.metadata)) {
-      if (typeof value === "string") metadata[key] = value;
-    }
-  }
+  const metadata = readStringMetadata(obj);
   const refund = type === "payment.refunded" ? (obj.refunded === true ? "full" : "partial") : null;
 
   return {
@@ -76,6 +116,7 @@ const normalizeStripeEvent = (parsed: {
       sessionId,
       metadata,
       refund,
+      dispute,
       payload: parsed as Record<string, unknown>,
     },
   };

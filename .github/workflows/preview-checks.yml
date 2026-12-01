@@ -7,7 +7,40 @@ permissions:
   contents: read
 
 jobs:
+  prepare-preview:
+    name: Migrate preview DB and deploy preview Worker
+    if: github.event.deployment_status.state == 'success'
+    environment: preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: tanzhongyan-org/.github/.github/actions/setup@770874f61526508deac7a5713e408079ba016d62 # v1
+        with:
+          runtime: t3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Migrate preview database
+        env:
+          DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+        run: make db-migrate
+
+      - name: Deploy preview Worker
+        working-directory: workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler deploy --env preview
+
   preview:
+    needs: [prepare-preview]
     if: github.event.deployment_status.state == 'success'
     uses: tanzhongyan-org/.github/.github/workflows/preview-checks.yml@770874f61526508deac7a5713e408079ba016d62 # v1
     with:

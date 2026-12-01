@@ -26,6 +26,7 @@ async function applyPostCommitEffects(
   requestId: string,
 ): Promise<void> {
   if (event.type === "unhandled") return;
+  if (event.type === "payment.disputed" && event.dispute !== "opened") return;
   const analyticsEvent = ANALYTICS_EVENT_BY_TYPE[event.type];
   try {
     const properties: Record<string, string | number | boolean> = {

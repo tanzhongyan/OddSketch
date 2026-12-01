@@ -101,6 +101,7 @@ describe("rate limiter", () => {
     // Auto mode enables Vercel headers when VERCEL_ENV is set.
     vi.resetModules();
     vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NEXT_BUILDING", "1");
     const { clientIpFrom: vercelClientIpFrom } = await import("./rate-limit");
     expect(
       vercelClientIpFrom(

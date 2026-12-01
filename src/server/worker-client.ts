@@ -1,4 +1,6 @@
 import {
+  type AdminRoomView,
+  adminRoomViewSchema,
   type LobbyCard,
   lobbyCardsResponseSchema,
   type RoomInitBody,
@@ -25,6 +27,8 @@ export class WorkerUnavailableError extends Error {
 export interface WorkerClient {
   /** `POST /rooms/<CODE>/init`: a taken code or a full Lobby comes back as a typed result. */
   initRoom(code: string, body: RoomInitBody): Promise<InitRoomResult>;
+  /** `GET /rooms/<CODE>/view`: live room state from the Worker, or null when no room is live. */
+  roomView(code: string): Promise<AdminRoomView | null>;
   /** `GET /lobby/cards`: the public room cards. */
   lobbyCards(): Promise<LobbyCard[]>;
 }
@@ -73,6 +77,15 @@ export function createWorkerClient(options: {
         if (conflict.success) return { ok: false, reason: conflict.data.code };
       }
       throw new WorkerUnavailableError(`Worker init answered ${response.status}`);
+    },
+    async roomView(code) {
+      const response = await call(`/rooms/${code}/view`);
+      if (response.status === 404) return null;
+      const parsed = adminRoomViewSchema.safeParse(await response.json().catch(() => null));
+      if (!response.ok || !parsed.success) {
+        throw new WorkerUnavailableError(`Worker room view answered ${response.status}`);
+      }
+      return parsed.data;
     },
     async lobbyCards() {
       const response = await call("/lobby/cards");

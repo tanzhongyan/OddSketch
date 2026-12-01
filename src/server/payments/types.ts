@@ -20,6 +20,8 @@ export interface NormalizedPaymentEvent {
   metadata: Record<string, string>;
   /** On `payment.refunded`, whether the whole payment came back; null on other events. */
   refund: "full" | "partial" | null;
+  /** On `payment.disputed`, the dispute stage (`opened`, `won`, or `lost`); null on other events. */
+  dispute: "opened" | "won" | "lost" | null;
   payload: Record<string, unknown>;
 }
 

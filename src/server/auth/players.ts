@@ -72,25 +72,25 @@ export function generateHandle(random: () => number): string {
 }
 
 const STARTER_IDS = Object.values(STARTER_SET);
+const STARTER_SQL = sql.join(
+  STARTER_IDS.map((id) => sql`${id}`),
+  sql`, `,
+);
 
 /**
  * Give the player the Starter_Set, owned and equipped, for every starter item in the catalogue.
  * Never replaces an item the player has already equipped.
  */
 async function grantStarters(db: Db, playerId: string): Promise<void> {
-  const starterIds = sql.join(
-    STARTER_IDS.map((id) => sql`${id}`),
-    sql`, `,
-  );
   await db.execute(sql`
     insert into ${inventory} (player_id, cosmetic_id, source)
     select ${playerId}::uuid, ${cosmetics.id}, 'starter' from ${cosmetics}
-    where ${cosmetics.id} in (${starterIds})
+    where ${cosmetics.id} in (${STARTER_SQL})
     on conflict do nothing`);
   await db.execute(sql`
     insert into ${playerEquipped} (player_id, kind, cosmetic_id)
     select ${playerId}::uuid, ${cosmetics.kind}, ${cosmetics.id} from ${cosmetics}
-    where ${cosmetics.id} in (${starterIds})
+    where ${cosmetics.id} in (${STARTER_SQL})
     on conflict do nothing`);
 }
 
@@ -101,19 +101,39 @@ async function grantStarters(db: Db, playerId: string): Promise<void> {
  */
 export async function ensurePlayer(db: Db, session: SessionUser): Promise<"ready" | "merged"> {
   const [existing] = await db
-    .select({ mergedInto: players.mergedInto })
+    .select({
+      mergedInto: players.mergedInto,
+      linkedProvider: players.linkedProvider,
+      starterOwned: sql<number>`(select count(*)::int from ${inventory} where ${inventory.playerId} = ${session.id}::uuid and ${inventory.cosmeticId} in (${STARTER_SQL}))`,
+      equippedCount: sql<number>`(select count(*)::int from ${playerEquipped} where ${playerEquipped.playerId} = ${session.id}::uuid)`,
+    })
     .from(players)
     .where(eq(players.id, session.id));
   if (existing?.mergedInto) return "merged";
-  if (!existing) {
-    await db
-      .insert(players)
-      .values({ id: session.id, handle: generateHandle(Math.random), linkedProvider: null })
-      .onConflictDoNothing({ target: players.id });
-  }
-  await grantStarters(db, session.id);
 
-  if (session.linked && session.provider) {
+  let insertedNew = false;
+  if (!existing) {
+    const [inserted] = await db
+      .insert(players)
+      .values({
+        id: session.id,
+        handle: generateHandle(Math.random),
+        linkedProvider: session.linked && session.provider ? session.provider : null,
+      })
+      .onConflictDoNothing({ target: players.id })
+      .returning({ id: players.id });
+    insertedNew = inserted !== undefined;
+  }
+
+  const hasAllStarters =
+    existing !== undefined &&
+    existing.starterOwned >= STARTER_IDS.length &&
+    existing.equippedCount >= STARTER_IDS.length;
+  if (!hasAllStarters) {
+    await grantStarters(db, session.id);
+  }
+
+  if (session.linked && session.provider && !insertedNew && !existing?.linkedProvider) {
     await db
       .update(players)
       .set({ linkedProvider: session.provider })

@@ -15,14 +15,36 @@ export function resolveSiteUrl(input: { siteUrl?: string; vercelHost?: string })
   return LOCAL_SITE_URL;
 }
 
+/** Contact addresses for legal, refund, and owner mail; falls back to role addresses on `siteHost`. */
+export function resolveContactEmails(input: { contactEmail?: string; siteHost: string }): {
+  contactEmail: string;
+  supportEmail: string;
+  ownerEmail: string;
+} {
+  if (input.contactEmail) {
+    return {
+      contactEmail: input.contactEmail,
+      supportEmail: input.contactEmail,
+      ownerEmail: input.contactEmail,
+    };
+  }
+  return {
+    contactEmail: `privacy@${input.siteHost}`,
+    supportEmail: `support@${input.siteHost}`,
+    ownerEmail: `owner@${input.siteHost}`,
+  };
+}
+
 const siteUrl = resolveSiteUrl({
   siteUrl: env.NEXT_PUBLIC_SITE_URL,
   vercelHost: env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,
 });
 const siteHost = new URL(siteUrl).hostname;
 const company = "The OddSketch team";
-const contactEmail = `privacy@${siteHost}`;
-const supportEmail = `support@${siteHost}`;
+const { contactEmail, supportEmail, ownerEmail } = resolveContactEmails({
+  contactEmail: env.NEXT_PUBLIC_CONTACT_EMAIL,
+  siteHost,
+});
 
 export interface NavLink {
   label: string;
@@ -196,7 +218,7 @@ export const site = {
     ] satisfies LegalSection[],
   },
   // TEMPLATE-BRAND(owner): the owner address for transactional alerts and support.
-  ownerEmail: `owner@${siteHost}`,
+  ownerEmail,
 };
 
 export type Site = typeof site;

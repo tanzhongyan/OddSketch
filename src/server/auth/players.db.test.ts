@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { seedCatalogue } from "~/features/cosmetics/server";
 import { db } from "~/server/db";
 import { cosmetics, inventory, playerEquipped, players, pointsLedger } from "~/server/db/schema";
@@ -94,6 +94,67 @@ describe("ensurePlayer", () => {
     expect(owned).toHaveLength(4);
     const equipped = await db.select().from(playerEquipped).where(eq(playerEquipped.playerId, id));
     expect(equipped).toHaveLength(4);
+  });
+
+  it("performs no writes on hot reads for an already-initialized player", async () => {
+    await seedCatalogue(db);
+    const id = newId();
+    expect(await ensurePlayer(db, linked(id, "google"))).toBe("ready");
+
+    const insertSpy = vi.spyOn(db, "insert");
+    const updateSpy = vi.spyOn(db, "update");
+    const executeSpy = vi.spyOn(db, "execute");
+    try {
+      expect(await ensurePlayer(db, linked(id, "google"))).toBe("ready");
+      expect(insertSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(executeSpy).not.toHaveBeenCalled();
+    } finally {
+      insertSpy.mockRestore();
+      updateSpy.mockRestore();
+      executeSpy.mockRestore();
+    }
+  });
+
+  it("handles concurrent first-time creation safely without failing", async () => {
+    await seedCatalogue(db);
+    const id = newId();
+    const results = await Promise.all([
+      ensurePlayer(db, guest(id)),
+      ensurePlayer(db, linked(id, "discord")),
+      ensurePlayer(db, guest(id)),
+    ]);
+    expect(results).toEqual(["ready", "ready", "ready"]);
+    const [row] = await db.select().from(players).where(eq(players.id, id));
+    expect(row?.linkedProvider).toBe("discord");
+    const owned = await db.select().from(inventory).where(eq(inventory.playerId, id));
+    expect(owned).toHaveLength(4);
+  });
+
+  it("returns merged and performs no writes for a merged guest", async () => {
+    const targetId = newId();
+    const guestId = newId();
+    await ensurePlayer(db, linked(targetId, "google"));
+    await db.insert(players).values({
+      id: guestId,
+      handle: "Merged Guest",
+      mergedInto: targetId,
+      mergedAt: new Date(),
+    });
+
+    const insertSpy = vi.spyOn(db, "insert");
+    const updateSpy = vi.spyOn(db, "update");
+    const executeSpy = vi.spyOn(db, "execute");
+    try {
+      expect(await ensurePlayer(db, guest(guestId))).toBe("merged");
+      expect(insertSpy).not.toHaveBeenCalled();
+      expect(updateSpy).not.toHaveBeenCalled();
+      expect(executeSpy).not.toHaveBeenCalled();
+    } finally {
+      insertSpy.mockRestore();
+      updateSpy.mockRestore();
+      executeSpy.mockRestore();
+    }
   });
 });
 

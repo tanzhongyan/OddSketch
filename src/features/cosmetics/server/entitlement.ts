@@ -164,6 +164,8 @@ const sponsorEventOf = (event: NormalizedPaymentEvent): SponsorEvent | null => {
     case "payment.refunded":
       return event.refund === "full" ? "refunded" : "partially_refunded";
     case "payment.disputed":
+      if (event.dispute === "won") return "dispute_won";
+      if (event.dispute === "lost") return "dispute_lost";
       return "dispute_opened";
     default:
       return null;
