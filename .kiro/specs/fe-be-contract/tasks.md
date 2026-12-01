@@ -125,11 +125,12 @@
   - _Requirements: 3.1, 3.2, 3.4, 3.6_
   - Done: `fixtures/messages.ts` (one fixture per type of each union plus the cleared guess), `fixtures/ids.ts` (ids shared by route and message fixtures), `scriptedMatch` (lives 1, 500-point cap: a timed-out turn, a category change, a rejected then confirmed submit, `match_end` and `match_credited`) and `createFakeChannel(script, clock)`, whose clock has the ghost-rooms `Clock.setTimeout` shape.
 
-- [ ] 8. (Both) Ownership and policy
+- [x] 8. (Both) Ownership and policy
   - Files: modify `.github/CODEOWNERS` (the block of the design, including the `frontend-design-direction/tasks.md` line of D6 and the Room_Owner lines for `workers/`, `src/features/ghost-rooms/`, `src/app/api/internal/rooms/`, `.kiro/specs/ghost-rooms/` and `.kiro/specs/room-realtime-do/`, and the Backend_Owner line for `src/app/api/internal/powerups/`), `.github/rulesets/main.json` (`require_code_owner_review: true`, `required_approving_review_count: 1`), `scripts/repo-policy.json` (allow `workers`); create `scripts/ownership.test.ts`
   - Produces: the CODEOWNERS block and ruleset of the design; the repository admin applies the ruleset on GitHub. `ownership.test.ts` reads both files and fails unless the last CODEOWNERS match for `packages/shared/contract/index.ts` is `@tanzhongyan @weishenl`, the last match for `.kiro/specs/frontend-design-direction/tasks.md` is `@tanzhongyan`, the last match for `workers/src/index.ts`, `src/features/ghost-rooms/server/router.ts` and `.kiro/specs/ghost-rooms/tasks.md` is `@tanzhongyan`, the last match for `src/app/api/internal/powerups/void/route.ts` is `@weishenl`, and the `pull_request` rule has `require_code_owner_review: true` and `required_approving_review_count: 1`
   - Proof: `bun run test:unit scripts/ownership.test.ts`
   - _Requirements: 1.10, 4.1, 4.2, 4.3, 5.1, 5.2_
+  - Done in the repo; the repository admin still applies `.github/rulesets/main.json` on GitHub.
 
 - [x] 9. (FE) Fake recogniser and Storybook on fixtures
   - Files: create the doodle-recognition testing folder with the fake recogniser; modify `.storybook/mock-providers.tsx` so tRPC calls resolve from the route fixtures by path
