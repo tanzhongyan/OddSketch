@@ -7,8 +7,8 @@ const rarityClasses: Record<Cosmetic["rarity"] | "starter", string> = {
   common: "bg-rarity-common text-rarity-ink",
   rare: "bg-rarity-rare text-rarity-ink",
   epic: "bg-rarity-epic text-rarity-ink",
-  limited: "bg-rarity-legendary text-rarity-ink",
-  unobtainable: "bg-card text-card-foreground",
+  limited: "bg-rarity-limited text-rarity-ink",
+  unobtainable: "bg-rarity-unobtainable text-rarity-ink",
 };
 
 const tagClassName =

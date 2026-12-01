@@ -219,9 +219,12 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
                   <ItemCard
                     item={item}
                     state={itemState(item, context)}
+                    balance={context.balance}
                     starter={starters.has(item.id)}
                     selected={item.id === selected?.id}
-                    onSelect={(next) => setPicked((prev) => ({ ...prev, [tab]: next.id }))}
+                    pending={equip.isPending && equip.variables?.cosmeticId === item.id}
+                    onTryOn={(next) => setPicked((prev) => ({ ...prev, [tab]: next.id }))}
+                    onAct={onAct}
                   />
                 </li>
               ))}

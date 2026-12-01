@@ -13,14 +13,16 @@ const meta: Meta<typeof ItemCard> = {
   title: "Shop/ItemCard",
   component: ItemCard,
   args: {
-    onSelect: () => {},
+    onTryOn: () => {},
+    onAct: () => {},
     selected: false,
+    balance: 520,
     item: pick("big-spoon"),
     state: "redeemable",
   },
   decorators: [
     (Story) => (
-      <div className="max-w-56 p-4">
+      <div className="max-w-56">
         <Story />
       </div>
     ),
@@ -30,14 +32,28 @@ export default meta;
 type Story = StoryObj<typeof ItemCard>;
 
 export const Redeemable: Story = {};
-export const Selected: Story = { args: { selected: true } };
+export const TriedOn: Story = { args: { selected: true } };
+export const TooPoor: Story = { args: { state: "too-poor", item: pick("pointy-pete") } };
+export const Guest: Story = { args: { state: "guest-redeem" } };
 export const Owned: Story = { args: { state: "owned", item: pick("toast-ghost") } };
 export const Equipped: Story = {
   args: { state: "equipped", item: pick("wobble-spade"), starter: true },
 };
-export const Revoked: Story = { args: { state: "revoked", item: pick("washi-tape") } };
-export const SoldOut: Story = { args: { state: "sold-out", item: pick("moon-rock-pick") } };
-export const Halloween: Story = { args: { item: pick("candy-corn-pick") } };
-export const RequestReward: Story = { args: { state: "request", item: pick("espresso-auger") } };
-export const SponsorGift: Story = { args: { state: "sponsor", item: pick("goldie") } };
-export const LowStock: Story = { args: { item: { ...pick("sandcastle-scoop"), stock: 1 } } };
+export const Refunded: Story = { args: { state: "revoked", item: pick("sticker-sheet") } };
+export const OnHold: Story = { args: { state: "suspended", item: pick("gold-sticker-pack") } };
+export const Sponsor: Story = { args: { state: "sponsor", item: pick("goldie") } };
+export const RequestPrize: Story = { args: { state: "request", item: pick("espresso-auger") } };
+export const EventOnly: Story = { args: { state: "event", item: pick("playtester-ribbon") } };
+export const SoldOut: Story = {
+  args: { state: "sold-out", item: { ...pick("moon-rock-pick"), stock: 0 } },
+};
+export const Ended: Story = { args: { state: "ended", item: pick("candy-corn-pick") } };
+export const LimitedWithStock: Story = {
+  args: { state: "too-poor", item: pick("chonk-digger") },
+};
+export const GrantsPowerUp: Story = {
+  args: { state: "too-poor", item: pick("peekaboo-owl") },
+};
+export const InInventory: Story = {
+  args: { state: "owned", item: pick("hourglass-pencil"), onTryOn: undefined },
+};

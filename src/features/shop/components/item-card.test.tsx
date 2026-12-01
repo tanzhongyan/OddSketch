@@ -18,9 +18,20 @@ const item: Cosmetic = {
   endsAt: null,
   grantsPowerUp: null,
 };
-const html = (state: ItemState, over: Partial<Cosmetic> = {}, selected = false) =>
+const html = (
+  state: ItemState,
+  over: Partial<Cosmetic> = {},
+  { selected = false, balance = 520, tryOn = true } = {},
+) =>
   renderToStaticMarkup(
-    <ItemCard item={{ ...item, ...over }} state={state} selected={selected} onSelect={() => {}} />,
+    <ItemCard
+      item={{ ...item, ...over }}
+      state={state}
+      balance={balance}
+      selected={selected}
+      onTryOn={tryOn ? () => {} : undefined}
+      onAct={() => {}}
+    />,
   );
 
 describe("ItemCard", () => {
@@ -30,21 +41,36 @@ describe("ItemCard", () => {
     expect(out).toContain(">common<");
     expect(out).toContain("Scoops soil like ice cream.");
   });
-  it("is one select button that reports whether it is selected", () => {
-    expect(html("redeemable")).toContain('aria-pressed="false"');
-    expect(html("redeemable", {}, true)).toContain('aria-pressed="true"');
+  it("puts the Try on control before the action, and reports whether it is tried on", () => {
+    const out = html("redeemable");
+    expect(out).toContain('aria-label="Try on Big Spoon"');
+    expect(out).toContain('aria-pressed="false"');
+    expect(out.indexOf("Try on Big Spoon")).toBeLessThan(out.indexOf("Redeem for 300 pts"));
+    expect(html("redeemable", {}, { selected: true })).toContain('aria-pressed="true"');
+  });
+  it("has no Try on control where nothing can be tried", () => {
+    expect(html("owned", {}, { tryOn: false })).not.toContain("Try on");
   });
   it.each([
-    ["redeemable", "300 pts"],
-    ["too-poor", "300 pts"],
+    ["redeemable", "Redeem for 300 pts"],
+    ["guest-redeem", "Redeem for 300 pts"],
     ["owned", "Equip"],
     ["equipped", "Equipped"],
     ["revoked", "Refunded"],
+    ["suspended", "On hold"],
     ["sold-out", "Sold out"],
-  ] as const)("%s state shows %s in the foot", (state, shown) => {
-    expect(html(state)).toContain(shown);
+    ["ended", "Ended"],
+    ["event", "Event only"],
+  ] as const)("%s state shows %s", (state, shown) => {
+    expect(html(state)).toContain(`>${shown}<`);
   });
-  it("marks a sponsor gift with the gold chip and its tier instead of a price", () => {
+  it("keeps the shortfall focusable and explains it", () => {
+    const out = html("too-poor", {}, { balance: 100 });
+    expect(out).toContain("Need 200 more points");
+    expect(out).toContain('aria-disabled="true"');
+    expect(out).not.toMatch(/<button[^>]* disabled=""[^>]*>Need/);
+  });
+  it("links a sponsor gift to /sponsor with its tier and no price", () => {
     const out = html("sponsor", {
       id: "goldie",
       name: "Goldie",
@@ -54,6 +80,7 @@ describe("ItemCard", () => {
       obtain: "sponsor",
     });
     expect(out).toContain(">Sponsor<");
+    expect(out).toContain('href="/sponsor"');
     expect(out).toContain("Sponsor SGD 15");
     expect(out).not.toContain(" pts");
   });
@@ -61,9 +88,15 @@ describe("ItemCard", () => {
     const out = html("request", { id: "espresso-auger", pricePoints: null });
     expect(out).toContain("Request prize");
   });
-  it("shows the stock left on a redeemable item", () => {
-    expect(html("redeemable", { rarity: "limited", stock: 3, endsAt: "2027-01-31" })).toContain(
-      "3 left",
-    );
+  it("shows the stock and end date of a limited item and the perk of a granting item", () => {
+    const out = html("redeemable", {
+      rarity: "limited",
+      stock: 3,
+      endsAt: "2027-01-31",
+      grantsPowerUp: "peek",
+    });
+    expect(out).toContain("3 left");
+    expect(out).toContain("Ends 31 Jan");
+    expect(out).toContain("Free Peek every day");
   });
 });

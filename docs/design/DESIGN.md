@@ -119,13 +119,14 @@ The home hill, river, road, notice board and houses. House colours come from the
 
 Rarity tags keep the same pastel fill and dark text in both themes.
 
-| Role                 | Token              | Light     | Dark |
-| -------------------- | ------------------ | --------- | ---- |
-| Common tag           | `rarity-common`    | `#E8DCC4` | same |
-| Rare tag             | `rarity-rare`      | `#BDE6F7` | same |
-| Epic tag             | `rarity-epic`      | `#E0C8FF` | same |
-| Legendary tag        | `rarity-legendary` | `#FFE08A` | same |
-| Text on a rarity tag | `rarity-ink`       | `#241D38` | same |
+| Role                 | Token                 | Light     | Dark |
+| -------------------- | --------------------- | --------- | ---- |
+| Common tag           | `rarity-common`       | `#E8DCC4` | same |
+| Rare tag             | `rarity-rare`         | `#BDE6F7` | same |
+| Epic tag             | `rarity-epic`         | `#E0C8FF` | same |
+| Limited tag          | `rarity-limited`      | `#FFE08A` | same |
+| Unobtainable tag     | `rarity-unobtainable` | `#DADCE6` | same |
+| Text on a rarity tag | `rarity-ink`          | `#241D38` | same |
 
 ### Named extras
 

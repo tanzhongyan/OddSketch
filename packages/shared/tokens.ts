@@ -147,9 +147,10 @@ export const tokens = {
   "rarity-common": { light: "oklch(0.8978 0.0346 84.59)", dark: "oklch(0.8978 0.0346 84.59)" },
   "rarity-rare": { light: "oklch(0.9013 0.0486 224.97)", dark: "oklch(0.9013 0.0486 224.97)" },
   "rarity-epic": { light: "oklch(0.8706 0.0789 304.66)", dark: "oklch(0.8706 0.0789 304.66)" },
-  "rarity-legendary": {
-    light: "oklch(0.9142 0.1109 90.28)",
-    dark: "oklch(0.9142 0.1109 90.28)",
+  "rarity-limited": { light: "oklch(0.9142 0.1109 90.28)", dark: "oklch(0.9142 0.1109 90.28)" },
+  "rarity-unobtainable": {
+    light: "oklch(0.8959 0.0138 277.04)",
+    dark: "oklch(0.8959 0.0138 277.04)",
   },
   "rarity-ink": { light: "oklch(0.2531 0.0504 294.45)", dark: "oklch(0.2531 0.0504 294.45)" },
   "scribble-1": { light: "oklch(0.5897 0.2545 295.76)", dark: "oklch(0.7751 0.1643 61.57)" },
@@ -203,7 +204,8 @@ const contrastPairs: ContrastPair[] = [
   { foreground: "rarity-ink", background: "rarity-common", minimum: 4.5 },
   { foreground: "rarity-ink", background: "rarity-rare", minimum: 4.5 },
   { foreground: "rarity-ink", background: "rarity-epic", minimum: 4.5 },
-  { foreground: "rarity-ink", background: "rarity-legendary", minimum: 4.5 },
+  { foreground: "rarity-ink", background: "rarity-limited", minimum: 4.5 },
+  { foreground: "rarity-ink", background: "rarity-unobtainable", minimum: 4.5 },
 ];
 
 const oklchPattern = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/;
