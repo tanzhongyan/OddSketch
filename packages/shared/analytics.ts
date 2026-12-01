@@ -10,6 +10,9 @@ import { z } from "zod";
 /** Events a browser client is permitted to emit via /api/analytics. */
 export const clientAnalyticsEvents = z.enum([
   "activated",
+  "share_copied",
+  "impression",
+  "house_card_shown",
   "feature_used",
   "feedback_submitted",
   "cta_clicked",

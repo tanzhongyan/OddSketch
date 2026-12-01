@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureDrawing, matchResultBodyFixture } from "../fixtures/routes";
 import {
   ADMIN_ACTIONS,
+  ADMIN_POINTS_ADJUST_MAX,
   APP_ERROR_TABLE,
   adsSubmitInputSchema,
   cosmeticSchema,
@@ -10,6 +11,8 @@ import {
   FLAG_NAMES,
   FLAG_REGISTRY,
   flagsSchema,
+  ITEM_ART_MAX_BYTES,
+  ITEM_ART_MAX_SIDE_PX,
   matchResultBodySchema,
   REFERENCE_IMAGE_MAX_BASE64_CHARS,
   REFERENCE_IMAGE_MAX_BYTES,
@@ -18,6 +21,7 @@ import {
   requestDescriptionSchema,
   requestPrizesSchema,
   routeContract,
+  routeFixtures,
   seedCampaignInputSchema,
   timestampSchema,
   votesCastInputSchema,
@@ -198,7 +202,7 @@ describe("routeContract", () => {
     }
   });
 
-  it("makes admin.whoami the one gate route and the staff routes super-admin only", () => {
+  it("makes admin.whoami the one gate route and the owner routes super-admin only", () => {
     const gates = entries.filter(([, spec]) => spec.level === "gate").map(([path]) => path);
     expect(gates).toEqual(["admin.whoami"]);
     for (const path of [
@@ -206,10 +210,21 @@ describe("routeContract", () => {
       "admin.staff.grant",
       "admin.staff.revoke",
       "admin.staff.resetFactor",
+      "admin.audit.list",
+      "admin.payments.issues",
+      "admin.payments.reconcile",
+      "admin.flags.list",
     ] as const) {
       expect(routeContract[path].level, path).toBe("superAdmin");
     }
     expect(routeContract).not.toHaveProperty("feedback.listAll");
+  });
+
+  it("every route fixture passes its contract output schema", () => {
+    for (const [path, spec] of entries) {
+      const fixture = routeFixtures[path as keyof typeof routeFixtures];
+      expect(spec.output.safeParse(fixture).success, path).toBe(true);
+    }
   });
 
   it("admin.whoami answers verify with no role, or ready with one", () => {
@@ -401,5 +416,47 @@ describe("feedback.submit", () => {
 
   it("has no nps kind", () => {
     expect(input.safeParse({ kind: "nps", score: 9, body: "x", page: "/" }).success).toBe(false);
+  });
+});
+
+describe("admin console contract rules", () => {
+  it("banned travels as FORBIDDEN", () => {
+    expect(APP_ERROR_TABLE.banned.trpc).toBe("FORBIDDEN");
+  });
+
+  it("exposes item art and points adjustment constants", () => {
+    expect(ADMIN_POINTS_ADJUST_MAX).toBe(5000);
+    expect(ITEM_ART_MAX_BYTES).toBe(128 * 1024);
+    expect(ITEM_ART_MAX_SIDE_PX).toBe(512);
+  });
+
+  it("bounds points adjustments to non-zero within plus or minus 5000 with a 10..200 char reason", () => {
+    const input = routeContract["admin.users.adjustPoints"].input;
+    const base = {
+      userId: "11111111-1111-4111-8111-111111111111",
+      delta: 100,
+      reason: "Customer support bonus",
+      idempotencyKey: "22222222-2222-4222-8222-222222222222",
+    };
+    expect(input.safeParse(base).success).toBe(true);
+    expect(input.safeParse({ ...base, delta: -5000 }).success).toBe(true);
+    expect(input.safeParse({ ...base, delta: 0 }).success).toBe(false);
+    expect(input.safeParse({ ...base, delta: 5001 }).success).toBe(false);
+    expect(input.safeParse({ ...base, delta: -5001 }).success).toBe(false);
+    expect(input.safeParse({ ...base, reason: "too short" }).success).toBe(false);
+  });
+
+  it("caps date-range console queries to 90 days in order", () => {
+    const input = routeContract["admin.analytics.overview"].input;
+    expect(input.safeParse({ from: "2026-01-01", to: "2026-04-01" }).success).toBe(true);
+    expect(input.safeParse({ from: "2026-01-01", to: "2026-04-02" }).success).toBe(false);
+    expect(input.safeParse({ from: "2026-01-02", to: "2026-01-01" }).success).toBe(false);
+  });
+
+  it("bounds power-up prices to 1..10000", () => {
+    const input = routeContract["admin.powerups.update"].input;
+    expect(input.safeParse({ id: "peek", pricePoints: 150, enabled: true }).success).toBe(true);
+    expect(input.safeParse({ id: "peek", pricePoints: 0, enabled: true }).success).toBe(false);
+    expect(input.safeParse({ id: "peek", pricePoints: 10_001, enabled: true }).success).toBe(false);
   });
 });
