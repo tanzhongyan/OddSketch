@@ -1,0 +1,6 @@
+# Copy to workers/.dev.vars (git-ignored) for `make workers-dev`.
+# The local Supabase JWT secret, from `supabase status`. Leave it out to verify through JWKS only.
+SUPABASE_JWT_SECRET=super-secret-jwt-token-with-at-least-32-characters-long
+# Same values as the app's .env: any 32-byte random strings for local work.
+WORKER_SECRET=replace-with-32-random-bytes
+POWERUP_PROOF_SECRET=replace-with-32-random-bytes

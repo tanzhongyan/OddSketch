@@ -18,7 +18,7 @@ export const ids = Object.fromEntries(
   ]),
 ) as Record<`u${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`, string>;
 
-export const MATCH_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const MATCH_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 export function makeSettings(over: Partial<RoomSettings> = {}): RoomSettings {
   return { ...defaultSettings(FIXTURE_THEME_POOL), ...over };

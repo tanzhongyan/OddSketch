@@ -49,7 +49,7 @@
   - Proof: `bun run test:unit src/features/ghost-rooms/testing scripts/mock-room-server.test.ts`
   - _Requirements: 1.11, 5.5_
 
-- [ ] 3. Workers package and local run
+- [x] 3. Workers package and local run
   - Files: create `workers/package.json`, `workers/wrangler.jsonc`, `workers/tsconfig.json`, `workers/vitest.config.ts`, `workers/.dev.vars.example`, `workers/src/index.ts` (health route only), `workers/src/index.test.ts`; modify root `package.json` (`workspaces`), `bun.lock`, `.gitignore` (`workers/.dev.vars`, `workers/.wrangler/`), `Makefile` (`workers-dev`, `typecheck-workers`, `test-workers`, both added to `verify` and `check`), `knip` config in `package.json`
   - Produces: `make workers-dev` runs `wrangler dev` on port 8787 with `ROOM` and `LOBBY` bound; `GET /health` answers `{ ok: true }`
   - Proof: `make test-workers`

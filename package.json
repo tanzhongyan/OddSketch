@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "workers"
+  ],
   "scripts": {
     "build": "node scripts/run-env.mjs NEXT_BUILDING=1 -- next build",
     "db:generate": "drizzle-kit generate",
@@ -95,29 +98,6 @@
   },
   "knip": {
     "next": false,
-    "entry": [
-      "next.config.js",
-      "drizzle.config.ts",
-      "scripts/*.{ts,mjs}",
-      "src/app/**/{page,layout,loading,error,not-found,global-error,icon,apple-icon,opengraph-image}.tsx",
-      "src/app/**/route.ts",
-      "src/app/**/sitemap.ts",
-      "src/app/**/robots.ts",
-      "src/instrumentation.ts",
-      "src/proxy.ts",
-      "src/server/cron.ts",
-      "src/shared/components/ui/*.tsx",
-      "src/styles/globals.css",
-      "src/trpc/server.ts",
-      "supabase/smoke/*.mjs"
-    ],
-    "project": [
-      "src/**/*.{ts,tsx,js,jsx}",
-      "packages/**/*.{ts,tsx}",
-      "scripts/*.{ts,mjs}",
-      "supabase/smoke/*.mjs",
-      "*.{js,ts}"
-    ],
     "drizzle": false,
     "ignoreDependencies": [
       "shadcn",
@@ -131,6 +111,38 @@
     },
     "ignoreBinaries": [
       "make"
-    ]
+    ],
+    "workspaces": {
+      ".": {
+        "entry": [
+          "next.config.js",
+          "drizzle.config.ts",
+          "scripts/*.{ts,mjs}",
+          "src/app/**/{page,layout,loading,error,not-found,global-error,icon,apple-icon,opengraph-image}.tsx",
+          "src/app/**/route.ts",
+          "src/app/**/sitemap.ts",
+          "src/app/**/robots.ts",
+          "src/instrumentation.ts",
+          "src/proxy.ts",
+          "src/server/cron.ts",
+          "src/shared/components/ui/*.tsx",
+          "src/styles/globals.css",
+          "src/trpc/server.ts",
+          "supabase/smoke/*.mjs"
+        ],
+        "project": [
+          "src/**/*.{ts,tsx,js,jsx}",
+          "packages/**/*.{ts,tsx}",
+          "scripts/*.{ts,mjs}",
+          "supabase/smoke/*.mjs",
+          "*.{js,ts}"
+        ]
+      },
+      "workers": {
+        "project": [
+          "src/**/*.ts"
+        ]
+      }
+    }
   }
 }
