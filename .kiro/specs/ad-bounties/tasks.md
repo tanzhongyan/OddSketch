@@ -120,7 +120,7 @@
   - Proof: `bun run test --project=db "src/app/api/requests/[id]/reference/route.db.test.ts"`
   - _Requirements: 11.9, 11.10_
 
-- [ ] 15. Submit and entry points
+- [x] 15. Submit and entry points
   - Files: modify `ABD/server/ads.ts` (`submitAd`), `ABD/server/admin.ts` (`approveAd`), `ABD/server/ads.db.test.ts`
   - Needs: sponsor-and-cosmetics S6 (`earnPlayPoints`)
   - Produces: `submitAd` rejects outside the draw window with `request_not_open`. The first approval, from `moderateAd` or `approveAd`, pays the Request's `entry_points` with `ad_approved` through `earnPlayPoints`. It pays nothing at 0.

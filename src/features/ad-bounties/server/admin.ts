@@ -1,24 +1,25 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
-import { earnPlayPoints, type Tx } from "~/features/points";
+import type { Tx } from "~/features/points";
 import type { Db } from "~/server/db";
-import { adEntries, adReports } from "~/server/db/schema";
+import { adEntries, adReports, campaigns } from "~/server/db/schema";
 import type { ReportedAd } from "../types";
+import { payEntryPoints } from "./ads";
 
 async function transitionPendingAd(
   db: Db | Tx,
   adId: string,
   nextState: "approved" | "rejected",
-): Promise<string> {
+): Promise<{ playerId: string; campaignId: string }> {
   const [updated] = await db
     .update(adEntries)
     .set({ moderationState: nextState })
     .where(and(eq(adEntries.id, adId), eq(adEntries.moderationState, "pending")))
-    .returning({ playerId: adEntries.playerId });
+    .returning({ playerId: adEntries.playerId, campaignId: adEntries.campaignId });
 
   if (updated) {
-    return updated.playerId;
+    return updated;
   }
 
   const [existing] = await db
@@ -27,30 +28,21 @@ async function transitionPendingAd(
     .where(eq(adEntries.id, adId));
 
   if (!existing) {
-    throw new TRPCError({
-      code: "NOT_FOUND",
-      message: "Ad not found",
-    });
+    throw new TRPCError({ code: "NOT_FOUND", message: "Drawing not found" });
   }
 
-  throw new TRPCError({
-    code: "CONFLICT",
-    message: "Ad is not pending",
-  });
+  throw new TRPCError({ code: "CONFLICT", message: "Drawing is not pending" });
 }
 
-/**
- * Approves a pending ad and awards 50 points once to its artist.
- */
+/** Approves a pending drawing and pays its Request's entry points once. */
 export async function approveAd(db: Db, adId: string): Promise<void> {
   await db.transaction(async (tx) => {
-    const playerId = await transitionPendingAd(tx, adId, "approved");
-    await earnPlayPoints(tx, {
-      playerId,
-      amount: 50,
-      source: "ad_approved",
-      refKey: adId,
-    });
+    const { playerId, campaignId } = await transitionPendingAd(tx, adId, "approved");
+    const [campaign] = await tx
+      .select({ entryPoints: campaigns.entryPoints })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaignId));
+    await payEntryPoints(tx, { adId, playerId, entryPoints: campaign?.entryPoints ?? 0 });
   });
 }
 
