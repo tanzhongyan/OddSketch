@@ -25,7 +25,7 @@ vi.mock("~/features/points", async (importOriginal) => {
   const actual = await importOriginal<typeof import("~/features/points")>();
   return {
     ...actual,
-    earnPoints: vi.fn(actual.earnPoints),
+    earnPlayPoints: vi.fn(actual.earnPlayPoints),
   };
 });
 
@@ -403,8 +403,8 @@ describe("submit service", () => {
       });
     }
 
-    const { earnPoints } = await import("~/features/points");
-    vi.mocked(earnPoints).mockRejectedValueOnce(new Error("simulated points failure"));
+    const { earnPlayPoints } = await import("~/features/points");
+    vi.mocked(earnPlayPoints).mockRejectedValueOnce(new Error("simulated points failure"));
 
     await expect(
       submitDaily(db, now, playerId, {

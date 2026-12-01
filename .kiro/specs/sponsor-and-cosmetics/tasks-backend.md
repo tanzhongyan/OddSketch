@@ -47,7 +47,7 @@
   - Proof: `bun run test src/features/profile/server/router.db.test.ts`
   - _Requirements: 4.2, 10.1_
 
-- [ ] S6. (BE) Earn registry and daily caps
+- [x] S6. (BE) Earn registry and daily caps
   - Needs: fe-be-contract task 19.8 (the economy constants)
   - Files: `src/features/points/server/ledger.ts` (`LEDGER_REASONS` gains `ad_vote`), create `src/features/points/server/sources.ts`, `server/sources.db.test.ts`; `src/features/points/index.ts` exports `earnPlayPoints`; `src/features/daily-dig/server/service.ts` switches its `daily` and `daily_streak` credits from `earnPoints` to `earnPlayPoints`. Ghost-rooms task 10 and ad-bounties tasks 15 and 17 call `earnPlayPoints` in their own tickets
   - Produces: the Point_Source registry and Cap_Groups of the design, `earnPlayPoints` with the group caps and `DAILY_POINTS_CAP` (1000); property tests that the balance equals the sum of rows and stays at or above zero, and that a day's Play_Points never pass any cap

@@ -10,6 +10,8 @@ export const LEDGER_REASONS = [
   "daily_streak",
   "ad_pinned",
   "ad_approved",
+  "ad_place",
+  "ad_vote",
   "room_answer",
   "room_win",
   "shop_purchase",
