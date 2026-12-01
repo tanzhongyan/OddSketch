@@ -203,7 +203,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Step 5: commit `feat(points): add pointsEarnedOn for the daily room cap`
   - _Requirements: 9.12_
 
-- [ ] 12. `points` router: balance only
+- [x] 12. `points` router: balance only
   - Files: modify `src/features/points/server/router.ts`, `src/features/points/server/router.db.test.ts`; delete `src/features/points/server/catalog.ts`
   - Consumes: `balanceOf` (task 10), `protectedProcedure` (task 8), `limits` (task 9), `routeContract["points.balance"]`
   - Produces: `pointsRouter` with `balance` only, on the contract schemas; no `spend` procedure and no catalogue constant. Purchases live in `cosmetics.buy` and `powerups.buy` (sponsor-and-cosmetics S4 and power-ups backend B4)

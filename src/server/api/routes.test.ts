@@ -48,7 +48,6 @@ const routes: readonly RouteSpec[] = [
   createRoute("votes.duel", "query", "linked", "read"),
   createRoute("votes.cast", "mutation", "linked", "vote"),
   createRoute("points.balance", "query", "protected", "read"),
-  createRoute("points.spend", "mutation", "linked", "write"),
   createRoute("admin.hideAd", "mutation", "admin", "write"),
   createRoute("admin.reviewReports", "query", "admin", "read"),
   createRoute("admin.seedCampaign", "mutation", "admin", "write"),
