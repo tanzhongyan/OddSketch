@@ -1,6 +1,7 @@
 export {
   clearOverride,
   ensurePrompt,
+  insertSubmission,
   overridePrompt,
   type PromptRow,
   type ScheduleViewDay,

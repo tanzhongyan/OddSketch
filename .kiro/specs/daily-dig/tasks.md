@@ -411,7 +411,7 @@ Each line has its test in the task named.
   - Proof: `bun run test --project=db src/features/daily-dig/server/service.db.test.ts`
   - _Requirements: 1.5, 18.1 to 18.9_
 
-- [ ] 14. Submit service
+- [x] 14. Submit service
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`; create `src/features/daily-dig/server/index.ts` (re-exports `ensurePrompt` and `insertSubmission`; task 15.1 adds `themeFailRates`; no `server-only` import, so scripts run under Bun)
   - Consumes: `ensurePrompt` (task 13), `dailySubmissions`, `pointsLedger` (platform task 4), `earnPoints`, `Tx` (platform task 10), `isSubmittableDate`, `dayNumber`, `utcDate` (task 2), `isValidAnswer` (task 4), `roundDepth`, `totalDepth`, `layerOf` (task 5), `tierOf`, `themeById` from `packages/shared/contract` (task 1), `currentStreak`, `streakBonusFor`, `STREAK_BONUS` (task 6), `SubmitInput`, `Result` (task 10)
   - Produces: `submitDaily(db: Db, now: Date, playerId: string, input: SubmitInput): Promise<Result>`; `resultFromRow(tx: Tx | Db, now: Date, row: SubmissionRow): Promise<Result>` (also used by task 15); `insertSubmission(tx: Tx | Db, row: { playerId: string; date: string; round: number; label: string | null; confidence: number; valid: boolean; tier: Tier | null; depth: number; strokes: Drawing | null }): Promise<{ id: number } | null>` (null when the unique key (player, date, round) already existed; the one insert path shared with the seed script, task 17).

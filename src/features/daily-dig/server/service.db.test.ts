@@ -1,17 +1,26 @@
 import { randomUUID } from "node:crypto";
-import { THEMES, themeById } from "@repo/shared/contract";
-import { eq, inArray } from "drizzle-orm";
+import { THEMES, type Tier, themeById, tierOf } from "@repo/shared/contract";
+import { TRPCError } from "@trpc/server";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { db } from "~/server/db";
-import { dailyPrompts, dailySubmissions, players } from "~/server/db/schema";
+import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
+import { balanceOf } from "~/features/points";
+import { type Db, db } from "~/server/db";
+import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
+import { roundDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
 import { addDays } from "../schedule";
+import type { SubmitInput } from "../schemas/daily";
 import {
   clearOverride,
   ensurePrompt,
+  insertSubmission,
   overridePrompt,
   type PromptRow,
+  resultFromRow,
+  type SubmissionRow,
   scheduleView,
+  submitDaily,
 } from "./service";
 
 vi.mock("~/features/points", async (importOriginal) => {
@@ -28,6 +37,9 @@ const freshDate = (): string => {
   dateSeq += 1;
   return addDays("2030-01-01", dateSeq * 3 + Math.floor(Math.random() * 2));
 };
+
+const fakeInputDrawing = (seed: number): SubmitInput["drawing"] =>
+  makeFakeDrawing(seed) as unknown as SubmitInput["drawing"];
 
 const createdPlayers: string[] = [];
 const createdPromptDates: string[] = [];
@@ -320,5 +332,683 @@ describe("admin override of a date", { timeout: 30_000 }, () => {
         overridePrompt(db, { date, themeIds: [...pair, ...filler], actorId: randomUUID() }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
+  });
+
+  it("an override and a submit of the same date run at once end cleanly without mismatch", async () => {
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const pid = await newPlayer();
+    const rotIds = scheduleForDate(date).slots.map((s) => s.themeId);
+    const overrideIds = alternateValidDay(rotIds[0] ?? "");
+
+    const [overrideRes, submitRes] = await Promise.allSettled([
+      overridePrompt(db, { date, themeIds: overrideIds, actorId: randomUUID() }),
+      submitDaily(db, now, pid, {
+        date,
+        round: 1,
+        drawing: fakeInputDrawing(1),
+        label: null,
+        confidence: 0,
+      }),
+    ]);
+
+    expect(submitRes.status).toBe("fulfilled");
+    const [storedPrompt] = await db.select().from(dailyPrompts).where(eq(dailyPrompts.date, date));
+    const storedSubs = await db
+      .select()
+      .from(dailySubmissions)
+      .where(eq(dailySubmissions.date, date));
+    expect(storedSubs).toHaveLength(1);
+
+    if (overrideRes.status === "rejected") {
+      expect(overrideRes.reason).toMatchObject({ code: "CONFLICT" });
+      expect(storedPrompt?.themeIds).toEqual(rotIds);
+    } else {
+      expect(storedPrompt?.themeIds).toEqual(overrideIds);
+    }
+  });
+});
+
+/** Picks a class from a theme matching a target tier (or the first available class). */
+const pickClass = (themeId: string, targetTier?: Tier) => {
+  const theme = themeById(themeId);
+  if (!theme) throw new Error(`Unknown theme ${themeId}`);
+  const match =
+    targetTier !== undefined ? theme.classes.find((c) => c.tier === targetTier) : theme.classes[0];
+  if (!match) throw new Error(`No class for tier ${targetTier} in ${themeId}`);
+  return match;
+};
+
+describe("submit service", { timeout: 30_000 }, () => {
+  it("a valid round-1 answer stores its fixed tier and depth, pays that many points and returns total, layer and streak 1", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const theme1 = themeById(prompt.themeIds[0] ?? "");
+    expect(theme1).toBeDefined();
+    const nugget = theme1?.classes.find((c) => c.tier === 3) ?? theme1?.classes[0];
+    expect(nugget).toBeDefined();
+    if (!nugget) throw new Error("missing class");
+
+    const expectedDepth = roundDepth(nugget.tier);
+    const result = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: nugget.label,
+      confidence: 0.9,
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.round).toBe(1);
+    expect(result.label).toBe(nugget.label);
+    expect(result.tier).toBe(nugget.tier);
+    expect(result.metres).toBe(expectedDepth);
+    expect(result.totalMetres).toBe(expectedDepth);
+    expect(result.layer).toBe(expectedDepth >= 10 ? "wormy-soil" : "sunny-lawn");
+    expect(result.streak).toBe(1);
+    expect(result.points).toEqual({ depth: expectedDepth, streakBonus: 0 });
+
+    const ledgerRows = await db
+      .select()
+      .from(pointsLedger)
+      .where(and(eq(pointsLedger.playerId, playerId), eq(pointsLedger.reason, "daily")));
+    expect(ledgerRows).toHaveLength(1);
+    expect(ledgerRows[0]?.refKey).toBe(`${date}#1`);
+    expect(ledgerRows[0]?.delta).toBe(expectedDepth);
+    expect(await balanceOf(db, playerId)).toBe(expectedDepth);
+  });
+
+  it("the same label in another round's theme with another tier pays that tier's metres", async () => {
+    // Find a label that appears in two themes with different tiers
+    let found: { label: string; themeA: string; tierA: Tier; themeB: string; tierB: Tier } | null =
+      null;
+    const seen = new Map<string, { themeId: string; tier: Tier }>();
+    for (const theme of THEMES) {
+      for (const cls of theme.classes) {
+        const prev = seen.get(cls.label);
+        if (prev && prev.tier !== cls.tier) {
+          found = {
+            label: cls.label,
+            themeA: prev.themeId,
+            tierA: prev.tier,
+            themeB: theme.id,
+            tierB: cls.tier,
+          };
+          break;
+        }
+        seen.set(cls.label, { themeId: theme.id, tier: cls.tier });
+      }
+      if (found) break;
+    }
+    expect(found).not.toBeNull();
+    if (!found) return;
+
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const filler = alternateValidDay(found.themeA).filter(
+      (id) => id !== found?.themeA && id !== found?.themeB,
+    );
+    await db.insert(dailyPrompts).values({
+      date,
+      themeIds: [found.themeA, found.themeB, ...filler.slice(0, 5)],
+      challenge: false,
+    });
+
+    const playerId = await newPlayer();
+    const r1 = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: found.label,
+      confidence: 0.8,
+    });
+    const r2 = await submitDaily(db, now, playerId, {
+      date,
+      round: 2,
+      drawing: fakeInputDrawing(2),
+      label: found.label,
+      confidence: 0.8,
+    });
+
+    expect(r1.tier).toBe(found.tierA);
+    expect(r1.metres).toBe(roundDepth(found.tierA));
+    expect(r2.tier).toBe(found.tierB);
+    expect(r2.metres).toBe(roundDepth(found.tierB));
+    expect(r2.totalMetres).toBe(roundDepth(found.tierA) + roundDepth(found.tierB));
+  });
+
+  it("a second round adds to the total and moves the layer when the total crosses 10 m", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const crumb1 = pickClass(prompt.themeIds[0] ?? "", 1);
+    const pebble2 = pickClass(prompt.themeIds[1] ?? "", 2);
+
+    const r1 = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: crumb1.label,
+      confidence: 0.9,
+    });
+    expect(r1.totalMetres).toBe(4);
+    expect(r1.layer).toBe("sunny-lawn");
+
+    const r2 = await submitDaily(db, now, playerId, {
+      date,
+      round: 2,
+      drawing: fakeInputDrawing(2),
+      label: pebble2.label,
+      confidence: 0.9,
+    });
+    expect(r2.totalMetres).toBe(12);
+    expect(r2.layer).toBe("wormy-soil");
+  });
+
+  it("seven Moonstone rounds total 490 m in candy-core", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+
+    let lastResult = null;
+    for (let round = 1; round <= 7; round++) {
+      const moonstone = pickClass(prompt.themeIds[round - 1] ?? "", 6);
+      lastResult = await submitDaily(db, now, playerId, {
+        date,
+        round,
+        drawing: fakeInputDrawing(round),
+        label: moonstone.label,
+        confidence: 0.9,
+      });
+    }
+    expect(lastResult?.totalMetres).toBe(490);
+    expect(lastResult?.layer).toBe("candy-core");
+    expect(await balanceOf(db, playerId)).toBe(490);
+  });
+
+  it("a rare answer pays its depth into the ledger exactly once", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const moonstone = pickClass(prompt.themeIds[0] ?? "", 6);
+
+    const input: SubmitInput = {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: moonstone.label,
+      confidence: 0.9,
+    };
+    const first = await submitDaily(db, now, playerId, input);
+    const second = await submitDaily(db, now, playerId, input);
+    expect(first.metres).toBe(70);
+    expect(second).toEqual(first);
+    expect(await balanceOf(db, playerId)).toBe(70);
+  });
+
+  it("an in-list label with a confidence of 0.01 stores its fixed tier and depth and pays its points", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const themeId = prompt.themeIds[0] ?? "";
+    const moonstone = pickClass(themeId, 6);
+
+    const result = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: moonstone.label,
+      confidence: 0.01,
+    });
+
+    expect(result.valid).toBe(true);
+    expect(result.tier).toBe(tierOf(themeId, moonstone.label));
+    expect(result.metres).toBe(70);
+    expect(result.points.depth).toBe(70);
+
+    const [row] = await db
+      .select()
+      .from(dailySubmissions)
+      .where(
+        and(
+          eq(dailySubmissions.playerId, playerId),
+          eq(dailySubmissions.date, date),
+          eq(dailySubmissions.round, 1),
+        ),
+      );
+    expect(row?.confidence).toBeCloseTo(0.01);
+  });
+
+  it("a label outside the round's theme is a fail round: label stored, tier null, depth 0 (even at confidence 0.99)", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    const result = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: "completely-off-category-label-xyz",
+      confidence: 0.99,
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.label).toBe("completely-off-category-label-xyz");
+    expect(result.tier).toBeNull();
+    expect(result.metres).toBe(0);
+    expect(result.totalMetres).toBe(0);
+    expect(result.layer).toBe("sunny-lawn");
+    expect(result.streak).toBe(1);
+    expect(result.points).toEqual({ depth: 0, streakBonus: 0 });
+    expect(await balanceOf(db, playerId)).toBe(0);
+  });
+
+  it("an empty drawing with a null label (timeout) is a fail round with a null label that counts toward the streak", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    const result = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: [],
+      label: null,
+      confidence: 0,
+    });
+
+    expect(result.valid).toBe(false);
+    expect(result.label).toBeNull();
+    expect(result.tier).toBeNull();
+    expect(result.metres).toBe(0);
+    expect(result.streak).toBe(1);
+  });
+
+  it("a client-sent 'valid: true' field is ignored", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    const result = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0.1,
+      valid: true,
+    } as unknown as SubmitInput);
+
+    expect(result.valid).toBe(false);
+    expect(result.tier).toBeNull();
+    expect(result.metres).toBe(0);
+  });
+
+  it("a retry returns the stored result unchanged and writes nothing", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 1);
+
+    const first = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+
+    const second = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(2),
+      label: "another-label",
+      confidence: 0.95,
+    });
+
+    expect(second).toEqual(first);
+    const rows = await db
+      .select()
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+    expect(rows).toHaveLength(1);
+  });
+
+  it("two concurrent submits of one round give one row and one set of points", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 6);
+
+    const input: SubmitInput = {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    };
+
+    const [a, b] = await Promise.all([
+      submitDaily(db, now, playerId, input),
+      submitDaily(db, now, playerId, input),
+    ]);
+
+    expect(a.metres).toBe(70);
+    expect(b.metres).toBe(70);
+    const rows = await db
+      .select()
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+    expect(rows).toHaveLength(1);
+    expect(await balanceOf(db, playerId)).toBe(70);
+  });
+
+  it("two rounds of one player submitted at once store both and pay each once", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const c1 = pickClass(prompt.themeIds[0] ?? "", 1);
+    const c2 = pickClass(prompt.themeIds[1] ?? "", 6);
+
+    await Promise.all([
+      submitDaily(db, now, playerId, {
+        date,
+        round: 1,
+        drawing: fakeInputDrawing(1),
+        label: c1.label,
+        confidence: 0.8,
+      }),
+      submitDaily(db, now, playerId, {
+        date,
+        round: 2,
+        drawing: fakeInputDrawing(2),
+        label: c2.label,
+        confidence: 0.8,
+      }),
+    ]);
+
+    const rows = await db
+      .select()
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+    expect(rows).toHaveLength(2);
+    expect(await balanceOf(db, playerId)).toBe(4 + 70);
+  });
+
+  it("a failure after the row is inserted leaves neither a row nor points", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 6);
+
+    const { earnPlayPoints } = await import("~/features/points");
+    vi.mocked(earnPlayPoints).mockRejectedValueOnce(new Error("simulated points failure"));
+
+    await expect(
+      submitDaily(db, now, playerId, {
+        date,
+        round: 1,
+        drawing: fakeInputDrawing(1),
+        label: cls.label,
+        confidence: 0.9,
+      }),
+    ).rejects.toThrow("simulated points failure");
+
+    const rows = await db
+      .select()
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+    expect(rows).toHaveLength(0);
+    expect(await balanceOf(db, playerId)).toBe(0);
+  });
+
+  it("yesterday is accepted at 01:59:59 UTC and rejected at 02:00:00 UTC", async () => {
+    const playerId1 = await newPlayer();
+    const playerId2 = await newPlayer();
+    const today = trackPrompt(freshDate());
+    const yesterday = trackPrompt(addDays(today, -1));
+
+    const result = await submitDaily(db, new Date(`${today}T01:59:59Z`), playerId1, {
+      date: yesterday,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+    expect(result.date).toBe(yesterday);
+
+    await expect(
+      submitDaily(db, new Date(`${today}T02:00:00Z`), playerId2, {
+        date: yesterday,
+        round: 1,
+        drawing: fakeInputDrawing(1),
+        label: null,
+        confidence: 0,
+      }),
+    ).rejects.toThrow(TRPCError);
+
+    const rows = await db
+      .select()
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId2), eq(dailySubmissions.date, yesterday)));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("tomorrow and two days ago are BAD_REQUEST", async () => {
+    const playerId = await newPlayer();
+    const today = freshDate();
+    const now = new Date(`${today}T12:00:00Z`);
+
+    await expect(
+      submitDaily(db, now, playerId, {
+        date: addDays(today, 1),
+        round: 1,
+        drawing: fakeInputDrawing(1),
+        label: null,
+        confidence: 0,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+    await expect(
+      submitDaily(db, now, playerId, {
+        date: addDays(today, -2),
+        round: 1,
+        drawing: fakeInputDrawing(1),
+        label: null,
+        confidence: 0,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("the first round of a 7th consecutive day adds 50 points reason daily_streak refKey that date, once, and a second round that day adds none", async () => {
+    const playerId = await newPlayer();
+    const d7 = trackPrompt(freshDate());
+    for (let offset = -6; offset <= -1; offset++) {
+      await insertSubmission(db, {
+        playerId,
+        date: addDays(d7, offset),
+        round: 1,
+        label: null,
+        confidence: 0,
+        valid: false,
+        tier: null,
+        depth: 0,
+        strokes: null,
+      });
+    }
+
+    const now = new Date(`${d7}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, d7);
+    const c1 = pickClass(prompt.themeIds[0] ?? "", 1);
+    const c2 = pickClass(prompt.themeIds[1] ?? "", 2);
+
+    const r1 = await submitDaily(db, now, playerId, {
+      date: d7,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: c1.label,
+      confidence: 0.9,
+    });
+    expect(r1.streak).toBe(7);
+    expect(r1.points).toEqual({ depth: 4, streakBonus: 50 });
+
+    const r2 = await submitDaily(db, now, playerId, {
+      date: d7,
+      round: 2,
+      drawing: fakeInputDrawing(2),
+      label: c2.label,
+      confidence: 0.9,
+    });
+    expect(r2.streak).toBe(7);
+    expect(r2.points).toEqual({ depth: 8, streakBonus: 0 });
+    expect(await balanceOf(db, playerId)).toBe(4 + 50 + 8);
+  });
+
+  it("a submit for yesterday inside the grace window creates the prompt row for yesterday if missing", async () => {
+    const playerId = await newPlayer();
+    const today = freshDate();
+    const yesterday = trackPrompt(addDays(today, -1));
+    await db.delete(dailyPrompts).where(eq(dailyPrompts.date, yesterday));
+
+    await submitDaily(db, new Date(`${today}T01:30:00Z`), playerId, {
+      date: yesterday,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+
+    const [promptRow] = await db
+      .select()
+      .from(dailyPrompts)
+      .where(eq(dailyPrompts.date, yesterday));
+    expect(promptRow?.date).toBe(yesterday);
+  });
+
+  it("an already-played retry rebuilds points from the ledger, including a streak bonus paid earlier", async () => {
+    const playerId = await newPlayer();
+    const d7 = trackPrompt(freshDate());
+    for (let offset = -6; offset <= -1; offset++) {
+      await insertSubmission(db, {
+        playerId,
+        date: addDays(d7, offset),
+        round: 1,
+        label: null,
+        confidence: 0,
+        valid: false,
+        tier: null,
+        depth: 0,
+        strokes: null,
+      });
+    }
+
+    const now = new Date(`${d7}T12:00:00Z`);
+    await submitDaily(db, now, playerId, {
+      date: d7,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+
+    const [row] = await db
+      .select()
+      .from(dailySubmissions)
+      .where(
+        and(
+          eq(dailySubmissions.playerId, playerId),
+          eq(dailySubmissions.date, d7),
+          eq(dailySubmissions.round, 1),
+        ),
+      );
+    expect(row).toBeDefined();
+    if (!row) throw new Error("Row not found");
+
+    const rebuilt: SubmissionRow = row;
+    const result = await resultFromRow(db, now, rebuilt);
+    expect(result.streak).toBe(7);
+    expect(result.points).toEqual({ depth: 0, streakBonus: 50 });
+  });
+
+  it("a retry after strokes were cleared (null strokes) still returns the result", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 1);
+
+    const first = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+
+    await db
+      .update(dailySubmissions)
+      .set({ strokes: null })
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+
+    const second = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+    expect(second).toEqual(first);
+  });
+
+  it("no table other than daily_prompts, daily_submissions and points_ledger is written", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 2);
+
+    const countOtherTables = async () => {
+      const [row] = await db.execute<{
+        players_c: number;
+        inventory_c: number;
+        rooms_c: number;
+        power_up_uses_c: number;
+      }>(sql`
+        select
+          (select count(*)::int from players) as players_c,
+          (select count(*)::int from inventory) as inventory_c,
+          (select count(*)::int from rooms) as rooms_c,
+          (select count(*)::int from power_up_uses) as power_up_uses_c
+      `);
+      return row;
+    };
+
+    const before = await countOtherTables();
+    await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+    const after = await countOtherTables();
+    expect(after).toEqual(before);
+
+    // Exercise Db & Drawing types for knip
+    const testDb: Db = db;
+    const testDrawing: Drawing = makeFakeDrawing(1);
+    expect(testDb).toBeDefined();
+    expect(testDrawing).toBeDefined();
   });
 });

@@ -1,11 +1,16 @@
-import { themeById } from "@repo/shared/contract";
+import { type Tier, themeById, themeLabels, tierOf } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { eq, sql } from "drizzle-orm";
-import type { Tx } from "~/features/points";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
+import type { Drawing } from "~/features/canvas-engine";
+import { earnPlayPoints, type Tx } from "~/features/points";
 import type { Db } from "~/server/db";
-import { dailyPrompts, dailySubmissions } from "~/server/db/schema";
+import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
+import { layerOf, roundDepth, totalDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
-import { addDays, isValidDateString } from "../schedule";
+import { addDays, dayNumber, isSubmittableDate, isValidDateString } from "../schedule";
+import type { Result, SubmitInput } from "../schemas/daily";
+import { currentStreak, STREAK_BONUS, streakBonusFor } from "../streak";
+import { outcomeOf } from "../validity";
 
 export type PromptRow = {
   date: string;
@@ -205,4 +210,223 @@ export async function scheduleView(
   }
 
   return out;
+}
+
+/**
+ * Inserts one round submission row. Returns { id } on success, or null if a row already existed
+ * for (playerId, date, round). Shared insert path for `submitDaily` and `scripts/seed-daily-demo.ts`.
+ */
+export async function insertSubmission(
+  txOrDb: Tx | Db,
+  row: {
+    playerId: string;
+    date: string;
+    round: number;
+    label: string | null;
+    confidence: number;
+    valid: boolean;
+    tier: Tier | null;
+    depth: number;
+    strokes: Drawing | SubmitInput["drawing"] | null;
+  },
+): Promise<{ id: number } | null> {
+  const inserted = await txOrDb
+    .insert(dailySubmissions)
+    .values({
+      playerId: row.playerId,
+      date: row.date,
+      round: row.round,
+      label: row.label,
+      confidence: row.confidence,
+      valid: row.valid,
+      tier: row.tier,
+      depth: row.depth,
+      strokes: row.strokes,
+    })
+    .onConflictDoNothing()
+    .returning({ id: dailySubmissions.id });
+
+  const first = inserted[0];
+  return first ? { id: first.id } : null;
+}
+
+async function streakAsOf(txOrDb: Tx | Db, playerId: string, upToDate: string): Promise<number> {
+  const playerDates = await txOrDb
+    .selectDistinct({ date: dailySubmissions.date })
+    .from(dailySubmissions)
+    .where(and(eq(dailySubmissions.playerId, playerId), lte(dailySubmissions.date, upToDate)))
+    .orderBy(desc(dailySubmissions.date))
+    .limit(400);
+
+  return currentStreak(
+    playerDates.map((r) => r.date),
+    upToDate,
+  );
+}
+
+/**
+ * Reconstructs a Result from a stored submission row without recomputing tier or depth.
+ */
+export async function resultFromRow(
+  txOrDb: Tx | Db,
+  _now: Date,
+  row: SubmissionRow,
+): Promise<Result> {
+  const dayRows = await txOrDb
+    .select({ id: dailySubmissions.id, depth: dailySubmissions.depth })
+    .from(dailySubmissions)
+    .where(and(eq(dailySubmissions.playerId, row.playerId), eq(dailySubmissions.date, row.date)));
+
+  const totalMetres = totalDepth(dayRows.map((r) => r.depth));
+  const layer = layerOf(totalMetres);
+  const firstId = dayRows.reduce((min, r) => (r.id < min ? r.id : min), row.id);
+  const isFirstRound = row.id === firstId;
+
+  const streak = await streakAsOf(txOrDb, row.playerId, row.date);
+
+  const roundRefKey = `${row.date}#${row.round}`;
+  const [depthEntry] = await txOrDb
+    .select({ delta: pointsLedger.delta })
+    .from(pointsLedger)
+    .where(
+      and(
+        eq(pointsLedger.playerId, row.playerId),
+        eq(pointsLedger.reason, "daily"),
+        eq(pointsLedger.refKey, roundRefKey),
+      ),
+    );
+
+  let streakBonusPoints = 0;
+  if (isFirstRound) {
+    const [streakEntry] = await txOrDb
+      .select({ delta: pointsLedger.delta })
+      .from(pointsLedger)
+      .where(
+        and(
+          eq(pointsLedger.playerId, row.playerId),
+          eq(pointsLedger.reason, "daily_streak"),
+          eq(pointsLedger.refKey, row.date),
+        ),
+      );
+    streakBonusPoints = streakEntry?.delta ?? 0;
+  }
+
+  return {
+    date: row.date,
+    dayNumber: Math.max(1, dayNumber(row.date)),
+    round: row.round,
+    valid: row.valid,
+    label: row.label,
+    tier: (row.tier as Tier | null) ?? null,
+    metres: row.depth,
+    totalMetres,
+    layer,
+    streak,
+    points: {
+      depth: depthEntry?.delta ?? 0,
+      streakBonus: streakBonusPoints,
+    },
+  };
+}
+
+/**
+ * Submits one round of a daily run inside a single database transaction.
+ * Decides validity solely from label membership in the round's theme (never confidence),
+ * looks up fixed tier and depth, credits points through `earnPlayPoints`, and returns the Result.
+ */
+export async function submitDaily(
+  db: Db,
+  now: Date,
+  playerId: string,
+  input: SubmitInput,
+): Promise<Result> {
+  if (!isSubmittableDate(input.date, now)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Date ${input.date} is not submittable at the current time`,
+    });
+  }
+
+  return await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock_shared(hashtext(${`daily_prompt:${input.date}`}))`,
+    );
+    // Lock the player row before inserting into daily_submissions so concurrent round submits
+    // never deadlock upgrading the FK KEY SHARE lock to earnPlayPoints' FOR UPDATE lock.
+    await tx.select({ id: players.id }).from(players).where(eq(players.id, playerId)).for("update");
+    const prompt = await ensurePrompt(tx, input.date);
+    const themeId = prompt.themeIds[input.round - 1];
+    const theme = themeId ? themeById(themeId) : undefined;
+    const classes = theme ? themeLabels(theme) : [];
+
+    const outcome = outcomeOf(input.label, classes);
+    const valid = outcome === "confirmed";
+    const tier: Tier | null =
+      valid && themeId && input.label !== null ? tierOf(themeId, input.label) : null;
+    const depth = roundDepth(tier);
+
+    const inserted = await insertSubmission(tx, {
+      playerId,
+      date: input.date,
+      round: input.round,
+      label: input.label,
+      confidence: input.confidence,
+      valid,
+      tier,
+      depth,
+      strokes: input.drawing,
+    });
+
+    if (!inserted) {
+      const [existing] = await tx
+        .select()
+        .from(dailySubmissions)
+        .where(
+          and(
+            eq(dailySubmissions.playerId, playerId),
+            eq(dailySubmissions.date, input.date),
+            eq(dailySubmissions.round, input.round),
+          ),
+        );
+      if (!existing) {
+        throw new Error("Submission not found after conflict");
+      }
+      return await resultFromRow(tx, now, existing);
+    }
+
+    const dayRows = await tx
+      .select({ id: dailySubmissions.id })
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, input.date)));
+    const isFirstRound = dayRows.every((r) => r.id >= inserted.id);
+
+    const streak = await streakAsOf(tx, playerId, input.date);
+
+    if (depth > 0) {
+      await earnPlayPoints(tx, {
+        playerId,
+        amount: depth,
+        source: "daily",
+        refKey: `${input.date}#${input.round}`,
+      });
+    }
+
+    if (isFirstRound && streakBonusFor(streak) > 0) {
+      await earnPlayPoints(tx, {
+        playerId,
+        amount: STREAK_BONUS,
+        source: "daily_streak",
+        refKey: input.date,
+      });
+    }
+
+    const [stored] = await tx
+      .select()
+      .from(dailySubmissions)
+      .where(eq(dailySubmissions.id, inserted.id));
+    if (!stored) {
+      throw new Error("Inserted submission row missing");
+    }
+    return await resultFromRow(tx, now, stored);
+  });
 }
