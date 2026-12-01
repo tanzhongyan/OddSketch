@@ -95,10 +95,11 @@
   - _Requirements: 1.1, 1.7_
   - Done: `room-settings.test.ts` moved into the contract, the ghost-rooms shim is deleted and its importers read `@repo/shared/contract`. `room-state.ts` also exports `turnIdSchema`, `HEARTS_MAX`, `HANDLE_MAX_CHARS` and `CHAT_MAX_CHARS`, and `turnSchema` carries `powerUpUsed`.
 
-- [ ] 4. (Both) WebSocket unions, versioning and ChannelLike
+- [x] 4. (Both) WebSocket unions, versioning and ChannelLike
   - Files: create `packages/shared/contract/room-messages.ts`, `room-messages.protocol.json`, `channel.ts`, `room-messages.test.ts`, `room-messages.property.test.ts`. New files only; no ghost-rooms file changes here (task 14 removes the old ones)
   - Produces: `PROTOCOL_VERSION = 1`, the client, server and lobby unions of the design, `MESSAGE_SIZE_CAPS`, `parseMessage`, `ChannelLike<Send, Receive>`, `RoomChannel`, `LobbyChannel`, `ChannelStatus`; the protocol file test; properties P1 and P2; a test that no union holds a pick-phase message
   - Proof: `bun run test:unit packages/shared/contract/room-messages`
+  - Done: `readMessage` also returns `too_large` or `invalid` so the Room object can close an oversized connection with `message_too_large`; `parseMessage` wraps it. The protocol file is a Vitest file snapshot (`vitest -u` rewrites it) and is excluded from Biome. The `power_up` messages come with task 19.2.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.8_
 
 - [ ] 5. (Both) Prompt data interface and model labels
