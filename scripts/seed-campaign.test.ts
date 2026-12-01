@@ -13,7 +13,7 @@ function collectTsFiles(dir: string): string[] {
       entry.endsWith(".ts") &&
       !entry.endsWith(".test.ts") &&
       !entry.endsWith(".db.test.ts") &&
-      !full.endsWith("src/server/db/schema.ts")
+      !full.replaceAll("\\", "/").endsWith("src/server/db/schema.ts")
     ) {
       results.push(full);
     }
