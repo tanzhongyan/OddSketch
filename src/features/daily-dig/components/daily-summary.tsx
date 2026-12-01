@@ -199,7 +199,7 @@ function SummaryBody({
         <div
           className="flex flex-col items-start gap-3 transition-opacity motion-reduce:transition-none"
           style={{ opacity: buttonsShown ? 1 : 0, pointerEvents: buttonsShown ? "auto" : "none" }}
-          aria-hidden={!buttonsShown}
+          inert={!buttonsShown}
         >
           {practice ? null : <ShareButton summary={summary} accountName={accountName} />}
           <CrayonButton tone="primary" onClick={onPractise}>
