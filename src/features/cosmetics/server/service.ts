@@ -327,3 +327,35 @@ export async function grantEventItem(
     });
   });
 }
+
+/** Places that win the Request's prize item. */
+const PRIZE_PLACES = 3;
+
+/**
+ * Gives each of a closed Request's top 3 their place's prize item, with source `campaign` and no
+ * ledger charge. `winners` is in place order. An item a winner owns already stays as it is.
+ */
+export async function grantRequestPrizes(
+  tx: Tx,
+  requestId: string,
+  winners: readonly { playerId: string; cosmeticId: string }[],
+): Promise<{ granted: number }> {
+  const top = winners.slice(0, PRIZE_PLACES);
+  if (top.length === 0) return { granted: 0 };
+  const ids = [...new Set(top.map((winner) => winner.cosmeticId))];
+  const items = await tx
+    .select({ id: cosmetics.id, obtain: cosmetics.obtain })
+    .from(cosmetics)
+    .where(inArray(cosmetics.id, ids));
+  for (const id of ids) {
+    if (items.find((item) => item.id === id)?.obtain !== "request") {
+      throw new Error(`Request ${requestId} names ${id}, which is not a Request prize item`);
+    }
+  }
+  const rows = await tx
+    .insert(inventory)
+    .values(top.map((winner) => ({ ...winner, source: "campaign" })))
+    .onConflictDoNothing()
+    .returning({ id: inventory.id });
+  return { granted: rows.length };
+}

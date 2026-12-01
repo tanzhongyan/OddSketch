@@ -66,7 +66,7 @@
   - Proof: `bun run test src/features/cosmetics/server/staff.db.test.ts`
   - _Requirements: 8.1 to 8.7, 11.4_
 
-- [ ] S9. (BE) Request prizes
+- [x] S9. (BE) Request prizes
   - Files: `src/features/cosmetics/server/service.ts`, `server/prizes.db.test.ts`
   - Produces: `grantRequestPrizes(tx, requestId, winners)` that creates `campaign` rows for the top 3 with no ledger charge; ad-bounties calls it when a Request closes
   - Proof: `bun run test src/features/cosmetics/server/prizes.db.test.ts`
