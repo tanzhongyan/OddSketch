@@ -1,3 +1,4 @@
+import { routeContract } from "@repo/shared/contract";
 import { notImplemented } from "~/server/api/not-implemented";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
@@ -37,7 +38,11 @@ export const dailyRouter = createTRPCRouter({
       return await getHistory(ctx.db, ctx.session.id, input.limit ?? 30);
     }),
 
-  summary: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig")),
+  summary: protectedProcedure
+    .use(limits.read)
+    .input(routeContract["daily.summary"].input)
+    .output(routeContract["daily.summary"].output)
+    .query(() => notImplemented("daily-dig")),
 
   labelRarity: protectedProcedure
     .use(limits.read)

@@ -145,7 +145,7 @@ export function clientIpFrom(headers: Headers, options: number | ClientIpOptions
  * Middleware enforcing a sliding-window rate limit keyed by caller id or client IP.
  * Compose after the auth procedure so the key is the player id: `.use(rateLimit(...))`.
  */
-export function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
+function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
   const limiter = createMemoryRateLimiter({ limit: opts.limit, windowMs: opts.windowMs });
   return middleware(({ ctx, path, next }) => {
     const identity = ctx.ownerId ?? clientIpFrom(ctx.headers);

@@ -52,9 +52,9 @@ describe("feedback router", () => {
     expect(rows.find((row) => row.kind === "praise")?.score).toBeNull();
   });
 
-  it("rate-limits excessive feedback submissions per caller", async () => {
+  it("rate-limits feedback submissions per caller with the write class", async () => {
     const caller = callerFor(`feedback-ratelimit-${Date.now()}`);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 30; i++) {
       await caller.feedback.submit({ kind: "idea", body: `item ${i}`, page: "/" });
     }
     await expect(

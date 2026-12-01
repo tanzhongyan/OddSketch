@@ -32,6 +32,12 @@ const unbuilt: string[] = [
   "admin.themeFailRates",
 ];
 
+/** A valid input for an unbuilt route that takes one, so the call reaches its body. */
+const stubInputs: Record<string, unknown> = {
+  "daily.summary": { date: "2026-12-01" },
+  "account.mergeGuest": { guestToken: "x".repeat(40) },
+};
+
 /** Old routes the daily-dig and ghost-rooms router rewrites delete. */
 const retiring = ["daily.labelRarity", "rooms.recordMatch"];
 
@@ -107,7 +113,8 @@ describe("tRPC routes against routeContract", () => {
     "%s: still answers NOT_IMPLEMENTED",
     async (path) => {
       const level = routeContract[path as keyof typeof routeContract].level;
-      expect((await errorOf(permittedCaller(level), path))?.code).toBe("NOT_IMPLEMENTED");
+      const error = await errorOf(permittedCaller(level), path, stubInputs[path]);
+      expect(error?.code).toBe("NOT_IMPLEMENTED");
     },
   );
 
