@@ -116,7 +116,7 @@ export function createFixtureRunPort(
         dayNumber: today.dayNumber,
         round: input.round,
         valid: tier !== null,
-        label: tier === null ? null : input.label,
+        label: input.label,
         tier,
         metres,
         totalMetres,

@@ -226,7 +226,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bun run test:unit src/features/daily-dig/run/engine.test.ts`
   - _Requirements: 4.1, 4.2, 4.6_
 
-- [ ] F13. (FE, Opus 5.5) Rotation in the fixture run
+- [x] F13. (FE, Opus 5.5) Rotation in the fixture run
   - Files: modify `src/features/daily-dig/run/fixture-port.ts` (`fixtureToday` reads `scheduleForDate(date)` instead of seven consecutive dates; tiers from `tierOf` once task 1 lands), `src/features/daily-dig/run/fixtures.ts`, `src/features/daily-dig/run/engine.test.ts`, `src/features/daily-dig/components/daily-page.tsx` (credit line from the contract)
   - Consumes: `scheduleForDate`, `themeById`, `tierOf` (backend tasks 1, 3)
   - Produces: the fixture `today` holds the 7 themes of `scheduleForDate(today)`; the next date shares none of them

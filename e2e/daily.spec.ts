@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { themeById } from "../packages/shared/contract";
+import { scheduleForDate } from "../src/features/daily-dig/rotation";
 import { ROUND_MS } from "../src/features/daily-dig/round";
+import { utcDate } from "../src/features/daily-dig/schedule";
 
 const SECONDS = ROUND_MS / 1000;
 const SIZES = [
@@ -49,6 +52,16 @@ async function fullyVisible(page: Page, name: RegExp | string) {
   if (!box || !viewport) return false;
   const bottom = nav && nav.y > viewport.height / 2 ? nav.y : viewport.height;
   return box.y >= 0 && box.y + box.height <= bottom;
+}
+
+/** Leaves the dig and the chart of what others drew, by skipping the dig and pressing the verb. */
+async function finishRound(page: Page, round: number) {
+  const next = page.getByRole("button", { name: round >= 7 ? "See your dig" : "Next round" });
+  const skip = page.getByRole("button", { name: /^Skip/ });
+  await expect(skip.or(next).first()).toBeVisible({ timeout: ROUND_MS + 15_000 });
+  if (await skip.isVisible()) await skip.click();
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  await next.click();
 }
 
 test("daily start screen shows round 1 and the credit line", async ({ page }) => {
@@ -148,6 +161,49 @@ for (const size of SIZES) {
           if (counts) await expect(current).toHaveText(guess.trim());
           else await expect(current).toHaveCount(0);
         }
+        await expectNoAxeViolations(page);
+      });
+
+      test("a full run plays the rotation's seven themes and ends on the summary", async ({
+        page,
+      }) => {
+        test.setTimeout(5 * 60_000);
+        const day = scheduleForDate(utcDate(new Date()));
+        const prompts = day.slots.map((slot) => themeById(slot.themeId)?.prompt ?? "");
+        const classSets = day.slots.map(
+          (slot) => new Set(themeById(slot.themeId)?.classes.map((c) => c.label)),
+        );
+        for (const [i, a] of classSets.entries()) {
+          for (const b of classSets.slice(i + 1)) {
+            expect([...a].filter((label) => b.has(label)).length).toBeLessThanOrEqual(2);
+          }
+        }
+
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        if (size.width >= 1180) {
+          const list = page.getByRole("region", { name: "Today's dig" }).getByRole("listitem");
+          await expect(list).toContainText(prompts);
+        }
+        for (let round = 1; round <= 7; round += 1) {
+          await expect(page.getByRole("heading", { name: `Round ${round} of 7` })).toBeVisible({
+            timeout: 15_000,
+          });
+          await expect(
+            page.getByText(prompts[round - 1] as string, { exact: true }).first(),
+          ).toBeVisible();
+          await startRound(page);
+          if (round === 4 || round === 5) {
+            await expect(page.getByText("Nothing dug up").first()).toBeVisible({
+              timeout: ROUND_MS + 15_000,
+            });
+          } else {
+            await drawSquare(page);
+            await page.getByRole("button", { name: /^Bury it: [^…]/ }).click({ timeout: 15_000 });
+          }
+          await finishRound(page, round);
+        }
+        await expect(page.getByText(/^Reached /).first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByRole("button", { name: "Practise, unranked" })).toBeVisible();
         await expectNoAxeViolations(page);
       });
     });
