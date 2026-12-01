@@ -6,6 +6,7 @@ describe("pure modules", () => {
   it("pure modules import no React, DOM or database code", () => {
     const pureFiles = [
       "schedule.ts",
+      "rotation.ts",
       "validity.ts",
       "rarity.ts",
       "streak.ts",

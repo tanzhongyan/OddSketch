@@ -136,7 +136,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): UTC date helpers and the yesterday grace window`
   - _Requirements: 1.1, 1.6, 6.2, 8.1, 13.5_
 
-- [ ] 3. Rotation
+- [x] 3. Rotation
   - Files: create `src/features/daily-dig/rotation.ts`, `src/features/daily-dig/rotation.test.ts`; modify `src/features/daily-dig/schedule.ts` (delete `promptForDate` and `ScheduledPrompt`), `src/features/daily-dig/schedule.test.ts`, `src/features/daily-dig/schedule.property.test.ts` (move its schedule properties to task 3.1), `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`; every caller of `promptForDate` (`rg promptForDate src scripts`) switches to `scheduleForDate`
   - Consumes: `THEMES`, `themeById`, `themesInPool` (task 1); `isValidDateString`, `addDays` (task 2); `seededRandom` from `@repo/shared/contract` (ad-bounties task 4 owns the move of the generator into `packages/shared/contract/random.ts`; this ticket waits for it and writes no generator of its own)
   - Produces: `SCHEDULE_EPOCH`, `DAY_MAX_SHARED_CLASSES`, `DAY_MAX_HARD`, `ROTATION_MIN_GAP_DAYS`, `ROTATION_MAX_SALT`; `type ScheduledSlot = { themeId: string; pool: Pool; cycle: number }`; `type ScheduledDay = { challenge: boolean; slots: readonly ScheduledSlot[] }`; `dayLayout(date)`; `validDay(themeIds)` with the reasons of the design; `scheduleForDate(date): ScheduledDay`, the algorithm of design "Rotation", memoised in module scope, reading no database and no clock

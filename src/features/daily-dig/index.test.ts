@@ -6,7 +6,9 @@ import * as dailyDig from "./index";
 describe("daily-dig index barrel", () => {
   it("exports every name the frontend and ghost-rooms import", () => {
     const expectedNames = [
-      "promptForDate",
+      "scheduleForDate",
+      "validDay",
+      "dayLayout",
       "isSubmittableDate",
       "utcDate",
       "nextPromptAt",

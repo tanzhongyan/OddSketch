@@ -21,6 +21,19 @@ export {
   stratumName,
 } from "./rarity";
 export {
+  DAY_MAX_HARD,
+  DAY_MAX_SHARED_CLASSES,
+  dayLayout,
+  ROTATION_MAX_SALT,
+  ROTATION_MIN_GAP_DAYS,
+  SCHEDULE_EPOCH,
+  type ScheduledDay,
+  type ScheduledSlot,
+  scheduleForDate,
+  type ValidDayResult,
+  validDay,
+} from "./rotation";
+export {
   COUNTDOWN_MS,
   GUESS_INTERVAL_MS,
   initialRound,
@@ -39,8 +52,6 @@ export {
   isValidDateString,
   LAUNCH_DATE,
   nextPromptAt,
-  promptForDate,
-  type ScheduledPrompt,
   utcDate,
   YESTERDAY_GRACE_END_UTC_HOUR,
 } from "./schedule";

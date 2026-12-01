@@ -1,6 +1,7 @@
-import { seededRandom } from "@repo/shared/contract";
+import { seededRandom, type Theme, themeById, themeLabels, tierOf } from "@repo/shared/contract";
 import type { KeyValueStore } from "../pending";
-import { addDays, dayNumber, nextPromptAt, promptForDate, utcDate } from "../schedule";
+import { scheduleForDate } from "../rotation";
+import { dayNumber, nextPromptAt, utcDate } from "../schedule";
 import {
   layerOf,
   MAX_TOTAL_METRES,
@@ -19,15 +20,16 @@ import type { DailyRunPort } from "./port";
 
 const FIXTURE_STORE_KEY = "oddsketch.daily.fixture";
 
-/** Fixture themes: the next seven scheduled prompts, one per round. */
+/** Fixture today: the seven themes the rotation gives the date. */
 export function fixtureToday(date: string, rounds: RunResult[] = []): RunToday {
-  const themes = Array.from({ length: ROUNDS_PER_RUN }, (_, i) => {
-    const prompt = promptForDate(addDays(date, i));
+  const day = scheduleForDate(date);
+  const themes = day.slots.map((slot, i) => {
+    const theme = themeById(slot.themeId) as Theme;
     return {
       round: i + 1,
-      themeId: prompt.themeId,
-      prompt: prompt.prompt,
-      classes: prompt.classes,
+      themeId: theme.id,
+      prompt: theme.prompt,
+      classes: themeLabels(theme),
     };
   });
   return {
@@ -35,16 +37,10 @@ export function fixtureToday(date: string, rounds: RunResult[] = []): RunToday {
     // Before the launch date the schedule counts negative; show day 1.
     dayNumber: Math.max(1, dayNumber(date)),
     themes,
-    challenge: promptForDate(date).challenge,
+    challenge: day.challenge,
     nextPromptAt: nextPromptAt(new Date(`${date}T00:00:00Z`)).toISOString(),
     rounds,
   };
-}
-
-/** Stand-in for the fixed tier per class: spread a theme's classes over the six tiers. */
-function fixtureTierOf(classes: readonly string[], label: string): Tier | null {
-  const index = classes.indexOf(label);
-  return index < 0 ? null : (TIERS[index % TIERS.length] as Tier);
 }
 
 interface Stored {
@@ -63,7 +59,7 @@ class FixtureError extends Error {
 /**
  * An in-memory server for the seven-round run, persisted in `store` so a reload resumes the run.
  * It scores like the real one will: a label in the theme's list digs its tier's metres, anything
- * else digs nothing. Tiers here are a stand-in until the contract package ships the fixed data.
+ * else digs nothing.
  */
 export function createFixtureRunPort(
   options: { store?: KeyValueStore; now?: () => Date; latencyMs?: number } = {},
@@ -111,7 +107,8 @@ export function createFixtureRunPort(
       }
       const today = fixtureToday(input.date);
       const theme = today.themes[input.round - 1];
-      const tier = input.label === null ? null : fixtureTierOf(theme?.classes ?? [], input.label);
+      const fixed = input.label === null ? null : tierOf(theme?.themeId ?? "", input.label);
+      const tier = fixed === null ? null : (TIERS[fixed - 1] as Tier);
       const metres = tier === null ? 0 : TIER_METRES[tier];
       const previous = stored.rounds.at(-1)?.result.totalMetres ?? 0;
       const totalMetres = Math.min(MAX_TOTAL_METRES, previous + metres);
