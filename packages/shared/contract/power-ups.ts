@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { roomCodeSchema, userIdSchema } from "./ids";
+import { MOONSTONE, TIER_METRES } from "./prompt-tiers";
 import { turnIdSchema } from "./room-state";
 
 export const POWER_UP_IDS = ["peek", "hint", "extra_time"] as const;
@@ -42,7 +43,7 @@ export const POWER_UP_SEED_PRICES: Record<PowerUpId, number> = {
  * A power-up allowed in the ranked Daily or in rooms must cost more than this: the Moonstone depth,
  * the most points one ranked round can pay. Staff edits at or below it are refused.
  */
-export const POWER_UP_PRICE_FLOOR = 70;
+export const POWER_UP_PRICE_FLOOR = TIER_METRES[MOONSTONE];
 
 export const EXTRA_TIME_MS = 10_000;
 export const PEEK_DOODLES_PER_CLASS = 6;
