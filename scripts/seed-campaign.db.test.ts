@@ -29,7 +29,7 @@ describe("seedDemoCampaign", () => {
     const [campaign] = await db.select().from(campaigns).where(eq(campaigns.id, result.campaignId));
 
     expect(campaign).toBeDefined();
-    expect(campaign?.brand).toBe(SEED_BRAND);
+    expect(campaign?.requesterName).toBe(SEED_BRAND);
     expect(campaign?.status).toBe("voting");
     expect(campaign?.isSeed).toBe(true);
     expect(campaign?.slots).toBe(3);
@@ -44,7 +44,8 @@ describe("seedDemoCampaign", () => {
     expect(ads).toHaveLength(6);
     for (const ad of ads) {
       expect(ad.moderationState).toBe("approved");
-      expect(ad.elo).toBe(1000);
+      expect(ad.mu).toBeCloseTo(25, 10);
+      expect(ad.sigma).toBeCloseTo(25 / 3, 10);
       expect(ad.pinned).toBe(false);
     }
 
@@ -71,7 +72,7 @@ describe("seedDemoCampaign", () => {
     const matchingCampaigns = await db
       .select()
       .from(campaigns)
-      .where(eq(campaigns.brand, SEED_BRAND));
+      .where(eq(campaigns.requesterName, SEED_BRAND));
     expect(matchingCampaigns).toHaveLength(1);
 
     const ads = await db.select().from(adEntries).where(eq(adEntries.campaignId, first.campaignId));
@@ -88,7 +89,7 @@ describe("seedDemoCampaign", () => {
     const remainingCampaigns = await db
       .select()
       .from(campaigns)
-      .where(eq(campaigns.brand, SEED_BRAND));
+      .where(eq(campaigns.requesterName, SEED_BRAND));
     expect(remainingCampaigns).toHaveLength(0);
 
     const restored = await seedDemoCampaign(db, now);
@@ -106,16 +107,16 @@ describe("seedDemoCampaign", () => {
     const { campaignId } = await seedDemoCampaign(db, now);
 
     const allBillboard = await listBillboard(db);
-    const listed = allBillboard.campaigns.find((c) => c.id === campaignId);
+    const listed = allBillboard.requests.find((c) => c.id === campaignId);
     expect(listed).toBeDefined();
     expect(listed?.status).toBe("voting");
-    expect(listed?.brand).toBe(SEED_BRAND);
-    expect(allBillboard.ads.some((ad) => ad.campaignId === campaignId)).toBe(false);
+    expect(listed?.requesterName).toBe(SEED_BRAND);
+    expect(allBillboard.pinned.some((ad) => ad.campaignId === campaignId)).toBe(false);
 
     const singleBillboard = await listBillboard(db, campaignId);
-    expect(singleBillboard.campaigns).toHaveLength(1);
-    expect(singleBillboard.campaigns[0]?.status).toBe("voting");
-    expect(singleBillboard.ads).toEqual([]);
+    expect(singleBillboard.requests).toHaveLength(1);
+    expect(singleBillboard.requests[0]?.status).toBe("voting");
+    expect(singleBillboard.pinned).toEqual([]);
   });
 
   it("the seeded ads are all eligible for votes.duel for a different linked player", async () => {
