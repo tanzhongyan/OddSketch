@@ -150,7 +150,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/rotation.property.test.ts`
   - _Requirements: 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11_
 
-- [ ] 4. Validity, outcome and the top-1 answer
+- [x] 4. Validity, outcome and the top-1 answer
   - Files: modify `src/features/daily-dig/validity.ts`, `src/features/daily-dig/validity.test.ts`, `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`
   - Produces: `isValidAnswer(label: string | null, classes: readonly string[]): boolean` (true exactly when the label is in the list); `type Outcome = "confirmed" | "timed_out" | "off_theme"`; `outcomeOf(label, classes): Outcome`; `answerFromGuesses(guesses)` (the first guess, or `{ label: null, confidence: 0 }`). `VALID_CONFIDENCE_MIN` and every confidence check are deleted (S44, S60).
   - Tests: a label in the list is valid at any confidence, including 0.01; a label outside the list is invalid at 0.99; a null label is invalid; label match is exact, not case-folded; `outcomeOf` gives `timed_out`, `confirmed` and `off_theme`; `answerFromGuesses` takes the first guess and gives the empty answer for `[]`, null and undefined; the module source holds no `confidence >=`.

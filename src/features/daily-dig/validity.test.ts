@@ -1,41 +1,44 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { answerFromGuesses, isValidAnswer, VALID_CONFIDENCE_MIN } from "./validity";
+import { answerFromGuesses, isValidAnswer, outcomeOf } from "./validity";
 
 describe("validity", () => {
   const classes = ["cat", "dog"];
 
-  it("valid at exactly the threshold", () => {
-    expect(isValidAnswer({ label: "cat", confidence: VALID_CONFIDENCE_MIN }, classes)).toBe(true);
+  it("a label in the list is valid at any confidence", () => {
+    expect(isValidAnswer("cat", classes)).toBe(true);
+    expect(outcomeOf("cat", classes)).toBe("confirmed");
   });
 
-  it("invalid just under the threshold", () => {
-    expect(isValidAnswer({ label: "cat", confidence: VALID_CONFIDENCE_MIN - 0.001 }, classes)).toBe(
-      false,
-    );
+  it("a label outside the list is invalid", () => {
+    expect(isValidAnswer("pig", classes)).toBe(false);
+    expect(outcomeOf("pig", classes)).toBe("off_theme");
   });
 
-  it("invalid when the label is outside the class list", () => {
-    expect(isValidAnswer({ label: "pig", confidence: 0.99 }, classes)).toBe(false);
-  });
-
-  it("a missing label is invalid", () => {
-    expect(isValidAnswer({ label: null, confidence: 0.99 }, classes)).toBe(false);
+  it("a missing label is invalid and timed out", () => {
+    expect(isValidAnswer(null, classes)).toBe(false);
+    expect(outcomeOf(null, classes)).toBe("timed_out");
   });
 
   it("label match is exact, not case-folded", () => {
-    expect(isValidAnswer({ label: "Cat", confidence: 0.9 }, classes)).toBe(false);
+    expect(isValidAnswer("Cat", classes)).toBe(false);
   });
 
-  it("answerFromGuesses takes the first guess", () => {
+  it("answerFromGuesses takes the first guess, even at a tiny confidence", () => {
     expect(
       answerFromGuesses([
-        { label: "cat", confidence: 0.7 },
-        { label: "dog", confidence: 0.2 },
+        { label: "cat", confidence: 0.01 },
+        { label: "dog", confidence: 0.005 },
       ]),
-    ).toEqual({ label: "cat", confidence: 0.7 });
+    ).toEqual({ label: "cat", confidence: 0.01 });
   });
 
   it.each([[[]], [null], [undefined]])("answerFromGuesses(%j) is the empty answer", (g) => {
     expect(answerFromGuesses(g)).toEqual({ label: null, confidence: 0 });
+  });
+
+  it("holds no confidence check", () => {
+    const source = readFileSync(new URL("./validity.ts", import.meta.url), "utf8");
+    expect(source).not.toMatch(/confidence\s*>=/);
   });
 });

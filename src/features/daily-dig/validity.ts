@@ -1,16 +1,15 @@
-/** Minimum confidence required for a guess to count as a valid daily answer. */
-export const VALID_CONFIDENCE_MIN = 0.5;
+/** How a round or turn ends: a counted submit, no submit in time, or any other submit. */
+export type Outcome = "confirmed" | "timed_out" | "off_theme";
 
-/** True when the top-1 label is present in the day's class list and meets the confidence threshold. */
-export function isValidAnswer(
-  answer: { label: string | null; confidence: number },
-  classes: readonly string[],
-): boolean {
-  return (
-    answer.label !== null &&
-    answer.confidence >= VALID_CONFIDENCE_MIN &&
-    classes.includes(answer.label)
-  );
+/** True exactly when the submitted label is in the theme's class list. */
+export function isValidAnswer(label: string | null, classes: readonly string[]): boolean {
+  return label !== null && classes.includes(label);
+}
+
+/** The Outcome of a submit: a null label timed out; otherwise class-list membership decides. */
+export function outcomeOf(label: string | null, classes: readonly string[]): Outcome {
+  if (label === null) return "timed_out";
+  return isValidAnswer(label, classes) ? "confirmed" : "off_theme";
 }
 
 /** Extracts the top-1 answer from recognizer guesses, or returns an empty answer. */

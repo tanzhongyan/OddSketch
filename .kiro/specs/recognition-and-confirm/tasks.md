@@ -59,7 +59,7 @@
   - Proof: `make stories-build`
   - _Requirements: 3.5, 3.6, 3.7, 3.8_
 
-- [ ] 7. (FE, Opus 5.5) Top-1 always: no confidence gate
+- [x] 7. (FE, Opus 5.5) Top-1 always: no confidence gate
   - Files: modify `src/shared/components/crayon/submit-state.ts` (kinds `empty`, `pending`, `ready`), `submit-state.test.ts`, `submit-button.tsx`, `submit-button.test.tsx`, `submit-button.stories.tsx`, `guess-bubble.tsx` (one style, no "Ghost thinks" state), `guess-bubble.stories.tsx`; modify `DR/components/recognition-controls.tsx` and its stories; modify `packages/shared/contract/rates.ts`, `rates.test.ts`, `purity.test.ts` (remove `CONFIRM_CONFIDENCE_MIN`); modify `src/features/ghost-rooms/testing/mock-room.ts` (accept on Class_List and Tombstone only); modify `src/features/daily-dig/validity.ts` and `validity.test.ts` as daily-dig task 4 specifies
   - Produces: the Submit_Button table of the design; `rg CONFIRM_CONFIDENCE_MIN` prints nothing
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/daily`, press Dig, draw one short scribble and see "Bury it: <label>" enabled as soon as the first guess shows, whatever its confidence; clear and see "Draw something"; press "Bury it" and see the dig. Open a mock room (`make mock-rooms`), take the Holder turn and see "Pass it: <label>" enabled after one stroke. Run the axe check on `/daily` and the room page at both widths and themes.

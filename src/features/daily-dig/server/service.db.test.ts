@@ -235,7 +235,7 @@ describe("submit service", () => {
     expect(balance).toBe(100);
   });
 
-  it("an invalid answer (confidence 0.49) stores depth 0, fog, no points, and counts toward the streak", async () => {
+  it("a label in the class list counts at any confidence and stores that confidence", async () => {
     const playerId = await newPlayer();
     const date = freshDate();
     const now = new Date(`${date}T12:00:00Z`);
@@ -246,17 +246,17 @@ describe("submit service", () => {
       date,
       drawing: fakeInputDrawing(1),
       label,
-      confidence: 0.49,
+      confidence: 0.01,
     });
 
-    expect(result.valid).toBe(false);
-    expect(result.depth).toBe(0);
-    expect(result.stratum).toBe("fog");
-    expect(result.points).toEqual({ depth: 0, streakBonus: 0 });
+    expect(result.valid).toBe(true);
     expect(result.streak).toBe(1);
 
-    const balance = await balanceOf(db, playerId);
-    expect(balance).toBe(0);
+    const [row] = await db
+      .select()
+      .from(dailySubmissions)
+      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+    expect(row?.confidence).toBeCloseTo(0.01);
   });
 
   it("an off-category label is invalid", async () => {

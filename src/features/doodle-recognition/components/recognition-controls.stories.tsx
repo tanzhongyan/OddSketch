@@ -14,7 +14,11 @@ type Story = StoryObj<typeof RecognitionControls>;
 
 export const Guessing: Story = { args: { guess: { label: "pizza", confidence: 0.62 } } };
 
-export const KeepDrawing: Story = { args: { guess: { label: "pizza", confidence: 0.06 } } };
+/** Any guess can be submitted, however unsure. */
+export const LowConfidence: Story = { args: { guess: { label: "pizza", confidence: 0.06 } } };
+
+/** Strokes drawn, first guess not back yet. */
+export const FirstGuessPending: Story = { args: { guess: null } };
 
 export const EmptyCanvas: Story = { args: { canvasEmpty: true, guess: null } };
 

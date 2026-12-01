@@ -13,7 +13,11 @@ type Story = StoryObj<typeof SubmitButton>;
 
 export const DrawSomething: Story = { args: { canvasEmpty: true, guess: null } };
 
-export const KeepDrawing: Story = { args: { guess: { label: "pizza", confidence: 0.06 } } };
+/** Strokes on the canvas, first guess not back yet. */
+export const Pending: Story = { args: { guess: null } };
+
+/** Any confidence can be buried. */
+export const LowConfidence: Story = { args: { guess: { label: "pizza", confidence: 0.06 } } };
 
 export const BuryIt: Story = { args: { guess: { label: "pizza", confidence: 0.62 } } };
 

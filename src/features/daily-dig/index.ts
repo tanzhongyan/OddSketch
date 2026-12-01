@@ -99,8 +99,4 @@ export {
   themeById,
   WILDCARDS,
 } from "./themes";
-export {
-  answerFromGuesses,
-  isValidAnswer,
-  VALID_CONFIDENCE_MIN,
-} from "./validity";
+export { answerFromGuesses, isValidAnswer, type Outcome, outcomeOf } from "./validity";

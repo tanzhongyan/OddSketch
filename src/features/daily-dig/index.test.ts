@@ -17,7 +17,7 @@ describe("daily-dig index barrel", () => {
       "dayNumber",
       "isValidAnswer",
       "answerFromGuesses",
-      "VALID_CONFIDENCE_MIN",
+      "outcomeOf",
       "STRATA",
       "stratumName",
       "rarityToDepth",
