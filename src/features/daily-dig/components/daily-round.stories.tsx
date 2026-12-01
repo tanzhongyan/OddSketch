@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useDrawingCanvas } from "~/features/canvas-engine";
+import { ROUND_MS } from "../round";
 import type { RunSnapshot } from "../run/engine";
 import { sampleDistribution, sampleResult, sampleToday } from "../run/fixtures";
 import type { Tier } from "../run/model";
@@ -39,11 +40,12 @@ function Harness({ phase, round = 1, challenge = false, ...overrides }: Props) {
     lastResult: results.at(-1) ?? null,
     previousTotal: 0,
     countdownStep: null,
-    secondsLeft: 20,
+    secondsLeft: ROUND_MS / 1000,
     guess: null,
     canSubmit: false,
     message: null,
     startPressed: false,
+    powerUp: null,
     distribution: { status: "success", data: sampleDistribution() },
     summary: { status: "pending", data: undefined },
     controller,
@@ -80,7 +82,7 @@ export const Countdown: Story = { args: { phase: "countdown", countdownStep: 2 }
 export const Drawing: Story = {
   args: {
     phase: "drawing",
-    secondsLeft: 14,
+    secondsLeft: ROUND_MS / 1000 - 6,
     guess: { label: "cow", confidence: 0.62 },
     canSubmit: true,
   },
@@ -88,12 +90,14 @@ export const Drawing: Story = {
 export const DrawingOffPrompt: Story = {
   args: {
     phase: "drawing",
-    secondsLeft: 6,
+    secondsLeft: ROUND_MS / 1000 - 24,
     guess: { label: "airplane", confidence: 0.4 },
     canSubmit: true,
   },
 };
-export const Submitting: Story = { args: { phase: "submitting", secondsLeft: 9 } };
+export const Submitting: Story = {
+  args: { phase: "submitting", secondsLeft: ROUND_MS / 1000 - 11 },
+};
 export const Dig: Story = {
   args: {
     phase: "dig",

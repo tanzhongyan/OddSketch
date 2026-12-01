@@ -27,8 +27,8 @@ import type { DailyRunPort } from "./port";
 /** How often the round clock is checked. The clock itself is monotonic, so this only sets how fresh the display is. */
 const TICK_MS = 100;
 
-export type RunPhase = RoundPhase | "dig" | "others" | "summary" | "practice-done";
-type Stage = "dig" | "others" | "summary" | "practice-done";
+/** The reducer phase, with the end of a practice round shown as its own screen. */
+export type RunPhase = RoundPhase | "practice-done";
 type ModelState = "loading" | "ready" | "error";
 
 export interface Loadable<T> {
@@ -51,6 +51,8 @@ export interface RunSnapshot {
   canSubmit: boolean;
   message: string | null;
   startPressed: boolean;
+  /** The power-up used this round. */
+  powerUp: string | null;
   distribution: Loadable<RunDistribution>;
   summary: Loadable<RunSummary>;
 }
@@ -72,6 +74,12 @@ export interface RunEngine {
   getSnapshot(): RunSnapshot;
   modelStatus(status: ModelState): void;
   setGuess(guess: Guess | null): void;
+  /** The redeem dialog opened: the round pauses. */
+  powerUpOpen(): void;
+  /** The dialog closed without a redeem: the round resumes with the time it had. */
+  powerUpCancel(): void;
+  /** A redeem succeeded: a fresh drawing time of `roundMs` starts now. */
+  powerUpApplied(powerUpId: string, roundMs: number): void;
   start(): void;
   submit(): void;
   digDone(): void;
@@ -98,15 +106,9 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
   const clock = options.clock ?? (() => new Date());
 
   let today = options.today;
-  let results: RunResult[] = [...today.rounds];
-  let practice = false;
-  let practiceRound = 1;
   let model: ModelState = "loading";
   let guess: Guess | null = null;
-  let answer: Pick<RunSubmitInput, "label" | "confidence"> = { label: null, confidence: 0 };
   let roundDate = today.date;
-  let stage: Stage = "dig";
-  let message: string | null = null;
   let distribution: Loadable<RunDistribution> = idle();
   let summary: Loadable<RunSummary> = idle();
   let signInRetried = false;
@@ -117,37 +119,35 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
   let snapshot: RunSnapshot;
   const listeners = new Set<() => void>();
 
-  let rs: RoundState = initialRound();
-
-  const nextRound = () => results.length + 1;
-  const complete = () => results.length >= ROUNDS_PER_RUN;
-  const roundNumber = () => (practice ? practiceRound : nextRound());
+  /** The stored ranked results; practice rounds never change them. */
+  let ranked: readonly RunResult[] = today.rounds;
+  const results = () => (rs.practice ? ranked : (rs.results as readonly RunResult[]));
 
   const build = (): RunSnapshot => {
-    const phase: RunPhase = rs.phase === "result" ? stage : rs.phase;
-    const round = roundNumber();
+    const phase: RunPhase = rs.phase === "others" && rs.practice ? "practice-done" : rs.phase;
     const { countdownStep, secondsLeft } = roundClock(rs, now());
-    const theme = today.themes[(round - 1) % ROUNDS_PER_RUN] ?? null;
     return {
       phase,
-      round,
-      practice,
-      theme,
-      results,
+      round: rs.round,
+      practice: rs.practice,
+      theme: today.themes[(rs.round - 1) % ROUNDS_PER_RUN] ?? null,
+      results: [...results()],
       lastResult,
       previousTotal,
       countdownStep,
       secondsLeft,
       guess,
       canSubmit: phase === "drawing" && submitState({ canvasEmpty: false, guess }).kind === "ready",
-      message,
+      message: rs.message,
       startPressed: rs.startPressed,
+      powerUp: rs.powerUp,
       distribution,
       summary,
     };
   };
 
   const emit = () => {
+    ranked = results();
     snapshot = build();
     for (const listener of listeners) listener();
   };
@@ -190,26 +190,22 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
     );
   };
 
-  const reset = (asPractice: boolean) => {
-    practice = asPractice;
-    rs = initialRound({ practice: asPractice });
+  /** Switches to a new round state, carrying over what the recogniser already knows. */
+  const begin = (state: RoundState) => {
+    rs = state;
     guess = null;
-    message = null;
+    if (rs.phase !== "loading") return;
     if (model === "ready") rs = roundReducer(rs, { type: "MODEL_READY", nowMs: now() });
     if (model === "error") rs = roundReducer(rs, { type: "MODEL_FAILED" });
   };
 
-  const showSummary = () => {
-    rs = roundReducer(initialRound(), { type: "RECOVERED", result: null });
-    stage = "summary";
-    loadSummary();
+  const resume = (stored: readonly RunResult[]) => {
+    begin(initialRound({ nextRound: stored.length + 1, results: stored }));
+    if (rs.phase === "summary") loadSummary();
   };
 
-  const record = (result: RunResult) => {
-    results = [...results.filter((r) => r.round !== result.round), result].sort(
-      (a, b) => a.round - b.round,
-    );
-  };
+  const record = (stored: readonly RunResult[], result: RunResult) =>
+    [...stored.filter((r) => r.round !== result.round), result].sort((a, b) => a.round - b.round);
 
   const failMessage = "That dig could not be saved. Go back to today and play the next round.";
 
@@ -220,13 +216,9 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
       (result) => {
         sending = false;
         removePendingRound(store, input.date, input.round);
-        previousTotal = results.at(-1)?.totalMetres ?? 0;
-        record(result);
+        previousTotal = results().at(-1)?.totalMetres ?? 0;
         lastResult = result;
-        if (rs.phase === "submitting") {
-          stage = "dig";
-          rs = roundReducer(rs, { type: "SUBMIT_OK", result });
-        }
+        if (rs.phase === "submitting") rs = roundReducer(rs, { type: "SUBMIT_OK", result });
         emit();
       },
       (error: unknown) => {
@@ -241,7 +233,6 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
           void (options.ensureSession?.() ?? Promise.resolve({ ok: true })).then(() => send(input));
         } else {
           removePendingRound(store, input.date, input.round);
-          message = failMessage;
           rs = roundReducer(rs, { type: "SUBMIT_REJECTED", message: failMessage });
         }
         emit();
@@ -250,16 +241,17 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
   };
 
   const beginSubmit = () => {
-    if (practice) {
-      stage = "practice-done";
+    if (rs.practice) {
       rs = roundReducer(rs, { type: "SUBMIT_OK", result: null });
       return;
     }
+    const answer = rs.answer ?? { label: null, confidence: 0 };
     const input: RunSubmitInput = {
       date: roundDate,
-      round: nextRound(),
+      round: rs.round,
       drawing: getDrawing(),
-      ...answer,
+      label: answer.label,
+      confidence: answer.confidence,
     };
     savePendingRound(store, input);
     send(input);
@@ -275,9 +267,10 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
 
   const recover = async () => {
     const entries = loadPendingRounds(store, clock());
+    let stored = results();
     for (const entry of entries) {
       try {
-        record(await port.submit(entry));
+        stored = record(stored, await port.submit(entry));
         removePendingRound(store, entry.date, entry.round);
       } catch (error) {
         if (classifySubmitError(error).kind === "rejected") {
@@ -287,11 +280,14 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
         }
       }
     }
-    if (entries.length > 0) {
-      if (complete() && stage !== "summary" && rs.phase !== "submitting") showSummary();
+    if (entries.length > 0 && (rs.phase === "loading" || rs.phase === "ready")) {
+      resume(stored);
+      syncTimer();
       emit();
     }
   };
+
+  let rs: RoundState = initialRound();
 
   const engine: RunEngine = {
     subscribe(listener) {
@@ -312,6 +308,16 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
       emit();
     },
 
+    powerUpOpen() {
+      apply({ type: "POWER_UP_OPEN", nowMs: now() });
+    },
+    powerUpCancel() {
+      apply({ type: "POWER_UP_CANCEL", nowMs: now() });
+    },
+    powerUpApplied(powerUpId, roundMs) {
+      apply({ type: "POWER_UP_APPLIED", powerUpId, roundMs, nowMs: now() });
+    },
+
     start() {
       if (rs.phase === "loading" || rs.phase === "ready") {
         roundDate = utcDate(clock());
@@ -321,46 +327,38 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
 
     submit() {
       // The reducer phase is the guard: a second press arrives in `submitting` and is ignored.
-      if (rs.phase !== "drawing" || !snapshot.canSubmit || guess === null) return;
-      answer = { label: guess.label, confidence: guess.confidence };
-      apply({ type: "SUBMIT_EARLY" });
+      if (!snapshot.canSubmit || guess === null) return;
+      apply({ type: "SUBMIT", guess, nowMs: now() });
     },
 
     recover,
 
     tick() {
-      if (rs.phase !== "countdown" && rs.phase !== "drawing") return;
-      // Only a timeout reaches here in `drawing`: an early submit leaves the phase first.
-      if (rs.phase === "drawing") answer = { label: null, confidence: 0 };
-      apply({ type: "TICK", nowMs: now() });
+      if (rs.phase === "countdown" || rs.phase === "drawing") apply({ type: "TICK", nowMs: now() });
     },
 
     digDone() {
-      if (rs.phase !== "result" || stage !== "dig") return;
-      stage = "others";
+      if (rs.phase !== "dig") return;
+      apply({ type: "DIG_DONE" });
       if (lastResult) loadDistribution(lastResult.date, lastResult.round);
       emit();
     },
 
     retryDistribution() {
-      if (stage === "others" && lastResult) {
+      if (rs.phase === "others" && lastResult) {
         loadDistribution(lastResult.date, lastResult.round);
         emit();
       }
     },
 
     next() {
-      if (rs.phase !== "result") return;
-      if (stage === "practice-done") {
-        practiceRound += 1;
-        reset(true);
-      } else if (complete()) {
-        showSummary();
-      } else {
-        reset(false);
+      if (rs.phase !== "others") return;
+      guess = null;
+      apply({ type: "NEXT" });
+      if (snapshot.phase === "summary") {
+        loadSummary();
+        emit();
       }
-      syncTimer();
-      emit();
     },
 
     retryModel() {
@@ -369,17 +367,14 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
     },
 
     practise() {
-      practiceRound = 1;
-      reset(true);
+      begin(initialRound({ practice: true }));
       syncTimer();
       emit();
     },
 
     exitPractice() {
-      if (!practice) return;
-      practice = false;
-      if (complete()) showSummary();
-      else reset(false);
+      if (!rs.practice) return;
+      resume(ranked);
       syncTimer();
       emit();
     },
@@ -387,21 +382,16 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
     online() {
       if (rs.phase !== "offline") return;
       apply({ type: "ONLINE" });
-      const pending = loadPendingRounds(store, clock()).find((e) => e.round === nextRound());
+      const pending = loadPendingRounds(store, clock()).find((e) => e.round === rs.round);
       if (pending) send(pending);
     },
 
     async refetchToday() {
       try {
         const fresh = await port.today();
-        const changed = fresh.rounds.length !== results.length;
+        const changed = fresh.rounds.length !== ranked.length;
         today = fresh;
-        results = [...fresh.rounds];
-        if (changed || rs.phase === "rejected") {
-          message = null;
-          if (complete()) showSummary();
-          else reset(false);
-        }
+        if (changed || rs.phase === "rejected") resume(fresh.rounds);
       } catch {
         // Keep what is on screen; the caller can try again.
       } finally {
@@ -415,7 +405,7 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
     },
   };
 
-  if (complete()) showSummary();
+  resume(today.rounds);
   snapshot = build();
   return engine;
 }

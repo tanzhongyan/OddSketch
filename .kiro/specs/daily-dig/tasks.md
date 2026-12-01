@@ -262,7 +262,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): share card data`
   - _Requirements: 11.2, 11.3, 11.4, 11.5, 11.7, 11.8_
 
-- [ ] 8. Round reducer
+- [x] 8. Round reducer
   - Files: modify `src/features/daily-dig/round.ts`, `src/features/daily-dig/round.test.ts`
   - Consumes: nothing; results are typed `unknown` so this task stays independent of the schemas; the frontend narrows them to `Result`
   - Produces: `COUNTDOWN_MS = 3000`, `ROUND_MS = 30000`, `GUESS_INTERVAL_MS = 250`; `RoundState` with the phases of design "Round reducer" (including `paused`), `round`, `practice`, `startPressed`, `startedAtMs`, `drawStartMs`, `roundMs`, `pausedAtMs`, `powerUp: string | null`, `results` and `message`; `RoundEvent` with the events of the design's table, including `POWER_UP_OPEN { nowMs }`, `POWER_UP_CANCEL { nowMs }` and `POWER_UP_APPLIED { powerUpId, roundMs, nowMs }`; `initialRound(opts?: { practice?; nextRound?; results? })`; `roundReducer(state, event)`, pure, never mutating; `roundClock(state, nowMs): { countdownStep: 3 | 2 | 1 | null; secondsLeft: number }`

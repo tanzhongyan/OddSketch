@@ -48,7 +48,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("round clock", () => {
-  it("counts 3, 2, 1, then draws for 20 seconds by the monotonic clock", async () => {
+  it("counts 3, 2, 1, then draws for the full round by the monotonic clock", async () => {
     const { engine } = setup();
     engine.modelStatus("ready");
     expect(engine.getSnapshot().phase).toBe("ready");
@@ -57,15 +57,15 @@ describe("round clock", () => {
     await advance(1000);
     expect(engine.getSnapshot().countdownStep).toBe(2);
     await advance(2000);
-    expect(engine.getSnapshot()).toMatchObject({ phase: "drawing", secondsLeft: 20 });
+    expect(engine.getSnapshot()).toMatchObject({ phase: "drawing", secondsLeft: ROUND_MS / 1000 });
     await advance(ROUND_MS / 2);
-    expect(engine.getSnapshot().secondsLeft).toBe(10);
+    expect(engine.getSnapshot().secondsLeft).toBe(ROUND_MS / 2000);
   });
 
   it("ends the round after a throttled tab wakes, however few ticks ran", async () => {
     const { engine, submit } = setup();
     await toDrawing(engine);
-    t += 45_000;
+    t += ROUND_MS * 2;
     engine.tick();
     expect(submit).toHaveBeenCalledOnce();
     expect(submit.mock.calls[0]?.[0]).toMatchObject({ round: 1, label: null, confidence: 0 });
@@ -225,5 +225,31 @@ describe("offline and practice", () => {
     await advance(0);
     expect(submit).not.toHaveBeenCalled();
     expect(engine.getSnapshot().phase).toBe("practice-done");
+  });
+});
+
+describe("power-ups", () => {
+  it("pauses on open, resumes with the same time on cancel and restarts on apply", async () => {
+    const { engine, submit } = setup();
+    await toDrawing(engine);
+    await advance(12_000);
+    engine.powerUpOpen();
+    expect(engine.getSnapshot().phase).toBe("paused");
+    await advance(ROUND_MS * 2);
+    expect(submit).not.toHaveBeenCalled();
+    engine.powerUpCancel();
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: "drawing",
+      secondsLeft: ROUND_MS / 1000 - 12,
+    });
+    engine.powerUpOpen();
+    engine.powerUpApplied("peek", ROUND_MS);
+    expect(engine.getSnapshot()).toMatchObject({
+      phase: "drawing",
+      powerUp: "peek",
+      secondsLeft: ROUND_MS / 1000,
+    });
+    engine.powerUpOpen();
+    expect(engine.getSnapshot().phase).toBe("drawing");
   });
 });

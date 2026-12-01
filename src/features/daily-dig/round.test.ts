@@ -1,3 +1,4 @@
+import { INFERENCE_INTERVAL_MS } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import {
   COUNTDOWN_MS,
@@ -5,279 +6,278 @@ import {
   initialRound,
   ROUND_MS,
   type RoundEvent,
-  type RoundPhase,
   type RoundState,
   roundClock,
   roundReducer,
 } from "./round";
 
-describe("round reducer and constants", () => {
-  it("exports timing constants", () => {
+const run = (state: RoundState, ...events: RoundEvent[]) => events.reduce(roundReducer, state);
+const DRAW_AT = 1000 + COUNTDOWN_MS;
+const ready = (): RoundState => run(initialRound(), { type: "MODEL_READY", nowMs: 0 });
+const drawing = (): RoundState =>
+  run(ready(), { type: "START", nowMs: 1000 }, { type: "TICK", nowMs: DRAW_AT });
+const guess = { label: "cat", confidence: 0.4 };
+
+describe("timing constants", () => {
+  it("counts down 3 s and samples guesses at the inference rate", () => {
     expect(COUNTDOWN_MS).toBe(3000);
-    expect(ROUND_MS).toBe(20000);
-    expect(GUESS_INTERVAL_MS).toBe(250);
+    expect(GUESS_INTERVAL_MS).toBe(INFERENCE_INTERVAL_MS);
   });
+});
 
-  it("loading to ready on MODEL_READY", () => {
+describe("initialRound", () => {
+  it("starts loading at round 1 with no results", () => {
     const s = initialRound();
-    const event: RoundEvent = { type: "MODEL_READY", nowMs: 1000 };
-    const next = roundReducer(s, event);
-    expect(next.phase).toBe("ready");
-    expect(next.startPressed).toBe(false);
+    expect(s).toMatchObject({ phase: "loading", round: 1, practice: false, powerUp: null });
+    expect(s.results).toEqual([]);
+    expect(s.roundMs).toBe(ROUND_MS);
   });
 
-  it("START while loading is remembered, then MODEL_READY goes straight to countdown", () => {
-    const s0 = initialRound();
-    const s1 = roundReducer(s0, { type: "START", nowMs: 500 });
-    expect(s1.phase).toBe("loading");
-    expect(s1.startPressed).toBe(true);
-
-    const s2 = roundReducer(s1, { type: "MODEL_READY", nowMs: 1200 });
-    expect(s2.phase).toBe("countdown");
-    expect(s2.startedAtMs).toBe(1200);
+  it("resumes at the next round with the stored results", () => {
+    const s = initialRound({ nextRound: 4, results: ["a", "b", "c"] });
+    expect(s).toMatchObject({ phase: "loading", round: 4 });
+    expect(s.results).toHaveLength(3);
   });
 
-  it("MODEL_FAILED goes to model-error, RETRY back to loading, and the try is unused (no result)", () => {
-    const s0 = initialRound();
-    const s1 = roundReducer(s0, { type: "MODEL_FAILED" });
-    expect(s1.phase).toBe("model-error");
-    expect(s1.result).toBeNull();
+  it("opens the summary when all seven rounds are stored", () => {
+    expect(initialRound({ nextRound: 8 }).phase).toBe("summary");
+  });
+});
 
-    const s2 = roundReducer(s1, { type: "RETRY" });
-    expect(s2.phase).toBe("loading");
-    expect(s2.result).toBeNull();
-    expect(s2.startPressed).toBe(false);
+describe("roundReducer", () => {
+  it("MODEL_READY: loading to ready", () => {
+    expect(ready().phase).toBe("ready");
   });
 
-  it("START in ready records startedAtMs and enters countdown", () => {
-    const s0: RoundState = { ...initialRound(), phase: "ready" };
-    const s1 = roundReducer(s0, { type: "START", nowMs: 2500 });
-    expect(s1.phase).toBe("countdown");
-    expect(s1.startedAtMs).toBe(2500);
-  });
-
-  it("TICK stays in countdown at startedAtMs + 2999 and moves to drawing at +3000 with drawStartMs = startedAtMs + 3000", () => {
-    const s0: RoundState = {
-      ...initialRound(),
+  it("START while loading is remembered and MODEL_READY goes straight to countdown", () => {
+    const s = run(initialRound(), { type: "START", nowMs: 500 });
+    expect(s).toMatchObject({ phase: "loading", startPressed: true });
+    expect(run(s, { type: "MODEL_READY", nowMs: 1200 })).toMatchObject({
       phase: "countdown",
-      startedAtMs: 1000,
-    };
-    const s1 = roundReducer(s0, { type: "TICK", nowMs: 3999 });
-    expect(s1.phase).toBe("countdown");
-    expect(s1).toBe(s0);
-
-    const s2 = roundReducer(s0, { type: "TICK", nowMs: 4000 });
-    expect(s2.phase).toBe("drawing");
-    expect(s2.drawStartMs).toBe(4000);
+      startedAtMs: 1200,
+    });
   });
 
-  it("TICK stays in drawing at drawStartMs + 19999 and moves to submitting at +20000", () => {
-    const s0: RoundState = {
-      ...initialRound(),
-      phase: "drawing",
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-    };
-    const s1 = roundReducer(s0, { type: "TICK", nowMs: 4000 + 19999 });
-    expect(s1.phase).toBe("drawing");
-    expect(s1).toBe(s0);
-
-    const s2 = roundReducer(s0, { type: "TICK", nowMs: 4000 + 20000 });
-    expect(s2.phase).toBe("submitting");
+  it("MODEL_FAILED goes to model-error and RETRY back to loading with the round unused", () => {
+    const s = run(initialRound({ nextRound: 2 }), { type: "MODEL_FAILED" });
+    expect(s.phase).toBe("model-error");
+    expect(run(s, { type: "RETRY" })).toMatchObject({ phase: "loading", round: 2 });
   });
 
-  it("a late TICK (30 s after start, throttled tab) from countdown goes to drawing, then the next TICK ends the round", () => {
-    const s0: RoundState = {
-      ...initialRound(),
+  it("START in ready enters the countdown", () => {
+    expect(run(ready(), { type: "START", nowMs: 2500 })).toMatchObject({
       phase: "countdown",
-      startedAtMs: 1000,
-    };
-    // 30 seconds after start: nowMs = 31000
-    const s1 = roundReducer(s0, { type: "TICK", nowMs: 31000 });
-    expect(s1.phase).toBe("drawing");
-    expect(s1.drawStartMs).toBe(1000 + COUNTDOWN_MS); // 4000
-
-    // Next tick at same timestamp or slightly after
-    const s2 = roundReducer(s1, { type: "TICK", nowMs: 31000 });
-    expect(s2.phase).toBe("submitting");
+      startedAtMs: 2500,
+    });
   });
 
-  it("SUBMIT_EARLY in drawing goes to submitting; in other phases it changes nothing", () => {
-    const s0: RoundState = {
-      ...initialRound(),
+  it("the countdown ends exactly COUNTDOWN_MS after start", () => {
+    const s = run(ready(), { type: "START", nowMs: 1000 });
+    expect(run(s, { type: "TICK", nowMs: DRAW_AT - 1 }).phase).toBe("countdown");
+    expect(run(s, { type: "TICK", nowMs: DRAW_AT })).toMatchObject({
       phase: "drawing",
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-    };
-    const s1 = roundReducer(s0, { type: "SUBMIT_EARLY" });
-    expect(s1.phase).toBe("submitting");
-
-    const readyState: RoundState = { ...initialRound(), phase: "ready" };
-    expect(roundReducer(readyState, { type: "SUBMIT_EARLY" })).toBe(readyState);
-  });
-
-  it("SUBMIT_OK stores the result and goes to result; SUBMIT_OFFLINE goes to offline; ONLINE goes back to submitting", () => {
-    const submittingState: RoundState = {
-      ...initialRound(),
-      phase: "submitting",
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-    };
-
-    const dummyResult = { score: 100 };
-    const okState = roundReducer(submittingState, {
-      type: "SUBMIT_OK",
-      result: dummyResult,
+      drawStartMs: DRAW_AT,
+      roundMs: ROUND_MS,
     });
-    expect(okState.phase).toBe("result");
-    expect(okState.result).toEqual(dummyResult);
-
-    const offlineState = roundReducer(submittingState, { type: "SUBMIT_OFFLINE" });
-    expect(offlineState.phase).toBe("offline");
-
-    const onlineState = roundReducer(offlineState, { type: "ONLINE" });
-    expect(onlineState.phase).toBe("submitting");
   });
 
-  it("SUBMIT_REJECTED goes to rejected with the message", () => {
-    const submittingState: RoundState = {
-      ...initialRound(),
+  it("TICK stays drawing one ms before the deadline and submits an empty answer at it", () => {
+    const s = drawing();
+    expect(run(s, { type: "TICK", nowMs: DRAW_AT + ROUND_MS - 1 }).phase).toBe("drawing");
+    expect(run(s, { type: "TICK", nowMs: DRAW_AT + ROUND_MS })).toMatchObject({
       phase: "submitting",
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-    };
-    const rejectedState = roundReducer(submittingState, {
-      type: "SUBMIT_REJECTED",
-      message: "Daily already submitted",
+      answer: { label: null, confidence: 0 },
     });
-    expect(rejectedState.phase).toBe("rejected");
-    expect(rejectedState.message).toBe("Daily already submitted");
   });
 
-  it("PRACTICE from result goes to ready with practice true and no result", () => {
-    const resultState: RoundState = {
-      ...initialRound(),
-      phase: "result",
-      practice: false,
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-      result: { depth: 42 },
-    };
-    const readyState = roundReducer(resultState, { type: "PRACTICE" });
-    expect(readyState.phase).toBe("ready");
-    expect(readyState.practice).toBe(true);
-    expect(readyState.result).toBeNull();
-    expect(readyState.startedAtMs).toBeNull();
-    expect(readyState.drawStartMs).toBeNull();
+  it("SUBMIT takes the tapped guess at any confidence and ignores an empty one", () => {
+    const s = drawing();
+    expect(run(s, { type: "SUBMIT", guess, nowMs: DRAW_AT + 5000 })).toMatchObject({
+      phase: "submitting",
+      answer: guess,
+    });
+    expect(run(s, { type: "SUBMIT", guess: null, nowMs: DRAW_AT + 5000 })).toBe(s);
+    expect(run(s, { type: "SUBMIT", guess: { label: null, confidence: 0 }, nowMs: 0 })).toBe(s);
   });
 
-  it("RECOVERED (a pending entry that finally succeeded at page load) goes to result from any phase", () => {
-    const phases: RoundPhase[] = [
-      "loading",
-      "ready",
-      "countdown",
-      "drawing",
+  it("a second SUBMIT is ignored", () => {
+    const once = run(drawing(), { type: "SUBMIT", guess, nowMs: DRAW_AT + 1 });
+    expect(run(once, { type: "SUBMIT", guess: { label: "dog", confidence: 1 }, nowMs: 0 })).toBe(
+      once,
+    );
+  });
+
+  it("POWER_UP_OPEN pauses and a TICK long after the deadline stays paused", () => {
+    const s = run(drawing(), { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 10_000 });
+    expect(s).toMatchObject({ phase: "paused", pausedAtMs: DRAW_AT + 10_000 });
+    expect(run(s, { type: "TICK", nowMs: DRAW_AT + 10 * ROUND_MS })).toBe(s);
+    expect(run(s, { type: "SUBMIT", guess, nowMs: DRAW_AT + 11_000 })).toBe(s);
+  });
+
+  it("POWER_UP_OPEN after the deadline times the round out instead of pausing", () => {
+    expect(run(drawing(), { type: "POWER_UP_OPEN", nowMs: DRAW_AT + ROUND_MS }).phase).toBe(
       "submitting",
-      "model-error",
-      "offline",
-      "rejected",
-      "result",
-    ];
+    );
+  });
 
-    const recoveredResult = { recovered: true };
-    for (const phase of phases) {
-      const state: RoundState = {
-        ...initialRound(),
-        phase,
-        startedAtMs: 100,
-        drawStartMs: 200,
-      };
-      const next = roundReducer(state, {
-        type: "RECOVERED",
-        result: recoveredResult,
+  it("cancel after 12 s of drawing and a 10 s pause leaves the time it had", () => {
+    const opened = run(drawing(), { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 12_000 });
+    const back = run(opened, { type: "POWER_UP_CANCEL", nowMs: DRAW_AT + 22_000 });
+    expect(back.phase).toBe("drawing");
+    expect(roundClock(back, DRAW_AT + 22_000).secondsLeft).toBe(ROUND_MS / 1000 - 12);
+    expect(back.powerUp).toBeNull();
+  });
+
+  it("an apply at any time restarts the full drawing time with the given length", () => {
+    for (const at of [1, 12_000, ROUND_MS - 1]) {
+      const opened = run(drawing(), { type: "POWER_UP_OPEN", nowMs: DRAW_AT + at });
+      const nowMs = DRAW_AT + at + 4000;
+      const applied = run(opened, {
+        type: "POWER_UP_APPLIED",
+        powerUpId: "peek",
+        roundMs: ROUND_MS,
+        nowMs,
       });
-      expect(next.phase).toBe("result");
-      expect(next.result).toEqual(recoveredResult);
+      expect(applied).toMatchObject({ phase: "drawing", drawStartMs: nowMs, powerUp: "peek" });
+      expect(roundClock(applied, nowMs).secondsLeft).toBe(ROUND_MS / 1000);
     }
   });
 
-  it("events not listed for a phase return the same state object", () => {
-    const state: RoundState = { ...initialRound(), phase: "loading" };
-    expect(roundReducer(state, { type: "ONLINE" })).toBe(state);
-    expect(roundReducer(state, { type: "SUBMIT_EARLY" })).toBe(state);
-    expect(roundReducer(state, { type: "PRACTICE" })).toBe(state);
+  it("extra_time sets the round length the power-up returns", () => {
+    const longer = ROUND_MS + 10_000;
+    const applied = run(
+      drawing(),
+      { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 1000 },
+      { type: "POWER_UP_APPLIED", powerUpId: "extra_time", roundMs: longer, nowMs: DRAW_AT + 2000 },
+    );
+    expect(applied.roundMs).toBe(longer);
+    expect(roundClock(applied, DRAW_AT + 2000).secondsLeft).toBe(longer / 1000);
+    expect(run(applied, { type: "TICK", nowMs: DRAW_AT + 2000 + longer - 1 }).phase).toBe(
+      "drawing",
+    );
+    expect(run(applied, { type: "TICK", nowMs: DRAW_AT + 2000 + longer }).phase).toBe("submitting");
+  });
 
-    const readyState: RoundState = { ...initialRound(), phase: "ready" };
-    expect(roundReducer(readyState, { type: "TICK", nowMs: 100 })).toBe(readyState);
+  it("a second POWER_UP_OPEN after an apply is ignored", () => {
+    const applied = run(
+      drawing(),
+      { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 1000 },
+      { type: "POWER_UP_APPLIED", powerUpId: "hint", roundMs: ROUND_MS, nowMs: DRAW_AT + 2000 },
+    );
+    expect(run(applied, { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 3000 })).toBe(applied);
+  });
 
-    const rejectedState: RoundState = {
-      ...initialRound(),
+  it("SUBMIT_OK stores the result and plays the dig; DIG_DONE shows the others", () => {
+    const sub = run(drawing(), { type: "SUBMIT", guess, nowMs: DRAW_AT + 1 });
+    const dug = run(sub, { type: "SUBMIT_OK", result: { round: 1 } });
+    expect(dug.phase).toBe("dig");
+    expect(dug.results).toEqual([{ round: 1 }]);
+    expect(run(dug, { type: "DIG_DONE" }).phase).toBe("others");
+  });
+
+  it("in practice SUBMIT_OK skips the dig and stores nothing", () => {
+    const s = { ...drawing(), practice: true };
+    const done = run(
+      s,
+      { type: "SUBMIT", guess, nowMs: DRAW_AT + 1 },
+      { type: "SUBMIT_OK", result: null },
+    );
+    expect(done.phase).toBe("others");
+    expect(done.results).toEqual([]);
+  });
+
+  it("NEXT starts the next round ready with no power-up, and opens the summary after round 7", () => {
+    const others: RoundState = { ...drawing(), phase: "others", round: 3, powerUp: "peek" };
+    expect(run(others, { type: "NEXT" })).toMatchObject({
+      phase: "ready",
+      round: 4,
+      powerUp: null,
+      drawStartMs: null,
+      answer: null,
+    });
+    expect(run({ ...others, round: 7 }, { type: "NEXT" }).phase).toBe("summary");
+  });
+
+  it("practice rounds keep going past 7", () => {
+    const others: RoundState = { ...drawing(), phase: "others", round: 7, practice: true };
+    expect(run(others, { type: "NEXT" })).toMatchObject({ phase: "ready", round: 8 });
+  });
+
+  it("offline keeps the round, ONLINE resends, and a rejection keeps the message", () => {
+    const sub = run(drawing(), { type: "TICK", nowMs: DRAW_AT + ROUND_MS });
+    const off = run(sub, { type: "SUBMIT_OFFLINE" });
+    expect(off.phase).toBe("offline");
+    expect(run(off, { type: "ONLINE" }).phase).toBe("submitting");
+    expect(run(sub, { type: "SUBMIT_REJECTED", message: "Try again" })).toMatchObject({
       phase: "rejected",
-      message: "Err",
-    };
-    expect(roundReducer(rejectedState, { type: "ONLINE" })).toBe(rejectedState);
+      message: "Try again",
+    });
   });
 
-  it("the reducer does not mutate its input", () => {
-    const state: RoundState = Object.freeze({
-      ...initialRound(),
-      phase: "ready" as const,
-    });
-    expect(() => {
-      roundReducer(state, { type: "START", nowMs: 5000 });
-    }).not.toThrow();
-
-    const drawingState: RoundState = Object.freeze({
-      ...initialRound(),
-      phase: "drawing" as const,
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-    });
-    expect(() => {
-      roundReducer(drawingState, { type: "TICK", nowMs: 25000 });
-    }).not.toThrow();
+  it("RECOVERED from any phase plays the dig of the sent round", () => {
+    for (const s of [ready(), drawing(), initialRound()]) {
+      const r = run(s, { type: "RECOVERED", result: { round: 1 } });
+      expect(r.phase).toBe("dig");
+      expect(r.results).toEqual([{ round: 1 }]);
+    }
   });
 
-  it("roundClock: countdownStep 3, 2, 1 at startedAtMs + 0, 1000, 2000 and null from 3000", () => {
-    const state: RoundState = {
-      ...initialRound(),
-      phase: "countdown",
-      startedAtMs: 5000,
-    };
-    expect(roundClock(state, 5000).countdownStep).toBe(3);
-    expect(roundClock(state, 5500).countdownStep).toBe(3);
-    expect(roundClock(state, 6000).countdownStep).toBe(2);
-    expect(roundClock(state, 6999).countdownStep).toBe(2);
-    expect(roundClock(state, 7000).countdownStep).toBe(1);
-    expect(roundClock(state, 7999).countdownStep).toBe(1);
-    expect(roundClock(state, 8000).countdownStep).toBeNull();
-    expect(roundClock(state, 9000).countdownStep).toBeNull();
+  it("PRACTICE from the summary starts round 1 unranked with no results", () => {
+    const summary = initialRound({ nextRound: 8, results: [1, 2, 3, 4, 5, 6, 7] });
+    expect(run(summary, { type: "PRACTICE" })).toMatchObject({
+      phase: "ready",
+      practice: true,
+      round: 1,
+      results: [],
+    });
   });
 
-  it("roundClock: secondsLeft is 20 at drawStartMs, 1 at drawStartMs + 19001, 0 at +20000 and never negative", () => {
-    const state: RoundState = {
-      ...initialRound(),
-      phase: "drawing",
-      startedAtMs: 1000,
-      drawStartMs: 4000,
-    };
-    expect(roundClock(state, 4000).secondsLeft).toBe(20);
-    expect(roundClock(state, 4000 + 19001).secondsLeft).toBe(1);
-    expect(roundClock(state, 4000 + 20000).secondsLeft).toBe(0);
-    expect(roundClock(state, 4000 + 25000).secondsLeft).toBe(0);
+  it("returns the same state object for an event the phase does not take", () => {
+    const s = ready();
+    expect(run(s, { type: "TICK", nowMs: 99 })).toBe(s);
+    expect(run(s, { type: "DIG_DONE" })).toBe(s);
+    expect(run(s, { type: "POWER_UP_CANCEL", nowMs: 1 })).toBe(s);
+    const d = drawing();
+    expect(run(d, { type: "NEXT" })).toBe(d);
+    expect(run(d, { type: "POWER_UP_APPLIED", powerUpId: "peek", roundMs: 1, nowMs: 1 })).toBe(d);
   });
 
-  it("roundClock: secondsLeft is 20 and countdownStep null when no round has started", () => {
-    const sLoading = initialRound();
-    expect(roundClock(sLoading, 1000)).toEqual({
-      countdownStep: null,
-      secondsLeft: 20,
-    });
+  it("never mutates a frozen state", () => {
+    const s = Object.freeze(drawing());
+    expect(() =>
+      run(
+        s,
+        { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 1 },
+        { type: "POWER_UP_CANCEL", nowMs: DRAW_AT + 2 },
+        { type: "SUBMIT", guess, nowMs: DRAW_AT + 3 },
+        { type: "SUBMIT_OK", result: {} },
+        { type: "DIG_DONE" },
+        { type: "NEXT" },
+      ),
+    ).not.toThrow();
+  });
+});
 
-    const sReady: RoundState = { ...initialRound(), phase: "ready" };
-    expect(roundClock(sReady, 1000)).toEqual({
-      countdownStep: null,
-      secondsLeft: 20,
-    });
+describe("roundClock", () => {
+  it("shows the full length before drawing and while the countdown runs", () => {
+    expect(roundClock(ready(), 0).secondsLeft).toBe(ROUND_MS / 1000);
+    const c = run(ready(), { type: "START", nowMs: 1000 });
+    expect(roundClock(c, 1000)).toEqual({ countdownStep: 3, secondsLeft: ROUND_MS / 1000 });
+    expect(roundClock(c, 2000).countdownStep).toBe(2);
+    expect(roundClock(c, 3999).countdownStep).toBe(1);
+  });
+
+  it("counts whole seconds down while drawing", () => {
+    const s = drawing();
+    expect(roundClock(s, DRAW_AT).secondsLeft).toBe(ROUND_MS / 1000);
+    expect(roundClock(s, DRAW_AT + ROUND_MS - 999).secondsLeft).toBe(1);
+    expect(roundClock(s, DRAW_AT + ROUND_MS).secondsLeft).toBe(0);
+  });
+
+  it("freezes while paused and after an early submit", () => {
+    const paused = run(drawing(), { type: "POWER_UP_OPEN", nowMs: DRAW_AT + 5000 });
+    expect(roundClock(paused, DRAW_AT + 50_000).secondsLeft).toBe(ROUND_MS / 1000 - 5);
+    const sub = run(drawing(), { type: "SUBMIT", guess, nowMs: DRAW_AT + 7000 });
+    expect(roundClock(sub, DRAW_AT + 50_000).secondsLeft).toBe(ROUND_MS / 1000 - 7);
   });
 });
