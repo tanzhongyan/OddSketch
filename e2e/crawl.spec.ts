@@ -25,11 +25,21 @@ test("sitemap routes are clean", async ({ page, request, baseURL }) => {
   page.on("pageerror", (error) => errors.push(`${page.url()}: ${error.message}`));
 
   for (const url of urls) {
+    expect(new URL(url).pathname, url).not.toMatch(/^\/admin(\/|$)/);
     const response = await page.goto(url, { waitUntil: "networkidle" });
     expect(response?.status(), url).toBe(200);
     const title = await page.title();
     expect(title, url).not.toContain("Create T3 App");
     expect(title, url).not.toHaveLength(0);
+
+    const adminLinks = await page
+      .locator("a[href]")
+      .evaluateAll((anchors) =>
+        anchors
+          .map((a) => a.getAttribute("href") ?? "")
+          .filter((href) => /^\/admin(\/|\?|#|$)/.test(href)),
+      );
+    expect(adminLinks, `admin link found on ${url}`).toEqual([]);
   }
   expect(errors).toEqual([]);
 });

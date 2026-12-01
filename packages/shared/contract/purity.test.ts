@@ -58,7 +58,6 @@ describe("contract purity", () => {
       "ROOM_ERROR_CODES",
       "SUBMIT_REJECT_REASONS",
       "CLOSE_CODES",
-      "CONFIRM_CONFIDENCE_MIN",
       "drawingSchema",
       "strokeSchema",
       "canvasOpSchema",

@@ -20,6 +20,7 @@
       "!scripts/repo-policy.mjs",
       "!docs/design/prototypes",
       "!public/models",
+      "!public/peek",
       "!.kiro/steering",
       "!.kiro/skills"
     ]

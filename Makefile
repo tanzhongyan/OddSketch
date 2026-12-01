@@ -1,9 +1,9 @@
-.PHONY: setup dev test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
+.PHONY: setup dev dev-all test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
 	anti-slop knip dupes db-generate db-push db-migrate db-check tokens contrast brand-check \
 	licenses security restore-drill seed new-feature clean-examples doctor \
 	e2e crawl a11y lighthouse static-routes stories stories-build mock-rooms \
 	workers-dev typecheck-workers test-workers \
-	smoke-realtime smoke-rls
+	smoke-rls
 
 BIN := node_modules/.bin
 
@@ -13,6 +13,10 @@ setup:
 
 dev:
 	bun run dev
+
+# Starts local Supabase, runs Drizzle migrations against it, and runs Worker + Next.js together.
+dev-all:
+	bun scripts/dev-all.ts
 
 test:
 	bun run test --coverage
@@ -145,20 +149,6 @@ db-check:
 	node scripts/check-migrations.mjs
 
 # Smoke checks against local Supabase.
-smoke-realtime:
-	@node --env-file-if-exists=.env -e " \
-		const url = process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'; \
-		const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY; \
-		const fix = \"Supabase is not running: run 'supabase start' and copy the URL and anon key from 'supabase status' into .env\"; \
-		if (!anonKey) { console.error(fix); process.exit(1); } \
-		try { \
-			const res = await fetch(url + '/auth/v1/health', { signal: AbortSignal.timeout(2000) }); \
-			if (!res.ok) { console.error(fix); process.exit(1); } \
-		} catch { \
-			console.error(fix); process.exit(1); \
-		}"
-	node --env-file-if-exists=.env supabase/smoke/realtime-smoke.mjs
-
 smoke-rls:
 	DATABASE_URL="$${DATABASE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}" node --env-file-if-exists=.env supabase/smoke/rls-smoke.mjs
 

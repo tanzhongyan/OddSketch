@@ -6,3 +6,7 @@ export { JoinByCode } from "./components/join-by-code";
 export { RoomNotice } from "./components/room-notice";
 export { RoomScreen } from "./components/room-screen";
 export { RoomsHome } from "./components/rooms-home";
+/** @public */
+export { useRoomList } from "./hooks/use-room-list";
+/** @public */
+export { type RoomState, roomCardState, sortRoomCards } from "./lib/room-list";

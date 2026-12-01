@@ -128,7 +128,7 @@ Frontend code imports message types, constants and settings from `packages/share
   - Proof: `make verify`
   - _Requirements: 2.6, 12.4, 16.6_
 
-- [ ] F10. (FE) Room list rules
+- [x] F10. (FE) Room list rules
   - Files: create `src/features/ghost-rooms/lib/room-list.ts` and `room-list.test.ts`; modify `src/features/ghost-rooms/index.ts`
   - Produces: `roomCardState(card)` and `sortRoomCards(cards)` per design.md, exported with `useRoomList` from the barrel for `/rooms` and the home village; property P12; tests for a full room in a match (`full`), an empty lobby room (`open`) and ties broken by players, name and code
   - Proof: `bun run test:unit src/features/ghost-rooms/lib/room-list.test.ts`

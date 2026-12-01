@@ -72,7 +72,6 @@ Follow these setup steps in order:
    make test-unit
    make test
    make smoke-rls
-   make smoke-realtime
    ```
 
 9. **Start the development server**:
@@ -92,7 +91,7 @@ Identity comes from Supabase access tokens sent as `Authorization: Bearer <token
 
 ## Database setup
 
-Drizzle owns tables, columns, indexes, checks, foreign keys, and `.enableRLS()`. Realtime policies stay in `supabase/migrations/`.
+Drizzle owns tables, columns, indexes, checks, foreign keys, and `.enableRLS()`. Supabase stays for Auth and Postgres only; Ghost Rooms run on Cloudflare Workers and Durable Objects.
 
 ### Migration workflow
 

@@ -35,12 +35,20 @@
       "docs/specs/**",
       "docs/archive/**",
       ".agents/**",
+      ".kiro/log.md",
       ".kiro/specs/**",
       ".kiro/skills/**",
       ".worktrees/**"
     ],
     "externalPrefixes": [],
-    "ignorePaths": [".next", ".env", "node_modules", "bun.lock", "next-env.d.ts"],
+    "ignorePaths": [
+      ".next",
+      ".env",
+      "node_modules",
+      "bun.lock",
+      "next-env.d.ts",
+      "workers/.dev.vars"
+    ],
     "envExample": ".env.example",
     "envDocumentedIn": "README.md"
   },

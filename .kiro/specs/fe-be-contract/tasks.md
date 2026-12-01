@@ -296,7 +296,7 @@
   - Produces: `account.mergeGuest` in `routeContract` (linked, `write`): input `{ guestToken: string, 1 to 4096 characters }`, output `{ merged: boolean, points: int >= 0, items: int >= 0 }`; app code `guest_token_invalid` (`BAD_REQUEST`); one output fixture
   - Proof: `bun run test:unit packages/shared/contract`
 
-- [ ] 20. (Both) Check that `CONFIRM_CONFIDENCE_MIN` is gone
+- [x] 20. (Both) Check that `CONFIRM_CONFIDENCE_MIN` is gone
   - Needs: recognition-and-confirm task 7, which deletes the constant from `rates.ts` and from every importer, including `mock-room.ts`
   - Files: none; this ticket is the contract owners' review of that pull request
   - Proof: `! git grep -n CONFIRM_CONFIDENCE_MIN -- src packages scripts workers`
@@ -316,19 +316,19 @@
   - Proof: `bun run test:unit src/server/worker-client.test.ts`
   - _Requirements: 7.4, 9.4_
 
-- [ ] 27. (BE) Local Supabase auth
+- [x] 27. (BE) Local Supabase auth
   - Files: modify `supabase/config.toml`, `.env.example` (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `_SECRET`, and the Discord pair); create `scripts/supabase-config.test.ts`
   - Produces: the settings of design "Local development": anonymous sign-in, manual linking, Google and Discord through `env()`, TOTP enrol and verify, `[realtime] enabled = false`
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
   - _Requirements: 10.1, 10.2_
 
-- [ ] 28. (Room) `make dev-all`
+- [x] 28. (Room) `make dev-all`
   - Files: create `scripts/dev-all.ts`, `scripts/dev-all.test.ts`; modify `Makefile` (`dev-all` in `.PHONY`)
   - Produces: starts local Supabase, waits for its health check, runs `make db-migrate` against it, then runs `make workers-dev` and `make dev` with prefixed output; one Ctrl-C stops all; a missing `workers/.dev.vars` prints the one-line fix and exits 1
   - Proof: `bun run test:unit scripts/dev-all.test.ts` (the process plan and the missing-file exit, with the spawner faked)
   - _Requirements: 10.3, 10.5_
 
-- [ ] 29. (BE) Remove Supabase Realtime
+- [x] 29. (BE) Remove Supabase Realtime
   - Files: delete `supabase/migrations/20261126094711_ghost_room_realtime_channels.sql` and `supabase/smoke/realtime-smoke.mjs`; modify `Makefile` (drop `smoke-realtime`), the knip globs in `package.json`
   - Before deleting: run `supabase migration list --linked`. If the hosted project applied the migration, drop its two policies on `realtime.messages` there and run `supabase migration repair --status reverted 20261126094711`
   - Proof: `! git grep -n -e "realtime.messages" -e "smoke-realtime" -e "realtime-smoke" -- supabase Makefile package.json scripts src`
@@ -339,7 +339,7 @@
   - Proof: `make knip`
   - _Requirements: 3.7, 8.4_
 
-- [ ] 31. (Both) Document the local game
+- [x] 31. (Both) Document the local game
   - Files: modify `DEVELOPMENT.md` (a "Local game" section: `make dev-all`, provider secrets, `workers/.dev.vars`, local admin TOTP enrolment, which database the tests use), `.env.example`
   - Proof: `make policy`
   - _Requirements: 10.4, 10.6_

@@ -129,13 +129,13 @@
           "src/shared/components/ui/*.tsx",
           "src/styles/globals.css",
           "src/trpc/server.ts",
-          "supabase/smoke/*.mjs"
+          "supabase/smoke/rls-smoke.mjs"
         ],
         "project": [
           "src/**/*.{ts,tsx,js,jsx}",
           "packages/**/*.{ts,tsx}",
           "scripts/*.{ts,mjs}",
-          "supabase/smoke/*.mjs",
+          "supabase/smoke/rls-smoke.mjs",
           "*.{js,ts}"
         ]
       },

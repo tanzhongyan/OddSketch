@@ -88,7 +88,7 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
   - Open: a full lobby raises `CONFLICT` with the message `public_rooms_full`; it moves to `data.appCode` once the shared `appError` helper from the backend lane is on `main`. `rooms.lookup` keeps its design shape, since the contract shape is still an open review point.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.7, 14.6_
 
-- [ ] 10. (BE) Server-only result route
+- [x] 10. (BE) Server-only result route
   - Files: create `src/app/api/internal/rooms/match-result/route.ts`, `src/features/ghost-rooms/server/credit.ts` and `match-result.db.test.ts`
   - Produces: the result route (secret check, `parseJsonBody`, idempotent on match id, row locks in id order, credit `floor(points / ROOM_POINTS_RATE)` plus `ROOM_WIN_BONUS` for the winner through `earnPlayPoints`, room cap of 300, Guests and matches under 3 distinct players credit nothing, `match_results` stored regardless, `{ recorded, credited }` with `credited` as a list of `{ playerId, points }`); property P9 and two concurrent matches for one player
   - Proof: `bun run test src/features/ghost-rooms/server/match-result.db.test.ts`
