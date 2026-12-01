@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { requestSchema } from "../api/requests";
 import {
+  adminRoomViewSchema,
   clientMessageSchema,
+  lobbyCardsResponseSchema,
   lobbyMessageSchema,
   matchResultBodySchema,
   matchResultResponseSchema,
   parseMessage,
   type RoutePath,
+  roomInitBodySchema,
+  roomInitConflictSchema,
+  roomInitResponseSchema,
+  roomKickBodySchema,
   routeContract,
   serverMessageSchema,
 } from "../index";
@@ -22,6 +28,7 @@ import {
   matchResultResponseFixture,
   requestVariants,
   routeFixtures,
+  workerBodyFixtures,
 } from "./routes";
 import { scriptedMatch } from "./scripted-match";
 
@@ -37,6 +44,21 @@ describe("route fixtures", () => {
 
   it.each(Object.entries(requestVariants))("request variant %s parses", (_name, variant) => {
     expect(requestSchema.safeParse(variant).success).toBe(true);
+  });
+
+  it("parses every Worker body", () => {
+    const schemas = {
+      roomInit: roomInitBodySchema,
+      roomInitResponse: roomInitResponseSchema,
+      roomInitConflict: roomInitConflictSchema,
+      roomKick: roomKickBodySchema,
+      lobbyCards: lobbyCardsResponseSchema,
+      adminRoomView: adminRoomViewSchema,
+    };
+    for (const [name, schema] of Object.entries(schemas)) {
+      const result = schema.safeParse(workerBodyFixtures[name as keyof typeof schemas]);
+      expect(result.success, `${name}: ${JSON.stringify(result.error?.issues)}`).toBe(true);
+    }
   });
 
   it("parses the internal match-result body and answer", () => {

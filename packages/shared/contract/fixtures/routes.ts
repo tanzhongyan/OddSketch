@@ -1,8 +1,18 @@
 import type { z } from "zod";
 import type { DoodleRequest, ReferenceImage } from "../api/requests";
-import type { MatchResultBody, MatchResultResponse } from "../api/rooms";
+import type {
+  AdminRoomView,
+  LobbyCardsResponse,
+  MatchResultBody,
+  MatchResultResponse,
+  RoomInitBody,
+  RoomKickBody,
+  roomInitConflictSchema,
+  roomInitResponseSchema,
+} from "../api/rooms";
 import type { RouteOutput, RoutePath } from "../api/routes";
 import type { drawingSchema } from "../drawing";
+import { defaultSettings } from "../room-settings";
 import { FIXTURE_IDS } from "./ids";
 import { purchaseProofFixture } from "./purchase-proof";
 
@@ -314,6 +324,45 @@ export const matchResultBodyFixture: MatchResultBody = {
     },
   ],
 };
+/** The Worker bodies the app sends and reads. */
+export const workerBodyFixtures = {
+  roomInit: { hostId: USER_A, settings: defaultSettings() },
+  roomInitResponse: { code: "ABCD" },
+  roomInitConflict: { code: "public_rooms_full" },
+  roomKick: { userId: USER_B },
+  lobbyCards: {
+    cards: [
+      {
+        code: "ABCD",
+        name: "Creaky Attic",
+        hostHandle: "Moody Teapot 4821",
+        playerCount: 3,
+        maxPlayers: 8,
+        poolSize: 4,
+        phase: "lobby",
+      },
+    ],
+  },
+  adminRoomView: {
+    code: "ABCD",
+    name: "Creaky Attic",
+    hostId: USER_A,
+    settings: defaultSettings(),
+    phase: "playing",
+    players: [
+      { id: USER_A, handle: "Moody Teapot 4821", hearts: 2, linked: true },
+      { id: USER_B, handle: "Soggy Biscuit 17", hearts: 1, linked: false },
+    ],
+  },
+} satisfies {
+  roomInit: RoomInitBody;
+  roomInitResponse: z.input<typeof roomInitResponseSchema>;
+  roomInitConflict: z.input<typeof roomInitConflictSchema>;
+  roomKick: RoomKickBody;
+  lobbyCards: LobbyCardsResponse;
+  adminRoomView: AdminRoomView;
+};
+
 export const matchResultResponseFixture: MatchResultResponse = {
   credited: [{ playerId: USER_A, points: 640 }],
 };

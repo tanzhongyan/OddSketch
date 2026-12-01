@@ -100,6 +100,7 @@ export const fixtureStandings = (points: [number, number, number]): Standing[] =
 
 export const fixtureLobbyCard: LobbyCard = {
   code: "ABCD",
+  name: "Creaky Attic",
   hostHandle: "Moody Teapot 4821",
   playerCount: 3,
   maxPlayers: 8,
@@ -135,6 +136,7 @@ export const serverMessageFixtures: ByType<ServerMessage> = {
   snapshot: {
     type: "snapshot",
     code: "ABCD",
+    name: "Creaky Attic",
     phase: "playing",
     hostId: userA,
     settings: fixtureRoomSettings,

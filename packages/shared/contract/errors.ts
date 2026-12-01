@@ -16,11 +16,18 @@ export const APP_ERROR_CODES = [
   "held_limit",
   "round_closed",
   "feature_disabled",
+  "public_rooms_full",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
 /** Codes of the room `error` message. */
-export const ROOM_ERROR_CODES = ["room_full", "not_host", "settings_locked"] as const;
+export const ROOM_ERROR_CODES = [
+  "room_full",
+  "not_host",
+  "settings_locked",
+  "public_rooms_full",
+  "room_closed",
+] as const;
 export type RoomErrorCode = (typeof ROOM_ERROR_CODES)[number];
 
 /** Reasons of the room `submit_rejected` message. */
@@ -29,8 +36,10 @@ export type SubmitRejectReason = (typeof SUBMIT_REJECT_REASONS)[number];
 
 /** WebSocket close codes the Room object uses. */
 export const CLOSE_CODES = {
+  kicked: 4003,
   message_too_large: 4008,
   replaced: 4009,
+  room_closed: 4010,
   too_many_messages: 4029,
   unauthorized: 4401,
 } as const;
@@ -121,6 +130,10 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
   feature_disabled: {
     trpc: "NOT_FOUND",
     when: "a shop or sponsor procedure while its feature flag is off",
+  },
+  public_rooms_full: {
+    trpc: "CONFLICT",
+    when: "rooms.create for a public room while PUBLIC_ROOMS_MAX public rooms are listed",
   },
 };
 

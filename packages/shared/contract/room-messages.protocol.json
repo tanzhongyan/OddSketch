@@ -482,6 +482,18 @@
             "type": "string",
             "pattern": "^[A-Z]{4}$"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 18
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "phase": {
             "type": "string",
             "enum": [
@@ -834,6 +846,7 @@
         "required": [
           "type",
           "code",
+          "name",
           "phase",
           "hostId",
           "settings",
@@ -1770,7 +1783,9 @@
             "enum": [
               "room_full",
               "not_host",
-              "settings_locked"
+              "settings_locked",
+              "public_rooms_full",
+              "room_closed"
             ]
           }
         },
@@ -1812,6 +1827,7 @@
             "const": "lobby_cards"
           },
           "cards": {
+            "maxItems": 20,
             "type": "array",
             "items": {
               "type": "object",
@@ -1819,6 +1835,11 @@
                 "code": {
                   "type": "string",
                   "pattern": "^[A-Z]{4}$"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 18
                 },
                 "hostHandle": {
                   "type": "string",
@@ -1851,6 +1872,7 @@
               },
               "required": [
                 "code",
+                "name",
                 "hostHandle",
                 "playerCount",
                 "maxPlayers",
@@ -1880,6 +1902,11 @@
               "code": {
                 "type": "string",
                 "pattern": "^[A-Z]{4}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 18
               },
               "hostHandle": {
                 "type": "string",
@@ -1912,6 +1939,7 @@
             },
             "required": [
               "code",
+              "name",
               "hostHandle",
               "playerCount",
               "maxPlayers",

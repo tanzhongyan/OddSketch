@@ -3,6 +3,7 @@ import { canvasOpSchema } from "./drawing";
 import { ROOM_ERROR_CODES, SUBMIT_REJECT_REASONS } from "./errors";
 import { labelSchema, roomCodeSchema, themeIdSchema, userIdSchema } from "./ids";
 import { POWER_UP_REJECT_REASONS, POWERUP_PROOF_MAX_CHARS, powerUpIdSchema } from "./power-ups";
+import { PUBLIC_ROOMS_MAX } from "./rates";
 import { roomSettingsSchema } from "./room-settings";
 import {
   CHAT_MAX_CHARS,
@@ -159,7 +160,10 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
 
 export const lobbyMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("hello"), protocolVersion: z.number().int().min(1) }),
-  z.strictObject({ type: z.literal("lobby_cards"), cards: z.array(lobbyCardSchema) }),
+  z.strictObject({
+    type: z.literal("lobby_cards"),
+    cards: z.array(lobbyCardSchema).max(PUBLIC_ROOMS_MAX),
+  }),
   z.strictObject({ type: z.literal("lobby_card"), card: lobbyCardSchema }),
   z.strictObject({ type: z.literal("lobby_remove"), code: roomCodeSchema }),
 ]);

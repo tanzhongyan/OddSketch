@@ -28,5 +28,8 @@ export const RECONNECT_GRACE_MS = 20000;
 /** Pause after `turn_result` before the next `turn_start`, so everyone sees the result. Adds room duration per turn. */
 export const TURN_PAUSE_MS = 3000;
 
+/** Public rooms listed at once. Each holds a live Room object, and the home village shows them all. */
+export const PUBLIC_ROOMS_MAX = 20;
+
 /** Lowest top-1 confidence that can be submitted or count for a prompt. No server check rides on it, so it costs nothing. */
 export const CONFIRM_CONFIDENCE_MIN = 0.1;

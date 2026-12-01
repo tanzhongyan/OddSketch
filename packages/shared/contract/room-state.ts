@@ -13,6 +13,11 @@ export const CHAT_MAX_CHARS = 140;
 const count = z.number().int().min(0);
 const handleSchema = z.string().min(1).max(HANDLE_MAX_CHARS);
 
+/** Longest Room_Name, so a card at 375 px shows it whole. */
+export const ROOM_NAME_MAX_CHARS = 18;
+/** The Lobby object's name for a public room. A private room has none. */
+export const roomNameSchema = z.string().min(1).max(ROOM_NAME_MAX_CHARS);
+
 export const roomPhaseSchema = z.enum(["lobby", "playing", "ended"]);
 
 /** One turn of one room. The Room object mints it; clients only echo it back. */
@@ -59,6 +64,8 @@ export const standingSchema = z.strictObject({
 
 export const roomSnapshotSchema = z.strictObject({
   code: roomCodeSchema,
+  /** Null for a private room. */
+  name: roomNameSchema.nullable(),
   phase: roomPhaseSchema,
   hostId: userIdSchema,
   settings: roomSettingsSchema,
@@ -72,6 +79,7 @@ export const roomSnapshotSchema = z.strictObject({
 
 export const lobbyCardSchema = z.strictObject({
   code: roomCodeSchema,
+  name: roomNameSchema,
   hostHandle: handleSchema,
   playerCount: z.number().int().min(0).max(SETTING_LIMITS.maxPlayers.max),
   maxPlayers: z

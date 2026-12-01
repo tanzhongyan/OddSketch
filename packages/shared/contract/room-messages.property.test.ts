@@ -73,8 +73,10 @@ const standing: fc.Arbitrary<Standing> = fc.record({
   answers: count,
   linked: fc.boolean(),
 });
+const roomName = fc.string({ minLength: 1, maxLength: 18 });
 const card: fc.Arbitrary<LobbyCard> = fc.record({
   code,
+  name: roomName,
   hostHandle: handle,
   playerCount: fc.nat({ max: 8 }),
   maxPlayers: fc.integer({ min: 2, max: 8 }),
@@ -116,6 +118,7 @@ const clientMessage: fc.Arbitrary<ClientMessage> = fc.oneof(
 const snapshot: fc.Arbitrary<MessageOf<ServerMessage, "snapshot">> = fc.record({
   type: fc.constant("snapshot" as const),
   code,
+  name: fc.option(roomName, { nil: null }),
   phase: fc.constantFrom("lobby" as const, "playing" as const, "ended" as const),
   hostId: id,
   settings,

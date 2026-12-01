@@ -34,6 +34,7 @@ export const scriptedMatch: readonly ScriptStep[] = [
     message: {
       type: "snapshot",
       code: "ABCD",
+      name: "Creaky Attic",
       phase: "playing",
       hostId: userA,
       settings: fixtureRoomSettings,

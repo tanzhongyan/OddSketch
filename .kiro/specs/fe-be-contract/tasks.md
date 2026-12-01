@@ -265,10 +265,11 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - Done: `SPONSOR_TIER_IDS`, `sponsorTierViewSchema`, the `sponsor.tiers` and `sponsor.checkout` shapes, `FLAG_REGISTRY` (the feature-flags registry, both safe-off) and `flagsSchema`. `SponsorTierView.cosmetic` uses today's `cosmeticSchema`; sponsor-and-cosmetics S1 (rarities, Obtain, `not_for_sale`) is still open and updates it in place.
 
-- [ ] 19.4 (Both) Rooms: cap, admin endpoints, Worker bodies
+- [x] 19.4 (Both) Rooms: cap, admin endpoints, Worker bodies
   - Files: modify `packages/shared/contract/rates.ts` (`PUBLIC_ROOMS_MAX`), `api/rooms.ts` (`roomInitBodySchema`, `roomKickBodySchema`, `lobbyCardsResponseSchema`, `adminRoomViewSchema`), `room-state.ts` (`name` on the lobby card and the snapshot), `errors.ts` (`public_rooms_full`, `room_closed`, close codes `kicked` and `room_closed`), `fixtures/routes.ts`, `fixtures/messages.ts`
   - Needs: ghost-rooms task 1 (`ROOM_NAMES`, room name on the card), room-realtime-do design (the room view)
   - Proof: `bun run test:unit packages/shared/contract`
+  - Done: also `roomNameSchema` (18 characters), `roomInitResponseSchema`, `roomInitConflictSchema` (`room_exists` or `public_rooms_full`) and `workerBodyFixtures`. `name` and `powerUpUsed` are in room state from the first protocol file, so ghost-rooms task 1 only adds `ROOM_NAMES` and needs no version bump.
 
 - [ ] 19.6 (Both) Daily: run mark and schedule override
   - Files: modify `packages/shared/contract/api/daily.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`

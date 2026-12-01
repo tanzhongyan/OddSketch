@@ -40,6 +40,7 @@ const turn = {
 
 const snapshot = {
   code: "ABCD",
+  name: "Creaky Attic",
   phase: "playing",
   hostId: USER,
   settings: defaultSettings(),
@@ -71,6 +72,7 @@ describe("room state", () => {
     expect(roomSnapshotSchema.parse(snapshot)).toEqual(snapshot);
     const card = {
       code: "ABCD",
+      name: "Creaky Attic",
       hostHandle: "Moody",
       playerCount: 3,
       maxPlayers: 8,
@@ -98,6 +100,11 @@ describe("room state", () => {
   it("accepts a lobby snapshot with no turn and no fuse", () => {
     const lobby = { ...snapshot, phase: "lobby", turn: null, fuseRemainingMs: null };
     expect(roomSnapshotSchema.safeParse(lobby).success).toBe(true);
+  });
+
+  it("gives a private room no name and caps a name at 18 characters", () => {
+    expect(roomSnapshotSchema.safeParse({ ...snapshot, name: null }).success).toBe(true);
+    expect(roomSnapshotSchema.safeParse({ ...snapshot, name: "x".repeat(19) }).success).toBe(false);
   });
 
   it("rejects a turn with no classes", () => {
