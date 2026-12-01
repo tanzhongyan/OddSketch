@@ -7,6 +7,7 @@ describe("pure modules", () => {
     const pureFiles = [
       "schedule.ts",
       "rotation.ts",
+      "layers.ts",
       "validity.ts",
       "rarity.ts",
       "streak.ts",

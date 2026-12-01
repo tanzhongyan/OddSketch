@@ -3,7 +3,7 @@
 import { seededRandom } from "@repo/shared/contract";
 import { type ReactNode, useId, useMemo } from "react";
 import { cn } from "~/shared/lib/utils";
-import { LAYERS } from "../run/model";
+import { LAYERS } from "../layers";
 import { shaftLabel } from "../run/view";
 import {
   SHAFT_EXTRA_METRES,
@@ -99,7 +99,7 @@ export function Shaft({
       const next = all[i + 1];
       const top = layer.fromMetres * SHAFT_PX_PER_METRE;
       const bottom = next ? next.fromMetres * SHAFT_PX_PER_METRE : height;
-      const decorations = Array.from({ length: decorationCount(layer.index) }, (_, k) => {
+      const decorations = Array.from({ length: decorationCount(i + 1) }, (_, k) => {
         const left = k % 2 === 0;
         return {
           key: `${layer.id}-${k}`,
@@ -111,7 +111,14 @@ export function Shaft({
           sway: k % 2 === 0,
         };
       });
-      return { layer, top, bottom, decorations, edge: next ? wavy(bottom, rand) : null };
+      return {
+        layer,
+        index: i + 1,
+        top,
+        bottom,
+        decorations,
+        edge: next ? wavy(bottom, rand) : null,
+      };
     });
     return bands;
   }, [seed, depth, height]);
@@ -135,41 +142,34 @@ export function Shaft({
         aria-hidden="true"
       >
         <defs>
-          {art.map(({ layer }) => (
+          {art.map(({ layer, index }) => (
             <pattern
               key={layer.id}
-              id={`${uid}-hatch-${layer.index}`}
+              id={`${uid}-hatch-${index}`}
               width="8"
               height="8"
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(35)"
             >
-              <line
-                x1="0"
-                y1="0"
-                x2="0"
-                y2="8"
-                strokeWidth="2"
-                stroke={stratumHatch(layer.index)}
-              />
+              <line x1="0" y1="0" x2="0" y2="8" strokeWidth="2" stroke={stratumHatch(index)} />
             </pattern>
           ))}
         </defs>
-        {art.map(({ layer, top, bottom, decorations, edge }) => (
+        {art.map(({ layer, index, top, bottom, decorations, edge }) => (
           <g key={layer.id}>
             <rect
               x="0"
               y={top}
               width={SHAFT_VIEW_WIDTH}
               height={bottom - top}
-              fill={stratumFill(layer.index)}
+              fill={stratumFill(index)}
             />
             <rect
               x="0"
               y={top}
               width={SHAFT_VIEW_WIDTH}
               height={bottom - top}
-              fill={`url(#${uid}-hatch-${layer.index})`}
+              fill={`url(#${uid}-hatch-${index})`}
               opacity="0.55"
             />
             {decorations.map((d) => (
@@ -179,7 +179,7 @@ export function Shaft({
                   const a = ((d.rot + (360 / d.sides) * s) * Math.PI) / 180;
                   return `${d.x + Math.cos(a) * d.r},${d.y + Math.sin(a) * d.r}`;
                 }).join(" ")}
-                fill={stratumHatch(layer.index)}
+                fill={stratumHatch(index)}
                 stroke="var(--color-border)"
                 strokeWidth="2"
                 className={cn(

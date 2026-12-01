@@ -1,4 +1,5 @@
-import { CORE_METRES, LAYERS, type LayerId, type RunResult } from "../run/model";
+import { CORE_METRES, LAYERS, type LayerId } from "../layers";
+import type { RunResult } from "../run/model";
 import {
   BLOCKS_BY_TIER,
   DIG_BLOCK_MS,

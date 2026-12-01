@@ -5,7 +5,8 @@ import {
   indexBufferToRgba,
   rasterizeStrokes,
 } from "~/features/canvas-engine";
-import { layerById, layerOf, type RunSummary, type Tier } from "../run/model";
+import { layerById, layerOf } from "../layers";
+import type { RunSummary, Tier } from "../run/model";
 import { cumulativeDepths } from "../run/view";
 import { SHARE_URL } from "../share";
 import { SHAFT_EXTRA_METRES } from "./motion";
@@ -50,7 +51,7 @@ export function buildCard(
       drawing: r.drawing,
     })),
     totalMetres,
-    layerName: layerById(layerOf(totalMetres).id).name,
+    layerName: layerById(layerOf(totalMetres)).name,
     variant: options.variant,
     url: SHARE_URL,
     ...(options.accountName ? { accountName: options.accountName } : {}),

@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { MAX_TOTAL_METRES } from "../layers";
 import { sampleResult } from "./fixtures";
-import { MAX_TOTAL_METRES, TIER_METRES, TIERS, type Tier } from "./model";
+import { TIER_METRES, TIERS, type Tier } from "./model";
 import {
   bestRound,
   buildRunShareText,

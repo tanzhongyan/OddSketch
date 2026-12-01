@@ -6,6 +6,17 @@ export { DailyPage } from "./components/daily-page";
 export { Shaft } from "./components/shaft";
 export { ShareButton } from "./components/share-button";
 export {
+  CORE_METRES,
+  LAYERS,
+  type Layer,
+  type LayerId,
+  layerById,
+  layerOf,
+  MAX_TOTAL_METRES,
+  roundDepth,
+  totalDepth,
+} from "./layers";
+export {
   clearPending,
   type KeyValueStore,
   loadPending,

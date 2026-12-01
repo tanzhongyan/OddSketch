@@ -11,7 +11,8 @@ import { Button, buttonVariants } from "~/shared/components/ui/button";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { cn } from "~/shared/lib/utils";
-import { type LoadStatus, layerById, type RunSummary } from "../run/model";
+import { layerById } from "../layers";
+import type { LoadStatus, RunSummary } from "../run/model";
 import { bestRound, cumulativeDepths, tierToken } from "../run/view";
 import {
   RM_FADE_MS,

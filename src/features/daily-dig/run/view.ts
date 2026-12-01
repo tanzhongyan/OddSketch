@@ -1,13 +1,5 @@
-import {
-  layerById,
-  layerOf,
-  MAX_TOTAL_METRES,
-  type RunResult,
-  type RunSummaryRound,
-  TIER_METRES,
-  TIER_NAMES,
-  type Tier,
-} from "./model";
+import { layerById, layerOf, MAX_TOTAL_METRES } from "../layers";
+import { type RunResult, type RunSummaryRound, TIER_METRES, TIER_NAMES, type Tier } from "./model";
 
 const TIER_SQUARE: Record<Tier, string> = {
   crumb: "🟫",
@@ -57,7 +49,7 @@ export function resultAnnouncement(result: RunResult): string {
 }
 
 export function shaftLabel(totalMetres: number): string {
-  return `Dug to ${totalMetres} metres, ${layerOf(totalMetres).name}`;
+  return `Dug to ${totalMetres} metres, ${layerById(layerOf(totalMetres)).name}`;
 }
 
 /** Cumulative depth at the end of each round; a failed round stays at the previous depth. */

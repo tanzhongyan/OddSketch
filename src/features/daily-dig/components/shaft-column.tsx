@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
-import { LAYERS, layerOf } from "../run/model";
+import { LAYERS, layerById, layerOf } from "../layers";
 import { LAYER_SWIPE_MS, SHAFT_PX_PER_METRE, SHAFT_VIEW_WIDTH } from "./motion";
 import { Shaft, type ShaftMarker, stratumFill } from "./shaft";
 
@@ -58,7 +58,7 @@ export function ShaftView({
   const scale = contentWidth > 0 ? contentWidth / SHAFT_VIEW_WIDTH : 1;
   const facePx = SKY_PX + metres * SHAFT_PX_PER_METRE * scale;
   const camera = Math.max(0, facePx - viewHeight * FACE_AT);
-  const layer = layerOf(metres);
+  const layer = layerById(layerOf(metres));
   const metresToPx = (m: number) => m * SHAFT_PX_PER_METRE * scale;
 
   return (
@@ -99,7 +99,7 @@ export function ShaftView({
                 width: "40%",
                 top: metresToPx(metres),
                 height: metresToPx(targetMetres - metres) + 2,
-                background: stratumFill(layer.index),
+                background: stratumFill(LAYERS.indexOf(layer) + 1),
               }}
             />
           ) : null}
@@ -165,7 +165,7 @@ export function ShaftColumn({
 
 /** The phone strip that stands in for the shaft while drawing: depth, layer and a layer bar. */
 export function DepthStrip({ metres, className }: { metres: number; className?: string }) {
-  const layer = layerOf(metres);
+  const layer = layerById(layerOf(metres));
   const last = LAYERS.at(-1)?.fromMetres ?? 1;
   const at = Math.min(100, (metres / (last + 60)) * 100);
   return (
@@ -177,8 +177,8 @@ export function DepthStrip({ metres, className }: { metres: number; className?: 
         aria-hidden="true"
         className="relative flex h-4 overflow-hidden rounded-full border-[2.5px] border-border"
       >
-        {LAYERS.map((l) => (
-          <span key={l.id} className="h-full flex-1" style={{ background: stratumFill(l.index) }} />
+        {LAYERS.map((l, i) => (
+          <span key={l.id} className="h-full flex-1" style={{ background: stratumFill(i + 1) }} />
         ))}
         <span
           className="absolute inset-y-0 w-1 bg-foreground ring-2 ring-card"

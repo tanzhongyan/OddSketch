@@ -157,7 +157,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/validity.test.ts`
   - _Requirements: 4.6, 4.13, 5.1, 5.2, 5.3, 5.5_
 
-- [ ] 5. Tier, depth and layer
+- [x] 5. Tier, depth and layer
   - Files: create `src/features/daily-dig/layers.ts`, `src/features/daily-dig/layers.test.ts`
   - Consumes: `TIER_METRES`, `Tier` from `packages/shared/contract` (task 1)
   - Produces: `type LayerId = "sunny-lawn" | "wormy-soil" | "root-tangle" | "junk-drawer" | "clay-cellar" | "bone-attic" | "gem-pocket" | "gold-vein" | "candy-core"`; `LAYERS: readonly { id: LayerId; name: string; fromMetres: number }[]` (nine rows in depth order, names `Sunny Lawn`, `Wormy Soil`, `Root Tangle`, `Junk Drawer`, `Clay Cellar`, `Bone Attic`, `Gem Pocket`, `Gold Vein`, `Candy Core`, `fromMetres` 0, 10, 40, 80, 130, 190, 250, 310, 400); `MAX_TOTAL_METRES = 490`; `roundDepth(tier: Tier | null): number` (`TIER_METRES[tier]`, 0 for null); `totalDepth(depths: readonly number[]): number` (the sum; throws `RangeError` for more than 7 depths or a negative depth); `layerOf(totalMetres: number): LayerId` (the last layer whose `fromMetres` is at most the total, so a boundary total is the deeper layer; throws `RangeError` for a negative or non-integer total). The layer is derived and never stored as the only record of a total (R7.7).

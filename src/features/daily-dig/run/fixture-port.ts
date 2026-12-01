@@ -1,10 +1,9 @@
 import { seededRandom, type Theme, themeById, themeLabels, tierOf } from "@repo/shared/contract";
+import { layerOf, MAX_TOTAL_METRES } from "../layers";
 import type { KeyValueStore } from "../pending";
 import { scheduleForDate } from "../rotation";
 import { dayNumber, nextPromptAt, utcDate } from "../schedule";
 import {
-  layerOf,
-  MAX_TOTAL_METRES,
   ROUNDS_PER_RUN,
   type RunDistribution,
   type RunResult,
@@ -121,7 +120,7 @@ export function createFixtureRunPort(
         tier,
         metres,
         totalMetres,
-        layer: layerOf(totalMetres).id,
+        layer: layerOf(totalMetres),
         streak: 1,
         points: { depth: metres, streakBonus: 0 },
       };

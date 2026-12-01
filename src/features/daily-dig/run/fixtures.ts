@@ -1,8 +1,7 @@
 import { makeFakeDrawing } from "~/features/canvas-engine";
+import { layerOf, MAX_TOTAL_METRES } from "../layers";
 import { fixtureToday } from "./fixture-port";
 import {
-  layerOf,
-  MAX_TOTAL_METRES,
   type RunDistribution,
   type RunResult,
   type RunSummary,
@@ -31,7 +30,7 @@ export function sampleResult(
     tier,
     metres,
     totalMetres,
-    layer: layerOf(totalMetres).id,
+    layer: layerOf(totalMetres),
     streak: 3,
     points: { depth: metres, streakBonus: 0 },
     ...overrides,
@@ -60,7 +59,7 @@ export function sampleRun(tiers: readonly (Tier | null)[]): {
       metres: r.metres,
     })),
     totalMetres: total,
-    layer: layerOf(total).id,
+    layer: layerOf(total),
     streak: 3,
     beatPercent: total === 0 ? null : 72,
   };
