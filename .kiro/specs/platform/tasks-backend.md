@@ -8,7 +8,7 @@ Owner: Weishen. Order across specs: `.kiro/specs/fe-be-contract/tasks-backend.md
   - Proof: `bun run test:unit src/server/api/limits.test.ts`
   - _Requirements: 5.1, 5.3_
 
-- [ ] P2. (BE) App codes in the error formatter
+- [x] P2. (BE) App codes in the error formatter
   - Files: `src/server/api/trpc.ts`, `src/server/api/limits.test.ts`
   - Produces: the tRPC error formatter copies `data.appCode` and `data.retryAfterSeconds` from the error cause; one "error formatter" case for each field
   - Proof: `bun run test:unit src/server/api/limits.test.ts -t "error formatter"`

@@ -6,6 +6,7 @@ import { ensurePlayer } from "~/server/auth/players";
 import { db } from "~/server/db";
 import { logRequest, requestIdFrom } from "~/server/log";
 import { env } from "~/shared/config/env";
+import { AppErrorCause, appError } from "./app-error";
 
 export const createTRPCContext = async (opts: { headers: Headers }) => {
   const session = await getServerSession(opts.headers);
@@ -46,6 +47,7 @@ export function errorFormatter({
       ...shape.data,
       requestId: ctx?.requestId ?? null,
       zodError: error.cause instanceof ZodError ? z.flattenError(error.cause) : null,
+      appCode: error.cause instanceof AppErrorCause ? error.cause.appCode : null,
       retryAfterSeconds:
         error.cause instanceof RateLimitError ? error.cause.retryAfterSeconds : null,
     },
@@ -92,7 +94,7 @@ export const protectedProcedure = publicProcedure.use(async ({ ctx, next }) => {
 /** Rejects guests. Guests may play and earn; linked actions need a linked account. */
 export const linkedProcedure = protectedProcedure.use(({ ctx, next }) => {
   if (!ctx.session.linked) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Link your account to do this" });
+    throw appError("link_required", "Link your account to do this");
   }
   return next({ ctx });
 });
