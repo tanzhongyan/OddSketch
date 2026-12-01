@@ -35,7 +35,7 @@
   - Proof: `bun run test:unit src/features/cosmetics`
   - _Requirements: 1.7, 1.10, 1.11, 2.3, 8.2, 8.4, 8.8_
 
-- [ ] S4. (BE) List, buy and equip
+- [x] S4. (BE) List, buy and equip
   - Files: create `src/features/cosmetics/server/service.ts`, `server/router.ts`, `server/service.db.test.ts`; add `cosmetics` to `src/server/api/root.ts`; delete `src/features/points/server/catalog.ts` and the `points.spend` procedure
   - Produces: `cosmetics.list`, `cosmetics.buy` and `cosmetics.equip` per the design, with the cosmetic row locked on buy and starter re-equip on revoke or suspend
   - Proof: `bun run test src/features/cosmetics/server/service.db.test.ts`

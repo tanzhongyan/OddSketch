@@ -24,7 +24,7 @@ export const catalogueRowSchema = cosmeticSchema.refine((row) => COSMETIC_ID_PAT
 
 export type SaleState = "on_sale" | "retired" | "not_for_sale" | "ended" | "sold_out";
 
-type SaleFields = Pick<Cosmetic, "obtain" | "stock" | "endsAt"> & { retiredAt?: unknown };
+type SaleFields = Pick<Cosmetic, "stock" | "endsAt"> & { obtain: string; retiredAt?: unknown };
 
 /** Whether an item can be bought for points on the UTC date `today` (YYYY-MM-DD). */
 export function saleState(item: SaleFields, today: string): SaleState {
