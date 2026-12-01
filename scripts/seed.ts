@@ -6,6 +6,7 @@
  */
 
 import { seedCatalogue } from "../src/features/cosmetics/server";
+import { seedPowerUps } from "../src/features/power-ups/server";
 import { db } from "../src/server/db";
 import { examples, feedback } from "../src/server/db/schema";
 import { assertLocalDev } from "../src/shared/config/dev-guard";
@@ -51,8 +52,9 @@ for (const ownerId of tenants) {
 }
 
 const catalogue = await seedCatalogue(db);
+const powerUpRows = await seedPowerUps(db);
 
 console.log(
-  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items added`,
+  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items and ${powerUpRows.inserted} power-ups added`,
 );
 process.exit(0);

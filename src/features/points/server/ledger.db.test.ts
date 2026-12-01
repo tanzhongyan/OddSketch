@@ -106,6 +106,8 @@ describe("points ledger", () => {
       "room_answer",
       "room_win",
       "shop_purchase",
+      "powerup_purchase",
+      "powerup_refund",
       "sponsor_bonus",
       "sponsor_bonus_revoke",
     ]);

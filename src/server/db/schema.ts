@@ -392,3 +392,89 @@ export const adminAudit = pgTable(
     check("admin_audit_result_values", sql`${t.result} in ('ok', 'denied', 'error')`),
   ],
 ).enableRLS();
+
+/** Price and switch of each power-up. Ids come from the contract's POWER_UP_IDS. */
+export const powerUps = pgTable(
+  "power_ups",
+  (d) => ({
+    id: d.varchar("id", { length: 16 }).primaryKey(),
+    pricePoints: d.integer("price_points").notNull(),
+    enabled: d.boolean("enabled").notNull().default(true),
+    updatedAt: d.timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    check("power_ups_id_values", sql`${t.id} in ('peek', 'hint', 'extra_time')`),
+    check("power_ups_price_nonnegative", sql`${t.pricePoints} >= 0`),
+  ],
+).enableRLS();
+
+/**
+ * Append-only held stock of power-ups: the sum of `delta` per player and power-up. A trigger in
+ * drizzle/0008_power_up_ledger_append_only.sql rejects update and delete.
+ */
+export const powerUpLedger = pgTable(
+  "power_up_ledger",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    playerId: d.uuid("player_id").notNull(),
+    powerUpId: d.varchar("power_up_id", { length: 16 }).notNull(),
+    delta: d.integer("delta").notNull(),
+    reason: d.varchar("reason", { length: 16 }).notNull(),
+    refKey: d.varchar("ref_key", { length: 128 }).notNull(),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    check("power_up_ledger_delta_values", sql`${t.delta} in (-1, 1)`),
+    check("power_up_ledger_reason_values", sql`${t.reason} in ('buy', 'use', 'refund')`),
+    unique("power_up_ledger_player_reason_ref_uniq").on(t.playerId, t.reason, t.refKey),
+    index("power_up_ledger_player_idx").on(t.playerId, t.powerUpId),
+  ],
+).enableRLS();
+
+/** One power-up use: where it was used, how it was paid, and its proof nonce in a room. */
+export const powerUpUses = pgTable(
+  "power_up_uses",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    playerId: d.uuid("player_id").notNull(),
+    powerUpId: d.varchar("power_up_id", { length: 16 }).notNull(),
+    mode: d.varchar("mode", { length: 8 }).notNull(),
+    useDay: d.date("use_day", { mode: "string" }).notNull(),
+    date: d.date("date", { mode: "string" }),
+    round: d.smallint("round"),
+    roomCode: d.char("room_code", { length: 4 }),
+    turnId: d.varchar("turn_id", { length: 64 }),
+    paidWith: d.varchar("paid_with", { length: 8 }).notNull(),
+    pointsCost: d.integer("points_cost").notNull().default(0),
+    grantCosmeticId: d.varchar("grant_cosmetic_id", { length: 64 }),
+    nonce: d.varchar("nonce", { length: 32 }).unique("power_up_uses_nonce_uniq"),
+    issuedAt: d.timestamp("issued_at", { withTimezone: true }),
+    idempotencyKey: d.uuid("idempotency_key").notNull(),
+    voidedAt: d.timestamp("voided_at", { withTimezone: true }),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    check("power_up_uses_mode_values", sql`${t.mode} in ('ranked', 'practice', 'room')`),
+    check("power_up_uses_paid_with_values", sql`${t.paidWith} in ('free', 'held', 'points')`),
+    check("power_up_uses_points_cost_nonnegative", sql`${t.pointsCost} >= 0`),
+    check(
+      "power_up_uses_ranked_fields",
+      sql`(${t.mode} = 'ranked') = (${t.date} is not null and ${t.round} is not null)`,
+    ),
+    check(
+      "power_up_uses_room_fields",
+      sql`(${t.mode} = 'room') = (${t.roomCode} is not null and ${t.turnId} is not null)`,
+    ),
+    unique("power_up_uses_player_key_uniq").on(t.playerId, t.idempotencyKey),
+    uniqueIndex("power_up_uses_ranked_round_uniq")
+      .on(t.playerId, t.date, t.round)
+      .where(sql`${t.mode} = 'ranked'`),
+    uniqueIndex("power_up_uses_room_turn_uniq")
+      .on(t.playerId, t.roomCode, t.turnId)
+      .where(sql`${t.mode} = 'room'`),
+    uniqueIndex("power_up_uses_free_grant_uniq")
+      .on(t.playerId, t.grantCosmeticId, t.useDay)
+      .where(sql`${t.paidWith} = 'free' and ${t.voidedAt} is null`),
+    index("power_up_uses_player_day_idx").on(t.playerId, t.useDay),
+  ],
+).enableRLS();

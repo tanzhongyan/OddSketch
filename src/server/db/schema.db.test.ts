@@ -13,6 +13,8 @@ import {
   matchResults,
   players,
   pointsLedger,
+  powerUpLedger,
+  powerUpUses,
   rooms,
   votes,
 } from "./schema";
@@ -345,10 +347,58 @@ describe("core schema", () => {
         "player_equipped",
         "players",
         "points_ledger",
+        "power_up_ledger",
+        "power_up_uses",
+        "power_ups",
         "rooms",
         "votes",
         "webhook_events",
       ].sort(),
+    );
+  });
+
+  it("power_up_ledger is append-only and holds only +1 or -1 rows", async () => {
+    const playerId = randomUUID();
+    const refKey = randomUUID();
+    await db
+      .insert(powerUpLedger)
+      .values({ playerId, powerUpId: "hint", delta: 1, reason: "buy", refKey });
+    await expect(
+      db.update(powerUpLedger).set({ delta: -1 }).where(eq(powerUpLedger.refKey, refKey)),
+    ).rejects.toThrow();
+    await expect(
+      db.delete(powerUpLedger).where(eq(powerUpLedger.refKey, refKey)),
+    ).rejects.toThrow();
+    await expectPgError(
+      db
+        .insert(powerUpLedger)
+        .values({ playerId, powerUpId: "hint", delta: 2, reason: "buy", refKey: randomUUID() }),
+      "23514",
+    );
+  });
+
+  it("power_up_uses allows one use per ranked round and one per room turn", async () => {
+    const base = {
+      playerId: randomUUID(),
+      powerUpId: "hint",
+      useDay: "2026-12-01",
+      paidWith: "points",
+    };
+    const ranked = { ...base, mode: "ranked", date: "2026-12-01", round: 3 };
+    await db.insert(powerUpUses).values({ ...ranked, idempotencyKey: randomUUID() });
+    await expectPgError(
+      db.insert(powerUpUses).values({ ...ranked, idempotencyKey: randomUUID() }),
+      "23505",
+    );
+    const room = { ...base, mode: "room", roomCode: "ABCD", turnId: "t-1" };
+    await db.insert(powerUpUses).values({ ...room, idempotencyKey: randomUUID() });
+    await expectPgError(
+      db.insert(powerUpUses).values({ ...room, idempotencyKey: randomUUID() }),
+      "23505",
+    );
+    await expectPgError(
+      db.insert(powerUpUses).values({ ...base, mode: "ranked", idempotencyKey: randomUUID() }),
+      "23514",
     );
   });
 });
