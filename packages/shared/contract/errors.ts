@@ -15,6 +15,7 @@ export const APP_ERROR_CODES = [
   "power_up_daily_limit",
   "held_limit",
   "round_closed",
+  "feature_disabled",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -68,7 +69,10 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
     when: "cosmetics.buy, powerups.buy or powerups.use and the balance is below the price",
   },
   sold_out: { trpc: "CONFLICT", when: "cosmetics.buy and the stock is zero" },
-  already_owned: { trpc: "CONFLICT", when: "cosmetics.buy and an inventory row exists" },
+  already_owned: {
+    trpc: "CONFLICT",
+    when: "cosmetics.buy and an inventory row exists, or sponsor.checkout and a paid Order for the tier exists",
+  },
   link_required: {
     trpc: "FORBIDDEN",
     when: "a guest calls a linked procedure, including powerups.buy and powerups.use",
@@ -113,6 +117,10 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
   round_closed: {
     trpc: "CONFLICT",
     when: "powerups.use with a ranked context for another date or a submitted round",
+  },
+  feature_disabled: {
+    trpc: "NOT_FOUND",
+    when: "a shop or sponsor procedure while its feature flag is off",
   },
 };
 

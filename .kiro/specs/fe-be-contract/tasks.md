@@ -258,11 +258,12 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - Done: power-ups backend B1 was built here, since it is contract-only. `turnIdSchema` sits in `room-state.ts`; `PROTOCOL_VERSION` stays 1 because no client has shipped.
 
-- [ ] 19.3 (Both) Sponsor and flags
+- [x] 19.3 (Both) Sponsor and flags
   - Files: create `packages/shared/contract/api/sponsor.ts`, `api/flags.ts`; modify `api/routes.ts`, `errors.ts` (`feature_disabled`), `fixtures/routes.ts`
   - Needs: sponsor-and-cosmetics S1 (the cosmetics shapes and `not_for_sale`), payments-provider-port and feature-flags designs
   - Produces: `sponsor.checkout` input `{ tier, ageConfirmed: z.literal(true) }`, so a call without the age tick fails the schema (S67)
   - Proof: `bun run test:unit packages/shared/contract`
+  - Done: `SPONSOR_TIER_IDS`, `sponsorTierViewSchema`, the `sponsor.tiers` and `sponsor.checkout` shapes, `FLAG_REGISTRY` (the feature-flags registry, both safe-off) and `flagsSchema`. `SponsorTierView.cosmetic` uses today's `cosmeticSchema`; sponsor-and-cosmetics S1 (rarities, Obtain, `not_for_sale`) is still open and updates it in place.
 
 - [ ] 19.4 (Both) Rooms: cap, admin endpoints, Worker bodies
   - Files: modify `packages/shared/contract/rates.ts` (`PUBLIC_ROOMS_MAX`), `api/rooms.ts` (`roomInitBodySchema`, `roomKickBodySchema`, `lobbyCardsResponseSchema`, `adminRoomViewSchema`), `room-state.ts` (`name` on the lobby card and the snapshot), `errors.ts` (`public_rooms_full`, `room_closed`, close codes `kicked` and `room_closed`), `fixtures/routes.ts`, `fixtures/messages.ts`

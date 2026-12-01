@@ -30,6 +30,7 @@ import {
   dailyTodaySchema,
 } from "./daily";
 import { feedbackItemSchema, feedbackSubmitResultSchema, submitFeedbackSchema } from "./feedback";
+import { flagsSchema } from "./flags";
 import { pointsBalanceSchema } from "./points";
 import {
   powerUpsBuyInputSchema,
@@ -55,6 +56,11 @@ import {
   roomsLookupInputSchema,
   roomsLookupOutputSchema,
 } from "./rooms";
+import {
+  sponsorCheckoutInputSchema,
+  sponsorCheckoutOutputSchema,
+  sponsorTiersOutputSchema,
+} from "./sponsor";
 
 /** Who may call: `public` any request, `protected` a session (a guest is enough), `linked` a linked account, `admin` allowlist and AAL2. */
 export type RouteLevel = "public" | "protected" | "linked" | "admin";
@@ -223,6 +229,27 @@ export const routeContract = {
     limit: "shop",
     input: powerUpsUseInputSchema,
     output: powerUpsUseOutputSchema,
+  },
+  "sponsor.tiers": {
+    kind: "query",
+    level: "public",
+    limit: "read",
+    input: none,
+    output: sponsorTiersOutputSchema,
+  },
+  "sponsor.checkout": {
+    kind: "mutation",
+    level: "linked",
+    limit: "shop",
+    input: sponsorCheckoutInputSchema,
+    output: sponsorCheckoutOutputSchema,
+  },
+  "flags.get": {
+    kind: "query",
+    level: "public",
+    limit: "read",
+    input: none,
+    output: flagsSchema,
   },
   "admin.whoami": {
     kind: "query",

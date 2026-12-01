@@ -85,6 +85,11 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   POWER_UP_REJECT_REASONS: "list",
   powerUpVoidBodySchema: "schema",
   purchaseProofFixture: "record",
+  SPONSOR_TIER_IDS: "list",
+  sponsorCheckoutInputSchema: "schema",
+  FLAG_REGISTRY: "record",
+  FLAG_NAMES: "list",
+  flagsSchema: "schema",
 };
 
 const kindOf = (value: unknown): Kind | "other" => {

@@ -4,6 +4,9 @@ import {
   adsSubmitInputSchema,
   cosmeticsBuyInputSchema,
   dailySubmitInputSchema,
+  FLAG_NAMES,
+  FLAG_REGISTRY,
+  flagsSchema,
   matchResultBodySchema,
   REFERENCE_IMAGE_MAX_BASE64_CHARS,
   REFERENCE_IMAGE_MAX_BYTES,
@@ -160,5 +163,23 @@ describe("routeContract", () => {
   it("makes every mutation that spends or writes for a player a linked or protected call", () => {
     expect(routeContract["cosmetics.buy"].level).toBe("linked");
     expect(routeContract["cosmetics.equip"].level).toBe("protected");
+  });
+});
+
+describe("sponsor checkout", () => {
+  it("accepts only a ticked age confirmation", () => {
+    const input = routeContract["sponsor.checkout"].input;
+    expect(input.safeParse({ tier: "sgd-15", ageConfirmed: true }).success).toBe(true);
+    expect(input.safeParse({ tier: "sgd-15", ageConfirmed: false }).success).toBe(false);
+    expect(input.safeParse({ tier: "sgd-15" }).success).toBe(false);
+    expect(input.safeParse({ tier: "sgd-99", ageConfirmed: true }).success).toBe(false);
+  });
+});
+
+describe("flags", () => {
+  it("registers the two kill switches, both safe-off, and flags.get returns exactly them", () => {
+    expect(FLAG_NAMES).toEqual(["cosmetics_shop", "sponsor_page"]);
+    for (const name of FLAG_NAMES) expect(FLAG_REGISTRY[name].safeDefault).toBe(false);
+    expect(Object.keys(flagsSchema.shape)).toEqual(FLAG_NAMES);
   });
 });
