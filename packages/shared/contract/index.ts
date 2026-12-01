@@ -13,6 +13,7 @@ export * from "./drawing";
 export * from "./errors";
 export * from "./fixtures/routes";
 export * from "./ids";
+export * from "./model-labels";
 export * from "./rates";
 export * from "./room-messages";
 export * from "./room-settings";

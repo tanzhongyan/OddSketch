@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import * as contract from "./index";
+
+type Kind = "schema" | "function" | "list" | "record" | "number" | "string";
+
+/** Every public runtime name of the contract, by the kind of value it must be. */
+const PUBLIC_NAMES: Record<string, Kind> = {
+  roomCodeSchema: "schema",
+  userIdSchema: "schema",
+  themeIdSchema: "schema",
+  labelSchema: "schema",
+  dateSchema: "schema",
+  cosmeticIdSchema: "schema",
+  timestampSchema: "schema",
+  STROKE_BATCH_MS: "number",
+  GUESS_BROADCAST_MS: "number",
+  INFERENCE_INTERVAL_MS: "number",
+  LOBBY_UPDATE_MS: "number",
+  CHAT_MIN_INTERVAL_MS: "number",
+  RECONNECT_GRACE_MS: "number",
+  TURN_PAUSE_MS: "number",
+  APP_ERROR_CODES: "list",
+  ROOM_ERROR_CODES: "list",
+  SUBMIT_REJECT_REASONS: "list",
+  CLOSE_CODES: "record",
+  APP_ERROR_TABLE: "record",
+  TRPC_HTTP_STATUS: "record",
+  strokeSchema: "schema",
+  drawingSchema: "schema",
+  canvasOpSchema: "schema",
+  validateDrawing: "function",
+  drawingByteSize: "function",
+  roomSettingsSchema: "schema",
+  SETTING_LIMITS: "record",
+  defaultSettings: "function",
+  roomPhaseSchema: "schema",
+  turnIdSchema: "schema",
+  playerSchema: "schema",
+  turnSchema: "schema",
+  standingSchema: "schema",
+  roomSnapshotSchema: "schema",
+  lobbyCardSchema: "schema",
+  PROTOCOL_VERSION: "number",
+  clientMessageSchema: "schema",
+  serverMessageSchema: "schema",
+  lobbyMessageSchema: "schema",
+  MESSAGE_SIZE_CAPS: "record",
+  parseMessage: "function",
+  readMessage: "function",
+  CLASS_NAMES: "list",
+  routeContract: "record",
+  MATCH_RESULT_PATH: "string",
+  WORKER_SECRET_HEADER: "string",
+};
+
+const kindOf = (value: unknown): Kind | "other" => {
+  if (typeof value === "function") return "function";
+  if (typeof value === "number") return "number";
+  if (typeof value === "string") return "string";
+  if (Array.isArray(value)) return "list";
+  if (typeof value === "object" && value !== null) {
+    return "safeParse" in value ? "schema" : "record";
+  }
+  return "other";
+};
+
+describe("contract barrel", () => {
+  it.each(Object.entries(PUBLIC_NAMES))("exports %s as a %s", (name, kind) => {
+    expect(contract, name).toHaveProperty(name);
+    expect(kindOf((contract as Record<string, unknown>)[name])).toBe(kind);
+  });
+
+  it("lists the 345 model labels once each, in model output order", () => {
+    expect(contract.CLASS_NAMES).toHaveLength(345);
+    expect(new Set(contract.CLASS_NAMES).size).toBe(345);
+    expect(contract.CLASS_NAMES.slice(0, 3)).toEqual(["flashlight", "belt", "mushroom"]);
+  });
+});

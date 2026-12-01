@@ -102,11 +102,12 @@
   - Done: `readMessage` also returns `too_large` or `invalid` so the Room object can close an oversized connection with `message_too_large`; `parseMessage` wraps it. The protocol file is a Vitest file snapshot (`vitest -u` rewrites it) and is excluded from Biome. The `power_up` messages come with task 19.2.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.8_
 
-- [ ] 5. (Both) Prompt data interface and model labels
+- [x] 5. (Both) Prompt data interface and model labels
   - Files: create `packages/shared/contract/index.test.ts`; create `packages/shared/contract/model-labels.ts` from `src/features/daily-dig/fixtures/class-names.ts` and delete that file; rewrite the import in `src/features/daily-dig/themes.test.ts`; add the daily-dig task 1 exports to `index.ts`
   - Produces: `CLASS_NAMES`; the barrel exports the prompt data, the daily rotation functions named by daily-dig, `TIER_METRES`, `TIER_ROOM_BONUS`, `ROOM_CATEGORY_MIN_UNUSED`, `CLASS_MIN_RECOGNISED_RATE`, `tierOf`, `themeById`, `roomEligible`. `unusedClasses` and `pickNextTheme` come with task 15
   - Proof: `bun run test:unit packages/shared/contract/index.test.ts` (task 5 creates this barrel test for `CLASS_NAMES` and the prompt data names; task 15 extends it)
   - _Requirements: 1.4, 1.6_
+  - Done: `CLASS_NAMES` and `index.test.ts`, which checks the kind of every public runtime name. The prompt data names join the barrel and that test with daily-dig task 1, which writes `prompt-tiers.ts`. `src/features/doodle-recognition/model-labels.ts` still holds an identical `MODEL_LABELS` copy; doodle-recognition switches to `CLASS_NAMES` and deletes it.
 
 - [ ] 6. (Both) Route shapes and routeContract
   - Files: create `packages/shared/contract/api/daily.ts`, `api/rooms.ts`, `api/requests.ts`, `api/points.ts`, `api/cosmetics.ts`, `api/profile.ts`, `api/admin.ts`, `api/feedback.ts`, `api/routes.ts` and a test for each
