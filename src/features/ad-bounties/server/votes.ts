@@ -1,21 +1,23 @@
+import { type Duel, VOTE_MIN_DUELS } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
 import type { Tx } from "~/features/points";
 import { trackServer } from "~/server/analytics";
+import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
 import { isUniqueViolation } from "~/server/db/errors";
-import { adEntries, campaigns, votes } from "~/server/db/schema";
-import { applyVote } from "../lib/elo";
-import { canonicalPair, pairKey, pickDuel } from "../lib/pairing";
-import type { Duel } from "../types";
+import { adEntries, campaignImages, campaigns, votes } from "~/server/db/schema";
+import { canonicalPair, duelSides, pairKey, pickDuel } from "../lib/pairing";
+import { rateDuel } from "../lib/ratings";
+import { countedDuels, oneSidedVoters, type SidedVote } from "../lib/side-bias";
 
 function requireVotingCampaign<T extends { status: string }>(campaign: T | undefined): T {
   if (!campaign) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Campaign not found" });
+    throw new TRPCError({ code: "NOT_FOUND", message: "Request not found" });
   }
   if (campaign.status !== "voting") {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Voting is not open" });
+    throw appError("request_not_open", "Voting is not open");
   }
   return campaign;
 }
@@ -30,10 +32,12 @@ export async function getDuel(
     .select({
       id: campaigns.id,
       status: campaigns.status,
-      brand: campaigns.brand,
-      brief: campaigns.brief,
+      description: campaigns.description,
+      requesterName: campaigns.requesterName,
+      altText: campaignImages.altText,
     })
     .from(campaigns)
+    .leftJoin(campaignImages, eq(campaignImages.campaignId, campaigns.id))
     .where(eq(campaigns.id, input.campaignId));
 
   const campaign = requireVotingCampaign(campaignRow);
@@ -42,30 +46,50 @@ export async function getDuel(
     .select({
       id: adEntries.id,
       playerId: adEntries.playerId,
-      elo: adEntries.elo,
+      mu: adEntries.mu,
+      sigma: adEntries.sigma,
       strokes: adEntries.strokes,
-      votes: sql<number>`(
-        select count(*)::int from "votes"
-        where ("votes"."ad_low_id" = "ad_entries"."id" or "votes"."ad_high_id" = "ad_entries"."id")
-      )`.as("votes"),
     })
     .from(adEntries)
     .where(
       and(eq(adEntries.campaignId, input.campaignId), eq(adEntries.moderationState, "approved")),
     );
 
-  const votedRows = await db
+  const voteRows = await db
     .select({
+      voterId: votes.voterId,
       adLowId: votes.adLowId,
       adHighId: votes.adHighId,
+      winnerSide: votes.winnerSide,
     })
     .from(votes)
-    .where(and(eq(votes.campaignId, input.campaignId), eq(votes.voterId, voterId)));
+    .where(eq(votes.campaignId, input.campaignId));
 
-  const voted = new Set(votedRows.map((row) => pairKey(row.adLowId, row.adHighId)));
+  const sidedVotes: SidedVote[] = voteRows.map((row) => ({
+    voterId: row.voterId,
+    adLowId: row.adLowId,
+    adHighId: row.adHighId,
+    winnerSide: row.winnerSide as "left" | "right",
+  }));
+
+  const dropped = oneSidedVoters(sidedVotes);
+  const duels = countedDuels(sidedVotes, dropped);
+  const voted = new Set(
+    sidedVotes
+      .filter((row) => row.voterId === voterId)
+      .map((row) => pairKey(row.adLowId, row.adHighId)),
+  );
   const skip = new Set(input.skip ?? []);
 
-  const pick = pickDuel({ ads, voterId, voted, skip, random });
+  const entries = ads.map((ad) => ({
+    id: ad.id,
+    playerId: ad.playerId,
+    duels: duels.get(ad.id) ?? 0,
+    mu: ad.mu,
+    sigma: ad.sigma,
+  }));
+
+  const pick = pickDuel({ entries, voterId, voted, skip, minDuels: VOTE_MIN_DUELS, random });
   if (!pick) {
     return { done: true };
   }
@@ -79,10 +103,15 @@ export async function getDuel(
 
   return {
     done: false,
+    campaignId: campaign.id,
     left: { adId: leftAd.id, strokes: leftAd.strokes as Drawing },
     right: { adId: rightAd.id, strokes: rightAd.strokes as Drawing },
-    brand: campaign.brand,
-    brief: campaign.brief,
+    description: campaign.description,
+    referenceImage:
+      campaign.altText !== null
+        ? { url: `/api/requests/${campaign.id}/reference`, alt: campaign.altText }
+        : null,
+    requesterName: campaign.requesterName,
   };
 }
 
@@ -99,6 +128,8 @@ export async function castVote(
   }
 
   const { low, high } = canonicalPair(input.winnerId, input.loserId);
+  const sides = duelSides(voterId, input.winnerId, input.loserId);
+  const winnerSide: "left" | "right" = sides.left === input.winnerId ? "left" : "right";
 
   await db.transaction(async (tx) => {
     const [campaignRow] = await tx
@@ -144,6 +175,7 @@ export async function castVote(
         adLowId: low,
         adHighId: high,
         winnerId: input.winnerId,
+        winnerSide,
       });
     } catch (err: unknown) {
       if (isUniqueViolation(err)) {
@@ -158,7 +190,8 @@ export async function castVote(
     const lockedAds = await tx
       .select({
         id: adEntries.id,
-        elo: adEntries.elo,
+        mu: adEntries.mu,
+        sigma: adEntries.sigma,
       })
       .from(adEntries)
       .where(inArray(adEntries.id, [low, high]))
@@ -174,9 +207,18 @@ export async function castVote(
       });
     }
 
-    const updated = applyVote(winnerAd.elo, loserAd.elo);
-    await tx.update(adEntries).set({ elo: updated.winner }).where(eq(adEntries.id, input.winnerId));
-    await tx.update(adEntries).set({ elo: updated.loser }).where(eq(adEntries.id, input.loserId));
+    const updated = rateDuel(
+      { mu: winnerAd.mu, sigma: winnerAd.sigma },
+      { mu: loserAd.mu, sigma: loserAd.sigma },
+    );
+    await tx
+      .update(adEntries)
+      .set({ mu: updated.winner.mu, sigma: updated.winner.sigma })
+      .where(eq(adEntries.id, input.winnerId));
+    await tx
+      .update(adEntries)
+      .set({ mu: updated.loser.mu, sigma: updated.loser.sigma })
+      .where(eq(adEntries.id, input.loserId));
   });
 
   try {

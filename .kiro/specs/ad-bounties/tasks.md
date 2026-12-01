@@ -127,7 +127,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/ads.db.test.ts`
   - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 8.6, 10.4_
 
-- [ ] 16. Duel and cast on the new rules
+- [x] 16. Duel and cast on the new rules
   - Files: modify `ABD/server/votes.ts`, `ABD/server/votes.db.test.ts`
   - Produces: `getDuel` loads entries with cached mu and σ and the Request's votes, runs `oneSidedVoters`, `countedDuels` and `pickDuel`, and returns the contract duel. `castVote` stores `winner_side` from `duelSides`, locks both entries in id order and applies `rateDuel` to the cache. Property P12.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/votes.db.test.ts`
