@@ -6,14 +6,24 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf } from "~/features/points";
 import { type Db, db } from "~/server/db";
-import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
+import {
+  dailyPrompts,
+  dailySubmissions,
+  players,
+  pointsLedger,
+  powerUpUses,
+} from "~/server/db/schema";
 import { roundDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
-import { addDays } from "../schedule";
+import { addDays, nextPromptAt } from "../schedule";
 import type { SubmitInput } from "../schemas/daily";
 import {
   clearOverride,
   ensurePrompt,
+  getDistribution,
+  getHistory,
+  getSummary,
+  getToday,
   insertSubmission,
   overridePrompt,
   type PromptRow,
@@ -87,6 +97,7 @@ const alternateValidDay = (avoidFirstId: string, includeWildcard = false): strin
 
 afterEach(async () => {
   if (createdPlayers.length > 0) {
+    await db.delete(powerUpUses).where(inArray(powerUpUses.playerId, createdPlayers));
     await db.delete(dailySubmissions).where(inArray(dailySubmissions.playerId, createdPlayers));
     await db.delete(players).where(inArray(players.id, createdPlayers));
   }
@@ -1010,5 +1021,557 @@ describe("submit service", { timeout: 30_000 }, () => {
     const testDrawing: Drawing = makeFakeDrawing(1);
     expect(testDb).toBeDefined();
     expect(testDrawing).toBeDefined();
+  });
+});
+
+describe("read services", { timeout: 30_000 }, () => {
+  it("today creates the prompt and has no rounds before submitting, and the stored results after", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+
+    const before = await getToday(db, now, playerId);
+    expect(before.date).toBe(date);
+    expect(before.rounds).toEqual([]);
+
+    await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+
+    const after = await getToday(db, now, playerId);
+    expect(after.rounds).toHaveLength(1);
+    expect(after.rounds[0]?.round).toBe(1);
+    expect(after.rounds[0]?.date).toBe(date);
+  });
+
+  it("today lists 7 themes with prompt text and class labels and no tier field", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+
+    const today = await getToday(db, now, playerId);
+    expect(today.themes).toHaveLength(7);
+    for (let i = 0; i < 7; i++) {
+      expect(today.themes[i]?.round).toBe(i + 1);
+      expect(today.themes[i]?.prompt.length).toBeGreaterThan(0);
+      expect(today.themes[i]?.classes.length).toBeGreaterThanOrEqual(5);
+    }
+    expect(JSON.stringify(today.themes)).not.toContain('"tier"');
+  });
+
+  it("today's nextPromptAt is the next 00:00 UTC and dayNumber matches", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T15:23:45Z`);
+
+    const today = await getToday(db, now, playerId);
+    expect(today.nextPromptAt).toBe(nextPromptAt(now).toISOString());
+    expect(today.date).toBe(date);
+    expect(today.dayNumber).toBeGreaterThanOrEqual(1);
+  });
+
+  it("distribution counts only valid answers of that date and round, top 8 by count then label, rest in other, percents add up to 100 within rounding", async () => {
+    const callerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+
+    // Caller submits round 1 (fail so it doesn't distort valid counts)
+    await submitDaily(db, now, callerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+
+    // Invalid answer on round 1 (must be ignored)
+    const invPid = await newPlayer();
+    await insertSubmission(db, {
+      playerId: invPid,
+      date,
+      round: 1,
+      label: "ignored-invalid",
+      confidence: 0.1,
+      valid: false,
+      tier: null,
+      depth: 0,
+      strokes: null,
+    });
+
+    // 10 labels with counts 10..1
+    const labels = [
+      "label01",
+      "label02",
+      "label03",
+      "label04",
+      "label05",
+      "label06",
+      "label07",
+      "label08",
+      "label09",
+      "label10",
+    ];
+    for (let i = 0; i < labels.length; i++) {
+      const count = 10 - i;
+      const lbl = labels[i];
+      if (!lbl) continue;
+      for (let c = 0; c < count; c++) {
+        const pid = await newPlayer();
+        await insertSubmission(db, {
+          playerId: pid,
+          date,
+          round: 1,
+          label: lbl,
+          confidence: 0.9,
+          valid: true,
+          tier: 1,
+          depth: 4,
+          strokes: null,
+        });
+      }
+    }
+
+    const dist = await getDistribution(db, now, callerId, date, 1);
+    expect(dist.date).toBe(date);
+    expect(dist.round).toBe(1);
+    expect(dist.themeId).toBe(prompt.themeIds[0]);
+    expect(dist.total).toBe(55);
+    expect(dist.top).toHaveLength(8);
+    expect(dist.top[0]?.label).toBe("label01");
+    expect(dist.top[0]?.count).toBe(10);
+    expect(dist.top[7]?.label).toBe("label08");
+    expect(dist.top[7]?.count).toBe(3);
+    expect(dist.other.count).toBe(3);
+    const pctSum = dist.top.reduce((s, r) => s + r.percent, 0) + dist.other.percent;
+    expect(Math.abs(pctSum - 100)).toBeLessThanOrEqual(1);
+  });
+
+  it("distribution does not mix rounds of the same date", async () => {
+    const callerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    await submitDaily(db, now, callerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+    await submitDaily(db, now, callerId, {
+      date,
+      round: 2,
+      drawing: fakeInputDrawing(2),
+      label: null,
+      confidence: 0,
+    });
+
+    const otherPid = await newPlayer();
+    await insertSubmission(db, {
+      playerId: otherPid,
+      date,
+      round: 1,
+      label: "only-r1",
+      confidence: 0.9,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: null,
+    });
+    await insertSubmission(db, {
+      playerId: otherPid,
+      date,
+      round: 2,
+      label: "only-r2",
+      confidence: 0.9,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: null,
+    });
+
+    const d1 = await getDistribution(db, now, callerId, date, 1);
+    const d2 = await getDistribution(db, now, callerId, date, 2);
+    expect(d1.top.map((r) => r.label)).toEqual(["only-r1"]);
+    expect(d2.top.map((r) => r.label)).toEqual(["only-r2"]);
+  });
+
+  it("distribution for a round the player has not submitted is FORBIDDEN, even when the player played another round that day; for tomorrow BAD_REQUEST", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const tomorrow = addDays(date, 1);
+
+    await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+
+    await expect(getDistribution(db, now, playerId, tomorrow, 1)).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await expect(getDistribution(db, now, playerId, date, 2)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+  });
+
+  it("distribution shows no player ids, handles or drawings", async () => {
+    const callerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    await submitDaily(db, now, callerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: null,
+      confidence: 0,
+    });
+    const otherPid = await newPlayer();
+    await insertSubmission(db, {
+      playerId: otherPid,
+      date,
+      round: 1,
+      label: "target-label",
+      confidence: 0.8,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: makeFakeDrawing(99),
+    });
+
+    const dist = await getDistribution(db, now, callerId, date, 1);
+    const json = JSON.stringify(dist);
+    expect(json).not.toContain(otherPid);
+    expect(json).not.toContain(callerId);
+    expect(json).not.toContain("strokes");
+  });
+
+  it("distribution with no valid answers has total 0 and an empty top", async () => {
+    const callerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await submitDaily(db, now, callerId, {
+      date,
+      round: 1,
+      drawing: [],
+      label: null,
+      confidence: 0,
+    });
+
+    const dist = await getDistribution(db, now, callerId, date, 1);
+    expect(dist.total).toBe(0);
+    expect(dist.top).toEqual([]);
+    expect(dist.other).toEqual({ count: 0, percent: 0 });
+  });
+
+  it("summary needs all 7 rounds: 6 rounds is FORBIDDEN, 7 gives the rounds in order with total and layer", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+
+    for (let round = 1; round <= 6; round++) {
+      const cls = pickClass(prompt.themeIds[round - 1] ?? "", 2);
+      await submitDaily(db, now, playerId, {
+        date,
+        round,
+        drawing: fakeInputDrawing(round),
+        label: cls.label,
+        confidence: 0.9,
+      });
+    }
+
+    await expect(getSummary(db, now, playerId, date)).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+
+    const cls7 = pickClass(prompt.themeIds[6] ?? "", 2);
+    await submitDaily(db, now, playerId, {
+      date,
+      round: 7,
+      drawing: fakeInputDrawing(7),
+      label: cls7.label,
+      confidence: 0.9,
+    });
+
+    const summary = await getSummary(db, now, playerId, date);
+    expect(summary.date).toBe(date);
+    expect(summary.rounds).toHaveLength(7);
+    expect(summary.rounds.map((r) => r.round)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(summary.totalMetres).toBe(56);
+    expect(summary.layer).toBe("root-tangle");
+    expect(summary.assisted).toBe(false);
+    expect(summary.beatPercent).toBeNull();
+  });
+
+  it("summary shows a fail round with a null tier and 0 m, and a null drawing after strokes were cleared", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+
+    await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: [],
+      label: null,
+      confidence: 0,
+    });
+    for (let round = 2; round <= 7; round++) {
+      const cls = pickClass(prompt.themeIds[round - 1] ?? "", 1);
+      await submitDaily(db, now, playerId, {
+        date,
+        round,
+        drawing: fakeInputDrawing(round),
+        label: cls.label,
+        confidence: 0.9,
+      });
+    }
+
+    // Clear strokes on round 2
+    await db
+      .update(dailySubmissions)
+      .set({ strokes: null })
+      .where(
+        and(
+          eq(dailySubmissions.playerId, playerId),
+          eq(dailySubmissions.date, date),
+          eq(dailySubmissions.round, 2),
+        ),
+      );
+
+    const summary = await getSummary(db, now, playerId, date);
+    expect(summary.rounds[0]?.tier).toBeNull();
+    expect(summary.rounds[0]?.metres).toBe(0);
+    expect(summary.rounds[1]?.drawing).toBeNull();
+    expect(summary.rounds[1]?.tier).toBe(1);
+    expect(summary.rounds[2]?.drawing).not.toBeNull();
+  });
+
+  it("summary beatPercent is the share of other complete runs with a lower total, and null when the player is alone", async () => {
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    const fillRun = async (pid: string, depthPerRound: number, rounds = 7) => {
+      for (let round = 1; round <= rounds; round++) {
+        await insertSubmission(db, {
+          playerId: pid,
+          date,
+          round,
+          label: depthPerRound > 0 ? "cat" : null,
+          confidence: 0.9,
+          valid: depthPerRound > 0,
+          tier: depthPerRound > 0 ? 1 : null,
+          depth: depthPerRound,
+          strokes: null,
+        });
+      }
+    };
+
+    const me = await newPlayer();
+    await fillRun(me, 15); // total 105
+    expect((await getSummary(db, now, me, date)).beatPercent).toBeNull();
+
+    // Incomplete peer (6 rounds) should be ignored
+    const incomplete = await newPlayer();
+    await fillRun(incomplete, 4, 6);
+    expect((await getSummary(db, now, me, date)).beatPercent).toBeNull();
+
+    // Two lower complete peers, one higher complete peer -> floor(100 * 2 / 3) = 66
+    const low1 = await newPlayer();
+    const low2 = await newPlayer();
+    const high1 = await newPlayer();
+    await fillRun(low1, 4); // 28 < 105
+    await fillRun(low2, 8); // 56 < 105
+    await fillRun(high1, 28); // 196 > 105
+
+    expect((await getSummary(db, now, me, date)).beatPercent).toBe(66);
+  });
+
+  it("history is newest first, 30 by default, at most the limit, with date, total, layer and rounds played only", async () => {
+    const playerId = await newPlayer();
+    const start = "2031-01-01";
+    for (let i = 0; i < 35; i++) {
+      const d = addDays(start, i);
+      await insertSubmission(db, {
+        playerId,
+        date: d,
+        round: 1,
+        label: "cat",
+        confidence: 0.8,
+        valid: true,
+        tier: 2,
+        depth: 8,
+        strokes: makeFakeDrawing(i),
+      });
+      await insertSubmission(db, {
+        playerId,
+        date: d,
+        round: 2,
+        label: "dog",
+        confidence: 0.8,
+        valid: true,
+        tier: 3,
+        depth: 15,
+        strokes: makeFakeDrawing(i + 100),
+      });
+    }
+
+    const defaultHistory = await getHistory(db, playerId);
+    expect(defaultHistory).toHaveLength(30);
+    expect(defaultHistory[0]?.date).toBe(addDays(start, 34));
+
+    const limited = await getHistory(db, playerId, 5);
+    expect(limited).toHaveLength(5);
+    expect(limited[0]).toEqual({
+      date: addDays(start, 34),
+      totalMetres: 23,
+      layer: "wormy-soil",
+      roundsPlayed: 2,
+      assisted: false,
+    });
+  });
+
+  it("history and today still work for a row whose strokes are null", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    await insertSubmission(db, {
+      playerId,
+      date,
+      round: 1,
+      label: "cat",
+      confidence: 0.9,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: null,
+    });
+
+    const history = await getHistory(db, playerId);
+    expect(history).toHaveLength(1);
+    expect(history[0]?.date).toBe(date);
+
+    const today = await getToday(db, now, playerId);
+    expect(today.rounds).toHaveLength(1);
+    expect(today.rounds[0]?.date).toBe(date);
+  });
+
+  it("history shows only the caller's rows", async () => {
+    const callerId = await newPlayer();
+    const otherId = await newPlayer();
+    const date = freshDate();
+
+    await insertSubmission(db, {
+      playerId: otherId,
+      date,
+      round: 1,
+      label: "other-cat",
+      confidence: 0.8,
+      valid: true,
+      tier: 1,
+      depth: 4,
+      strokes: null,
+    });
+
+    expect(await getHistory(db, callerId)).toEqual([]);
+  });
+
+  it("a ranked, not voided power-up use marks the summary round and sets assisted on the summary and the history; a practice or voided use marks nothing", async () => {
+    const playerId = await newPlayer();
+    const dateAssisted = trackPrompt(freshDate());
+    const dateClean = trackPrompt(addDays(dateAssisted, 1));
+    const now = new Date(`${dateClean}T12:00:00Z`);
+    await ensurePrompt(db, dateAssisted);
+    await ensurePrompt(db, dateClean);
+
+    for (let round = 1; round <= 7; round++) {
+      await insertSubmission(db, {
+        playerId,
+        date: dateAssisted,
+        round,
+        label: "cat",
+        confidence: 0.9,
+        valid: true,
+        tier: 1,
+        depth: 4,
+        strokes: null,
+      });
+      await insertSubmission(db, {
+        playerId,
+        date: dateClean,
+        round,
+        label: "cat",
+        confidence: 0.9,
+        valid: true,
+        tier: 1,
+        depth: 4,
+        strokes: null,
+      });
+    }
+
+    // Ranked live use on dateAssisted round 3
+    await db.insert(powerUpUses).values({
+      playerId,
+      powerUpId: "hint",
+      mode: "ranked",
+      useDay: dateAssisted,
+      date: dateAssisted,
+      round: 3,
+      paidWith: "points",
+      pointsCost: 100,
+      idempotencyKey: randomUUID(),
+    });
+    // Voided ranked use on dateClean round 2 + practice use on dateClean
+    await db.insert(powerUpUses).values({
+      playerId,
+      powerUpId: "peek",
+      mode: "ranked",
+      useDay: dateClean,
+      date: dateClean,
+      round: 2,
+      paidWith: "points",
+      pointsCost: 150,
+      idempotencyKey: randomUUID(),
+      voidedAt: now,
+    });
+    await db.insert(powerUpUses).values({
+      playerId,
+      powerUpId: "extra_time",
+      mode: "practice",
+      useDay: dateClean,
+      paidWith: "points",
+      pointsCost: 50,
+      idempotencyKey: randomUUID(),
+    });
+
+    const summaryAssisted = await getSummary(db, now, playerId, dateAssisted);
+    expect(summaryAssisted.assisted).toBe(true);
+    expect(summaryAssisted.rounds[2]?.powerUp).toBe("hint");
+    expect(summaryAssisted.rounds[0]?.powerUp).toBeNull();
+
+    const summaryClean = await getSummary(db, now, playerId, dateClean);
+    expect(summaryClean.assisted).toBe(false);
+    expect(summaryClean.rounds.every((r) => r.powerUp === null)).toBe(true);
+
+    const history = await getHistory(db, playerId);
+    expect(history).toEqual([
+      { date: dateClean, totalMetres: 28, layer: "wormy-soil", roundsPlayed: 7, assisted: false },
+      { date: dateAssisted, totalMetres: 28, layer: "wormy-soil", roundsPlayed: 7, assisted: true },
+    ]);
   });
 });

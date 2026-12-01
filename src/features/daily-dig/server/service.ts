@@ -1,14 +1,29 @@
-import { type Tier, themeById, themeLabels, tierOf } from "@repo/shared/contract";
+import { ROUNDS_PER_RUN, type Tier, themeById, themeLabels, tierOf } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, lte, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
 import { earnPlayPoints, type Tx } from "~/features/points";
+import { assistedOn, powerUpsByRound } from "~/features/power-ups/server";
 import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
 import { layerOf, roundDepth, totalDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
-import { addDays, dayNumber, isSubmittableDate, isValidDateString } from "../schedule";
-import type { Result, SubmitInput } from "../schemas/daily";
+import {
+  addDays,
+  dayNumber,
+  isSubmittableDate,
+  isValidDateString,
+  nextPromptAt,
+  utcDate,
+} from "../schedule";
+import type {
+  Distribution,
+  HistoryItem,
+  Result,
+  SubmitInput,
+  Summary,
+  Today,
+} from "../schemas/daily";
 import { currentStreak, STREAK_BONUS, streakBonusFor } from "../streak";
 import { outcomeOf } from "../validity";
 
@@ -279,7 +294,7 @@ export async function resultFromRow(
 
   const totalMetres = totalDepth(dayRows.map((r) => r.depth));
   const layer = layerOf(totalMetres);
-  const firstId = dayRows.reduce((min, r) => (r.id < min ? r.id : min), row.id);
+  const firstId = dayRows.reduce((min, r) => Math.min(r.id, min), row.id);
   const isFirstRound = row.id === firstId;
 
   const streak = await streakAsOf(txOrDb, row.playerId, row.date);
@@ -429,4 +444,221 @@ export async function submitDaily(
     }
     return await resultFromRow(tx, now, stored);
   });
+}
+
+/**
+ * Returns today's 7 themes (without tiers), challenge flag, next UTC midnight, and the caller's
+ * stored round results in round order.
+ */
+export async function getToday(db: Db, now: Date, playerId: string): Promise<Today> {
+  const date = utcDate(now);
+  const prompt = await ensurePrompt(db, date);
+
+  const themes = prompt.themeIds.map((themeId, i) => {
+    const theme = themeById(themeId);
+    if (!theme) throw new Error(`Unknown theme id in daily_prompts: ${themeId}`);
+    return {
+      round: i + 1,
+      themeId: theme.id,
+      prompt: theme.prompt,
+      classes: themeLabels(theme),
+    };
+  });
+
+  const rows = await db
+    .select()
+    .from(dailySubmissions)
+    .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)))
+    .orderBy(asc(dailySubmissions.round));
+
+  const rounds = await Promise.all(rows.map((row) => resultFromRow(db, now, row)));
+
+  return {
+    date: prompt.date,
+    dayNumber: Math.max(1, dayNumber(prompt.date)),
+    themes,
+    challenge: prompt.challenge,
+    nextPromptAt: nextPromptAt(now).toISOString(),
+    rounds,
+  };
+}
+
+/**
+ * Returns the "what others drew" distribution for a date and round.
+ * BAD_REQUEST for a date after today; FORBIDDEN if the caller has not submitted that round.
+ */
+export async function getDistribution(
+  db: Db,
+  now: Date,
+  playerId: string,
+  date: string,
+  round: number,
+): Promise<Distribution> {
+  const today = utcDate(now);
+  if (date > today) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Date ${date} is after today (${today})`,
+    });
+  }
+
+  const [playedRow] = await db
+    .select({ id: dailySubmissions.id })
+    .from(dailySubmissions)
+    .where(
+      and(
+        eq(dailySubmissions.playerId, playerId),
+        eq(dailySubmissions.date, date),
+        eq(dailySubmissions.round, round),
+      ),
+    );
+
+  if (!playedRow) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: `You must submit round ${round} for ${date} before viewing its distribution`,
+    });
+  }
+
+  const prompt = await ensurePrompt(db, date);
+  const themeId = prompt.themeIds[round - 1] ?? "";
+
+  const rows = await db
+    .select({
+      label: dailySubmissions.label,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(dailySubmissions)
+    .where(
+      and(
+        eq(dailySubmissions.date, date),
+        eq(dailySubmissions.round, round),
+        eq(dailySubmissions.valid, true),
+        isNotNull(dailySubmissions.label),
+      ),
+    )
+    .groupBy(dailySubmissions.label)
+    .orderBy(desc(sql`count(*)`), asc(dailySubmissions.label));
+
+  const total = rows.reduce((sum, r) => sum + r.count, 0);
+  const pct = (count: number) => (total === 0 ? 0 : Math.round((count * 1000) / total) / 10);
+
+  const top = rows.slice(0, 8).map((r) => ({
+    label: r.label ?? "",
+    count: r.count,
+    percent: pct(r.count),
+  }));
+  const topCount = top.reduce((sum, r) => sum + r.count, 0);
+  const otherCount = total - topCount;
+
+  return {
+    date,
+    round,
+    themeId,
+    total,
+    top,
+    other: { count: otherCount, percent: pct(otherCount) },
+  };
+}
+
+/**
+ * Returns the end-of-day summary once the player has stored all 7 rounds for the date.
+ * BAD_REQUEST for a date after today; FORBIDDEN when fewer than 7 rounds are stored.
+ */
+export async function getSummary(
+  db: Db,
+  now: Date,
+  playerId: string,
+  date: string,
+): Promise<Summary> {
+  const today = utcDate(now);
+  if (date > today) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Date ${date} is after today (${today})`,
+    });
+  }
+
+  const rows = await db
+    .select()
+    .from(dailySubmissions)
+    .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)))
+    .orderBy(asc(dailySubmissions.round));
+
+  if (rows.length < ROUNDS_PER_RUN) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: `Complete all ${ROUNDS_PER_RUN} rounds for ${date} before viewing the summary`,
+    });
+  }
+
+  const powerUps = await powerUpsByRound(db, playerId, date);
+  const assisted = powerUps.size > 0;
+  const totalMetres = totalDepth(rows.map((r) => r.depth));
+  const layer = layerOf(totalMetres);
+  const streak = await streakAsOf(db, playerId, date);
+
+  const [peerStats] = await db.execute<{ others: number; lower: number }>(sql`
+    select
+      count(*)::int as others,
+      count(*) filter (where total < ${totalMetres})::int as lower
+    from (
+      select player_id, sum(depth)::int as total
+      from daily_submissions
+      where date = ${date} and player_id <> ${playerId}
+      group by player_id
+      having count(*) = ${ROUNDS_PER_RUN}
+    ) peers
+  `);
+  const others = peerStats?.others ?? 0;
+  const lower = peerStats?.lower ?? 0;
+  const beatPercent = others === 0 ? null : Math.floor((100 * lower) / others);
+
+  return {
+    date,
+    dayNumber: Math.max(1, dayNumber(date)),
+    rounds: rows.map((r) => ({
+      round: r.round,
+      drawing: (r.strokes as Drawing | null) ?? null,
+      label: r.label,
+      tier: (r.tier as Tier | null) ?? null,
+      metres: r.depth,
+      powerUp: powerUps.get(r.round) ?? null,
+    })),
+    totalMetres,
+    layer,
+    streak,
+    assisted,
+    beatPercent,
+  };
+}
+
+/**
+ * Returns the player's daily history, newest first, with summed depth, derived layer,
+ * rounds played, and whether a ranked power-up was used. Never exposes drawings or other players.
+ */
+export async function getHistory(db: Db, playerId: string, limit = 30): Promise<HistoryItem[]> {
+  const safeLimit = Math.min(Math.max(limit, 1), 100);
+
+  const rows = await db
+    .select({
+      date: dailySubmissions.date,
+      totalMetres: sql<number>`sum(${dailySubmissions.depth})::int`,
+      roundsPlayed: sql<number>`count(*)::int`,
+    })
+    .from(dailySubmissions)
+    .where(eq(dailySubmissions.playerId, playerId))
+    .groupBy(dailySubmissions.date)
+    .orderBy(desc(dailySubmissions.date))
+    .limit(safeLimit);
+
+  const assistedFlags = await Promise.all(rows.map((r) => assistedOn(db, playerId, r.date)));
+
+  return rows.map((r, i) => ({
+    date: r.date,
+    totalMetres: r.totalMetres,
+    layer: layerOf(r.totalMetres),
+    roundsPlayed: r.roundsPlayed,
+    assisted: assistedFlags[i] ?? false,
+  }));
 }
