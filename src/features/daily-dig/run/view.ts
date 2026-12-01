@@ -96,23 +96,6 @@ export function formatCountdown(targetMs: number, nowMs: number): string {
   return `${h}h ${two(m)}m ${two(s)}s`;
 }
 
-/** Deterministic 0..1 generator from a string seed (mulberry32 over an FNV-1a hash). */
-export function seededRandom(seed: string): () => number {
-  let h = 2166136261;
-  for (const ch of seed) {
-    h ^= ch.charCodeAt(0);
-    h = Math.imul(h, 16777619);
-  }
-  let a = h >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export const FAIL_LINES = [
   "Just dirt this time",
   "The hole stayed empty",

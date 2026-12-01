@@ -1,9 +1,10 @@
 "use client";
 
+import { seededRandom } from "@repo/shared/contract";
 import { type ReactNode, useId, useMemo } from "react";
 import { cn } from "~/shared/lib/utils";
 import { LAYERS } from "../run/model";
-import { seededRandom, shaftLabel } from "../run/view";
+import { shaftLabel } from "../run/view";
 import {
   SHAFT_EXTRA_METRES,
   SHAFT_PX_PER_METRE,

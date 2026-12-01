@@ -1,3 +1,4 @@
+import { seededRandom } from "@repo/shared/contract";
 import type { KeyValueStore } from "../pending";
 import { addDays, dayNumber, nextPromptAt, promptForDate, utcDate } from "../schedule";
 import {
@@ -15,7 +16,6 @@ import {
 } from "./model";
 import { memoryStore } from "./pending-queue";
 import type { DailyRunPort } from "./port";
-import { seededRandom } from "./view";
 
 const FIXTURE_STORE_KEY = "oddsketch.daily.fixture";
 

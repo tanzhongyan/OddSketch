@@ -8,7 +8,6 @@ import {
   cumulativeDepths,
   formatCountdown,
   resultAnnouncement,
-  seededRandom,
   shaftLabel,
   toShareRounds,
 } from "./view";
@@ -78,12 +77,5 @@ describe("text helpers", () => {
   it("formats a countdown and never goes negative", () => {
     expect(formatCountdown(3 * 3600_000 + 5 * 60_000 + 9_000, 0)).toBe("3h 05m 09s");
     expect(formatCountdown(0, 5000)).toBe("0h 00m 00s");
-  });
-
-  it("repeats the same sequence for the same seed", () => {
-    const a = seededRandom("2026-12-10");
-    const b = seededRandom("2026-12-10");
-    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
-    expect(seededRandom("x")()).not.toBe(seededRandom("y")());
   });
 });

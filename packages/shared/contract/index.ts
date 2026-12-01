@@ -26,6 +26,7 @@ export * from "./model-labels";
 export * from "./power-ups";
 export * from "./prompt-data";
 export * from "./prompt-tiers";
+export * from "./random";
 export * from "./rates";
 export * from "./room-messages";
 export * from "./room-settings";

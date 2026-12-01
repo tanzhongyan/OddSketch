@@ -53,7 +53,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/admin.db.test.ts`
   - _Requirements: 10.4, 10.5, 10.6, 10.7, 10.8_
 
-- [ ] 4. (FE, Opus 5.5) Shared seeded random
+- [x] 4. (FE, Opus 5.5) Shared seeded random
   - Files: create `packages/shared/contract/random.ts`, `packages/shared/contract/random.test.ts`; modify `packages/shared/contract/index.ts`, `src/features/daily-dig/run/view.ts`, `run/view.test.ts`, `run/fixture-port.ts`, `components/shaft.tsx` and `components/dig-scene.tsx` (import lines only). This ticket is the only one that moves the generator; daily-dig task 3 (rotation) waits for it and imports it.
   - Produces: `fnv1a32(text: string): number` and `seededRandom(seed: string): () => number`, moved from daily-dig `run/view.ts` with no copy left behind
   - Click-through: at 375 px and 1440 px, in Light and Dark, play one Daily round to the dig animation and open the end-of-day summary. The shaft strata and the badge tilt look as before. Run the axe check on `/daily` at both widths and themes.
