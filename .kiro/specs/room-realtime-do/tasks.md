@@ -80,7 +80,7 @@
   - Proof: `make test-workers` (the fixture vector verifies; each row of the design check table gives its reason and its void call or none; the second use of one nonce is `replayed` with no void call; a void that gets a 500 then a 200 is sent twice; the fuse deadline and alarm reset to the full turn length; the fuse keeps running while no proof has arrived; a proof after the fuse burns is `wrong_turn` with a void call)
   - _Requirements: 8.1 to 8.12; room-settings-and-rules 8.1 to 8.4, 8.7_
 
-- [ ] 8. Match result delivery and no browser recordMatch
+- [x] 8. Match result delivery and no browser recordMatch
   - Files: create `workers/src/result-client.ts`, `workers/src/result-client.test.ts`; modify `workers/src/room-do.ts`; modify `src/features/ghost-rooms/server/router.ts` and `router.db.test.ts` to delete `rooms.recordMatch`
   - Produces: the post to `MATCH_RESULT_PATH` with `WORKER_SECRET_HEADER`, retries from 2 s doubling to 10 minutes, drop after 24 hours or on a 4xx other than 429; `appRouter` has no `rooms.recordMatch`
   - Proof: `make test-workers` (a 500 then a 200 sends twice and clears the row; a 400 sends once and drops it)
