@@ -1,4 +1,5 @@
 import {
+  type AdminRole,
   COSMETIC_KINDS,
   type Cosmetic,
   type CosmeticKind,
@@ -9,9 +10,10 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { balanceOf, spendPoints, type Tx } from "~/features/points";
 import { appError } from "~/server/api/app-error";
+import { recordAudit } from "~/server/auth/audit";
 import type { Db } from "~/server/db";
 import { cosmetics, inventory, playerEquipped, players, pointsLedger } from "~/server/db/schema";
-import { STARTER_SET, saleState } from "../rules";
+import { STARTER_SET, saleState, validateCatalogueWrite } from "../rules";
 
 type CosmeticRow = typeof cosmetics.$inferSelect;
 type InventoryRow = typeof inventory.$inferSelect;
@@ -204,4 +206,124 @@ export async function reequipStarter(tx: Tx, playerId: string, cosmeticId: strin
         eq(playerEquipped.cosmeticId, cosmeticId),
       ),
     );
+}
+
+/** Who makes a staff write, for its audit row. */
+export interface StaffActor {
+  id: string;
+  role: AdminRole;
+  requestId: string;
+}
+
+const refuse = (issues: string[]) =>
+  new TRPCError({ code: "BAD_REQUEST", message: issues.join("; ") });
+
+async function ownerCount(tx: Tx, cosmeticId: string): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(inventory)
+    .where(eq(inventory.cosmeticId, cosmeticId));
+  return row?.count ?? 0;
+}
+
+const changedFields = (before: Cosmetic | null, after: Cosmetic) => {
+  const keys = (Object.keys(after) as (keyof Cosmetic)[]).filter(
+    (key) => before === null || before[key] !== after[key],
+  );
+  return {
+    before: before ? Object.fromEntries(keys.map((key) => [key, before[key]])) : null,
+    after: Object.fromEntries(keys.map((key) => [key, after[key]])),
+  };
+};
+
+/** Creates or edits a catalogue item under the catalogue rules, with its audit row. */
+export async function upsertCosmetic(db: Db, actor: StaffActor, item: Cosmetic): Promise<Cosmetic> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx.select().from(cosmetics).where(eq(cosmetics.id, item.id)).for("update");
+    const before = row ? cosmeticOut(row) : null;
+    const result = validateCatalogueWrite(before, item, before ? await ownerCount(tx, item.id) : 0);
+    if (!result.ok) throw refuse(result.issues);
+    const values = { ...item };
+    const [stored] = before
+      ? await tx.update(cosmetics).set(values).where(eq(cosmetics.id, item.id)).returning()
+      : await tx.insert(cosmetics).values(values).returning();
+    if (!stored) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+    await recordAudit(tx, {
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: before ? "item.update" : "item.create",
+      targetType: "cosmetic",
+      targetId: item.id,
+      detail: changedFields(before, item),
+      result: "ok",
+      requestId: actor.requestId,
+    });
+    return cosmeticOut(stored);
+  });
+}
+
+/** Stops selling an item and hides it from players who do not own it. Owners keep it. */
+export async function retireCosmetic(
+  db: Db,
+  actor: StaffActor,
+  input: { cosmeticId: string; reason: string },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const retired = await tx
+      .update(cosmetics)
+      .set({ retiredAt: new Date() })
+      .where(and(eq(cosmetics.id, input.cosmeticId), isNull(cosmetics.retiredAt)))
+      .returning({ id: cosmetics.id });
+    if (retired.length === 0) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "No live item has that id" });
+    }
+    await recordAudit(tx, {
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "item.retire",
+      targetType: "cosmetic",
+      targetId: input.cosmeticId,
+      detail: { reason: input.reason },
+      result: "ok",
+      requestId: actor.requestId,
+    });
+  });
+}
+
+/** Gives a player an `event` item, with its audit row. A second grant changes nothing. */
+export async function grantEventItem(
+  db: Db,
+  actor: StaffActor,
+  input: { playerId: string; cosmeticId: string; reason: string },
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [item] = await tx
+      .select({ obtain: cosmetics.obtain })
+      .from(cosmetics)
+      .where(eq(cosmetics.id, input.cosmeticId));
+    if (item?.obtain !== "event") {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Only event items are granted" });
+    }
+    const [player] = await tx
+      .select({ id: players.id })
+      .from(players)
+      .where(eq(players.id, input.playerId));
+    if (!player) throw new TRPCError({ code: "BAD_REQUEST", message: "No player has that id" });
+    const granted = await tx
+      .insert(inventory)
+      .values({ playerId: input.playerId, cosmeticId: input.cosmeticId, source: "event" })
+      .onConflictDoNothing()
+      .returning({ id: inventory.id });
+    if (granted.length === 0) return;
+    await recordAudit(tx, {
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "item.grant",
+      targetType: "user",
+      targetId: input.playerId,
+      detail: { cosmeticId: input.cosmeticId, reason: input.reason },
+      result: "ok",
+      requestId: actor.requestId,
+    });
+  });
 }

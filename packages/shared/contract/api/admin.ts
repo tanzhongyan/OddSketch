@@ -45,6 +45,7 @@ export const ADMIN_ACTIONS = [
   "item.create",
   "item.update",
   "item.retire",
+  "item.grant",
   "item.art_upload",
   "power_up.update",
   "user.view",

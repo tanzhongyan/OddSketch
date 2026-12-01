@@ -60,7 +60,7 @@
   - Proof: `bun run test src/features/cosmetics/server/entitlement.db.test.ts`
   - _Requirements: 6.1 to 6.7, 6.9, 6.13, 7.1 to 7.7, 11.3_
 
-- [ ] S8. (BE) Staff catalogue writes
+- [x] S8. (BE) Staff catalogue writes
   - Files: `src/features/cosmetics/server/service.ts`, `server/staff.db.test.ts`
   - Produces: `upsertCosmetic`, `retireCosmetic` and `grantEventItem`, each with `validateCatalogueWrite` and an audit row in the same transaction; admin-console wires them to its routes
   - Proof: `bun run test src/features/cosmetics/server/staff.db.test.ts`
