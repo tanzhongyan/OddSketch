@@ -29,7 +29,7 @@
 
 ## Tasks
 
-- [ ] F1. (FE, non-UI) Effects, peek file and the use hook
+- [x] F1. (FE, non-UI) Effects, peek file and the use hook
   - Files: create `src/features/power-ups/effects.ts`, `effects.test.ts`, `peek-file.ts`, `peek-file.test.ts`, `components/use-power-up.ts`
   - Produces: `peekClassOf`, `hintRows`, `roundMsAfter`, `costOf(offer)` (free, then held, then points), `peekFileSchema`, `peekUrl`, `fetchPeek`; `usePowerUp({ context, onOpen, onCancel, onApplied })` that drives the `RedeemDialog`, with one idempotency key per open dialog, reused on retry
   - Proof: `bun run test:unit src/features/power-ups`
