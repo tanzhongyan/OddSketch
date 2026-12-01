@@ -48,6 +48,10 @@ describe("CODEOWNERS", () => {
     ["src/features/daily-dig/server/router.ts", "@weishenl"],
     ["src/features/daily-dig/components/daily-page.tsx", "@tanzhongyan"],
     [".kiro/specs/daily-dig/tasks.md", "@weishenl"],
+    ["src/app/api/webhooks/payments/route.ts", "@weishenl"],
+    ["src/app/api/cron/retention/route.ts", "@weishenl"],
+    ["src/app/api/trpc/[trpc]/route.ts", "@weishenl"],
+    ["src/app/daily/page.tsx", "@tanzhongyan"],
     ["README.md", "@tanzhongyan @weishenl"],
   ])("gives %s to %s", (file, owners) => {
     expect(ownersOf(file)).toBe(owners);

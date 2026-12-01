@@ -324,6 +324,9 @@ export type LobbyChannel = ChannelLike<never, LobbyMessage>;
 ```text
 *                                  @tanzhongyan @weishenl
 /src/app/                          @tanzhongyan
+/src/app/api/webhooks/             @weishenl
+/src/app/api/cron/                 @weishenl
+/src/app/api/trpc/                 @weishenl
 /src/features/*/components/        @tanzhongyan
 /src/features/doodle-recognition/  @tanzhongyan
 /src/features/canvas-engine/       @tanzhongyan

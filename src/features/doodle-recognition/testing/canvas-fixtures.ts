@@ -32,7 +32,7 @@ export function paintPoints(
 }
 
 /** Integer points along a straight line, dense enough to leave no gaps. */
-export function linePoints(
+function linePoints(
   [x0, y0]: readonly [number, number],
   [x1, y1]: readonly [number, number],
 ): [number, number][] {

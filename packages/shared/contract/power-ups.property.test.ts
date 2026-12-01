@@ -48,4 +48,26 @@ describe("Purchase_Proof properties", () => {
       { numRuns: 100 },
     );
   });
+
+  it("refuses a token with any one character changed unless its bytes are unchanged", async () => {
+    const key = await createProofKey("property-secret");
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
+    const bytes = (part: string | undefined) =>
+      Buffer.from(part ?? "", "base64url").toString("hex");
+    await fc.assert(
+      fc.asyncProperty(claims, fc.nat(), fc.nat(), async (value, at, pick) => {
+        const token = await signProof(value, key);
+        const index = at % token.length;
+        const swap = alphabet[pick % alphabet.length] ?? "A";
+        fc.pre(swap !== token[index]);
+        const changed = `${token.slice(0, index)}${swap}${token.slice(index + 1)}`;
+        const [body, mac] = token.split(".");
+        const [changedBody, changedMac] = changed.split(".");
+        const sameBytes = bytes(body) === bytes(changedBody) && bytes(mac) === bytes(changedMac);
+        const result = await verifyProof(changed, { key, now: value.iat });
+        expect(result.ok).toBe(sameBytes && changed.split(".").length === 2);
+      }),
+      { numRuns: 200 },
+    );
+  });
 });
