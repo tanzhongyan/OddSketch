@@ -198,7 +198,7 @@
   - Proof: `make verify`
   - _Requirements: 1.7, 2.1_
 
-- [ ] 15. (BE) Match logic barrel
+- [x] 15. (BE) Match logic barrel
   - Files: modify `packages/shared/contract/index.ts` to export `match/`; extend `packages/shared/contract/index.test.ts`
   - Consumes, from ghost-rooms `tasks.md`: task 2 (`fuseMs`, `nextHolder`, `roomBonus`, `applyTurnResult`), task 3 (`unusedClasses`, `pickNextTheme`, `nextCategory`), task 4 (`decideSubmit`), task 5 (`rankStandings`, `evaluateEnd`, `electHost`, `filterText`)
   - Produces: all twelve functions at `@repo/shared/contract`; `index.test.ts` imports the barrel and fails when any public name of the design's layout table is missing or a `match/` name is not a function
