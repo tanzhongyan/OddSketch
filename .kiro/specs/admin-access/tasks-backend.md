@@ -81,7 +81,7 @@
   - Proof: `bun run test src/features/admin/server/staff.db.test.ts`
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 9.1, 9.2_
 
-- [ ] 7. (BE) E2E admin sign-in helper and gate test
+- [x] 7. (BE) E2E admin sign-in helper and gate test
   - Files: create `e2e/helpers/totp.ts`, `e2e/helpers/admin-session.ts`, `e2e/admin-gate.spec.ts`; `e2e/crawl.spec.ts`
   - Produces: `totp(secret, at)` per RFC 6238 on `node:crypto`; `signInAsAdmin(page, { role })` that creates a non-anonymous local Supabase user, lists or allowlists it, enrols and verifies TOTP, and stores the session in the page; a gate spec proving status 404 and the not-found page for a guest and a linked non-admin; the crawl asserting no `/admin` link
   - Proof: `bunx playwright test e2e/admin-gate.spec.ts e2e/crawl.spec.ts`
