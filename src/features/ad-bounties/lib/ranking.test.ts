@@ -1,117 +1,108 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { pickPinned, rankAds } from "./ranking";
+import { pickWinners, type RankableEntry, rankEntries } from "./ranking";
+import { conservativeScore } from "./ratings";
 
-type Ad = { id: string; elo: number; createdAt: Date; votes: number };
-
+const MIN = 10;
 const at = (ms: number) => new Date(ms);
+const entry = (id: string, mu: number, sigma: number, duels = MIN, created = 0): RankableEntry => ({
+  id,
+  mu,
+  sigma,
+  duels,
+  createdAt: at(created),
+});
+const ids = (list: readonly RankableEntry[]) => list.map((e) => e.id);
 
-describe("rankAds", () => {
-  it("orders by Elo descending", () => {
-    const ads = [
-      { id: "a", elo: 1000, createdAt: at(1) },
-      { id: "b", elo: 1200, createdAt: at(2) },
-      { id: "c", elo: 900, createdAt: at(3) },
-    ];
-    expect(rankAds(ads).map((a) => a.id)).toEqual(["b", "a", "c"]);
+const entryArb = fc.record({
+  id: fc.uuid(),
+  mu: fc.integer({ min: 20, max: 30 }),
+  sigma: fc.constantFrom(1, 2, 3),
+  duels: fc.integer({ min: 0, max: 15 }),
+  createdAt: fc.integer({ min: 0, max: 3 }).map(at),
+});
+const poolArb = fc.uniqueArray(entryArb, { selector: (e) => e.id, maxLength: 20 });
+
+describe("rankEntries", () => {
+  it("orders by mu - 2 sigma, so a steady drawing beats a lucky one", () => {
+    const ranked = rankEntries([entry("lucky", 32, 5), entry("steady", 28, 1)], MIN);
+    expect(ids(ranked)).toEqual(["steady", "lucky"]);
   });
 
-  it("breaks an Elo tie by earlier createdAt, then by id", () => {
-    const ads = [
-      { id: "z", elo: 1000, createdAt: at(1) },
-      { id: "m", elo: 1000, createdAt: at(5) },
-      { id: "a", elo: 1000, createdAt: at(5) },
-    ];
-    expect(rankAds(ads).map((a) => a.id)).toEqual(["z", "a", "m"]);
+  it("breaks a score tie by earlier submit, then lower id", () => {
+    const ranked = rankEntries(
+      [entry("z", 25, 1, MIN, 1), entry("m", 25, 1, MIN, 5), entry("a", 25, 1, MIN, 5)],
+      MIN,
+    );
+    expect(ids(ranked)).toEqual(["z", "a", "m"]);
   });
 
-  it("does not mutate its input", () => {
-    const ads = [
-      { id: "a", elo: 900, createdAt: at(1) },
-      { id: "b", elo: 1100, createdAt: at(2) },
-    ];
-    const before = ads.map((a) => a.id);
-    rankAds(ads);
-    expect(ads.map((a) => a.id)).toEqual(before);
+  it("leaves out a drawing below the minimum, even with 3 wins and no loss", () => {
+    const ranked = rankEntries([entry("short", 40, 1, 3), entry("full", 20, 3)], MIN);
+    expect(ids(ranked)).toEqual(["full"]);
   });
 
-  // P3: ranking is total and repeatable (6.6)
-  it("P3: any input order gives the same sequence, sorted by Elo, time, then id", () => {
-    const ad = fc.record({
-      id: fc.constantFrom("a", "b", "c", "d", "e", "f"),
-      elo: fc.integer({ min: 990, max: 1010 }),
-      createdAt: fc.integer({ min: 0, max: 3 }).map(at),
-    });
+  it("P4: keeps only entries at the minimum, in one total order for any permutation, without mutating", () => {
     fc.assert(
-      fc.property(
-        fc.uniqueArray(ad, { selector: (x) => x.id, minLength: 0, maxLength: 6 }),
-        (ads) => {
-          const ranked = rankAds(ads).map((a) => a.id);
-          const reversed = rankAds([...ads].reverse()).map((a) => a.id);
-          expect(reversed).toEqual(ranked);
-          const sorted = [...ads].sort(
-            (x, y) =>
-              y.elo - x.elo ||
-              x.createdAt.getTime() - y.createdAt.getTime() ||
-              (x.id < y.id ? -1 : x.id > y.id ? 1 : 0),
-          );
-          expect(ranked).toEqual(sorted.map((a) => a.id));
-        },
-      ),
+      fc.property(poolArb, fc.integer({ min: 0, max: 1000 }), (pool, salt) => {
+        const before = JSON.stringify(pool);
+        const ranked = rankEntries(pool, MIN);
+        expect(JSON.stringify(pool)).toBe(before);
+        expect(ranked.every((e) => e.duels >= MIN)).toBe(true);
+        expect(ranked.length).toBe(pool.filter((e) => e.duels >= MIN).length);
+        for (let i = 1; i < ranked.length; i += 1) {
+          const a = ranked[i - 1] as RankableEntry;
+          const b = ranked[i] as RankableEntry;
+          const cmp =
+            conservativeScore(b) - conservativeScore(a) ||
+            a.createdAt.getTime() - b.createdAt.getTime() ||
+            (a.id < b.id ? -1 : 1);
+          expect(cmp).toBeLessThan(0);
+        }
+        const shuffled = [...pool].sort((x, y) => (x.id + salt < y.id + salt ? 1 : -1));
+        expect(ids(rankEntries(shuffled, MIN))).toEqual(ids(ranked));
+      }),
     );
   });
 });
 
-describe("pickPinned", () => {
-  const ad = (id: string, elo: number, votes: number): Ad => ({
-    id,
-    elo,
-    votes,
-    createdAt: at(1),
+describe("pickWinners", () => {
+  const places = [
+    { place: 1, cosmeticId: "espresso-auger", points: 300 },
+    { place: 2, cosmeticId: "espresso-auger", points: null },
+    { place: 3, cosmeticId: "espresso-auger", points: null },
+  ];
+
+  it("pins up to the slot count and pays only places with a ranked drawing", () => {
+    const ranked = [entry("a", 30, 1), entry("b", 28, 1)];
+    const { pinned, placed } = pickWinners(ranked, 6, places);
+    expect(ids(pinned)).toEqual(["a", "b"]);
+    expect(placed.map((p) => [p.entry.id, p.place, p.points])).toEqual([
+      ["a", 1, 300],
+      ["b", 2, null],
+    ]);
   });
 
-  it("pickPinned returns all ads, voted or not, when there are fewer than slots", () => {
-    const ads = [ad("a", 1000, 0), ad("b", 1000, 2)];
-    expect(pickPinned(ads, 3).map((x) => x.id)).toEqual(["a", "b"]);
+  it("pins nothing and pays nothing with an empty ranking", () => {
+    expect(pickWinners([], 3, places)).toEqual({ pinned: [], placed: [] });
   });
 
-  it("pickPinned never returns a zero-vote ad when ads are at least slots", () => {
-    const ads = [ad("top", 1300, 0), ad("b", 1100, 1), ad("c", 1050, 1), ad("d", 900, 1)];
-    expect(pickPinned(ads, 3).map((x) => x.id)).toEqual(["b", "c", "d"]);
-  });
-
-  it("pickPinned leaves a slot empty when too few ads have votes", () => {
-    const ads = [ad("a", 1200, 1), ad("b", 1100, 4), ad("c", 1000, 0), ad("d", 900, 0)];
-    expect(pickPinned(ads, 3).map((x) => x.id)).toEqual(["a", "b"]);
-  });
-
-  it("pickPinned of an empty list is empty", () => {
-    expect(pickPinned([], 3)).toEqual([]);
-  });
-
-  // P4: pinning takes exactly the top slots (7.1, 7.2)
-  it("P4: pins min(slots, voted) voted ads in rank order, or every ad when there are fewer than slots", () => {
-    const row = fc.record({
-      id: fc.constantFrom("a", "b", "c", "d", "e", "f", "g", "h"),
-      elo: fc.integer({ min: 990, max: 1010 }),
-      votes: fc.integer({ min: 0, max: 3 }),
-      createdAt: fc.integer({ min: 0, max: 3 }).map(at),
-    });
+  it("P5: pins the first min(slots, n) and gives place k to entry k only when it exists", () => {
     fc.assert(
       fc.property(
-        fc.uniqueArray(row, { selector: (x) => x.id, minLength: 0, maxLength: 8 }),
+        poolArb.map((pool) => rankEntries(pool, 0)),
         fc.integer({ min: 1, max: 12 }),
-        (ads, slots) => {
-          const picked = pickPinned(ads, slots);
-          if (ads.length < slots) {
-            expect(picked.map((x) => x.id).sort()).toEqual(ads.map((x) => x.id).sort());
-            return;
-          }
-          const voted = rankAds(ads.filter((x) => x.votes >= 1));
-          expect(picked.length).toBe(Math.min(slots, voted.length));
-          expect(picked.every((x) => x.votes >= 1)).toBe(true);
-          expect(new Set(picked.map((x) => x.id)).size).toBe(picked.length);
-          expect(picked.map((x) => x.id)).toEqual(voted.slice(0, picked.length).map((x) => x.id));
+        fc.integer({ min: 1, max: 3 }),
+        (ranked, slots, count) => {
+          const list = places.slice(0, count);
+          const { pinned, placed } = pickWinners(ranked, slots, list);
+          expect(ids(pinned)).toEqual(ids(ranked.slice(0, Math.min(slots, ranked.length))));
+          expect(placed.length).toBe(Math.min(count, pinned.length));
+          placed.forEach((p, index) => {
+            expect(p.place).toBe(index + 1);
+            expect(p.entry).toBe(ranked[index]);
+            expect(p.cosmeticId).toBe(list[index]?.cosmeticId);
+          });
         },
       ),
     );

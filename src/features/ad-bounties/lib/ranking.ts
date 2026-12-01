@@ -1,21 +1,39 @@
-export type RankableAd = { id: string; elo: number; createdAt: Date };
+import { conservativeScore } from "./ratings";
 
-// Ids compare with `<`, not localeCompare, so the order matches Postgres byte order for uuids.
-export function rankAds<T extends RankableAd>(ads: readonly T[]): T[] {
-  return [...ads].sort(
-    (a, b) =>
-      b.elo - a.elo ||
-      a.createdAt.getTime() - b.createdAt.getTime() ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
+export type RankableEntry = {
+  id: string;
+  mu: number;
+  sigma: number;
+  duels: number;
+  createdAt: Date;
+};
+type Place = { place: number; cosmeticId: string; points: number | null };
+
+/**
+ * Entries with at least `minDuels` counted duels, best conservative score first, then earlier
+ * submit, then lower id. Ids compare with `<` so the order matches Postgres byte order for uuids.
+ */
+export function rankEntries<T extends RankableEntry>(entries: readonly T[], minDuels: number): T[] {
+  return entries
+    .filter((entry) => entry.duels >= minDuels)
+    .sort(
+      (a, b) =>
+        conservativeScore(b) - conservativeScore(a) ||
+        a.createdAt.getTime() - b.createdAt.getTime() ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
 }
 
-// A zero-vote ad is pinned only when there are fewer ads than slots (7.2).
-// Otherwise a slot can stay empty.
-export function pickPinned<T extends RankableAd & { votes: number }>(
-  ads: readonly T[],
+/** Pins the top `slots` of the ranking and gives place n to the pinned entry ranked n. */
+export function pickWinners<T extends RankableEntry>(
+  ranked: readonly T[],
   slots: number,
-): T[] {
-  if (ads.length < slots) return [...ads];
-  return rankAds(ads.filter((a) => a.votes >= 1)).slice(0, slots);
+  places: readonly Place[],
+): { pinned: T[]; placed: ({ entry: T } & Place)[] } {
+  const pinned = ranked.slice(0, slots);
+  const placed = places.flatMap((place, index) => {
+    const entry = pinned[index];
+    return entry === undefined ? [] : [{ entry, ...place }];
+  });
+  return { pinned, placed };
 }
