@@ -177,7 +177,8 @@ export function Shaft({
                 key={d.key}
                 points={Array.from({ length: d.sides }, (_, s) => {
                   const a = ((d.rot + (360 / d.sides) * s) * Math.PI) / 180;
-                  return `${d.x + Math.cos(a) * d.r},${d.y + Math.sin(a) * d.r}`;
+                  // Math.cos and Math.sin may differ in the last digit between server and browser.
+                  return `${(d.x + Math.cos(a) * d.r).toFixed(2)},${(d.y + Math.sin(a) * d.r).toFixed(2)}`;
                 }).join(" ")}
                 fill={stratumHatch(index)}
                 stroke="var(--color-border)"
