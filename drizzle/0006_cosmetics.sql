@@ -1,3 +1,13 @@
+-- Safe only before launch: this migration deletes every inventory row. It aborts when any row belongs to a player who is not a seed player.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM "inventory" i LEFT JOIN "players" p ON p."id" = i."player_id"
+    WHERE p."is_seed" IS NOT TRUE
+  ) THEN
+    RAISE EXCEPTION 'inventory holds rows of real players; migration 0006 would delete them';
+  END IF;
+END $$;--> statement-breakpoint
 CREATE TABLE "cosmetics" (
 	"id" varchar(64) PRIMARY KEY NOT NULL,
 	"kind" varchar(16) NOT NULL,
