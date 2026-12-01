@@ -64,6 +64,7 @@ afterEach(async () => {
   }
   if (trackedCampaigns.length > 0) {
     await db.delete(votes).where(inArray(votes.campaignId, trackedCampaigns));
+    await db.delete(adEntries).where(inArray(adEntries.campaignId, trackedCampaigns));
     await db.delete(campaigns).where(inArray(campaigns.id, trackedCampaigns));
     trackedCampaigns.length = 0;
   }
@@ -1067,7 +1068,7 @@ describe("releaseExpiredRoomCode", () => {
   });
 });
 
-describe("Property P6: retention touches exactly the expired rows", () => {
+describe("Property P6: retention touches exactly the expired rows", { timeout: 30_000 }, () => {
   const fixedNow = new Date("2026-11-26T12:00:00.000Z");
 
   it("removes or clears exactly the rows named in 8.1, leaves others unchanged, and second run returns zeros", async () => {

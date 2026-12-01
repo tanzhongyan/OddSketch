@@ -110,6 +110,7 @@ describe("points ledger", () => {
       "sponsor_bonus",
       "sponsor_bonus_revoke",
       "guest_merge",
+      "admin_adjust",
     ]);
   });
 
