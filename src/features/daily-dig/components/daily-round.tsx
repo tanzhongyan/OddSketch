@@ -15,6 +15,7 @@ import { ROUNDS_PER_RUN, type RunResult, type RunTheme, type RunToday } from "..
 import { DigScene, type DigTool } from "./dig-scene";
 import { OthersDrew } from "./others-drew";
 import { DepthStrip, ShaftColumn, ShaftView } from "./shaft-column";
+import { ThingsThatCount } from "./things-that-count";
 import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
 
@@ -90,6 +91,7 @@ function RoundBar({
   current,
   timer,
   challenge,
+  compact,
 }: {
   label: string;
   prompt: string | undefined;
@@ -97,11 +99,17 @@ function RoundBar({
   current: number | null;
   timer: ReactNode;
   challenge: boolean;
+  /** While drawing on a phone: the pips give way so the canvas and the button fit. */
+  compact: boolean;
 }) {
   return (
     <StickerCard className="flex-row flex-wrap items-center gap-x-3.5 gap-y-2 px-3 py-2 min-[700px]:px-4 min-[700px]:py-2.5">
       <h2 className="m-0 font-heading text-[26px] leading-none min-[700px]:text-3xl">{label}</h2>
-      {results ? <RoundDots results={results} current={current} /> : null}
+      {results ? (
+        <div className={cn(compact && "max-[699px]:hidden")}>
+          <RoundDots results={results} current={current} />
+        </div>
+      ) : null}
       {challenge ? <LabelTag tilt="right">Challenge day</LabelTag> : null}
       {prompt ? (
         <p className="order-3 m-0 min-w-0 basis-full font-heading text-[26px] leading-[1.05] text-balance min-[1180px]:order-none min-[1180px]:flex-[1_1_200px] min-[1180px]:basis-auto min-[1180px]:text-3xl">
@@ -110,7 +118,7 @@ function RoundBar({
           </span>
         </p>
       ) : null}
-      {timer ? <div className="min-[700px]:ml-auto min-[1180px]:ml-0">{timer}</div> : null}
+      {timer ? <div className="ml-auto min-[1180px]:ml-0">{timer}</div> : null}
     </StickerCard>
   );
 }
@@ -200,7 +208,11 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
   const classes = theme?.classes ?? [];
-  const playing = phase === "drawing" || phase === "submitting";
+  const playing = phase === "drawing" || phase === "paused" || phase === "submitting";
+  const hintsShown =
+    theme !== null &&
+    (playing || phase === "loading" || phase === "ready" || phase === "countdown");
+  const guessLabel = phase === "drawing" ? (view.guess?.label ?? null) : null;
   const digging = phase === "dig" && last !== null;
   const shownRound = digging || phase === "others" ? (last?.round ?? round) : round;
   const shownLabel = practice ? roundLabel : `Round ${shownRound} of ${ROUNDS_PER_RUN}`;
@@ -216,6 +228,7 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
       results={practice ? null : view.results}
       current={current}
       challenge={today.challenge && (phase === "ready" || phase === "loading")}
+      compact={playing}
       timer={
         playing ? (
           <TimerBar secondsLeft={view.secondsLeft} totalSeconds={ROUND_MS / 1000} variant="clock" />
@@ -227,6 +240,9 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
   const side = (
     <aside className="hidden min-h-0 min-w-0 flex-col gap-3.5 overflow-y-auto min-[1180px]:flex">
       <TodayList themes={today.themes} results={view.results} current={current} />
+      {hintsShown ? (
+        <ThingsThatCount classes={classes} guessLabel={guessLabel} collapsible={false} />
+      ) : null}
       <BillboardCard href={SUPPORTER_HREF} className="shrink-0" />
     </aside>
   );
@@ -246,8 +262,24 @@ export function DailyRound({ view, today, tool, className }: DailyRoundProps) {
       </span>
       {shaft}
       <div className="flex min-h-0 min-w-0 flex-col gap-3.5">
-        {digging ? null : <DepthStrip metres={total} className="min-[700px]:hidden" />}
+        {digging || playing ? null : <DepthStrip metres={total} className="min-[700px]:hidden" />}
         {roundBar}
+        {hintsShown ? (
+          <>
+            <ThingsThatCount
+              classes={classes}
+              guessLabel={guessLabel}
+              collapsible
+              className="min-[700px]:hidden"
+            />
+            <ThingsThatCount
+              classes={classes}
+              guessLabel={guessLabel}
+              collapsible={false}
+              className="hidden min-[700px]:flex min-[1180px]:hidden"
+            />
+          </>
+        ) : null}
         {centre}
       </div>
       {side}

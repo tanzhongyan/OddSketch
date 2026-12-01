@@ -1,30 +1,21 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { ROUND_MS } from "../src/features/daily-dig/round";
 
-/** Smoke: the daily run starts, counts down and opens the canvas. The model is the real one. */
-test("daily start screen shows round 1 and the credit line", async ({ page }) => {
-  await page.goto("/daily");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Daily Dig");
-  await expect(page.getByRole("heading", { name: "Round 1 of 7" })).toBeVisible();
-  await expect(page.getByText("Quick, Draw! data CC BY 4.0")).toBeVisible();
-  await expect(page).toHaveTitle(/Daily Dig #\d+/);
-});
+const SECONDS = ROUND_MS / 1000;
+const SIZES = [
+  { name: "phone", width: 375, height: 812 },
+  { name: "desktop", width: 1440, height: 900 },
+] as const;
+const SCHEMES = ["light", "dark"] as const;
 
-test("pressing Dig counts down, then offers an inert submit on a blank canvas", async ({
-  page,
-}) => {
-  await page.goto("/daily");
-  await page.getByRole("button", { name: "Dig" }).click();
-  await expect(page.getByRole("progressbar", { name: "Time left" })).toBeVisible({
-    timeout: 60_000,
-  });
-  const submit = page.getByRole("button", { name: "Draw something" });
-  await expect(submit).toBeVisible();
-  await expect(submit).toHaveAttribute("aria-disabled", "true");
-});
+async function expectNoAxeViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+}
 
-test("drawing on the canvas changes the submit button", async ({ page }) => {
-  await page.goto("/daily");
-  await page.getByRole("button", { name: "Dig" }).click();
+/** Draws a square on the round canvas. */
+async function drawSquare(page: Page) {
   const canvas = page.locator("canvas").first();
   await expect(canvas).toBeVisible({ timeout: 60_000 });
   const box = await canvas.boundingBox();
@@ -41,7 +32,124 @@ test("drawing on the canvas changes the submit button", async ({ page }) => {
     await page.mouse.move(...at(fx, fy), { steps: 8 });
   }
   await page.mouse.up();
-  await expect(page.getByRole("button", { name: "Draw something" })).toHaveCount(0, {
-    timeout: 15_000,
+}
+
+async function startRound(page: Page) {
+  await page.getByRole("button", { name: "Dig", exact: true }).click();
+  await expect(page.getByRole("progressbar", { name: "Time left" })).toBeVisible({
+    timeout: 60_000,
   });
+}
+
+/** True when the whole element sits inside the viewport and above the phone tab bar. */
+async function fullyVisible(page: Page, name: RegExp | string) {
+  const box = await page.getByRole("button", { name }).boundingBox();
+  const nav = await page.getByRole("navigation").last().boundingBox();
+  const viewport = page.viewportSize();
+  if (!box || !viewport) return false;
+  const bottom = nav && nav.y > viewport.height / 2 ? nav.y : viewport.height;
+  return box.y >= 0 && box.y + box.height <= bottom;
+}
+
+test("daily start screen shows round 1 and the credit line", async ({ page }) => {
+  await page.goto("/daily");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Daily Dig");
+  await expect(page.getByRole("heading", { name: "Round 1 of 7" })).toBeVisible();
+  await expect(page.getByText("Quick, Draw! data CC BY 4.0")).toBeVisible();
+  await expect(page).toHaveTitle(/Daily Dig #\d+/);
 });
+
+test("drawing on the canvas changes the submit button", async ({ page }) => {
+  await page.goto("/daily");
+  await startRound(page);
+  const submit = page.getByRole("button", { name: "Draw something" });
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await drawSquare(page);
+  await expect(submit).toHaveCount(0, { timeout: 15_000 });
+});
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    test.describe(`${size.name} ${scheme}`, () => {
+      test.beforeEach(async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.emulateMedia({ colorScheme: scheme });
+      });
+
+      test("every line names the round length, and a round runs out into the fail beat", async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await page.goto("/", { waitUntil: "networkidle" });
+        await expect(page.getByText(`Draw 7 things, ${SECONDS} seconds each.`)).toBeVisible();
+        await expectNoAxeViolations(page);
+
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        await expect(page.getByText(`Draw the prompt in ${SECONDS} seconds.`)).toBeVisible();
+        if (size.width >= 1180) {
+          await expect(page.getByText(`Seven rounds, ${SECONDS} s each.`)).toBeVisible();
+        }
+        await expectNoAxeViolations(page);
+
+        await startRound(page);
+        const timer = page.getByRole("progressbar", { name: "Time left" });
+        await expect(timer).toHaveAttribute("aria-valuemax", String(SECONDS));
+        await expect(timer).toHaveAttribute("aria-valuenow", String(SECONDS));
+        await expect(timer).toHaveAttribute("aria-valuenow", String(SECONDS - 2), {
+          timeout: 5_000,
+        });
+        await expect(page.getByText("Nothing dug up").first()).toBeVisible({
+          timeout: ROUND_MS + 15_000,
+        });
+      });
+
+      test("Things that count lists the round's classes and ticks the live guess", async ({
+        page,
+      }) => {
+        test.setTimeout(90_000);
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        if (size.width < 700) {
+          const toggle = page.getByRole("button", { name: /^Things that count \(\d+\)$/ });
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+          const items = page.locator(`#${await toggle.getAttribute("aria-controls")} li`);
+          await expect(items.first()).toBeVisible();
+          const texts = await items.allInnerTexts();
+          expect(texts).toEqual([...texts].sort((a, b) => a.localeCompare(b, "en")));
+          await expectNoAxeViolations(page);
+          await toggle.click();
+          await expect(items).toHaveCount(0);
+        } else {
+          const list = page.getByRole("region", { name: "Things that count" });
+          await expect(list).toBeVisible();
+          const texts = await list.getByRole("listitem").allInnerTexts();
+          expect(texts.length).toBeGreaterThanOrEqual(5);
+          expect(texts).toEqual([...texts].sort((a, b) => a.localeCompare(b, "en")));
+        }
+
+        await startRound(page);
+        if (size.width < 700) {
+          expect(await fullyVisible(page, "Draw something")).toBe(true);
+          await expect(page.getByRole("progressbar", { name: "Time left" })).toBeInViewport();
+          await expect(page.locator("canvas").first()).toBeInViewport({ ratio: 1 });
+        }
+        await drawSquare(page);
+        const bury = page.getByRole("button", { name: /^Bury it/ });
+        await expect(bury).toBeVisible({ timeout: 15_000 });
+        if (size.width < 700) expect(await fullyVisible(page, /^Bury it/)).toBe(true);
+
+        if (size.width >= 700) {
+          const list = page.getByRole("region", { name: "Things that count" });
+          const text = (await bury.textContent()) ?? "";
+          const guess = (text.split(":")[1] ?? "").replace("off prompt", "");
+          const counts = !text.includes("off prompt");
+          const current = list.locator('[aria-current="true"]');
+          if (counts) await expect(current).toHaveText(guess.trim());
+          else await expect(current).toHaveCount(0);
+        }
+        await expectNoAxeViolations(page);
+      });
+    });
+  }
+}

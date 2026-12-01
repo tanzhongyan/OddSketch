@@ -234,7 +234,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bun run test:unit src/features/daily-dig/run`
   - _Requirements: 1.2, 2.4_
 
-- [ ] F14. (FE, Opus 5.5) Things that count
+- [x] F14. (FE, Opus 5.5) Things that count
   - Files: create `src/features/daily-dig/components/things-that-count.tsx`, `things-that-count.stories.tsx`; modify `src/features/daily-dig/components/daily-round.tsx`, `src/features/daily-dig/index.ts` (UI exports), `e2e/daily.spec.ts`
   - Consumes: `thingsThatCount` (backend task 8.2), the round theme's classes, the live guess
   - Produces: `ThingsThatCount(props: { classes: readonly string[]; guessLabel: string | null; collapsible: boolean })` with the layout of design "Things that count"; the current entry has a crayon tick and `aria-current="true"`
