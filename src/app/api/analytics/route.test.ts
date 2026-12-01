@@ -14,6 +14,10 @@ vi.mock("~/server/auth", () => ({
   },
 }));
 
+vi.mock("~/server/product-events", () => ({
+  recordProductEvent: async () => true,
+}));
+
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   POST(
     new Request("http://localhost/api/analytics", {

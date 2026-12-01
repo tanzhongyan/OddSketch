@@ -19,6 +19,7 @@ export const APP_ERROR_CODES = [
   "feature_disabled",
   "public_rooms_full",
   "guest_token_invalid",
+  "banned",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -148,12 +149,16 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
     trpc: "BAD_REQUEST",
     when: "account.mergeGuest with a token that is invalid, expired, not anonymous or the caller's own",
   },
+  banned: {
+    trpc: "FORBIDDEN",
+    when: "a banned player calls a protected or linked mutation",
+  },
 };
 
 /** Codes without an app code: raised by the platform. `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`. */
 export const PLATFORM_ERROR_TABLE = {
   UNAUTHORIZED: "no session on a protected procedure",
-  FORBIDDEN: "link_required carries the app code; other FORBIDDEN is a bug",
+  FORBIDDEN: "link_required and banned carry the app code; other FORBIDDEN is a bug",
   NOT_FOUND:
     "unknown id, or any admin procedure for a caller who is not an admin at AAL2 (no hint, no message)",
   TOO_MANY_REQUESTS: "a limit class is exhausted; data.retryAfterSeconds is set",

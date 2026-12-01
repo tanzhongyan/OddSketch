@@ -91,8 +91,8 @@ describe("workerClient.lobbyCards", () => {
   });
 });
 
-describe("workerClient.roomView", () => {
-  it("reads a live room view with the secret and maps 404 to null", async () => {
+describe("workerClient admin room endpoints", () => {
+  it("roomView reads the admin view, returns null on 404 and rejects invalid shapes", async () => {
     const fetchFn = reply(200, workerBodyFixtures.adminRoomView);
     expect(await client(fetchFn).roomView("ABCD")).toEqual(workerBodyFixtures.adminRoomView);
     const [url, init] = fetchFn.mock.calls[0] ?? [];
@@ -100,12 +100,41 @@ describe("workerClient.roomView", () => {
     expect(new Headers(init?.headers).get(WORKER_SECRET_HEADER)).toBe("s".repeat(32));
 
     expect(await client(reply(404, { error: "not_found" })).roomView("ZZZZ")).toBeNull();
-  });
-
-  it("throws WorkerUnavailableError on invalid view payload or 5xx", async () => {
-    await expect(client(reply(200, { bad: true })).roomView("ABCD")).rejects.toThrow(
+    await expect(client(reply(200, { code: "BAD" })).roomView("ABCD")).rejects.toThrow(
       WorkerUnavailableError,
     );
     await expect(client(reply(500, {})).roomView("ABCD")).rejects.toThrow(WorkerUnavailableError);
+  });
+
+  it("closeRoom posts to /rooms/<CODE>/close and returns the Worker status and body", async () => {
+    const fetchFn = reply(200, { closed: true });
+    expect(await client(fetchFn).closeRoom("ABCD")).toEqual({
+      ok: true,
+      status: 200,
+      body: { closed: true },
+    });
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe("http://worker.test/rooms/ABCD/close");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get(WORKER_SECRET_HEADER)).toBe("s".repeat(32));
+
+    expect(await client(reply(404, { error: "gone" })).closeRoom("ZZZZ")).toEqual({
+      ok: false,
+      status: 404,
+      body: { error: "gone" },
+    });
+  });
+
+  it("kickPlayer posts { userId } to /rooms/<CODE>/kick", async () => {
+    const fetchFn = reply(200, { kicked: true });
+    expect(await client(fetchFn).kickPlayer("ABCD", workerBodyFixtures.roomKick.userId)).toEqual({
+      ok: true,
+      status: 200,
+      body: { kicked: true },
+    });
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe("http://worker.test/rooms/ABCD/kick");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual(workerBodyFixtures.roomKick);
   });
 });

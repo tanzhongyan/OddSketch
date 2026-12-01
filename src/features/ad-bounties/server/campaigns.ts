@@ -1,4 +1,9 @@
-import { type SeedCampaignInput, VOTE_MIN_DUELS, VOTE_POINTS } from "@repo/shared/contract";
+import {
+  type SeedCampaignInput,
+  type UpdateDraftInput,
+  VOTE_MIN_DUELS,
+  VOTE_POINTS,
+} from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { earnPlayPoints, type Tx } from "~/features/points";
@@ -15,10 +20,10 @@ import {
   players,
   votes,
 } from "~/server/db/schema";
+import { sniffImage } from "~/server/images/sniff";
 import { type CampaignStatus, nextCampaignStatus } from "../lib/lifecycle";
 import { pickWinners, rankEntries } from "../lib/ranking";
 import { replayVotes, START_RATING } from "../lib/ratings";
-import { sniffImage } from "../lib/request-fields";
 import { countedDuels, oneSidedVoters, type SidedVote } from "../lib/side-bias";
 import type { StaffActor } from "./admin";
 import { moderateImage } from "./moderation";
@@ -106,6 +111,86 @@ export async function seedCampaign(
       });
     }
     return { campaignId: row.id };
+  });
+}
+
+/** Replaces every field of a draft Request in one transaction; CONFLICT for any other status. */
+export async function updateDraft(
+  db: Db,
+  input: UpdateDraftInput,
+  deps: SeedDeps = {},
+): Promise<{ campaignId: string }> {
+  const picture = input.referenceImage
+    ? await checkPicture(input.referenceImage, deps.moderateImage ?? moderateImage)
+    : null;
+
+  return await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(campaigns)
+      .where(eq(campaigns.id, input.campaignId))
+      .for("update");
+
+    if (!existing) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Request not found" });
+    }
+    if (existing.status !== "draft") {
+      throw new TRPCError({ code: "CONFLICT", message: "Only draft requests can be edited" });
+    }
+
+    const cosmeticIds = [...new Set(input.prizes.places.map((p) => p.cosmeticId))];
+    const known = await tx
+      .select({ id: cosmetics.id })
+      .from(cosmetics)
+      .where(inArray(cosmetics.id, cosmeticIds));
+    if (known.length !== cosmeticIds.length) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "A place names a cosmetic outside the catalogue",
+      });
+    }
+
+    await tx
+      .update(campaigns)
+      .set({
+        description: input.description,
+        requesterName: input.requesterName,
+        link: input.link,
+        entryPoints: input.prizes.entryPoints,
+        startsAt: new Date(input.startsAt),
+        endsAt: new Date(input.endsAt),
+        votingEndsAt: new Date(input.votingEndsAt),
+        slots: input.slots,
+      })
+      .where(eq(campaigns.id, input.campaignId));
+
+    await tx.delete(campaignPlaces).where(eq(campaignPlaces.campaignId, input.campaignId));
+    await tx
+      .insert(campaignPlaces)
+      .values(input.prizes.places.map((place) => ({ campaignId: input.campaignId, ...place })));
+
+    await tx.delete(campaignImages).where(eq(campaignImages.campaignId, input.campaignId));
+    if (picture) {
+      await tx.insert(campaignImages).values({ campaignId: input.campaignId, ...picture });
+    }
+
+    if (deps.actor) {
+      await recordAudit(tx, {
+        actorId: deps.actor.id,
+        actorRole: deps.actor.role,
+        action: "request.update",
+        targetType: "campaign",
+        targetId: input.campaignId,
+        detail: {
+          before: { description: existing.description, slots: existing.slots },
+          after: { description: input.description, slots: input.slots },
+        },
+        result: "ok",
+        requestId: deps.actor.requestId,
+      });
+    }
+
+    return { campaignId: input.campaignId };
   });
 }
 

@@ -1,8 +1,9 @@
 import { REFERENCE_IMAGE_MAX_BYTES, REQUEST_DESCRIPTION_MAX_CHARS } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { sniffImage } from "~/server/images/sniff";
 import { jpegHeader, pngHeader, webpHeader } from "../testing/image-headers";
-import { parseDescription, sniffImage } from "./request-fields";
+import { parseDescription } from "./request-fields";
 
 const ascii = (text: string) => new TextEncoder().encode(text);
 

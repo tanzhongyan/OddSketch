@@ -17,6 +17,12 @@ export type InitRoomResult =
   | { ok: true; code: string }
   | { ok: false; reason: "room_exists" | "public_rooms_full" };
 
+export type WorkerActionResult = {
+  ok: boolean;
+  status: number;
+  body: unknown;
+};
+
 export class WorkerUnavailableError extends Error {
   constructor(message: string) {
     super(message);
@@ -27,10 +33,14 @@ export class WorkerUnavailableError extends Error {
 export interface WorkerClient {
   /** `POST /rooms/<CODE>/init`: a taken code or a full Lobby comes back as a typed result. */
   initRoom(code: string, body: RoomInitBody): Promise<InitRoomResult>;
-  /** `GET /rooms/<CODE>/view`: live room state from the Worker, or null when no room is live. */
-  roomView(code: string): Promise<AdminRoomView | null>;
   /** `GET /lobby/cards`: the public room cards. */
   lobbyCards(): Promise<LobbyCard[]>;
+  /** `GET /rooms/<CODE>/view`: admin room inspection view, or null on 404. */
+  roomView(code: string): Promise<AdminRoomView | null>;
+  /** `POST /rooms/<CODE>/close`: ends the room with no results recorded. */
+  closeRoom(code: string): Promise<WorkerActionResult>;
+  /** `POST /rooms/<CODE>/kick`: removes the player and bars them for the room's life. */
+  kickPlayer(code: string, userId: string): Promise<WorkerActionResult>;
 }
 
 /** The app's one client for the realtime Worker. Every call carries `WORKER_SECRET`. */
@@ -61,13 +71,17 @@ export function createWorkerClient(options: {
     }
   }
 
+  async function parseJson(response: Response): Promise<unknown> {
+    return response.json().catch(() => null);
+  }
+
   return {
     async initRoom(code, body) {
       const response = await call(`/rooms/${code}/init`, {
         method: "POST",
         body: JSON.stringify(body),
       });
-      const json: unknown = await response.json().catch(() => null);
+      const json = await parseJson(response);
       if (response.status === 201) {
         const parsed = roomInitResponseSchema.safeParse(json);
         if (parsed.success) return { ok: true, code: parsed.data.code };
@@ -78,22 +92,35 @@ export function createWorkerClient(options: {
       }
       throw new WorkerUnavailableError(`Worker init answered ${response.status}`);
     },
+    async lobbyCards() {
+      const response = await call("/lobby/cards");
+      const parsed = lobbyCardsResponseSchema.safeParse(await parseJson(response));
+      if (!response.ok || !parsed.success) {
+        throw new WorkerUnavailableError(`Worker lobby cards answered ${response.status}`);
+      }
+      return parsed.data.cards;
+    },
     async roomView(code) {
       const response = await call(`/rooms/${code}/view`);
       if (response.status === 404) return null;
-      const parsed = adminRoomViewSchema.safeParse(await response.json().catch(() => null));
+      const parsed = adminRoomViewSchema.safeParse(await parseJson(response));
       if (!response.ok || !parsed.success) {
         throw new WorkerUnavailableError(`Worker room view answered ${response.status}`);
       }
       return parsed.data;
     },
-    async lobbyCards() {
-      const response = await call("/lobby/cards");
-      const parsed = lobbyCardsResponseSchema.safeParse(await response.json().catch(() => null));
-      if (!response.ok || !parsed.success) {
-        throw new WorkerUnavailableError(`Worker lobby cards answered ${response.status}`);
-      }
-      return parsed.data.cards;
+    async closeRoom(code) {
+      const response = await call(`/rooms/${code}/close`, { method: "POST" });
+      const body = await parseJson(response);
+      return { ok: response.ok, status: response.status, body };
+    },
+    async kickPlayer(code, userId) {
+      const response = await call(`/rooms/${code}/kick`, {
+        method: "POST",
+        body: JSON.stringify({ userId }),
+      });
+      const body = await parseJson(response);
+      return { ok: response.ok, status: response.status, body };
     },
   };
 }

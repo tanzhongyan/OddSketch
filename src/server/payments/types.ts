@@ -71,4 +71,17 @@ export interface PaymentProvider {
     headers: Headers,
     nowSeconds?: number,
   ) => WebhookVerificationResult;
+  /** Optional provider order status lookup used by admin reconciliation. */
+  getOrderStatus?: (
+    orderId: string,
+  ) => Promise<
+    | "pending"
+    | "paid"
+    | "failed"
+    | "expired"
+    | "refunded"
+    | "partially_refunded"
+    | "disputed"
+    | null
+  >;
 }

@@ -6,6 +6,7 @@ import {
   campaigns,
   dailySubmissions,
   matchResults,
+  productEvents,
   rooms,
   votes,
 } from "~/server/db/schema";
@@ -18,6 +19,7 @@ export const MATCH_RESULTS_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const ADS_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const VOTES_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const ADMIN_AUDIT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
+export const PRODUCT_EVENTS_RETENTION_MS = 400 * 24 * 60 * 60 * 1000;
 
 export interface RetentionReport {
   strokesCleared: number;
@@ -26,6 +28,7 @@ export interface RetentionReport {
   adsDeleted: number;
   votesDeleted: number;
   auditDeleted: number;
+  productEventsDeleted: number;
   errors: Record<string, string>;
 }
 
@@ -66,6 +69,7 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     adsDeleted: 0,
     votesDeleted: 0,
     auditDeleted: 0,
+    productEventsDeleted: 0,
     errors: {},
   };
 
@@ -138,6 +142,17 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     report.auditDeleted = deleted.length;
   } catch (error) {
     report.errors.audit = error instanceof Error ? error.message : String(error);
+  }
+
+  try {
+    const cutoff = new Date(now.getTime() - PRODUCT_EVENTS_RETENTION_MS);
+    const deleted = await db
+      .delete(productEvents)
+      .where(lt(productEvents.createdAt, cutoff))
+      .returning({ id: productEvents.id });
+    report.productEventsDeleted = deleted.length;
+  } catch (error) {
+    report.errors.productEvents = error instanceof Error ? error.message : String(error);
   }
 
   return report;

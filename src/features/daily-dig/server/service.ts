@@ -90,7 +90,12 @@ export async function ensurePrompt(dbOrTx: Db | Tx, date: string): Promise<Promp
  */
 export async function overridePrompt(
   db: Db,
-  input: { date: string; themeIds: readonly string[]; actorId: string },
+  input: {
+    date: string;
+    themeIds: readonly string[];
+    actorId: string;
+    afterWrite?: (tx: Tx, row: PromptRow) => Promise<void>;
+  },
 ): Promise<PromptRow> {
   if (!isValidDateString(input.date)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Invalid date: ${input.date}` });
@@ -138,6 +143,9 @@ export async function overridePrompt(
     if (!row) {
       throw new Error(`Failed to override prompt for date: ${input.date}`);
     }
+    if (input.afterWrite) {
+      await input.afterWrite(tx, row);
+    }
     return row;
   });
 }
@@ -147,7 +155,11 @@ export async function overridePrompt(
  */
 export async function clearOverride(
   db: Db,
-  input: { date: string; actorId: string },
+  input: {
+    date: string;
+    actorId: string;
+    afterWrite?: (tx: Tx, row: PromptRow) => Promise<void>;
+  },
 ): Promise<PromptRow> {
   if (!isValidDateString(input.date)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Invalid date: ${input.date}` });
@@ -161,7 +173,12 @@ export async function clearOverride(
       message: error instanceof Error ? error.message : `Invalid date: ${input.date}`,
     });
   }
-  return await overridePrompt(db, { date: input.date, themeIds, actorId: input.actorId });
+  return await overridePrompt(db, {
+    date: input.date,
+    themeIds,
+    actorId: input.actorId,
+    afterWrite: input.afterWrite,
+  });
 }
 
 /**

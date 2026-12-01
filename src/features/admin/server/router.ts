@@ -1,11 +1,15 @@
 import { routeContract } from "@repo/shared/contract";
-import { notImplemented } from "~/server/api/not-implemented";
 import { limits } from "~/server/api/rate-limit";
-import { adminGateProcedure, adminProcedure, createTRPCRouter } from "~/server/api/trpc";
-import { requestRoutes } from "./requests";
+import { adminGateProcedure, createTRPCRouter } from "~/server/api/trpc";
+import { analyticsRoutes } from "./analytics";
+import { dailyRoutes, themeFailRatesRoute } from "./daily";
+import { adminFeedbackRoutes } from "./feedback";
+import { auditRoutes, flagRoutes, paymentRoutes } from "./owner";
+import { requestRoutes, requestsGroupRoutes } from "./requests";
+import { roomRoutes } from "./rooms";
+import { catalogRoutes, powerupRoutes } from "./shop";
 import { staffRoutes } from "./staff";
-
-const consoleRoute = adminProcedure.use(limits.admin);
+import { userRoutes } from "./users";
 
 export const adminRouter = createTRPCRouter({
   whoami: adminGateProcedure
@@ -17,37 +21,17 @@ export const adminRouter = createTRPCRouter({
         : { step: "verify" as const },
     ),
   ...requestRoutes,
-  requests: createTRPCRouter({
-    list: consoleRoute
-      .input(routeContract["admin.requests.list"].input)
-      .output(routeContract["admin.requests.list"].output)
-      .query(() => notImplemented("admin-console")),
-    get: consoleRoute
-      .input(routeContract["admin.requests.get"].input)
-      .output(routeContract["admin.requests.get"].output)
-      .query(() => notImplemented("admin-console")),
-    updateDraft: consoleRoute
-      .input(routeContract["admin.requests.updateDraft"].input)
-      .output(routeContract["admin.requests.updateDraft"].output)
-      .mutation(() => notImplemented("admin-console")),
-  }),
-  daily: createTRPCRouter({
-    schedule: consoleRoute
-      .input(routeContract["admin.daily.schedule"].input)
-      .output(routeContract["admin.daily.schedule"].output)
-      .query(() => notImplemented("admin-console")),
-    override: consoleRoute
-      .input(routeContract["admin.daily.override"].input)
-      .output(routeContract["admin.daily.override"].output)
-      .mutation(() => notImplemented("admin-console")),
-    clearOverride: consoleRoute
-      .input(routeContract["admin.daily.clearOverride"].input)
-      .output(routeContract["admin.daily.clearOverride"].output)
-      .mutation(() => notImplemented("admin-console")),
-  }),
-  themeFailRates: consoleRoute
-    .input(routeContract["admin.themeFailRates"].input)
-    .output(routeContract["admin.themeFailRates"].output)
-    .query(() => notImplemented("admin-console")),
+  requests: createTRPCRouter(requestsGroupRoutes),
+  daily: createTRPCRouter(dailyRoutes),
+  themeFailRates: themeFailRatesRoute,
+  rooms: createTRPCRouter(roomRoutes),
+  catalog: createTRPCRouter(catalogRoutes),
+  powerups: createTRPCRouter(powerupRoutes),
+  users: createTRPCRouter(userRoutes),
+  feedback: createTRPCRouter(adminFeedbackRoutes),
+  analytics: createTRPCRouter(analyticsRoutes),
   staff: createTRPCRouter(staffRoutes),
+  audit: createTRPCRouter(auditRoutes),
+  payments: createTRPCRouter(paymentRoutes),
+  flags: createTRPCRouter(flagRoutes),
 });

@@ -1,8 +1,26 @@
 import { z } from "zod";
 import { drawingSchema } from "../drawing";
-import { dateSchema, themeIdSchema, timestampSchema, userIdSchema } from "../ids";
+import {
+  cosmeticIdSchema,
+  dateSchema,
+  labelSchema,
+  roomCodeSchema,
+  themeIdSchema,
+  timestampSchema,
+  userIdSchema,
+} from "../ids";
+import { powerUpIdSchema } from "../power-ups";
+import { lobbyCardSchema } from "../room-state";
 import { uuidSchema } from "./common";
-import { ROUNDS_PER_RUN } from "./daily";
+import {
+  cosmeticKindSchema,
+  cosmeticRaritySchema,
+  cosmeticSchema,
+  INVENTORY_SOURCES,
+} from "./cosmetics";
+import { ROUNDS_PER_RUN, roundSchema } from "./daily";
+import { FEEDBACK_KINDS } from "./feedback";
+import { FLAG_NAMES, type FlagName } from "./flags";
 import {
   MAX_SLOTS,
   referenceImageSchema,
@@ -11,10 +29,22 @@ import {
   requestPrizesSchema,
   requestStatusSchema,
 } from "./requests";
+import { sponsorTierIdSchema } from "./sponsor";
 
 export const ADMIN_ROLES = ["staff", "super_admin"] as const;
 export const adminRoleSchema = z.enum(ADMIN_ROLES);
 export type AdminRole = z.infer<typeof adminRoleSchema>;
+
+/** Largest single manual points adjustment (positive or negative). */
+export const ADMIN_POINTS_ADJUST_MAX = 5000;
+/** Uploaded shop item art limits, checked from file bytes. */
+export const ITEM_ART_MAX_BYTES = 128 * 1024;
+export const ITEM_ART_MAX_SIDE_PX = 512;
+export const ITEM_ART_MAX_BASE64_CHARS = Math.ceil((ITEM_ART_MAX_BYTES * 4) / 3) + 4;
+/** Maximum rows returned by any cursor-paged console list. */
+export const ADMIN_PAGE_SIZE = 50;
+/** Maximum span in days of a console Date_Range filter. */
+export const DATE_RANGE_MAX_DAYS = 90;
 
 /**
  * The gate probe. A Listed_User below AAL2 or past the 8-hour admin session gets `verify`;
@@ -55,7 +85,38 @@ export const ADMIN_ACTIONS = [
   "feedback.mark",
   "payment.reconcile",
 ] as const;
-export type AdminAction = (typeof ADMIN_ACTIONS)[number];
+export const adminActionSchema = z.enum(ADMIN_ACTIONS);
+export type AdminAction = z.infer<typeof adminActionSchema>;
+
+export const AUDIT_RESULTS = ["ok", "denied", "error"] as const;
+export const auditResultSchema = z.enum(AUDIT_RESULTS);
+
+/** Required free-text note (10 to 200 characters) stored in Admin_Audit detail. */
+export const adminReasonSchema = z.string().trim().min(10).max(200);
+
+const DAY_MS = 86_400_000;
+const dateRangeFields = { from: dateSchema, to: dateSchema };
+
+const withDateRange = <S extends z.ZodType<{ from: string; to: string }>>(schema: S) =>
+  schema
+    .refine((range) => range.to >= range.from, {
+      message: "The end date is before the start date",
+      path: ["to"],
+    })
+    .refine(
+      (range) => (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS <= DATE_RANGE_MAX_DAYS,
+      { message: `At most ${DATE_RANGE_MAX_DAYS} days apart`, path: ["to"] },
+    );
+
+const makeDateRangeSchema = () => withDateRange(z.strictObject(dateRangeFields));
+export const dateRangeSchema = makeDateRangeSchema();
+
+export const cursorSchema = z.string().min(1).max(200);
+/** A cursor page of admin rows. `nextCursor` is null on the last page. */
+export const pageSchema = <Row extends z.ZodType>(row: Row) =>
+  z.strictObject({ items: z.array(row), nextCursor: cursorSchema.nullable() });
+
+// ── Staff ────────────────────────────────────────────────────────────────────
 
 const staffTargetSchema = z.strictObject({ userId: userIdSchema });
 export const grantStaffInputSchema = staffTargetSchema;
@@ -75,6 +136,8 @@ export const staffListSchema = z.strictObject({
   superAdmins: z.array(userIdSchema),
   staff: z.array(staffRowSchema),
 });
+
+// ── Requests & Moderation ────────────────────────────────────────────────────
 
 export const adminAdInputSchema = z.strictObject({ adId: uuidSchema });
 
@@ -127,68 +190,21 @@ export const updateDraftInputSchema = withSeedRules(
 );
 export const seedCampaignOutputSchema = z.strictObject({ campaignId: uuidSchema });
 
-export const reportQueueSchema = z.array(
-  z.strictObject({
-    adId: uuidSchema,
-    reports: z.number().int().min(0),
-    state: z.enum(["pending", "approved", "rejected", "hidden"]),
-    strokes: drawingSchema,
-  }),
-);
+export const adminReviewReportsInputSchema = z
+  .strictObject({ cursor: cursorSchema.optional() })
+  .optional();
 
-export const themeFailRatesInputSchema = z.strictObject({ from: dateSchema, to: dateSchema });
-export const themeFailRatesSchema = z.array(
-  z.strictObject({
-    themeId: themeIdSchema,
-    rounds: z.number().int().min(0),
-    failRate: z.number().min(0).max(1),
-  }),
-);
-
-/** Widest schedule view: 30 days back to 90 days ahead. */
-export const SCHEDULE_RANGE_MAX_DAYS = 121;
-const DAY_MS = 86_400_000;
-
-export const adminScheduleInputSchema = z
-  .strictObject({ from: dateSchema, to: dateSchema })
-  .refine((range) => range.to >= range.from, {
-    message: "The end date is before the start date",
-    path: ["to"],
-  })
-  .refine(
-    (range) => (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS < SCHEDULE_RANGE_MAX_DAYS,
-    { message: `At most ${SCHEDULE_RANGE_MAX_DAYS} days`, path: ["to"] },
-  );
-
-const dayThemesSchema = z
-  .array(themeIdSchema)
-  .length(ROUNDS_PER_RUN)
-  .refine((ids) => new Set(ids).size === ids.length, { message: "Themes must differ" });
-
-/** One date of the Daily schedule as the console shows it. */
-export const scheduleDaySchema = z.strictObject({
-  date: dateSchema,
-  /** The 7 themes in round order. */
-  themeIds: dayThemesSchema,
-  source: z.enum(["rotation", "override"]),
-  /** True once any round of the date is stored; such a date cannot be overridden. */
-  played: z.boolean(),
-  /** Who set the override and when, from the audit log. Absent for the rotation. */
-  override: z.strictObject({ by: userIdSchema, at: timestampSchema }).optional(),
+export const queueItemSchema = z.strictObject({
+  adId: uuidSchema,
+  campaignId: uuidSchema,
+  reports: z.number().int().min(0),
+  latestReportAt: timestampSchema.nullable(),
+  state: z.enum(["pending", "approved", "rejected", "hidden"]),
+  strokes: drawingSchema,
 });
-export const adminScheduleOutputSchema = z.array(scheduleDaySchema);
-
-export const adminDailyOverrideInputSchema = z.strictObject({
-  date: dateSchema,
-  themeIds: dayThemesSchema,
-});
-export const adminDailyClearOverrideInputSchema = z.strictObject({ date: dateSchema });
-
-export type ScheduleDay = z.infer<typeof scheduleDaySchema>;
-export const cursorSchema = z.string().min(1).max(200);
-/** A cursor page of admin rows. `nextCursor` is null on the last page. */
-export const pageSchema = <Row extends z.ZodType>(row: Row) =>
-  z.strictObject({ items: z.array(row), nextCursor: cursorSchema.nullable() });
+export const reportQueueSchema = pageSchema(queueItemSchema);
+export type QueueItem = z.infer<typeof queueItemSchema>;
+export type ReportQueue = z.infer<typeof reportQueueSchema>;
 
 export const adminRequestsListInputSchema = z.strictObject({
   status: requestStatusSchema.optional(),
@@ -229,8 +245,477 @@ export const requestDetailSchema = z.strictObject({
   ),
 });
 
+// ── Daily Schedule & Themes ──────────────────────────────────────────────────
+
+export const themeFailRatesInputSchema = makeDateRangeSchema();
+export const themeFailRatesSchema = z.array(
+  z.strictObject({
+    themeId: themeIdSchema,
+    rounds: z.number().int().min(0),
+    failRounds: z.number().int().min(0),
+    failRate: z.number().min(0).max(1),
+    timeoutShare: z.number().min(0).max(1),
+    classes: z.array(
+      z.strictObject({
+        label: labelSchema,
+        confirmed: z.number().int().min(0),
+      }),
+    ),
+  }),
+);
+
+/** Widest schedule view: 30 days back to 90 days ahead. */
+export const SCHEDULE_RANGE_MAX_DAYS = 121;
+
+export const adminScheduleInputSchema = z
+  .strictObject(dateRangeFields)
+  .refine((range) => range.to >= range.from, {
+    message: "The end date is before the start date",
+    path: ["to"],
+  })
+  .refine(
+    (range) => (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS < SCHEDULE_RANGE_MAX_DAYS,
+    { message: `At most ${SCHEDULE_RANGE_MAX_DAYS} days`, path: ["to"] },
+  );
+
+const dayThemesSchema = z
+  .array(themeIdSchema)
+  .length(ROUNDS_PER_RUN)
+  .refine((ids) => new Set(ids).size === ids.length, { message: "Themes must differ" });
+
+/** One date of the Daily schedule as the console shows it. */
+export const scheduleDaySchema = z.strictObject({
+  date: dateSchema,
+  /** The 7 themes in round order. */
+  themeIds: dayThemesSchema,
+  source: z.enum(["rotation", "override"]),
+  /** True once any round of the date is stored; such a date cannot be overridden. */
+  played: z.boolean(),
+  /** Who set the override and when, from the audit log. Absent for the rotation. */
+  override: z.strictObject({ by: userIdSchema, at: timestampSchema }).optional(),
+});
+export const adminScheduleOutputSchema = z.array(scheduleDaySchema);
+
+export const adminDailyOverrideInputSchema = z.strictObject({
+  date: dateSchema,
+  themeIds: dayThemesSchema,
+});
+export const adminDailyClearOverrideInputSchema = z.strictObject({ date: dateSchema });
+
+export type ScheduleDay = z.infer<typeof scheduleDaySchema>;
+
+// ── Rooms ────────────────────────────────────────────────────────────────────
+
+export const adminRoomsListOutputSchema = z.array(lobbyCardSchema);
+export const adminRoomGetInputSchema = z.strictObject({ code: roomCodeSchema });
+export const adminRoomCloseInputSchema = z.strictObject({
+  code: roomCodeSchema,
+  reason: adminReasonSchema,
+});
+export const adminRoomKickInputSchema = z.strictObject({
+  code: roomCodeSchema,
+  userId: userIdSchema,
+  reason: adminReasonSchema,
+});
+
+// ── Shop Items & Power-ups ───────────────────────────────────────────────────
+
+export const ITEM_STATES = ["on_sale", "sold_out", "ended", "retired", "not_for_sale"] as const;
+export const itemStateSchema = z.enum(ITEM_STATES);
+export type ItemState = z.infer<typeof itemStateSchema>;
+
+export const itemInputSchema = cosmeticSchema;
+export type ItemInput = z.infer<typeof itemInputSchema>;
+
+export const adminItemSchema = z.strictObject({
+  id: cosmeticIdSchema,
+  kind: cosmeticKindSchema,
+  name: z.string().min(1).max(40),
+  description: z.string().max(80),
+  image: z.string().min(1),
+  rarity: cosmeticRaritySchema,
+  obtain: cosmeticSchema.shape.obtain,
+  pricePoints: z.number().int().min(1).nullable(),
+  sponsorTier: z.string().nullable(),
+  stock: z.number().int().min(0).nullable(),
+  endsAt: dateSchema.nullable(),
+  grantsPowerUp: powerUpIdSchema.nullable(),
+  unitsSold: z.number().int().min(0),
+  state: itemStateSchema,
+  retiredAt: timestampSchema.nullable(),
+});
+export type AdminItem = z.infer<typeof adminItemSchema>;
+
+export const adminCatalogListInputSchema = z
+  .strictObject({
+    kind: cosmeticKindSchema.optional(),
+    rarity: cosmeticRaritySchema.optional(),
+    state: itemStateSchema.optional(),
+    q: z.string().trim().max(80).optional(),
+    cursor: cursorSchema.optional(),
+  })
+  .optional();
+export const adminCatalogListOutputSchema = pageSchema(adminItemSchema);
+
+export const adminCatalogRetireInputSchema = z.strictObject({
+  id: cosmeticIdSchema,
+  reason: adminReasonSchema,
+});
+
+export const adminCatalogUploadArtInputSchema = z.strictObject({
+  base64: z.string().min(1).max(ITEM_ART_MAX_BASE64_CHARS),
+  alt: z.string().trim().min(1).max(140),
+});
+export const adminCatalogUploadArtOutputSchema = z.strictObject({
+  artId: uuidSchema,
+  url: z.string().min(1),
+  width: z.number().int().min(1).max(ITEM_ART_MAX_SIDE_PX),
+  height: z.number().int().min(1).max(ITEM_ART_MAX_SIDE_PX),
+});
+
+export const adminPowerUpsListInputSchema = makeDateRangeSchema();
+export const adminPowerUpSchema = z.strictObject({
+  id: powerUpIdSchema,
+  name: z.string().min(1),
+  effect: z.string().min(1),
+  pricePoints: z.number().int().min(1).max(10_000),
+  enabled: z.boolean(),
+  bought: z.number().int().min(0),
+  used: z.number().int().min(0),
+});
+export type AdminPowerUp = z.infer<typeof adminPowerUpSchema>;
+export const adminPowerUpsListOutputSchema = z.array(adminPowerUpSchema);
+
+export const adminPowerUpUpdateInputSchema = z.strictObject({
+  id: powerUpIdSchema,
+  pricePoints: z.number().int().min(1).max(10_000),
+  enabled: z.boolean(),
+});
+
+// ── Orders (shared between Users and Owner Payments) ─────────────────────────
+
+export const ORDER_STATUSES = [
+  "pending",
+  "paid",
+  "failed",
+  "expired",
+  "refunded",
+  "partially_refunded",
+  "disputed",
+] as const;
+export const orderStatusSchema = z.enum(ORDER_STATUSES);
+export type OrderStatus = z.infer<typeof orderStatusSchema>;
+
+// ── Users ────────────────────────────────────────────────────────────────────
+
+export const USER_SECTIONS = [
+  "ledger",
+  "daily",
+  "matches",
+  "entries",
+  "inventory",
+  "orders",
+  "feedback",
+  "bans",
+] as const;
+export const userSectionNameSchema = z.enum(USER_SECTIONS);
+export type UserSectionName = z.infer<typeof userSectionNameSchema>;
+
+export const userRowSchema = z.strictObject({
+  id: userIdSchema,
+  handle: z.string().min(1).max(40),
+  linked: z.boolean(),
+  provider: z.string().nullable(),
+  createdAt: timestampSchema,
+  banned: z.boolean(),
+});
+export type UserRow = z.infer<typeof userRowSchema>;
+
+export const adminUsersLookupInputSchema = z.strictObject({
+  q: z.string().trim().max(80).optional(),
+  cursor: cursorSchema.optional(),
+});
+export const adminUsersLookupOutputSchema = pageSchema(userRowSchema);
+
+export const userLedgerRowSchema = z.strictObject({
+  id: z.number().int(),
+  delta: z.number().int(),
+  reason: z.string(),
+  refKey: z.string().nullable(),
+  createdAt: timestampSchema,
+});
+export const userDailyRowSchema = z.strictObject({
+  date: dateSchema,
+  roundsPlayed: z.number().int().min(1),
+  totalMetres: z.number().int().min(0),
+});
+export const userMatchRowSchema = z.strictObject({
+  matchId: z.string(),
+  roomCode: roomCodeSchema,
+  endedAt: timestampSchema,
+  placement: z.number().int().min(1),
+  points: z.number().int().min(0),
+  won: z.boolean(),
+});
+export const userEntryRowSchema = z.strictObject({
+  adId: uuidSchema,
+  campaignId: uuidSchema,
+  state: z.enum(["pending", "approved", "rejected", "hidden"]),
+  pinned: z.boolean(),
+  place: z.number().int().min(1).nullable(),
+  createdAt: timestampSchema,
+});
+export const userInventoryRowSchema = z.strictObject({
+  cosmeticId: cosmeticIdSchema,
+  source: z.enum(INVENTORY_SOURCES),
+  revokedAt: timestampSchema.nullable(),
+  suspendedAt: timestampSchema.nullable(),
+  createdAt: timestampSchema,
+});
+export const userOrderRowSchema = z.strictObject({
+  orderId: uuidSchema,
+  tier: z.string(),
+  status: orderStatusSchema,
+  amountMinor: z.number().int().min(0),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  createdAt: timestampSchema,
+});
+export const userFeedbackRowSchema = z.strictObject({
+  id: z.number().int(),
+  kind: z.enum(FEEDBACK_KINDS),
+  score: z.number().int().nullable(),
+  body: z.string(),
+  page: z.string(),
+  createdAt: timestampSchema,
+  handledAt: timestampSchema.nullable(),
+});
+export const userBanRowSchema = z.strictObject({
+  id: z.number().int(),
+  reason: z.string(),
+  bannedBy: userIdSchema,
+  bannedAt: timestampSchema,
+  liftedBy: userIdSchema.nullable(),
+  liftedAt: timestampSchema.nullable(),
+  liftReason: z.string().nullable(),
+});
+
+export const userSectionRowSchema = z.union([
+  userLedgerRowSchema,
+  userDailyRowSchema,
+  userMatchRowSchema,
+  userEntryRowSchema,
+  userInventoryRowSchema,
+  userOrderRowSchema,
+  userFeedbackRowSchema,
+  userBanRowSchema,
+]);
+export type UserSectionRow = z.infer<typeof userSectionRowSchema>;
+
+export const userSummarySchema = z.strictObject({
+  user: userRowSchema,
+  balance: z.number().int(),
+  voteCount: z.number().int().min(0),
+  role: adminRoleSchema.nullable(),
+  sections: z.strictObject({
+    ledger: pageSchema(userLedgerRowSchema),
+    daily: pageSchema(userDailyRowSchema),
+    matches: pageSchema(userMatchRowSchema),
+    entries: pageSchema(userEntryRowSchema),
+    inventory: pageSchema(userInventoryRowSchema),
+    orders: pageSchema(userOrderRowSchema),
+    feedback: pageSchema(userFeedbackRowSchema),
+    bans: pageSchema(userBanRowSchema),
+  }),
+});
+export type UserSummary = z.infer<typeof userSummarySchema>;
+
+export const adminUsersGetInputSchema = z.strictObject({ userId: userIdSchema });
+export const adminUsersSectionInputSchema = z.strictObject({
+  userId: userIdSchema,
+  section: userSectionNameSchema,
+  cursor: cursorSchema.optional(),
+});
+export const adminUsersSectionOutputSchema = pageSchema(userSectionRowSchema);
+
+export const adminUsersAdjustPointsInputSchema = z.strictObject({
+  userId: userIdSchema,
+  delta: z
+    .number()
+    .int()
+    .min(-ADMIN_POINTS_ADJUST_MAX)
+    .max(ADMIN_POINTS_ADJUST_MAX)
+    .refine((n) => n !== 0, "Adjustment must be non-zero"),
+  reason: adminReasonSchema,
+  idempotencyKey: uuidSchema,
+});
+export const adminUsersAdjustPointsOutputSchema = z.strictObject({
+  balance: z.number().int().min(0),
+  ledgerId: z.number().int(),
+  auditId: z.number().int(),
+});
+
+export const adminUsersBanInputSchema = z.strictObject({
+  userId: userIdSchema,
+  reason: adminReasonSchema,
+});
+export const adminUsersUnbanInputSchema = z.strictObject({
+  userId: userIdSchema,
+  reason: adminReasonSchema,
+});
+export const adminUsersBanOutputSchema = z.strictObject({ banned: z.boolean() });
+
+// ── Feedback ─────────────────────────────────────────────────────────────────
+
+export const adminFeedbackListInputSchema = withDateRange(
+  z.strictObject({
+    ...dateRangeFields,
+    kind: z.enum(FEEDBACK_KINDS).optional(),
+    page: z.string().trim().max(512).optional(),
+    handled: z.boolean().optional(),
+    q: z.string().trim().max(200).optional(),
+    cursor: cursorSchema.optional(),
+  }),
+);
+export const adminFeedbackRowSchema = z.strictObject({
+  id: z.number().int(),
+  ownerId: z.string(),
+  senderHandle: z.string().nullable(),
+  senderLinked: z.boolean(),
+  kind: z.enum(FEEDBACK_KINDS),
+  score: z.number().int().nullable(),
+  body: z.string(),
+  page: z.string(),
+  createdAt: timestampSchema,
+  handledAt: timestampSchema.nullable(),
+  handledBy: userIdSchema.nullable(),
+});
+export type AdminFeedbackRow = z.infer<typeof adminFeedbackRowSchema>;
+export const adminFeedbackListOutputSchema = pageSchema(adminFeedbackRowSchema);
+
+export const adminFeedbackCountsInputSchema = makeDateRangeSchema();
+export const adminFeedbackCountsOutputSchema = z.strictObject({
+  byDay: z.array(z.strictObject({ date: dateSchema, count: z.number().int().min(0) })),
+  byPage: z.array(z.strictObject({ page: z.string(), count: z.number().int().min(0) })),
+});
+
+export const adminFeedbackMarkInputSchema = z.strictObject({
+  id: z.number().int().min(1),
+  handled: z.boolean(),
+});
+
+// ── Analytics & Revenue ──────────────────────────────────────────────────────
+
+export const adminAnalyticsOverviewInputSchema = makeDateRangeSchema();
+export const adminAnalyticsOverviewDaySchema = z.strictObject({
+  date: dateSchema,
+  dailyDiggers: z.number().int().min(0).nullable(),
+  firstTimePlayers: z.number().int().min(0).nullable(),
+  activationRate: z.number().min(0).max(1).nullable(),
+  shareRate: z.number().min(0).nullable(),
+  roomMatchesFinished: z.number().int().min(0).nullable(),
+  requestVotesCast: z.number().int().min(0).nullable(),
+});
+export const adminAnalyticsOverviewOutputSchema = z.array(adminAnalyticsOverviewDaySchema);
+
+export const adminAnalyticsTopLabelsInputSchema = z.strictObject({
+  date: dateSchema,
+  round: roundSchema,
+});
+export const adminAnalyticsTopLabelsOutputSchema = z
+  .array(z.strictObject({ label: labelSchema, count: z.number().int().min(1) }))
+  .max(20);
+
+export const adminAnalyticsAdsInputSchema = makeDateRangeSchema();
+export const adminAnalyticsAdSlotDaySchema = z.strictObject({
+  date: dateSchema,
+  slot: z.string().min(1).max(64),
+  impressions: z.number().int().min(0).nullable(),
+  houseCards: z.number().int().min(0).nullable(),
+  houseCardRate: z.number().min(0).max(1).nullable(),
+});
+export const adminAnalyticsAdsOutputSchema = z.array(adminAnalyticsAdSlotDaySchema);
+
+export const adminAnalyticsRevenueInputSchema = makeDateRangeSchema();
+export const adminAnalyticsRevenueRowSchema = z.strictObject({
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  tier: sponsorTierIdSchema,
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  paidCount: z.number().int().min(0),
+  paidMinor: z.number().int().min(0),
+  refundedCount: z.number().int().min(0),
+  refundedMinor: z.number().int().min(0),
+  disputedCount: z.number().int().min(0),
+  disputedMinor: z.number().int().min(0),
+  netMinor: z.number().int(),
+});
+export const adminAnalyticsRevenueOutputSchema = z.array(adminAnalyticsRevenueRowSchema);
+
+// ── Owner (Super_Admin only): Audit, Payments, Flags ─────────────────────────
+
+export const auditRowSchema = z.strictObject({
+  id: z.number().int(),
+  at: timestampSchema,
+  actorId: userIdSchema.nullable(),
+  actorRole: adminRoleSchema.nullable(),
+  action: adminActionSchema,
+  targetType: z.string().nullable(),
+  targetId: z.string().nullable(),
+  detail: z.record(z.string(), z.unknown()),
+  result: auditResultSchema,
+  requestId: z.string(),
+});
+export type AuditRow = z.infer<typeof auditRowSchema>;
+
+export const adminAuditListInputSchema = withDateRange(
+  z.strictObject({
+    ...dateRangeFields,
+    actorId: userIdSchema.optional(),
+    action: adminActionSchema.optional(),
+    targetId: z.string().trim().max(128).optional(),
+    result: auditResultSchema.optional(),
+    id: z.number().int().min(1).optional(),
+    cursor: cursorSchema.optional(),
+  }),
+);
+export const adminAuditListOutputSchema = pageSchema(auditRowSchema);
+
+export const orderIssueSchema = z.strictObject({
+  orderId: uuidSchema,
+  provider: z.string().min(1),
+  playerId: userIdSchema.nullable(),
+  tier: sponsorTierIdSchema.nullable(),
+  amountMinor: z.number().int().min(0),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  storedStatus: orderStatusSchema,
+  providerStatus: orderStatusSchema.nullable(),
+  issue: z.enum(["status_mismatch", "stuck_pending"]),
+  createdAt: timestampSchema,
+});
+export type OrderIssue = z.infer<typeof orderIssueSchema>;
+
+export const adminPaymentsIssuesInputSchema = z
+  .strictObject({ cursor: cursorSchema.optional() })
+  .optional();
+export const adminPaymentsIssuesOutputSchema = pageSchema(orderIssueSchema);
+
+export const adminPaymentsReconcileInputSchema = z.strictObject({ orderId: uuidSchema });
+export const adminPaymentsReconcileOutputSchema = z.strictObject({
+  before: orderStatusSchema,
+  after: orderStatusSchema,
+});
+
+export const FLAG_SOURCES = ["global_config", "env_override", "default"] as const;
+export const flagSourceSchema = z.enum(FLAG_SOURCES);
+export const adminFlagRowSchema = z.strictObject({
+  name: z.enum(FLAG_NAMES as [FlagName, ...FlagName[]]),
+  value: z.boolean(),
+  safeDefault: z.boolean(),
+  source: flagSourceSchema,
+});
+export const adminFlagsListOutputSchema = z.array(adminFlagRowSchema);
+
 export type RequestRow = z.infer<typeof requestRowSchema>;
 export type RequestDetail = z.infer<typeof requestDetailSchema>;
 export type AdminWhoami = z.infer<typeof adminWhoamiSchema>;
 export type SeedCampaignInput = z.infer<typeof seedCampaignInputSchema>;
-export type ReportQueue = z.infer<typeof reportQueueSchema>;
+export type UpdateDraftInput = z.infer<typeof updateDraftInputSchema>;

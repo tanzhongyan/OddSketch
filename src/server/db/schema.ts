@@ -52,6 +52,8 @@ export const feedback = pgTable(
     body: d.text("body").notNull(),
     page: d.varchar("page", { length: 512 }).notNull(),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    handledAt: d.timestamp("handled_at", { withTimezone: true }),
+    handledBy: d.uuid("handled_by"),
   }),
   (t) => [index("feedback_owner_idx").on(t.ownerId)],
 ).enableRLS();
@@ -576,5 +578,68 @@ export const powerUpUses = pgTable(
       .on(t.playerId, t.grantCosmeticId, t.useDay)
       .where(sql`${t.paidWith} = 'free' and ${t.voidedAt} is null`),
     index("power_up_uses_player_day_idx").on(t.playerId, t.useDay),
+  ],
+).enableRLS();
+
+/** Player bans recorded by staff. At most one open ban (`lifted_at is null`) per player. */
+export const playerBans = pgTable(
+  "player_bans",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    playerId: d
+      .uuid("player_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    reason: d.text("reason").notNull(),
+    bannedBy: d.uuid("banned_by").notNull(),
+    bannedAt: d.timestamp("banned_at", { withTimezone: true }).defaultNow().notNull(),
+    liftedBy: d.uuid("lifted_by"),
+    liftedAt: d.timestamp("lifted_at", { withTimezone: true }),
+    liftReason: d.text("lift_reason"),
+  }),
+  (t) => [
+    uniqueIndex("player_bans_open_player_uniq").on(t.playerId).where(sql`${t.liftedAt} is null`),
+    index("player_bans_player_idx").on(t.playerId, t.bannedAt),
+  ],
+).enableRLS();
+
+/** First-party product events backing the admin Overview (`activated`, `share_copied`, `impression`, `house_card_shown`). */
+export const productEvents = pgTable(
+  "product_events",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    name: d.varchar("name", { length: 32 }).notNull(),
+    playerId: d.uuid("player_id"),
+    slot: d.varchar("slot", { length: 64 }),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("product_events_name_created_idx").on(t.name, t.createdAt),
+    uniqueIndex("product_events_activated_player_uniq")
+      .on(t.playerId)
+      .where(sql`${t.name} = 'activated' and ${t.playerId} is not null`),
+  ],
+).enableRLS();
+
+/** Staff-uploaded shop item art served from `/api/item-art/[id]` with an immutable cache. */
+export const itemArt = pgTable(
+  "item_art",
+  (d) => ({
+    id: d.uuid("id").primaryKey().defaultRandom(),
+    bytes: bytea("bytes").notNull(),
+    mime: d.varchar("mime", { length: 16 }).notNull(),
+    width: d.integer("width").notNull(),
+    height: d.integer("height").notNull(),
+    sha256: d.varchar("sha256", { length: 64 }).notNull().unique(),
+    uploadedBy: d.uuid("uploaded_by").notNull(),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    check("item_art_mime_values", sql`${t.mime} in ('image/png', 'image/webp')`),
+    check("item_art_bytes_size", sql`octet_length(${t.bytes}) between 1 and 131072`),
+    check(
+      "item_art_dimensions",
+      sql`${t.width} between 1 and 512 and ${t.height} between 1 and 512`,
+    ),
   ],
 ).enableRLS();

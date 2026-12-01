@@ -460,7 +460,7 @@ describe("ad-bounties routers db tests", () => {
     await expect(caller.admin.rejectAd({ adId: pendingAd2.id })).resolves.toEqual({ ok: true });
 
     const reportsBefore = await caller.admin.reviewReports();
-    expect(Array.isArray(reportsBefore)).toBe(true);
+    expect(Array.isArray(reportsBefore.items)).toBe(true);
 
     await expect(caller.admin.hideAd({ adId: pendingAd.id })).resolves.toEqual({ ok: true });
 

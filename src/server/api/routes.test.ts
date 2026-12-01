@@ -6,6 +6,9 @@ import type { SessionUser } from "~/server/auth";
 vi.mock("~/server/auth/players", () => ({
   ensurePlayer: async () => {},
 }));
+vi.mock("~/server/auth/bans", () => ({
+  isPlayerBanned: async () => false,
+}));
 
 import { appRouter } from "./root";
 import { callerAs } from "./test-session";
@@ -20,15 +23,7 @@ const routes: Route[] = Object.entries(routeContract).map(([path, spec]) => ({
 const playerRoutes = routes.filter((r) => ["public", "protected", "linked"].includes(r.spec.level));
 
 /** Contract routes whose owning spec has not built them yet. Each pillar removes its own. */
-const unbuilt: string[] = [
-  "admin.requests.list",
-  "admin.requests.get",
-  "admin.requests.updateDraft",
-  "admin.daily.schedule",
-  "admin.daily.override",
-  "admin.daily.clearOverride",
-  "admin.themeFailRates",
-];
+const unbuilt: string[] = [];
 
 /** A valid input for an unbuilt route that takes one, so the call reaches its body. */
 const stubInputs: Record<string, unknown> = {};

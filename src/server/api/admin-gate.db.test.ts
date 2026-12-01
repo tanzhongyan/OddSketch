@@ -136,7 +136,9 @@ describe("admin gate over routeContract", () => {
     const staff = aal2Session(randomUUID());
     await grantStaffForTest(staff.id);
     const caller = callerAs(staff);
-    await expect(caller.admin.reviewReports()).resolves.toBeInstanceOf(Array);
+    await expect(caller.admin.reviewReports()).resolves.toMatchObject({
+      items: expect.any(Array),
+    });
     await db.delete(adminAllowlist).where(eq(adminAllowlist.userId, staff.id));
     await expectNotFound(caller, "admin.reviewReports");
   });

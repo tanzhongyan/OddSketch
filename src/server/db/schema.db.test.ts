@@ -10,11 +10,14 @@ import {
   dailyPrompts,
   dailySubmissions,
   inventory,
+  itemArt,
   matchResults,
+  playerBans,
   players,
   pointsLedger,
   powerUpLedger,
   powerUpUses,
+  productEvents,
   rooms,
   votes,
 } from "./schema";
@@ -408,13 +411,16 @@ describe("core schema", () => {
         "examples",
         "feedback",
         "inventory",
+        "item_art",
         "match_results",
+        "player_bans",
         "player_equipped",
         "players",
         "points_ledger",
         "power_up_ledger",
         "power_up_uses",
         "power_ups",
+        "product_events",
         "rooms",
         "sponsor_revocations",
         "votes",
@@ -466,5 +472,73 @@ describe("core schema", () => {
       db.insert(powerUpUses).values({ ...base, mode: "ranked", idempotencyKey: randomUUID() }),
       "23514",
     );
+  });
+
+  it("player_bans enforces one open ban per player and allows re-banning after lift", async () => {
+    const playerId = await newPlayer();
+    const staffId = randomUUID();
+    const [first] = await db
+      .insert(playerBans)
+      .values({ playerId, reason: "Spamming drawings", bannedBy: staffId })
+      .returning({ id: playerBans.id });
+    await expectPgError(
+      db.insert(playerBans).values({ playerId, reason: "Second open ban", bannedBy: staffId }),
+      "23505",
+    );
+    await db
+      .update(playerBans)
+      .set({ liftedBy: staffId, liftedAt: new Date(), liftReason: "Appeal granted" })
+      .where(eq(playerBans.id, first?.id ?? 0));
+    await expect(
+      db.insert(playerBans).values({ playerId, reason: "Repeat offense", bannedBy: staffId }),
+    ).resolves.toBeDefined();
+  });
+
+  it("product_events allows at most one activated row per player", async () => {
+    const playerId = randomUUID();
+    await db.insert(productEvents).values({ name: "activated", playerId });
+    await expectPgError(db.insert(productEvents).values({ name: "activated", playerId }), "23505");
+    await db.insert(productEvents).values({ name: "share_copied", playerId });
+    await db.insert(productEvents).values({ name: "share_copied", playerId });
+    await db.delete(productEvents).where(eq(productEvents.playerId, playerId));
+  });
+
+  it("item_art enforces mime, size, dimensions and unique sha256", async () => {
+    const sha = randomUUID().replace(/-/g, "").padEnd(64, "a");
+    const staffId = randomUUID();
+    const [row] = await db
+      .insert(itemArt)
+      .values({
+        bytes: new Uint8Array([1, 2, 3, 4]),
+        mime: "image/png",
+        width: 64,
+        height: 64,
+        sha256: sha,
+        uploadedBy: staffId,
+      })
+      .returning({ id: itemArt.id });
+    await expectPgError(
+      db.insert(itemArt).values({
+        bytes: new Uint8Array([1, 2, 3, 4]),
+        mime: "image/png",
+        width: 64,
+        height: 64,
+        sha256: sha,
+        uploadedBy: staffId,
+      }),
+      "23505",
+    );
+    await expectPgError(
+      db.insert(itemArt).values({
+        bytes: new Uint8Array([1, 2, 3, 4]),
+        mime: "image/jpeg",
+        width: 64,
+        height: 64,
+        sha256: randomUUID().replace(/-/g, "").padEnd(64, "b"),
+        uploadedBy: staffId,
+      }),
+      "23514",
+    );
+    if (row) await db.delete(itemArt).where(eq(itemArt.id, row.id));
   });
 });

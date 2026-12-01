@@ -38,7 +38,9 @@ describe("identity and RBAC are fail-closed", () => {
     });
     const staff = aal2Session(randomUUID());
     await grantStaffForTest(staff.id);
-    await expect(callerAs(staff).admin.reviewReports()).resolves.toBeInstanceOf(Array);
+    await expect(callerAs(staff).admin.reviewReports()).resolves.toMatchObject({
+      items: expect.any(Array),
+    });
   });
 
   it("propagates requestId into createTRPCContext", async () => {
