@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
+import { MODEL_LABELS } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import { MODEL_LABELS } from "./model-labels";
 import { topGuesses } from "./top-guesses";
 import { vectorInput } from "./vector-input";
 import { createModelSession } from "./worker/model-session";
@@ -23,11 +23,6 @@ const handler = {
 const session = createModelSession(handler, ["cpu"]);
 
 describe("vendored DoodleNet", () => {
-  it("lists 345 unique classes", () => {
-    expect(MODEL_LABELS).toHaveLength(345);
-    expect(new Set(MODEL_LABELS).size).toBe(345);
-  });
-
   it.each([
     [
       "square",

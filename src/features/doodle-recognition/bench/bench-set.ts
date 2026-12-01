@@ -1,6 +1,5 @@
-import { drawingSchema, type Stroke } from "@repo/shared/contract";
+import { drawingSchema, MODEL_LABELS, type Stroke } from "@repo/shared/contract";
 import { z } from "zod";
-import { MODEL_LABELS } from "../model-labels";
 
 /** One bench doodle: the class the team member meant and the strokes they drew. */
 export interface BenchEntry {

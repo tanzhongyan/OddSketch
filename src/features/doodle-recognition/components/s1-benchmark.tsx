@@ -1,5 +1,6 @@
 "use client";
 
+import { MODEL_LABELS } from "@repo/shared/contract";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   CANVAS_HEIGHT,
@@ -30,7 +31,6 @@ import {
   summarizeBenchmark,
 } from "../benchmark";
 import { MODEL_URL } from "../constants";
-import { MODEL_LABELS } from "../model-labels";
 import { createWorkerRecognizer, type WorkerRecognizer } from "../recognizer";
 import type { Guess } from "../types";
 import { vectorInput } from "../vector-input";

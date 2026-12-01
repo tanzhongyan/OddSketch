@@ -1,7 +1,7 @@
+import { MODEL_LABELS } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import { MODEL_LABELS } from "../model-labels";
 import { type BenchEntry, parseBenchSet, serialiseBenchSet } from "./bench-set";
 
 const cat: BenchEntry = {

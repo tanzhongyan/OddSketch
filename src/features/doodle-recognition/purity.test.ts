@@ -13,7 +13,6 @@ const pureModules = [
   "top-guesses.ts",
   "inference-throttle.ts",
   "recognition-loop.ts",
-  "model-labels.ts",
   "benchmark.ts",
 ];
 

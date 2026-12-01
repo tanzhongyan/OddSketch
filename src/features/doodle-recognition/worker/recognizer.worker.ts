@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
+
+import { MODEL_LABELS } from "@repo/shared/contract";
 import { MODEL_URL, TOP_GUESS_COUNT } from "../constants";
-import { MODEL_LABELS } from "../model-labels";
 import { topGuesses } from "../top-guesses";
 import { vectorInput } from "../vector-input";
 import { createModelSession, type ModelSession } from "./model-session";
