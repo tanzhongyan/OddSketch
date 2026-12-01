@@ -130,6 +130,21 @@ describe("preview and production boot guard", () => {
     ).resolves.toBeDefined();
   });
 
+  it("does not throw when SKIP_ENV_VALIDATION is set under NODE_ENV=production", async () => {
+    const cleared = Object.fromEntries(
+      Object.keys(PRODUCTION_REQUIRED).map((key) => [key, undefined]),
+    );
+    await expect(
+      loadEnv({
+        NODE_ENV: "production",
+        VERCEL_ENV: undefined,
+        NEXT_BUILDING: "",
+        SKIP_ENV_VALIDATION: "1",
+        ...cleared,
+      }),
+    ).resolves.toBeDefined();
+  });
+
   it("never lists SUPABASE_SERVICE_ROLE_KEY under client", () => {
     const clientBlock = envSource.match(/client:\s*\{([\s\S]*?)\n {2}\},/);
     expect(clientBlock).not.toBeNull();

@@ -182,7 +182,7 @@ export const isEnvTrue = (value) => value === true || value === "true";
  * of the environment matrix, production also requires `NEXT_PUBLIC_SITE_URL`, and mail
  * needs a sender when it is on.
  */
-if (typeof window === "undefined") {
+if (typeof window === "undefined" && !process.env.SKIP_ENV_VALIDATION) {
   const isBuilding = process.env.NEXT_BUILDING === "1";
   const isPreview = !isBuilding && env.VERCEL_ENV === "preview";
   const isProduction =
