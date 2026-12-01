@@ -60,7 +60,7 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
   - Proof: `bun run test:unit packages/shared/contract/match`
   - _Requirements: 5.2, 5.4, 7.3, 7.4, 7.7_
 
-- [ ] 3. (BE) Category selection over the prompt data
+- [x] 3. (BE) Category selection over the prompt data
   - Files: create `packages/shared/contract/match/category.ts` and its test
   - Consumes: the prompt data module and `tierOf` (daily-dig task 1) and `ROOM_CATEGORY_MIN_UNUSED`; implements recognition-and-confirm Requirement 5.4 and 5.10
   - Produces: `unusedClasses(theme, tombstones)`, `pickNextTheme(pool, usedThemeIds, tombstones, random)` and `nextCategory(state, pool, random)`. `nextCategory` keeps the current theme while it has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, otherwise returns another pool theme with a `category_change` flag. It never offers a tombstoned class and reports exhaustion when no theme qualifies. Property P7
