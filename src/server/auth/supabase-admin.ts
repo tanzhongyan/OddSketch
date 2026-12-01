@@ -43,3 +43,14 @@ export async function deleteAuthUser(userId: string): Promise<void> {
   if (error && error.status !== 404)
     throw new Error(`Supabase deleteUser failed: ${error.message}`);
 }
+
+/** Bans or unbans a Supabase user so sign-in and token refresh are blocked or restored. */
+export async function setUserBan(userId: string, banned: boolean): Promise<void> {
+  const banDuration = banned ? "876000h" : "none";
+  const { error } = await adminClient().auth.admin.updateUserById(userId, {
+    ban_duration: banDuration,
+  });
+  if (error) {
+    throw new Error(`Supabase updateUserById ban failed: ${error.message}`);
+  }
+}

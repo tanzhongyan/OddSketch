@@ -24,6 +24,9 @@ function fakeWorker(answers: (InitRoomResult | "down")[] = []) {
       return answer.ok ? { ok: true, code } : answer;
     },
     lobbyCards: async () => [],
+    roomView: async () => null,
+    closeRoom: async () => ({ ok: true, status: 200, body: {} }),
+    kickPlayer: async () => ({ ok: true, status: 200, body: {} }),
   };
   return { worker, calls };
 }
@@ -291,6 +294,9 @@ describe("rooms router db tests", () => {
         return { ok: true, code };
       },
       lobbyCards: async () => [],
+      roomView: async () => null,
+      closeRoom: async () => ({ ok: true, status: 200, body: {} }),
+      kickPlayer: async () => ({ ok: true, status: 200, body: {} }),
     };
     const caller = callerAs(
       guest(randomUUID()),

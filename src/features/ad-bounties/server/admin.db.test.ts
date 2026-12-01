@@ -7,7 +7,7 @@ import { balanceOf, earnPlayPoints, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
 import { adEntries, adReports, pointsLedger } from "~/server/db/schema";
 import { requestRows } from "../testing/db-fixtures";
-import { approveAd, hideAd, rejectAd, reviewReports } from "./admin";
+import { approveAd, hideAd, rejectAd, restoreAd, reviewReports } from "./admin";
 import { listBillboard } from "./ads";
 
 const rows = requestRows();
@@ -190,8 +190,27 @@ describe("hideAd", () => {
   });
 });
 
+describe("restoreAd", () => {
+  it("moves a hidden ad back to approved and refuses non-hidden or unknown ads", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const author = await rows.player();
+    const hiddenAd = await rows.ad(campaign.id, author, { moderationState: "hidden" });
+    const pendingAd = await rows.ad(campaign.id, undefined, { moderationState: "pending" });
+
+    await restoreAd(db, hiddenAd.id);
+    const [updated] = await db
+      .select({ moderationState: adEntries.moderationState })
+      .from(adEntries)
+      .where(eq(adEntries.id, hiddenAd.id));
+    expect(updated?.moderationState).toBe("approved");
+
+    await expect(restoreAd(db, pendingAd.id)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(restoreAd(db, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
 describe("reviewReports", () => {
-  it("reviewReports lists reported ads most reported first with count, state and strokes", async () => {
+  it("reviewReports lists reported ads most reported first with campaignId, latestReportAt, count, state and strokes", async () => {
     const campaign = await rows.campaign({ status: "voting" });
     const r1 = await rows.player();
     const r2 = await rows.player();
@@ -220,13 +239,34 @@ describe("reviewReports", () => {
     await createReport(ad2.id, r3, new Date("2026-01-03T02:00:00Z"));
     await createReport(ad3.id, r1, new Date("2026-01-01T00:00:00Z"));
 
-    const results = await reviewReports(db);
-    const ours = results.filter((r) => [ad1.id, ad2.id, ad3.id].includes(r.adId));
+    const page = await reviewReports(db);
+    const ours = page.items.filter((r) => [ad1.id, ad2.id, ad3.id].includes(r.adId));
 
     expect(ours).toEqual([
-      { adId: ad2.id, reports: 3, state: "hidden", strokes: strokes2 },
-      { adId: ad3.id, reports: 1, state: "approved", strokes: strokes3 },
-      { adId: ad1.id, reports: 1, state: "approved", strokes: strokes1 },
+      {
+        adId: ad2.id,
+        campaignId: campaign.id,
+        reports: 3,
+        latestReportAt: "2026-01-03T02:00:00.000Z",
+        state: "hidden",
+        strokes: strokes2,
+      },
+      {
+        adId: ad3.id,
+        campaignId: campaign.id,
+        reports: 1,
+        latestReportAt: "2026-01-01T00:00:00.000Z",
+        state: "approved",
+        strokes: strokes3,
+      },
+      {
+        adId: ad1.id,
+        campaignId: campaign.id,
+        reports: 1,
+        latestReportAt: "2026-01-02T00:00:00.000Z",
+        state: "approved",
+        strokes: strokes1,
+      },
     ]);
   });
 
@@ -256,15 +296,36 @@ describe("reviewReports", () => {
 
     await createReport(reportedAd.id, reporter, new Date("2026-01-06T00:00:00Z"));
 
-    const results = await reviewReports(db);
-    const ours = results.filter((r) =>
+    const page = await reviewReports(db);
+    const ours = page.items.filter((r) =>
       [reportedAd.id, pendingOld.id, pendingNew.id].includes(r.adId),
     );
 
     expect(ours).toEqual([
-      { adId: reportedAd.id, reports: 1, state: "approved", strokes: reportedStrokes },
-      { adId: pendingOld.id, reports: 0, state: "pending", strokes: pendingOldStrokes },
-      { adId: pendingNew.id, reports: 0, state: "pending", strokes: pendingNewStrokes },
+      {
+        adId: reportedAd.id,
+        campaignId: campaign.id,
+        reports: 1,
+        latestReportAt: "2026-01-06T00:00:00.000Z",
+        state: "approved",
+        strokes: reportedStrokes,
+      },
+      {
+        adId: pendingOld.id,
+        campaignId: campaign.id,
+        reports: 0,
+        latestReportAt: null,
+        state: "pending",
+        strokes: pendingOldStrokes,
+      },
+      {
+        adId: pendingNew.id,
+        campaignId: campaign.id,
+        reports: 0,
+        latestReportAt: null,
+        state: "pending",
+        strokes: pendingNewStrokes,
+      },
     ]);
   });
 
@@ -275,8 +336,8 @@ describe("reviewReports", () => {
     const rejectedAd = await rows.ad(campaign.id, undefined, { moderationState: "rejected" });
     const hiddenAd = await rows.ad(campaign.id, undefined, { moderationState: "hidden" });
 
-    const results = await reviewReports(db);
-    const ids = results.map((r) => r.adId);
+    const page = await reviewReports(db);
+    const ids = page.items.map((r) => r.adId);
 
     expect(ids).not.toContain(approvedAd.id);
     expect(ids).not.toContain(rejectedAd.id);

@@ -4,7 +4,9 @@ import { createMemoryRateLimiter } from "~/server/api/memory-limiter";
 import { parseJsonBody } from "~/server/api/parse";
 import { clientIpFrom, rateLimitResponse } from "~/server/api/rate-limit";
 import { getServerSession } from "~/server/auth";
+import { db } from "~/server/db";
 import { logRequest, requestIdFrom } from "~/server/log";
+import { recordProductEvent } from "~/server/product-events";
 import { env } from "~/shared/config/env";
 
 const analyticsLimiter = createMemoryRateLimiter({ limit: 60, windowMs: 60_000 });
@@ -48,6 +50,14 @@ export async function POST(request: Request) {
   const existingAnonId = session ? null : readAnonCookie(request.headers);
   const generatedAnonId = session || existingAnonId ? null : `anon_${crypto.randomUUID()}`;
   const distinctId = session?.id ?? existingAnonId ?? generatedAnonId ?? "anon_fallback";
+
+  const rawSlot = parsed.properties?.slot;
+  const slot = typeof rawSlot === "string" && rawSlot.length > 0 ? rawSlot : null;
+  await recordProductEvent(db, {
+    event: parsed.event,
+    playerId: session?.id ?? null,
+    slot,
+  });
 
   const { tracked } = await trackServer({
     event: parsed.event,

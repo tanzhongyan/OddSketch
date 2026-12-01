@@ -5,6 +5,7 @@ import { ZodError, z } from "zod";
 import { getServerSession, type SessionUser } from "~/server/auth";
 import { adminStep, listedRole } from "~/server/auth/admin";
 import { recordAudit } from "~/server/auth/audit";
+import { isPlayerBanned } from "~/server/auth/bans";
 import { ensurePlayer } from "~/server/auth/players";
 import { db } from "~/server/db";
 import { logError, logRequest, requestIdFrom } from "~/server/log";
@@ -86,13 +87,16 @@ export const middleware = t.middleware;
 /** @public Template API: use for procedures that need no identity. */
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
-/** Rejects callers without an identity, creates their player row, and narrows `ctx.session`. */
-export const protectedProcedure = publicProcedure.use(async ({ ctx, next }) => {
+/** Rejects callers without an identity, creates their player row, blocks banned mutations, and narrows `ctx.session`. */
+export const protectedProcedure = publicProcedure.use(async ({ ctx, type, next }) => {
   if (!ctx.session) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   }
   if ((await ensurePlayer(ctx.db, ctx.session)) === "merged") {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "This guest session has been merged" });
+  }
+  if (type === "mutation" && (await isPlayerBanned(ctx.db, ctx.session.id))) {
+    throw appError("banned", "Your account is banned");
   }
   return next({ ctx: { session: ctx.session, ownerId: ctx.session.id } });
 });

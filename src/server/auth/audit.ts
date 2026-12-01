@@ -18,15 +18,19 @@ export interface AuditEntry {
 }
 
 /** The one writer of `admin_audit`. Pass the transaction of the write it records. */
-export async function recordAudit(tx: Tx | Db, entry: AuditEntry): Promise<void> {
-  await tx.insert(adminAudit).values({
-    actorId: entry.actorId,
-    actorRole: entry.actorRole,
-    action: entry.action,
-    targetType: entry.targetType ?? null,
-    targetId: entry.targetId ?? null,
-    detail: entry.detail ?? {},
-    result: entry.result,
-    requestId: entry.requestId.slice(0, 64),
-  });
+export async function recordAudit(tx: Tx | Db, entry: AuditEntry): Promise<number> {
+  const [row] = await tx
+    .insert(adminAudit)
+    .values({
+      actorId: entry.actorId,
+      actorRole: entry.actorRole,
+      action: entry.action,
+      targetType: entry.targetType ?? null,
+      targetId: entry.targetId ?? null,
+      detail: entry.detail ?? {},
+      result: entry.result,
+      requestId: entry.requestId.slice(0, 64),
+    })
+    .returning({ id: adminAudit.id });
+  return row?.id ?? 0;
 }
