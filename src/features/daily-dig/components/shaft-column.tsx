@@ -6,13 +6,11 @@ import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import { LAYERS, layerById, layerOf } from "../layers";
-import { LAYER_SWIPE_MS, SHAFT_PX_PER_METRE, SHAFT_VIEW_WIDTH } from "./motion";
+import { LAYER_SWIPE_MS, SHAFT_FLOOR_METRES, SHAFT_PX_PER_METRE, SHAFT_VIEW_WIDTH } from "./motion";
 import { Shaft, type ShaftMarker, stratumFill } from "./shaft";
 
 /** Sky and lawn above the first layer, in shaft pixels. */
 const SKY_PX = 96;
-/** Metres of ground drawn below the dig so the column never runs out of strata. */
-const GROUND_BELOW_METRES = 260;
 /** The dig face sits this far down the visible window once the shaft scrolls. */
 const FACE_AT = 0.6;
 
@@ -57,15 +55,21 @@ export function ShaftView({
   const [contentRef, contentWidth] = useWidth();
   const scale = contentWidth > 0 ? contentWidth / SHAFT_VIEW_WIDTH : 1;
   const facePx = SKY_PX + metres * SHAFT_PX_PER_METRE * scale;
-  const camera = Math.max(0, facePx - viewHeight * FACE_AT);
+  const contentPx = SKY_PX + SHAFT_FLOOR_METRES * SHAFT_PX_PER_METRE * scale;
+  const camera = Math.min(
+    Math.max(0, facePx - viewHeight * FACE_AT),
+    Math.max(0, contentPx - viewHeight),
+  );
   const layer = layerById(layerOf(metres));
   const metresToPx = (m: number) => m * SHAFT_PX_PER_METRE * scale;
 
   return (
     <div
       ref={viewRef}
+      data-shaft-view=""
+      style={{ background: stratumFill(9) }}
       className={cn(
-        "relative min-h-0 flex-1 overflow-hidden rounded-[8px_12px_8px_14px] border-3 border-border bg-sky-scene",
+        "relative min-h-0 flex-1 overflow-hidden rounded-[8px_12px_8px_14px] border-3 border-border",
         className,
       )}
     >
@@ -77,14 +81,14 @@ export function ShaftView({
           transition: cameraTransitionMs ? `transform ${cameraTransitionMs}ms ease-out` : undefined,
         }}
       >
-        <div aria-hidden="true" className="relative" style={{ height: SKY_PX }}>
+        <div aria-hidden="true" className="relative bg-sky-scene" style={{ height: SKY_PX }}>
           <span className="absolute top-5 right-8 size-12 rounded-full border-3 border-border bg-mode-daily" />
           <span className="absolute inset-x-0 bottom-0 h-4 border-t-3 border-border bg-hill-front" />
         </div>
         <div className="relative">
           <Shaft
             totalMetres={targetMetres}
-            extraMetres={GROUND_BELOW_METRES}
+            floorMetres={SHAFT_FLOOR_METRES}
             seed={seed}
             showScale
             markers={markers}

@@ -3,9 +3,10 @@
 import { seededRandom } from "@repo/shared/contract";
 import { type ReactNode, useId, useMemo } from "react";
 import { cn } from "~/shared/lib/utils";
-import { LAYERS } from "../layers";
+import { LAYERS, MAX_TOTAL_METRES } from "../layers";
 import { shaftLabel } from "../run/view";
 import {
+  HEART_ROCK_PULSE_MS,
   SHAFT_EXTRA_METRES,
   SHAFT_PX_PER_METRE,
   SHAFT_SCALE_STEP_METRES,
@@ -23,7 +24,8 @@ export interface ShaftProps {
   /** The UTC date, so every player sees the same wall decorations. */
   seed: string;
   showScale?: boolean;
-  extraMetres?: number;
+  /** Where the drawing ends; `totalMetres + SHAFT_EXTRA_METRES` by default. */
+  floorMetres?: number;
   /** Lets decorations sway. Off for static views; always off under reduced motion. */
   animate?: boolean;
   className?: string;
@@ -79,26 +81,61 @@ function wavy(y: number, rand: () => number): string {
   return d;
 }
 
-/** The vertical cut-through of the nine layers down to `totalMetres` plus `extraMetres`. */
+/** The giant glowing heart rock under the Candy Core: candy rings that beat. */
+function HeartRock({ top, bottom, clipId }: { top: number; bottom: number; clipId: string }) {
+  const cx = SHAFT_VIEW_WIDTH / 2;
+  const cy = top + (bottom - top) * 0.6;
+  const rings = [1, 0.78, 0.56, 0.34];
+  return (
+    <g data-heart-rock="">
+      <clipPath id={clipId}>
+        <rect x="0" y={top} width={SHAFT_VIEW_WIDTH} height={bottom - top} />
+      </clipPath>
+      <rect x="0" y={top} width={SHAFT_VIEW_WIDTH} height={bottom - top} fill={stratumFill(9)} />
+      <g clipPath={`url(#${clipId})`}>
+        <g
+          className="origin-center animate-heart-beat motion-reduce:animate-none"
+          style={{ transformBox: "fill-box", animationDuration: `${HEART_ROCK_PULSE_MS}ms` }}
+        >
+          {rings.map((k, i) => (
+            <ellipse
+              key={k}
+              cx={cx}
+              cy={cy}
+              rx={SHAFT_VIEW_WIDTH * 0.62 * k}
+              ry={Math.max(bottom - top, 40) * 0.9 * k}
+              fill={i % 2 === 0 ? stratumHatch(9) : stratumFill(9)}
+              stroke="var(--color-border)"
+              strokeWidth="2"
+            />
+          ))}
+        </g>
+      </g>
+    </g>
+  );
+}
+
+/** The vertical cut-through of the nine layers, then the heart rock, down to `floorMetres`. */
 export function Shaft({
   totalMetres,
   markers = [],
   seed,
   showScale = false,
-  extraMetres = SHAFT_EXTRA_METRES,
+  floorMetres,
   animate = false,
   className,
 }: ShaftProps) {
   const uid = useId();
-  const depth = totalMetres + extraMetres;
+  const depth = floorMetres ?? totalMetres + SHAFT_EXTRA_METRES;
+  const coreEnd = Math.min(depth, MAX_TOTAL_METRES);
   const height = depth * SHAFT_PX_PER_METRE;
 
   const art = useMemo(() => {
     const rand = seededRandom(seed);
-    const bands = LAYERS.filter((l) => l.fromMetres < depth).map((layer, i, all) => {
+    const bands = LAYERS.filter((l) => l.fromMetres < coreEnd).map((layer, i, all) => {
       const next = all[i + 1];
       const top = layer.fromMetres * SHAFT_PX_PER_METRE;
-      const bottom = next ? next.fromMetres * SHAFT_PX_PER_METRE : height;
+      const bottom = (next ? next.fromMetres : coreEnd) * SHAFT_PX_PER_METRE;
       const decorations = Array.from({ length: decorationCount(i + 1) }, (_, k) => {
         const left = k % 2 === 0;
         return {
@@ -117,11 +154,11 @@ export function Shaft({
         top,
         bottom,
         decorations,
-        edge: next ? wavy(bottom, rand) : null,
+        edge: next || depth > coreEnd ? wavy(bottom, rand) : null,
       };
     });
     return bands;
-  }, [seed, depth, height]);
+  }, [seed, coreEnd, depth]);
 
   const ticks: number[] = [];
   if (showScale) {
@@ -194,6 +231,9 @@ export function Shaft({
             ) : null}
           </g>
         ))}
+        {depth > coreEnd ? (
+          <HeartRock top={coreEnd * SHAFT_PX_PER_METRE} bottom={height} clipId={`${uid}-heart`} />
+        ) : null}
         <rect
           x={PATH_LEFT}
           y="0"

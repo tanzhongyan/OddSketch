@@ -65,6 +65,11 @@ export const CoreBreakSpokePick: Story = {
     },
   },
 };
+/** From 420 m toward the floor: the heart rock shows below the Candy Core. */
+export const DeepCore: Story = {
+  args: { previousTotal: 420, result: sampleResult(7, "moonstone", {}, 420) },
+};
+
 /** 399 m: still above the core, so the tool stays whole. */
 export const NoBreakAt399: Story = {
   args: { previousTotal: 371, result: sampleResult(6, "crystal", {}, 371) },

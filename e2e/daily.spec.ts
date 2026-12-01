@@ -5,6 +5,58 @@ import { scheduleForDate } from "../src/features/daily-dig/rotation";
 import { ROUND_MS } from "../src/features/daily-dig/round";
 import { utcDate } from "../src/features/daily-dig/schedule";
 
+const FIXTURE_KEY = "oddsketch.daily.fixture";
+const TIER_NAMES = ["crumb", "pebble", "nugget", "crystal", "relic", "moonstone"] as const;
+
+/** Stored fixture rounds that each bury the theme's Moonstone, so the run is 70 m a round. */
+function moonstoneRounds(count: number, powerUpRound?: number) {
+  const date = utcDate(new Date());
+  const day = scheduleForDate(date);
+  let total = 0;
+  const rounds = day.slots.slice(0, count).map((slot, i) => {
+    const theme = themeById(slot.themeId);
+    const last = theme?.classes.at(-1);
+    total += 70;
+    return {
+      result: {
+        date,
+        dayNumber: 1,
+        round: i + 1,
+        valid: true,
+        label: last?.label ?? null,
+        tier: TIER_NAMES[(last?.tier ?? 6) - 1],
+        metres: 70,
+        totalMetres: total,
+        layer: total >= 400 ? "candy-core" : total >= 310 ? "gold-vein" : "gem-pocket",
+        streak: 1,
+        points: { depth: 70, streakBonus: 0 },
+      },
+      drawing: [],
+      powerUp: i + 1 === powerUpRound ? "peek" : null,
+    };
+  });
+  return { date, rounds };
+}
+
+async function seedFixture(page: Page, stored: unknown) {
+  await page.addInitScript(
+    ([key, value]) => window.localStorage.setItem(key as string, value as string),
+    [FIXTURE_KEY, JSON.stringify(stored)],
+  );
+}
+
+/** The element at the bottom centre of the shaft view is part of the drawn world, not the frame. */
+async function expectGroundAtViewBottom(page: Page) {
+  const view = page.locator("[data-shaft-view]").first();
+  await expect(view).toBeVisible();
+  const hit = await view.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const at = document.elementFromPoint(box.left + box.width / 2, box.bottom - 6);
+    return at !== el && el.contains(at);
+  });
+  expect(hit).toBe(true);
+}
+
 const SECONDS = ROUND_MS / 1000;
 const SIZES = [
   { name: "phone", width: 375, height: 812 },
@@ -206,6 +258,46 @@ for (const size of SIZES) {
         await expect(page.getByRole("button", { name: "Practise, unranked" })).toBeVisible();
         await expectNoAxeViolations(page);
       });
+
+      test("a dig past 400 m runs to the heart rock floor and never shows the frame", async ({
+        page,
+      }) => {
+        test.setTimeout(120_000);
+        await seedFixture(page, moonstoneRounds(6));
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        await expect(page.getByRole("heading", { name: "Round 7 of 7" })).toBeVisible();
+        if (size.width >= 700) await expectGroundAtViewBottom(page);
+        await startRound(page);
+        await drawSquare(page);
+        await page.getByRole("button", { name: /^Bury it: [^…]/ }).click({ timeout: 15_000 });
+        await expect(page.getByRole("button", { name: "Skip dig" })).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(page.locator("[data-heart-rock]").first()).toBeAttached();
+        await expectGroundAtViewBottom(page);
+        await finishRound(page, 7);
+        await expect(page.getByText(/^Reached Candy Core/).first()).toBeVisible({
+          timeout: 15_000,
+        });
+        await expectNoAxeViolations(page);
+      });
+
+      test("a 490 m summary scrolls down to the heart rock", async ({ page }) => {
+        await seedFixture(page, moonstoneRounds(7));
+        await page.goto("/daily", { waitUntil: "networkidle" });
+        await expect(page.getByText("Reached Candy Core").first()).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByRole("button", { name: "Practise, unranked" })).toBeVisible();
+        const rock = page.locator("[data-heart-rock]").first();
+        await rock.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await expect(rock).toBeInViewport();
+        await expectNoAxeViolations(page);
+      });
     });
   }
 }
+
+test("a tall view at 0 m shows ground down to its bottom", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.goto("/daily", { waitUntil: "networkidle" });
+  await expectGroundAtViewBottom(page);
+});

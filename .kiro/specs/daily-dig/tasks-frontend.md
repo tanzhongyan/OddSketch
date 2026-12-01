@@ -242,7 +242,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bunx playwright test e2e/daily.spec.ts`
   - _Requirements: 4.15, 4.16, 4.17_
 
-- [ ] F15. (FE, Opus 5.5) Shaft down to the core floor
+- [x] F15. (FE, Opus 5.5) Shaft down to the core floor
   - Files: modify `src/features/daily-dig/components/shaft.tsx` (`floorMetres` replaces `extraMetres`; the heart rock floor below 490 m), `shaft-column.tsx` (draw to `SHAFT_FLOOR_METRES`; the container background is the heart rock colour, not `bg-sky-scene`; clamp the camera), `motion.ts` (`SHAFT_FLOOR_METRES`; delete `GROUND_BELOW_METRES` from `shaft-column.tsx`), `daily-summary.tsx`, `shaft.stories.tsx` (stories at 280, 400, 450 and 490 m, and a tall view at 0 m), `dig-scene.stories.tsx`, `packages/shared/tokens.test.ts` (the ΔE check of design "Shaft"), `e2e/daily.spec.ts` (a fixture run at 420 m and a probe that the view's bottom never shows the container colour)
   - Consumes: `MAX_TOTAL_METRES`, `CORE_METRES`, `LAYERS` (backend task 5); the Dark `sky-scene` of app-shell-and-comfort (A31), with which every Dark stratum passes the check
   - Produces: design "Shaft"; the ΔE check passes in Light and Dark

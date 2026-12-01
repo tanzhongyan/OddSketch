@@ -33,7 +33,21 @@
   --animate-bob: bob 1.2s steps(3) infinite;
   --animate-chimney: chimney 2.4s steps(6) infinite;
   --animate-live-pulse: live-pulse 1.6s steps(4) infinite;
+  --animate-heart-beat: heart-beat 1.2s ease-in-out infinite;
 
+  @keyframes heart-beat {
+    0%,
+    30%,
+    100% {
+      scale: 1;
+    }
+    12% {
+      scale: 1.06;
+    }
+    42% {
+      scale: 1.03;
+    }
+  }
   @keyframes kite {
     50% {
       rotate: 5deg;

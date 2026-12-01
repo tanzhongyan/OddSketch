@@ -1,3 +1,4 @@
+import { MAX_TOTAL_METRES } from "../layers";
 import type { Tier } from "../run/model";
 
 // Numbers from docs/design/motion-and-strata.md sections 1 to 5. Components read them from here.
@@ -5,7 +6,12 @@ import type { Tier } from "../run/model";
 /** Shaft scale: pixels per metre. */
 export const SHAFT_PX_PER_METRE = 3;
 export const SHAFT_VIEW_WIDTH = 300;
+/** Ground the summary shaft and the share card draw below the total. */
 export const SHAFT_EXTRA_METRES = 20;
+/** The bottom of the world: the heart rock fills the shaft from the deepest total to here. */
+export const SHAFT_FLOOR_METRES = MAX_TOTAL_METRES + 20;
+/** One heartbeat of the heart rock. */
+export const HEART_ROCK_PULSE_MS = 1200;
 export const SHAFT_SCALE_STEP_METRES = 50;
 
 /** Hard cap for any dig or fail beat. */
