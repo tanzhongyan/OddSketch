@@ -71,3 +71,29 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+for (const path of ["/", "/terms"]) {
+  test(`the feedback dock sends a Bug note from ${path}`, async ({ page }) => {
+    const sent: unknown[] = [];
+    await page.route("**/api/trpc/feedback.submit**", async (route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fulfill({
+        headers: { "content-type": "application/jsonl" },
+        body: '{"json":{"0":[[0],[null,0,0]]}}\n{"json":[0,0,[[{"result":{"data":{"json":{"success":true,"id":1}}}}]]]}\n',
+      });
+    });
+    await page.goto(path);
+    const dock = page.getByRole("button", { name: "Send feedback" });
+    await dock.click();
+    const dialog = page.getByRole("dialog", { name: "Send feedback" });
+    await dialog.getByRole("button", { name: "Bug" }).click();
+    await dialog.getByLabel("Message").fill("The kite is upside down.");
+    await dialog.getByRole("button", { name: "Send" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Thanks for your feedback")).toBeVisible();
+    await expect(dock).toBeFocused();
+    expect(sent).toEqual([
+      { 0: { json: { kind: "bug", body: "The kite is upside down.", page: path } } },
+    ]);
+  });
+}

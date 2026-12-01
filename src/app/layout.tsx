@@ -2,6 +2,7 @@ import "~/styles/globals.css";
 
 import type { Metadata } from "next";
 import { AccountMenu } from "~/features/account";
+import { FeedbackDock } from "~/features/feedback";
 import { PointsPill } from "~/features/shop";
 import { AnalyticsProvider } from "~/shared/components/analytics-provider";
 import { TabBar } from "~/shared/components/nav-links";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               />
               <div className="flex flex-1 flex-col">{children}</div>
               <TabBar items={site.nav.primary} />
+              <FeedbackDock />
               <Toaster />
             </AnalyticsProvider>
           </TRPCReactProvider>

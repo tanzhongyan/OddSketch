@@ -105,7 +105,7 @@
   - Proof: `make test`
   - _Requirements: 6.6_
 
-- [ ] 8. (FE, Opus 5.5) Feedback dock on every page
+- [x] 8. (FE, Opus 5.5) Feedback dock on every page
   - Files: create the planned `use-floating-dock.ts` in `src/shared/hooks/` and its test; create `src/features/feedback/components/feedback-dock.tsx` and its story; modify `src/features/feedback/components/feedback-dialog.tsx` (trigger prop and copy), `src/features/feedback/index.ts`, `src/app/layout.tsx`, `src/app/terms/page.tsx`, `src/app/privacy/page.tsx`, `src/app/refund/page.tsx`, `src/shared/components/site-footer.tsx` (the `action` prop goes)
   - Files, one hook call each: `src/features/daily-dig/components/daily-round.tsx` (`useDockHidden` while the timer runs), `src/features/ghost-rooms/components/room-screen.tsx` (`useDockHidden` while playing), `src/features/shop/components/try-it-on.tsx` (`useDockRaise` for the phone buy bar)
   - Produces: `FeedbackDock` in the root layout; `useDockHidden`, `useDockRaise`, `useDockState`; the new dialog copy; the legal pages without a feedback button; `e2e/shell.spec.ts` sends a Bug note from home and from `/terms`
