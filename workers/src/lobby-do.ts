@@ -9,7 +9,7 @@ import {
 } from "@repo/shared/contract";
 
 /** A reservation holds a slot while the Room object initialises. */
-export const RESERVATION_MS = 30_000;
+const RESERVATION_MS = 30_000;
 
 /** ROOM_NAMES in a fixed order seeded by the room code, so names spread across rooms. */
 function shuffledNames(code: string): string[] {

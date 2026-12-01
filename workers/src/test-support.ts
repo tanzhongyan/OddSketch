@@ -23,7 +23,7 @@ export const roomSettings = (over: Partial<RoomSettings> = {}): RoomSettings => 
 });
 
 /** A local-Supabase style HS256 access token for `sub`. */
-export function tokenFor(sub: string, anonymous = false): Promise<string> {
+function tokenFor(sub: string, anonymous = false): Promise<string> {
   return new SignJWT({ is_anonymous: anonymous })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(sub)

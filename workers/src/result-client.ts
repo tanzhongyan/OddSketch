@@ -9,7 +9,7 @@ import { logLine } from "./log";
 import type { PendingRow } from "./room-storage";
 
 /** First retry delay; each later one doubles. */
-export const RETRY_FIRST_MS = 2000;
+const RETRY_FIRST_MS = 2000;
 /** Longest wait between two tries. */
 export const RETRY_MAX_MS = 10 * 60_000;
 /** A call still failing this long after its first try is dropped. */

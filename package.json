@@ -139,8 +139,13 @@
         ]
       },
       "workers": {
+        "entry": [
+          "src/**/*.test.ts",
+          "scripts/*.ts"
+        ],
         "project": [
-          "src/**/*.ts"
+          "src/**/*.ts",
+          "scripts/**/*.ts"
         ]
       }
     }
