@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clientIpFrom, createMemoryRateLimiter, rateLimitResponse } from "./rate-limit";
+import { createMemoryRateLimiter } from "./memory-limiter";
+import { clientIpFrom, rateLimitResponse } from "./rate-limit";
 
 afterEach(() => {
   vi.unstubAllEnvs();

@@ -28,13 +28,24 @@ export async function listedRole(db: Db, session: SessionUser | null): Promise<A
   return roleOfUser(db, session.id);
 }
 
-/** The admin role of a user id, read fresh from env and the allowlist. */
-export async function roleOfUser(db: Db, userId: string): Promise<AdminRole | null> {
+/**
+ * The admin role of a user id, read fresh from env and the allowlist. With `totpAtMs`, Staff whose
+ * factor was reset at or after that verification get null.
+ */
+export async function roleOfUser(
+  db: Db,
+  userId: string,
+  totpAtMs?: number,
+): Promise<AdminRole | null> {
   if (superAdminIds().includes(userId)) return "super_admin";
   const [row] = await db
-    .select({ role: adminAllowlist.role })
+    .select({ factorResetAt: adminAllowlist.factorResetAt })
     .from(adminAllowlist)
     .where(eq(adminAllowlist.userId, userId))
     .limit(1);
-  return row ? "staff" : null;
+  if (!row) return null;
+  if (totpAtMs !== undefined && row.factorResetAt && row.factorResetAt.getTime() >= totpAtMs) {
+    return null;
+  }
+  return "staff";
 }

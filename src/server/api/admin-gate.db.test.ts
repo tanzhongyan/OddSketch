@@ -141,15 +141,43 @@ describe("admin gate over routeContract", () => {
     await expectNotFound(caller, "admin.reviewReports");
   });
 
-  it("writes an access.denied audit row for a signed-in refusal, and none for a signed-out one", async () => {
-    const user = linked(randomUUID());
-    await expectNotFound(callerAs(user), "admin.reviewReports");
-    const rows = await db
+  const deniedRows = (userId: string) =>
+    db
       .select()
       .from(adminAudit)
-      .where(and(eq(adminAudit.actorId, user.id), eq(adminAudit.action, "access.denied")));
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ result: "denied", targetId: "admin.reviewReports" });
+      .where(and(eq(adminAudit.actorId, userId), eq(adminAudit.action, "access.denied")));
+
+  it("audits a refusal only for a listed user: step_up for AAL1 Staff, not_super_admin for Staff", async () => {
+    const atAal1 = await staffAtAal1();
+    await expectNotFound(callerAs(atAal1), "admin.reviewReports");
+    expect(await deniedRows(atAal1.id)).toMatchObject([
+      { result: "denied", targetId: "admin.reviewReports", detail: { reason: "step_up" } },
+    ]);
+
+    const staff = aal2Session(randomUUID());
+    await grantStaffForTest(staff.id);
+    const [superPath = ""] = superAdminPaths;
+    await expectNotFound(callerAs(staff), superPath);
+    expect(await deniedRows(staff.id)).toMatchObject([
+      { result: "denied", targetId: superPath, detail: { reason: "not_super_admin" } },
+    ]);
+  });
+
+  it("writes no audit row for a signed-out caller, a guest or a linked non-admin", async () => {
+    const guestUser = guest(randomUUID());
+    const user = linked(randomUUID());
+    await expectNotFound(callerAs(null), "admin.reviewReports");
+    await expectNotFound(callerAs(guestUser), "admin.reviewReports");
+    await expectNotFound(callerAs(user), "admin.reviewReports");
+    expect(await deniedRows(guestUser.id)).toEqual([]);
+    expect(await deniedRows(user.id)).toEqual([]);
+  });
+
+  it("stops auditing a user's refused probes once they pass 120 a minute", async () => {
+    const atAal1 = await staffAtAal1();
+    const caller = callerAs(atAal1);
+    for (let call = 0; call < 125; call++) await expectNotFound(caller, "admin.reviewReports");
+    expect(await deniedRows(atAal1.id)).toHaveLength(120);
   });
 
   it("limits admin routes to 60 a minute per user", async () => {

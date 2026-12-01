@@ -374,6 +374,8 @@ export const adminAllowlist = pgTable(
     role: d.varchar("role", { length: 16 }).notNull().default("staff"),
     grantedBy: d.uuid("granted_by").notNull(),
     grantedAt: d.timestamp("granted_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Last TOTP factor reset; a console cookie verified before it no longer opens the console. */
+    factorResetAt: d.timestamp("factor_reset_at", { withTimezone: true }),
   }),
   (t) => [check("admin_allowlist_role_values", sql`${t.role} = 'staff'`)],
 ).enableRLS();

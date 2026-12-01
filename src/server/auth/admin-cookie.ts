@@ -13,20 +13,24 @@ interface CookieReader {
 
 export interface AdminCookie {
   userId: string;
+  /** When the TOTP verification behind this cookie happened. */
+  totpAtMs: number;
   expiresAtMs: number;
 }
 
 const mac = (payload: string, secret: string) =>
   createHmac("sha256", secret).update(payload).digest("base64url");
 
-/** `base64url(userId.expiresAtMs).hmac`, signed with `ADMIN_SESSION_SECRET`. */
+/** `base64url(userId.totpAtMs.expiresAtMs).hmac`, signed with `ADMIN_SESSION_SECRET`. */
 export function signAdminCookie(cookie: AdminCookie, secret = env.ADMIN_SESSION_SECRET): string {
   if (!secret) throw new Error("ADMIN_SESSION_SECRET is not set");
-  const payload = Buffer.from(`${cookie.userId}.${cookie.expiresAtMs}`).toString("base64url");
+  const payload = Buffer.from(`${cookie.userId}.${cookie.totpAtMs}.${cookie.expiresAtMs}`).toString(
+    "base64url",
+  );
   return `${payload}.${mac(payload, secret)}`;
 }
 
-/** The signed user id and expiry, or null when the cookie is missing, tampered or expired. */
+/** The signed cookie, or null when it is missing, tampered or expired. */
 export function readAdminCookie(
   store: CookieReader,
   now = Date.now(),
@@ -39,10 +43,12 @@ export function readAdminCookie(
   const expected = Buffer.from(mac(payload, secret));
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  const [userId, expires, rest] = Buffer.from(payload, "base64url").toString().split(".");
+  const [userId, totpAt, expires, rest] = Buffer.from(payload, "base64url").toString().split(".");
+  const totpAtMs = Number(totpAt);
   const expiresAtMs = Number(expires);
-  if (!userId || rest !== undefined || !Number.isSafeInteger(expiresAtMs)) return null;
-  return expiresAtMs > now ? { userId, expiresAtMs } : null;
+  if (!userId || rest !== undefined) return null;
+  if (!Number.isSafeInteger(totpAtMs) || !Number.isSafeInteger(expiresAtMs)) return null;
+  return expiresAtMs > now ? { userId, totpAtMs, expiresAtMs } : null;
 }
 
 /** `Set-Cookie` value for the admin cookie, valid until the admin session ends. */
@@ -59,7 +65,7 @@ export async function requireAdmin(
   store: CookieReader,
 ): Promise<{ userId: string; role: AdminRole }> {
   const cookie = readAdminCookie(store);
-  const role = cookie ? await roleOfUser(db, cookie.userId) : null;
+  const role = cookie ? await roleOfUser(db, cookie.userId, cookie.totpAtMs) : null;
   if (!cookie || !role) notFound();
   return { userId: cookie.userId, role };
 }

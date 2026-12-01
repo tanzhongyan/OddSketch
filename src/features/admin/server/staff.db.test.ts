@@ -21,6 +21,8 @@ vi.mock("~/server/auth/supabase-admin", () => ({
 }));
 
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
+import { ADMIN_SESSION_MS } from "~/server/auth/admin";
+import { ADMIN_COOKIE, requireAdmin, signAdminCookie } from "~/server/auth/admin-cookie";
 import { db } from "~/server/db";
 import { adminAllowlist, adminAudit } from "~/server/db/schema";
 
@@ -109,6 +111,27 @@ describe("admin.staff", () => {
     expect(authAdmin.deleteTotpFactors).toHaveBeenCalledWith(target);
     const audit = await auditOf(target, "staff.reset_factor");
     expect(audit[0]).toMatchObject({ result: "ok", detail: { removed: 1 } });
+  });
+
+  it("a factor reset ends every console cookie signed before it", async () => {
+    const target = linkedUser();
+    await grantStaffForTest(target);
+    const cookieAt = (totpAtMs: number) => {
+      const value = signAdminCookie({
+        userId: target,
+        totpAtMs,
+        expiresAtMs: totpAtMs + ADMIN_SESSION_MS,
+      });
+      return { get: (name: string) => (name === ADMIN_COOKIE ? { value } : undefined) };
+    };
+    const before = cookieAt(Date.now() - 60_000);
+    await expect(requireAdmin(before)).resolves.toEqual({ userId: target, role: "staff" });
+
+    await superAdmin().admin.staff.resetFactor({ userId: target });
+
+    await expect(requireAdmin(before)).rejects.toThrow();
+    const after = cookieAt(Date.now() + 1000);
+    await expect(requireAdmin(after)).resolves.toEqual({ userId: target, role: "staff" });
   });
 
   it("a failed factor reset is audited as error", async () => {

@@ -112,6 +112,10 @@ export const staffRoutes = {
         });
       try {
         const removed = await deleteTotpFactors(input.userId);
+        await ctx.db
+          .update(adminAllowlist)
+          .set({ factorResetAt: new Date() })
+          .where(eq(adminAllowlist.userId, input.userId));
         await audit("ok", { removed });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

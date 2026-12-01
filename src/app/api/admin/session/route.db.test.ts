@@ -32,6 +32,7 @@ describe("POST /api/admin/session", () => {
     const read = readAdminCookie({ get: () => ({ value }) });
     expect(read).toEqual({
       userId: staff.id,
+      totpAtMs: staff.totpAt,
       expiresAtMs: (staff.totpAt ?? 0) + ADMIN_SESSION_MS,
     });
   });

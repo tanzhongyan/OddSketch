@@ -19,7 +19,11 @@ export async function POST(request: Request) {
     });
     return notFoundResponse();
   }
-  const cookie = { userId: session.id, expiresAtMs: session.totpAt + ADMIN_SESSION_MS };
+  const cookie = {
+    userId: session.id,
+    totpAtMs: session.totpAt,
+    expiresAtMs: session.totpAt + ADMIN_SESSION_MS,
+  };
   return new Response(null, {
     status: 204,
     headers: { "Set-Cookie": adminCookieHeader(cookie, now), "Cache-Control": "no-store" },

@@ -1,7 +1,8 @@
 import { clientAnalyticsPayloadSchema } from "@repo/shared/analytics";
 import { trackServer } from "~/server/analytics";
+import { createMemoryRateLimiter } from "~/server/api/memory-limiter";
 import { parseJsonBody } from "~/server/api/parse";
-import { clientIpFrom, createMemoryRateLimiter, rateLimitResponse } from "~/server/api/rate-limit";
+import { clientIpFrom, rateLimitResponse } from "~/server/api/rate-limit";
 import { getServerSession } from "~/server/auth";
 import { logRequest, requestIdFrom } from "~/server/log";
 import { env } from "~/shared/config/env";

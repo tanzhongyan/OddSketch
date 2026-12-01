@@ -10,6 +10,7 @@ import { db } from "~/server/db";
 import { logError, logRequest, requestIdFrom } from "~/server/log";
 import { env } from "~/shared/config/env";
 import { AppErrorCause, appError } from "./app-error";
+import { createMemoryRateLimiter } from "./memory-limiter";
 
 export const createTRPCContext = async (opts: { headers: Headers }) => {
   const session = await getServerSession(opts.headers);
@@ -104,17 +105,24 @@ export const linkedProcedure = protectedProcedure.use(({ ctx, next }) => {
 
 type AdminLevel = "admin" | "superAdmin" | "gate";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * Admin calls per signed-in user a minute that may reach the database. Above `limits.admin`, so a
+ * busy admin sees that limit first; past it a call is refused before any read or write.
+ */
+const ADMIN_PROBES_PER_MINUTE = 120;
+const adminProbes = createMemoryRateLimiter({ limit: ADMIN_PROBES_PER_MINUTE, windowMs: 60_000 });
 
-/** Logs and audits a refused admin call, then answers as for an unknown route. */
+type RefusalReason = "not_listed" | "rate_limited" | "step_up" | "not_super_admin";
+
+/** Logs a refused admin call, audits it for a listed user, then answers as for an unknown route. */
 async function refuseAdmin(
   ctx: { db: typeof db; requestId: string; session: SessionUser | null },
   path: string,
-  reason: string,
+  reason: RefusalReason,
 ): Promise<never> {
   const userId = ctx.session?.id ?? null;
   logError({ requestId: ctx.requestId, event: "admin.denied", path, userId, error: reason });
-  if (userId && UUID_PATTERN.test(userId)) {
+  if (userId && (reason === "step_up" || reason === "not_super_admin")) {
     try {
       await recordAudit(ctx.db, {
         actorId: userId,
@@ -140,6 +148,9 @@ async function refuseAdmin(
 
 const adminGate = (level: AdminLevel) =>
   t.middleware(async ({ ctx, path, next }) => {
+    if (ctx.session && !adminProbes.check(ctx.session.id).allowed) {
+      return refuseAdmin(ctx, path, "rate_limited");
+    }
     const role = await listedRole(ctx.db, ctx.session);
     if (!ctx.session || !role) return refuseAdmin(ctx, path, "not_listed");
     const step = adminStep(ctx.session, Date.now());
