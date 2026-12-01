@@ -1,98 +1,117 @@
-import { TURN_PAUSE_MS } from "@repo/shared/contract";
-import { describe, expect, it } from "vitest";
-import type { ClientMessage, ServerMessage } from "../room-protocol";
+import {
+  type ClientMessage,
+  createProofKey,
+  type LobbyCard,
+  purchaseProofFixture,
+  type ServerMessage,
+  TURN_PAUSE_MS,
+} from "@repo/shared/contract";
+import { describe, expect, it, vi } from "vitest";
 import { createFakeClock } from "./fake-clock";
 import { createMockRoom } from "./mock-room";
-import { makeSettings } from "./room-fixtures";
+import { ids, makeSettings } from "./room-fixtures";
 
-function setup(settings = makeSettings({ startingLives: 1, fuseSeconds: 8 })) {
-  const clock = createFakeClock();
-  const room = createMockRoom({ code: "ABCD", clock, settings });
-  const got: Record<string, ServerMessage[]> = { a: [], b: [] };
-  const conn = (id: string) => ({ id, send: (m: ServerMessage) => void got[id]?.push(m) });
-  room.join(conn("a"), "Ada");
-  const send = (id: string, m: ClientMessage) => room.receive(id, m);
-  const types = (id: string) => got[id]?.map((m) => m.type) ?? [];
-  const last = <T extends ServerMessage["type"]>(id: string, type: T) =>
-    got[id]?.filter((m) => m.type === type).at(-1) as Extract<ServerMessage, { type: T }>;
-  return { clock, room, got, conn, send, types, last };
+const BOT = "b0b0b0b0-0000-4000-8000-00000000b0b0";
+
+async function setup(over = makeSettings({ startingLives: 1, fuseSeconds: 8 })) {
+  const clock = createFakeClock(1000);
+  const cards: (LobbyCard | null)[] = [];
+  const room = createMockRoom({
+    code: "ABCD",
+    clock,
+    settings: over,
+    hostId: ids.u1,
+    name: null,
+    lobby: { reserve: () => "Creaky Attic", update: (_code, card) => cards.push(card) },
+    proofKey: await createProofKey(purchaseProofFixture.secret),
+    random: () => 0,
+  });
+  const got: Record<string, ServerMessage[]> = {};
+  const closed: Record<string, number> = {};
+  const join = (conn: string, id: string, handle = conn) => {
+    got[conn] = [];
+    room.join(
+      {
+        id: conn,
+        send: (m) => void got[conn]?.push(m),
+        close: (code) => {
+          closed[conn] = code;
+        },
+      },
+      { id, handle, linked: true },
+    );
+  };
+  const send = (conn: string, m: ClientMessage) => room.receive(conn, JSON.stringify(m));
+  const last = <T extends ServerMessage["type"]>(conn: string, type: T) =>
+    got[conn]?.filter((m) => m.type === type).at(-1) as Extract<ServerMessage, { type: T }>;
+  join("a", ids.u1, "Ada");
+  return { clock, room, got, closed, cards, join, send, last };
 }
 
 describe("createMockRoom", () => {
-  it("greets a joiner with hello and a lobby snapshot and adds a bot", () => {
-    const t = setup();
-    expect(t.types("a").slice(0, 2)).toEqual(["hello", "snapshot"]);
+  it("greets a joiner with hello and a snapshot and seats the bot", async () => {
+    const t = await setup();
+    expect(t.got.a?.slice(0, 2).map((m) => m.type)).toEqual(["hello", "snapshot"]);
     expect(t.last("a", "presence").players.map((p) => p.handle)).toEqual(["Ada", "Bix"]);
-    expect(t.room.card()).toMatchObject({ code: "ABCD", playerCount: 2, phase: "lobby" });
+    expect(t.last("a", "presence").players.find((p) => p.id === BOT)?.ready).toBe(true);
   });
 
-  it("only the host starts", () => {
-    const t = setup();
-    t.room.join(t.conn("b"), "Bo");
-    t.send("b", { type: "start" });
-    expect(t.last("b", "error").code).toBe("not_host");
-  });
-
-  it("rejects an off-theme submit, then accepts a class at any confidence and passes the turn", () => {
-    const t = setup();
+  it("runs the room machine: a rejected submit, an accepted one, then the bot's turn", async () => {
+    const t = await setup(makeSettings({ fuseSeconds: 8 }));
     t.send("a", { type: "start" });
     const turn = t.last("a", "turn_start");
-    expect(turn.holderId).toBe("a");
+    expect(turn.holderId).toBe(ids.u1);
     t.send("a", { type: "submit", turnId: turn.turnId, label: "banana", confidence: 0.9 });
-    expect(t.types("a").at(-1)).toBe("submit_rejected");
-    t.send("a", { type: "submit", turnId: turn.turnId, label: "cat", confidence: 0.01 });
-    const result = t.last("a", "turn_result");
-    expect(result).toMatchObject({ outcome: "confirmed", tombstone: "cat" });
-    expect(result.points.a).toBeGreaterThanOrEqual(100);
+    expect(t.last("a", "submit_rejected").reason).toBe("off_theme");
+    t.send("a", { type: "submit", turnId: turn.turnId, label: "broom", confidence: 0 });
+    expect(t.last("a", "turn_result")).toMatchObject({ outcome: "confirmed", tombstone: "broom" });
     t.clock.advance(TURN_PAUSE_MS);
-    expect(t.last("a", "turn_start").holderId).toBe("bot-bix");
+    expect(t.last("a", "turn_start").holderId).toBe(BOT);
+    t.clock.advance(2500);
+    expect(t.last("a", "turn_result")).toMatchObject({
+      outcome: "confirmed",
+      tombstone: "mushroom",
+    });
   });
 
-  it("burns the turn when the fuse ends, then ends the match at zero hearts", () => {
-    const t = setup();
+  it("burns the fuse, ends the match and sends the credit", async () => {
+    const t = await setup();
     t.send("a", { type: "start" });
     t.clock.advance(8000);
-    expect(t.last("a", "turn_result")).toMatchObject({ outcome: "timed_out", hearts: { a: 0 } });
-    t.clock.advance(TURN_PAUSE_MS);
-    expect(t.last("a", "match_end").winnerId).toBe("bot-bix");
+    expect(t.last("a", "turn_result")).toMatchObject({ outcome: "timed_out" });
+    expect(t.last("a", "match_end")).toMatchObject({ reason: "last_standing", winnerId: BOT });
     t.clock.advance(300);
-    expect(t.last("a", "match_credited").credited).toEqual({ a: 0 });
+    expect(t.last("a", "match_credited").credited).toEqual([{ playerId: ids.u1, points: 0 }]);
   });
 
-  it("relays strokes and guesses from the holder only, and chat to everyone", () => {
-    const t = setup();
-    t.room.join(t.conn("b"), "Bo");
-    t.send("b", { type: "ready", ready: true });
+  it("drops bad frames, closes an oversize one with 4008 and checks power-up proofs", async () => {
+    const t = await setup();
+    t.room.receive("a", "{nope");
+    expect(t.closed.a).toBeUndefined();
     t.send("a", { type: "start" });
-    const id = t.last("a", "turn_start").turnId;
-    t.send("a", { type: "stroke", turnId: id, seq: 0, ops: [{ op: "end", seq: 0 }] });
-    t.send("b", { type: "stroke", turnId: id, seq: 0, ops: [{ op: "end", seq: 0 }] });
-    t.send("a", { type: "guess", turnId: id, label: "cat", confidence: 0.3 });
-    expect(t.types("b").filter((x) => x === "stroke")).toHaveLength(1);
-    expect(t.types("b")).toContain("guess");
-    expect(t.types("a")).not.toContain("stroke");
-    t.send("b", { type: "chat", text: "hi" });
-    expect(t.last("a", "chat")).toMatchObject({ handle: "Bo", text: "hi" });
-  });
-
-  it("locks settings during a match and validates them in the lobby", () => {
-    const t = setup();
-    t.send("a", {
-      type: "settings",
-      settings: { ...makeSettings(), maxPlayers: 8, fuseSeconds: 99 },
+    const turn = t.last("a", "turn_start");
+    t.send("a", { type: "power_up", turnId: turn.turnId, proof: purchaseProofFixture.token });
+    await vi.waitFor(() => expect(t.last("a", "power_up_rejected")).toBeDefined());
+    expect(t.last("a", "power_up_rejected")).toMatchObject({
+      turnId: turn.turnId,
+      reason: "expired",
     });
-    expect(t.last("a", "error").code).toBe("invalid_settings");
-    t.send("a", { type: "settings", settings: makeSettings({ chatEnabled: false }) });
-    expect(t.last("a", "settings").settings.chatEnabled).toBe(false);
-    t.send("a", { type: "start" });
-    t.send("a", { type: "settings", settings: makeSettings() });
-    expect(t.last("a", "error").code).toBe("settings_locked");
+    t.room.receive("a", JSON.stringify({ type: "chat", text: "x".repeat(2000) }));
+    expect(t.closed.a).toBe(4008);
   });
 
-  it("hands the host role to the next human when the host leaves", () => {
-    const t = setup();
-    t.room.join(t.conn("b"), "Bo");
-    t.room.leave("a");
-    expect(t.last("b", "presence").hostId).toBe("b");
+  it("goes public through the lobby and lists its card", async () => {
+    const t = await setup();
+    t.send("a", { type: "settings", settings: makeSettings({ visibility: "public" }) });
+    expect(t.room.card()).toMatchObject({ name: "Creaky Attic", playerCount: 2 });
+    expect(t.cards.at(-1)).toMatchObject({ code: "ABCD", name: "Creaky Attic" });
+  });
+
+  it("kicks a player with 4003 and serves the admin view", async () => {
+    const t = await setup();
+    t.join("b", ids.u2, "Bo");
+    t.room.kick(ids.u2);
+    expect(t.closed.b).toBe(4003);
+    expect(t.room.view().players.map((p) => p.id)).toEqual([ids.u1, BOT]);
   });
 });

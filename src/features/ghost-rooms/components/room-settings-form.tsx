@@ -1,12 +1,12 @@
 "use client";
 
+import { type RoomSettings, SETTING_LIMITS } from "@repo/shared/contract";
 import { useEffect, useState } from "react";
 import { Chip } from "~/shared/components/crayon/chip";
 import { Input } from "~/shared/components/ui/input";
 import { Label } from "~/shared/components/ui/label";
 import { cn } from "~/shared/lib/utils";
 import type { RoomCategory } from "../lib/categories";
-import { type RoomSettings, SETTING_LIMITS } from "../room-protocol";
 
 type NumericKey = {
   [K in keyof RoomSettings]: RoomSettings[K] extends number | null ? K : never;

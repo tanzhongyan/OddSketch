@@ -3,14 +3,15 @@ import { defaultSettings, type RoomSettings } from "../room-settings";
 import type { LobbyCard, Player, Standing, Turn } from "../room-state";
 import { FIXTURE_IDS } from "./ids";
 import { purchaseProofFixture } from "./purchase-proof";
+import { FIXTURE_THEME_POOL } from "./room-themes";
 import { fixtureDrawing } from "./routes";
 
 const { userA, userB, userC, match } = FIXTURE_IDS;
 
-/** Lives 1 and a 500-point cap, so the scripted match ends in a few turns. */
+/** One starting heart and a 500-point cap, so the scripted match ends in a few turns. */
 export const fixtureRoomSettings: RoomSettings = {
-  ...defaultSettings(),
-  lives: 1,
+  ...defaultSettings(FIXTURE_THEME_POOL),
+  startingLives: 1,
   maxPoints: 500,
 };
 

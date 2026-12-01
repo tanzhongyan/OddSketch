@@ -1,5 +1,6 @@
 "use client";
 
+import type { RoomErrorCode } from "@repo/shared/contract";
 import { useEffect, useState } from "react";
 import { linkProvider } from "~/features/auth";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
@@ -21,7 +22,7 @@ const HOST_NOTICE_MS = 4000;
 
 /** `/rooms/[code]`: one socket from lobby to results, and the screen that fits the room's phase. */
 export function RoomScreen({ code }: { code: string }) {
-  const { state, store, available, role } = useGhostRoom(code);
+  const { state, store, available, missing, role } = useGhostRoom(code);
   const reducedMotion = usePrefersReducedMotion();
   const fuseRunning = state.turn !== null && state.turn.endedAt === null;
   const now = useNow(fuseRunning);
@@ -44,11 +45,11 @@ export function RoomScreen({ code }: { code: string }) {
     body = <RoomNotice kind="unavailable" />;
   } else if (state.status === "outdated") {
     body = <RoomNotice kind="outdated" onReload={() => window.location.reload()} />;
-  } else if (state.phase === "gone") {
+  } else if (missing || state.phase === "gone") {
     body = <RoomNotice kind="gone" />;
   } else if (state.phase === "connecting") {
     body = <RoomNotice kind="joining" />;
-  } else if (state.phase === "results" && state.end && leftResults !== state.end.matchId) {
+  } else if (state.phase === "ended" && state.end && leftResults !== state.end.matchId) {
     body = (
       <MatchEnd
         end={state.end}
@@ -122,7 +123,7 @@ export function RoomScreen({ code }: { code: string }) {
       />
       <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
-        {state.error && state.error !== "room_gone" && state.error !== "room_full" ? (
+        {state.error && state.error !== "room_closed" && state.error !== "room_full" ? (
           <p role="alert" className="m-0 text-destructive">
             {errorText[state.error]}
           </p>
@@ -133,12 +134,11 @@ export function RoomScreen({ code }: { code: string }) {
   );
 }
 
-const errorText = {
+const errorText: Record<Exclude<RoomErrorCode, "room_closed" | "room_full">, string> = {
   settings_locked: "Settings are locked while a match runs.",
   not_host: "Only the host can do that.",
   cannot_start: "The match cannot start yet.",
-  room_full: "The room is full.",
-  room_gone: "The room is gone.",
   invalid_settings: "Those settings are not allowed.",
-  rate_limited: "Slow down a little.",
-} as const;
+  pool_too_small: "The categories are too small for this many players. Add bigger ones.",
+  public_rooms_full: "All public rooms are in use, so this room stays private.",
+};

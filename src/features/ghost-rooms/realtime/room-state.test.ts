@@ -1,8 +1,9 @@
+import type { ServerMessage } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import type { ServerMessage } from "../room-protocol";
 import {
   fixturePlayers,
   helloFor,
+  ids,
   makeSnapshot,
   makeTurn,
   scriptedMatch,
@@ -21,17 +22,17 @@ const run = (events: RoomEvent[], from = initialRoomState()): RoomState =>
   events.reduce(roomReducer, from);
 
 const points = (op: { seq: number }) => ({
-  op: "points",
+  op: "points" as const,
   seq: op.seq,
   color: 1,
-  size: 2,
-  points: [[1, 1, 0]],
+  size: 2 as const,
+  points: [[1, 1, 0] as [number, number, number]],
 });
 
 describe("roomReducer", () => {
   it("builds the lobby from hello and snapshot", () => {
-    const s = run([msg(helloFor("u2")), msg({ type: "snapshot", ...makeSnapshot() })]);
-    expect(s.selfId).toBe("u2");
+    const s = run([msg(helloFor(ids.u2)), msg({ type: "snapshot", ...makeSnapshot() })]);
+    expect(s.selfId).toBe(ids.u2);
     expect(s.phase).toBe("lobby");
     expect(s.players).toHaveLength(3);
     expect(selectRole(s).isHost).toBe(false);
@@ -78,7 +79,7 @@ describe("roomReducer", () => {
 
   it("drops a snapshot drawing that fails validation", () => {
     const s = run([
-      msg({ type: "snapshot", ...makeSnapshot({ strokes: [{ nope: 1 }], nextSeq: 4 }) }),
+      msg({ type: "snapshot", ...makeSnapshot({ strokes: [{ nope: 1 } as never], nextSeq: 4 }) }),
     ]);
     expect(s.remote.strokes).toEqual([]);
     expect(s.remote.nextSeq).toBe(0);
@@ -105,7 +106,7 @@ describe("roomReducer", () => {
     expect(s.result?.gained).toBe(140);
     expect(s.tombstones).toEqual(["cat"]);
     expect(s.turn?.endedAt).toBe(0);
-    expect(s.players.find((p) => p.id === "u1")?.answers).toBe(1);
+    expect(s.players.find((p) => p.id === ids.u1)?.answers).toBe(1);
   });
 
   it("ignores a second result for the same turn", () => {
@@ -132,37 +133,37 @@ describe("roomReducer", () => {
 
   it("shows a host-change toast once per change and not on first presence", () => {
     const first = run([
-      msg(helloFor("u2")),
-      msg({ type: "presence", players: fixturePlayers, hostId: "u1" }),
+      msg(helloFor(ids.u2)),
+      msg({ type: "presence", players: fixturePlayers, hostId: ids.u1 }),
     ]);
     expect(first.hostToast).toBeNull();
     const moved = roomReducer(
       first,
-      msg({ type: "presence", players: fixturePlayers, hostId: "u2" }),
+      msg({ type: "presence", players: fixturePlayers, hostId: ids.u2 }),
     );
     expect(moved.hostToast).toMatchObject({ handle: "Bix" });
     const same = roomReducer(
       moved,
-      msg({ type: "presence", players: fixturePlayers, hostId: "u2" }),
+      msg({ type: "presence", players: fixturePlayers, hostId: ids.u2 }),
     );
     expect(same.hostToast?.id).toBe(moved.hostToast?.id);
   });
 
   it("ends the match and attaches credit", () => {
     const s = run(scriptedMatch.map(({ message }) => msg(message, 0)));
-    expect(s.phase).toBe("results");
-    expect(s.end?.winnerId).toBe("u1");
-    expect(s.end?.credited).toEqual({ u1: 240, u2: 100 });
+    expect(s.phase).toBe("ended");
+    expect(s.end?.winnerId).toBe(ids.u1);
+    expect(s.end?.credited).toEqual({ [ids.u1]: 24, [ids.u2]: 10 });
     expect(s.categoryPrompt).toBe("Draw a wild animal");
   });
 
-  it("marks the room gone on room_gone", () => {
-    expect(run([msg({ type: "error", code: "room_gone" })]).phase).toBe("gone");
+  it("marks the room gone when it is closed", () => {
+    expect(run([msg({ type: "error", code: "room_closed" })]).phase).toBe("gone");
   });
 
   it("keeps the last 50 chat lines", () => {
     const events = Array.from({ length: 60 }, (_, i) =>
-      msg({ type: "chat", from: "u1", handle: "Ada", text: `m${i}`, at: i }),
+      msg({ type: "chat", from: ids.u1, handle: "Ada", text: `m${i}`, at: i }),
     );
     const s = run(events);
     expect(s.chat).toHaveLength(50);
@@ -171,7 +172,7 @@ describe("roomReducer", () => {
 
   it("holder role is false after the turn is decided", () => {
     const s = run([
-      msg(helloFor("u1")),
+      msg(helloFor(ids.u1)),
       msg({ type: "snapshot", ...makeSnapshot() }),
       msg({ type: "turn_start", ...makeTurn() }),
     ]);

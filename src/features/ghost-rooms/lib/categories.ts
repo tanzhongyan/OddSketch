@@ -1,11 +1,11 @@
-import { roomEligible, THEMES } from "~/features/daily-dig";
+import { ROOM_THEMES } from "@repo/shared/contract";
 
 export interface RoomCategory {
   id: string;
   prompt: string;
 }
 
-/** Categories a host can put in a room's pool: the room-eligible prompt themes. */
+/** Categories a host can put in a room's pool: the themes the Room object deals from. */
 export function roomCategories(): RoomCategory[] {
-  return THEMES.filter((t) => roomEligible(t, 3)).map((t) => ({ id: t.id, prompt: t.prompt }));
+  return ROOM_THEMES.map((t) => ({ id: t.id, prompt: t.prompt }));
 }

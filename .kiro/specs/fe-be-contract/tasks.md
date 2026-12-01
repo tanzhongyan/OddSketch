@@ -151,7 +151,7 @@
   - Proof: `make verify`
   - _Requirements: 1.7, 1.8, 1.9_
 
-- [ ] 12. (Room) Worker import boundary
+- [x] 12. (Room) Worker import boundary
   - Files: create the planned `.ast-grep/rules/boundary-workers-contract-only.yml` and its test under `.ast-grep/tests/`; the workers tsconfig maps `@repo/shared/*`
   - Produces: `make anti-slop` fails when a file under `workers/` imports `src/`, `~/server/**` or `~/features/**`
   - Proof: `make anti-slop`
@@ -189,7 +189,7 @@
   - Owner step, no Proof: both owners read the `preview-checks.yml` run on the pull request against the Vercel and Worker previews, then record the result
   - _Requirements: 6.1, 6.2_
 
-- [ ] 14. (Both) Remove the Supabase-shaped ghost-rooms code
+- [x] 14. (Both) Remove the Supabase-shaped ghost-rooms code
   - Files, deleted (transport and host-authority code the Room Durable Object and the ghost-rooms frontend plan replace): `src/features/ghost-rooms/schemas/messages.ts` and `messages.test.ts`; `realtime/{channel,room-channel,lobby-channel,room-session,host-controller,drawer-controller,player-controller,topics}.ts` and their tests; `testing/fake-channel.ts`, `testing/fake-channel.test.ts`, `testing/fixtures.ts`, `testing/arbitraries.ts`
   - Files, deleted (logic that `packages/shared/contract/match/` and the Room Durable Object own): `lib/{fuse,turn-order,rarity-bonus,standings,match-end,match-state,election,profanity,themes,card,slots,start-rules,grace}.ts` and their tests
   - Files, kept and modified: `lib/throttle.ts` keeps `createRateGate`, loses `GATES` and reads its intervals from the contract rates; `lib/throttle.test.ts` follows. `lib/handle.ts`, `lib/sync-strokes.ts`, `realtime/clock.ts` and `testing/fake-clock.ts` stay as they are
@@ -198,7 +198,7 @@
   - Proof: `make verify`
   - _Requirements: 1.7, 2.1_
 
-- [ ] 15. (BE) Match logic barrel
+- [x] 15. (BE) Match logic barrel
   - Files: modify `packages/shared/contract/index.ts` to export `match/`; extend `packages/shared/contract/index.test.ts`
   - Consumes, from ghost-rooms `tasks.md`: task 2 (`fuseMs`, `nextHolder`, `roomBonus`, `applyTurnResult`), task 3 (`unusedClasses`, `pickNextTheme`, `nextCategory`), task 4 (`decideSubmit`), task 5 (`rankStandings`, `evaluateEnd`, `electHost`, `filterText`)
   - Produces: all twelve functions at `@repo/shared/contract`; `index.test.ts` imports the barrel and fails when any public name of the design's layout table is missing or a `match/` name is not a function
@@ -310,7 +310,7 @@
   - _Requirements: 7.2, 9.1, 9.4_
   - Done: `readFlags` in `flag.ts` reads every `FLAG_REGISTRY` name from `FEATURE_FLAGS_OVERRIDE` with the existing fallback (off in production, on elsewhere); feature-flags F8 swaps it for `isFeatureEnabled` behind the same call.
 
-- [ ] 26. (Room) Worker client
+- [x] 26. (Room) Worker client
   - Files: create `src/server/worker-client.ts`, `src/server/worker-client.test.ts`; modify `src/shared/config/env.js` (`WORKER_URL`, `WORKER_SECRET`)
   - Produces: the one Worker client, `workerClient.initRoom` and `lobbyCards` with `WORKER_SECRET_HEADER` and contract bodies, mapping a 409 `public_rooms_full` to a typed result. ghost-rooms task 9 builds `rooms.create` and `rooms.lookup` on it; admin-console B5 adds `roomView`, `closeRoom` and `kickPlayer`
   - Proof: `bun run test:unit src/server/worker-client.test.ts`

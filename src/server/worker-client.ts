@@ -1,0 +1,82 @@
+import {
+  type LobbyCard,
+  lobbyCardsResponseSchema,
+  type RoomInitBody,
+  roomInitConflictSchema,
+  roomInitResponseSchema,
+  WORKER_SECRET_HEADER,
+} from "@repo/shared/contract";
+import { env } from "~/shared/config/env";
+
+export type InitRoomResult =
+  | { ok: true; code: string }
+  | { ok: false; reason: "room_exists" | "public_rooms_full" };
+
+export class WorkerUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WorkerUnavailableError";
+  }
+}
+
+export interface WorkerClient {
+  /** `POST /rooms/<CODE>/init`: a taken code or a full Lobby comes back as a typed result. */
+  initRoom(code: string, body: RoomInitBody): Promise<InitRoomResult>;
+  /** `GET /lobby/cards`: the public room cards. */
+  lobbyCards(): Promise<LobbyCard[]>;
+}
+
+/** The app's one client for the realtime Worker. Every call carries `WORKER_SECRET`. */
+export function createWorkerClient(options: {
+  baseUrl: string | undefined;
+  secret: string | undefined;
+  fetch?: typeof fetch;
+}): WorkerClient {
+  const doFetch = options.fetch ?? fetch;
+
+  async function call(path: string, init: RequestInit = {}): Promise<Response> {
+    if (!options.baseUrl || !options.secret) {
+      throw new WorkerUnavailableError("WORKER_URL or WORKER_SECRET is not set");
+    }
+    const headers = new Headers(init.headers);
+    headers.set(WORKER_SECRET_HEADER, options.secret);
+    if (init.body !== undefined) headers.set("content-type", "application/json");
+    try {
+      return await doFetch(`${options.baseUrl.replace(/\/$/, "")}${path}`, { ...init, headers });
+    } catch {
+      throw new WorkerUnavailableError(`Worker call to ${path} failed`);
+    }
+  }
+
+  return {
+    async initRoom(code, body) {
+      const response = await call(`/rooms/${code}/init`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (response.status === 201) {
+        const parsed = roomInitResponseSchema.safeParse(json);
+        if (parsed.success) return { ok: true, code: parsed.data.code };
+      }
+      if (response.status === 409) {
+        const conflict = roomInitConflictSchema.safeParse(json);
+        if (conflict.success) return { ok: false, reason: conflict.data.code };
+      }
+      throw new WorkerUnavailableError(`Worker init answered ${response.status}`);
+    },
+    async lobbyCards() {
+      const response = await call("/lobby/cards");
+      const parsed = lobbyCardsResponseSchema.safeParse(await response.json().catch(() => null));
+      if (!response.ok || !parsed.success) {
+        throw new WorkerUnavailableError(`Worker lobby cards answered ${response.status}`);
+      }
+      return parsed.data.cards;
+    },
+  };
+}
+
+export const workerClient = createWorkerClient({
+  baseUrl: env.WORKER_URL,
+  secret: env.WORKER_SECRET,
+});

@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     css: false,
-    exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**"],
+    exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**", "workers/**"],
     coverage: {
       provider: "v8",
       include: ["src/**", "packages/**/*.ts"],
@@ -24,7 +24,14 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["**/*.test.ts", "**/*.test.tsx"],
-          exclude: ["**/*.db.test.*", "e2e/**", "node_modules/**", ".next/**", ".worktrees/**"],
+          exclude: [
+            "**/*.db.test.*",
+            "e2e/**",
+            "node_modules/**",
+            ".next/**",
+            ".worktrees/**",
+            "workers/**",
+          ],
         },
       },
       {
@@ -34,7 +41,7 @@ export default defineConfig({
           include: ["**/*.db.test.ts", "**/*.db.test.tsx"],
           // One shared Postgres: seed and unseed tests assert global counts, so files run one at a time.
           fileParallelism: false,
-          exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**"],
+          exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**", "workers/**"],
         },
       },
     ],

@@ -1,8 +1,8 @@
+import type { Player } from "@repo/shared/contract";
 import { Ghost } from "lucide-react";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
-import type { Player } from "../room-protocol";
 
 export interface PlayerSlotProps {
   player: Player | null;

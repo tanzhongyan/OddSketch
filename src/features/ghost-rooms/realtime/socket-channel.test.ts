@@ -1,5 +1,5 @@
+import { type ServerMessage, serverMessageSchema } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import { type ServerMessage, serverMessageSchema } from "../room-protocol";
 import { createFakeClock } from "../testing/fake-clock";
 import { createSocketChannel, type SocketLike } from "./socket-channel";
 
@@ -19,8 +19,10 @@ class FakeSocket implements SocketLike {
   }
 }
 
+const P1 = "00000001-0000-4000-8000-000000000001";
+
 const hello = (version: number) =>
-  JSON.stringify({ type: "hello", protocolVersion: version, playerId: "p1", hostId: "p1" });
+  JSON.stringify({ type: "hello", protocolVersion: version, playerId: P1, hostId: P1 });
 
 function setup(extra: { refresh?: () => Promise<boolean>; token?: string | null } = {}) {
   const clock = createFakeClock();

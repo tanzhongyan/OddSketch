@@ -1,408 +1,238 @@
-import { TURN_PAUSE_MS } from "@repo/shared/contract";
-import type { Clock } from "../realtime/clock";
 import {
-  type ClientMessage,
+  type AdminRoomView,
+  adminViewOf,
+  checkProof,
+  clientMessageSchema,
+  initialRoomState,
   type LobbyCard,
-  type Player,
-  PROTOCOL_VERSION,
-  type RoomErrorCode,
-  type RoomPhase,
+  lobbyCardOf,
+  type ProofKey,
+  ROOM_POINTS_RATE,
+  ROOM_THEMES,
+  ROOM_WIN_BONUS,
+  type RoomEffect,
+  type RoomInput,
   type RoomSettings,
-  roomSettingsSchema,
+  type RoomState,
+  readMessage,
   type ServerMessage,
-  type Standing,
-  type Turn,
-} from "../room-protocol";
-import { makeSettings } from "./room-fixtures";
-
-/** Themes the mock deals from; the real Worker reads the committed prompt data instead. */
-const MOCK_THEMES = [
-  {
-    id: "spk-witch",
-    prompt: "What's in the witch's cupboard?",
-    classes: ["broom", "mushroom", "cat", "owl", "hat", "hourglass", "key", "teapot", "spider"],
-  },
-  {
-    id: "spk-storm",
-    prompt: "Stormy night out there",
-    classes: ["moon", "star", "lightning", "cloud", "tornado", "rain", "mountain", "tree"],
-  },
-] as const;
+  stepRoom,
+  type TimerKind,
+  unusedClasses,
+} from "@repo/shared/contract";
+import type { Clock } from "../realtime/clock";
 
 const BOT_THINK_MS = 2500;
-const RESULTS_HOLD_MS = 6000;
+const CREDIT_DELAY_MS = 300;
+const BOT = { id: "b0b0b0b0-0000-4000-8000-00000000b0b0", handle: "Bix", linked: false };
+const BOT_CONN = "bot";
 
 export interface MockConnection {
   id: string;
   send(message: ServerMessage): void;
+  close(code: number): void;
+}
+
+export interface MockLobby {
+  /** The Room_Name for a public room, or null when the public rooms are full. */
+  reserve(code: string): string | null;
+  update(code: string, card: LobbyCard | null): void;
 }
 
 export interface MockRoom {
-  join(connection: MockConnection, handle: string): void;
-  leave(id: string): void;
-  receive(id: string, message: ClientMessage): void;
-  card(): LobbyCard;
-  /** Calls `listener` whenever the lobby card may have changed. */
-  onChange(listener: () => void): void;
+  join(connection: MockConnection, user: { id: string; handle: string; linked: boolean }): void;
+  leave(connectionId: string): void;
+  /** One raw WebSocket text frame from a connection. */
+  receive(connectionId: string, raw: unknown): void;
+  card(): LobbyCard | null;
+  view(): AdminRoomView;
+  hasPlayer(userId: string): boolean;
+  close(): void;
+  kick(userId: string): void;
   dispose(): void;
 }
 
-interface Slot extends Player {
-  bot: boolean;
-}
-
 /**
- * A small in-memory stand-in for one Room_DO: lobby, hot-potato turns with a fuse, hearts,
- * rejected submits, results and the credit message. It speaks the room protocol only, so the
- * real transport and screens run against it unchanged. Bots fill a room to three players.
+ * A stand-in for one Room object: it runs the contract's room machine with in-memory timers,
+ * plain sockets and a bot named Bix, and answers the match result itself the way the app would.
  */
 export function createMockRoom(options: {
   code: string;
   clock: Clock;
-  settings?: RoomSettings;
+  settings: RoomSettings;
+  hostId: string;
+  name: string | null;
+  lobby: MockLobby;
+  proofKey: ProofKey;
+  random?: () => number;
 }): MockRoom {
-  const { code, clock } = options;
-  let settings = options.settings ?? makeSettings();
-  const connections = new Map<string, MockConnection>();
-  const slots: Slot[] = [];
-  let hostId = "";
-  let phase: RoomPhase = "lobby";
-  let tombstones: string[] = [];
-  let turn: (Turn & { ended: boolean }) | null = null;
-  let turnNo = 0;
-  let order: string[] = [];
-  let opLog: unknown[] = [];
-  let fuseStarted = 0;
-  let matchNo = 0;
-  const cancels: (() => void)[] = [];
-  const changeListeners: (() => void)[] = [];
-
-  const changed = () => {
-    for (const l of changeListeners) l();
-  };
-  const later = (fn: () => void, ms: number) => cancels.push(clock.setTimeout(fn, ms));
-  const broadcast = (message: ServerMessage, except?: string) => {
-    for (const c of connections.values()) if (c.id !== except) c.send(message);
-  };
-  const players = (): Player[] => slots.map(({ bot: _bot, ...p }) => p);
-  const slot = (id: string) => slots.find((s) => s.id === id);
-  const presence = () => {
-    broadcast({ type: "presence", players: players(), hostId });
-    changed();
-  };
-  const fail = (id: string, errorCode: RoomErrorCode) =>
-    connections.get(id)?.send({ type: "error", code: errorCode });
-
-  const snapshot = (): ServerMessage => ({
-    type: "snapshot",
+  const { code, clock, lobby, proofKey } = options;
+  const deps = { random: options.random ?? Math.random, themes: ROOM_THEMES };
+  let state: RoomState = initialRoomState(
     code,
-    phase,
-    hostId,
-    settings,
-    players: players(),
-    tombstones,
-    turn,
-    fuseRemainingMs:
-      turn && !turn.ended ? Math.max(0, turn.fuseMs - (clock.now() - fuseStarted)) : null,
-    strokes: [],
-    nextSeq: 0,
-  });
+    options.settings,
+    options.hostId,
+    options.name,
+    clock.now(),
+  );
+  const connections = new Map<string, MockConnection>();
+  const timers = new Map<TimerKind, () => void>();
+  const pending = new Set<() => void>();
+  let disposed = false;
 
-  const standings = (): Standing[] =>
-    [...slots]
-      .sort((a, b) => b.points - a.points || b.hearts - a.hearts)
-      .map((s, i) => ({
-        playerId: s.id,
-        handle: s.handle,
-        place: i + 1,
-        points: s.points,
-        answers: s.answers,
-        linked: s.linked,
-      }));
+  const later = (fn: () => void, ms: number) => {
+    const cancel = clock.setTimeout(() => {
+      pending.delete(cancel);
+      fn();
+    }, ms);
+    pending.add(cancel);
+  };
 
-  const living = () => order.filter((id) => (slot(id)?.hearts ?? 0) > 0);
-
-  const endMatch = (reason: "last_standing" | "max_points" | "pool_exhausted") => {
-    phase = "results";
-    const table = standings();
-    const matchId = `match-${++matchNo}`;
-    broadcast({
-      type: "match_end",
-      matchId,
-      reason,
-      winnerId: table[0]?.playerId ?? null,
-      standings: table,
-    });
+  const bot = (message: ServerMessage) => {
+    if (message.type !== "turn_start" || message.holderId !== BOT.id) return;
     later(() => {
-      const credited = Object.fromEntries(
-        slots.filter((s) => s.linked && !s.bot).map((s) => [s.id, s.points]),
-      );
-      broadcast({ type: "match_credited", matchId, credited });
-    }, 300);
-    later(() => {
-      phase = "lobby";
-      turn = null;
-      for (const s of slots) {
-        s.ready = s.bot;
-        s.out = false;
+      const turn = state.turn;
+      if (!turn || turn.turnId !== message.turnId || turn.decided) return;
+      const theme = ROOM_THEMES.find((t) => t.id === turn.themeId);
+      const label = theme ? unusedClasses(theme, state.tombstones)[0] : undefined;
+      if (label) {
+        step({
+          kind: "message",
+          conn: BOT_CONN,
+          message: { type: "submit", turnId: turn.turnId, label, confidence: 0.5 },
+          now: clock.now(),
+        });
       }
-      broadcast(snapshot());
-      changed();
-    }, RESULTS_HOLD_MS);
-    changed();
+    }, BOT_THINK_MS);
   };
 
-  const settle = (outcome: "confirmed" | "timed_out", label: string | null) => {
-    if (!turn || turn.ended) return;
-    turn.ended = true;
-    const holder = slot(turn.holderId);
-    if (holder) {
-      if (outcome === "confirmed" && label) {
-        const bonus = Math.min(200, (turn.classes.indexOf(label) % 6) * 40);
-        holder.points += 100 + bonus;
-        holder.answers += 1;
-        tombstones = [...tombstones, label];
-      } else {
-        holder.hearts = Math.max(0, holder.hearts - 1);
-        holder.out = holder.hearts === 0;
-      }
-    }
-    broadcast({
-      type: "turn_result",
-      turnId: turn.turnId,
-      outcome,
-      tombstone: outcome === "confirmed" ? label : null,
-      points: Object.fromEntries(slots.map((s) => [s.id, s.points])),
-      hearts: Object.fromEntries(slots.map((s) => [s.id, s.hearts])),
-      out: slots.filter((s) => s.out).map((s) => s.id),
-      standings: standings(),
-    });
-    const capped = settings.maxPoints !== null && (holder?.points ?? 0) >= settings.maxPoints;
-    if (living().length <= 1 || capped) {
-      later(() => endMatch(capped ? "max_points" : "last_standing"), TURN_PAUSE_MS);
-    } else {
-      later(nextTurn, TURN_PAUSE_MS);
-    }
+  const deliver = (conn: string, message: ServerMessage) => {
+    if (conn === BOT_CONN) bot(message);
+    else connections.get(conn)?.send(message);
   };
 
-  const nextTurn = () => {
-    const alive = living();
-    if (phase !== "playing" || alive.length === 0) return;
-    const previous = turn?.holderId;
-    const start = previous ? order.indexOf(previous) : -1;
-    let holderId = alive[0] as string;
-    for (let step = 1; step <= order.length; step++) {
-      const candidate = order[(start + step) % order.length] as string;
-      if (alive.includes(candidate)) {
-        holderId = candidate;
-        break;
-      }
-    }
-    const wrapped = previous !== undefined && order.indexOf(holderId) <= start;
-    const lap = (turn?.lap ?? 0) + (wrapped ? 1 : 0);
-    const theme = MOCK_THEMES[Math.floor(turnNo / 4) % MOCK_THEMES.length] ?? MOCK_THEMES[0];
-    if (turnNo > 0 && turnNo % 4 === 0) {
-      broadcast({
-        type: "category_change",
-        themeId: theme.id,
-        prompt: theme.prompt,
-        classes: [...theme.classes],
-      });
-    }
-    const fuseMs = Math.max(6, settings.fuseSeconds - settings.fuseShrinkSeconds * lap) * 1000;
-    turnNo += 1;
-    turn = {
-      turnId: `turn-${turnNo}`,
-      holderId,
-      themeId: theme.id,
-      prompt: theme.prompt,
-      classes: [...theme.classes],
-      lap,
-      fuseMs,
-      seq: turnNo,
-      ended: false,
-    };
-    opLog = [];
-    fuseStarted = clock.now();
-    const { ended: _ended, ...wire } = turn;
-    broadcast({ type: "turn_start", ...wire });
-    const id = turn.turnId;
-    later(() => {
-      if (turn?.turnId === id) settle("timed_out", null);
-    }, fuseMs);
-    if (slot(holderId)?.bot) {
-      later(() => {
-        if (turn?.turnId !== id || turn.ended) return;
-        const free = turn.classes.filter((c) => !tombstones.includes(c));
-        settle("confirmed", free[0] ?? null);
-      }, BOT_THINK_MS);
-    }
-    changed();
-  };
-
-  const start = (id: string) => {
-    if (id !== hostId) return fail(id, "not_host");
-    if (phase !== "lobby") return fail(id, "settings_locked");
-    const humans = slots.filter((s) => !s.bot);
-    if (humans.some((s) => !s.ready && s.id !== hostId) || slots.length < 2) {
-      return fail(id, "cannot_start");
-    }
-    for (const s of slots) {
-      s.hearts = settings.startingLives;
-      s.points = 0;
-      s.answers = 0;
-      s.out = false;
-    }
-    tombstones = [];
-    order = slots.map((s) => s.id);
-    turn = null;
-    turnNo = 0;
-    phase = "playing";
-    broadcast(snapshot());
-    nextTurn();
-  };
-
-  return {
-    join(connection, handle) {
-      if (slots.filter((s) => s.connected).length >= settings.maxPlayers) {
-        connection.send({ type: "error", code: "room_full" });
+  const run = (effect: RoomEffect) => {
+    switch (effect.kind) {
+      case "send":
+        return deliver(effect.conn, effect.message);
+      case "broadcast":
+        for (const conn of [BOT_CONN, ...connections.keys()]) {
+          if (conn !== effect.except && (conn !== BOT_CONN || state.conns[BOT_CONN])) {
+            deliver(conn, effect.message);
+          }
+        }
+        return;
+      case "close": {
+        const connection = connections.get(effect.conn);
+        connections.delete(effect.conn);
+        connection?.close(effect.code);
         return;
       }
+      case "timer": {
+        timers.get(effect.timer)?.();
+        timers.delete(effect.timer);
+        if (effect.at === null) return;
+        const timer = effect.timer;
+        timers.set(
+          timer,
+          clock.setTimeout(
+            () => {
+              timers.delete(timer);
+              step({ kind: "deadline", timer, now: clock.now() });
+            },
+            Math.max(0, effect.at - clock.now()),
+          ),
+        );
+        return;
+      }
+      case "lobby":
+        return lobby.update(code, effect.card);
+      case "reserve": {
+        const name = lobby.reserve(code);
+        return step({
+          kind: "reserved",
+          conn: effect.conn,
+          settings: effect.settings,
+          name,
+          now: clock.now(),
+        });
+      }
+      case "result": {
+        const { matchId, winnerId, standings } = effect.body;
+        const credited = standings
+          .filter((s) => s.linked)
+          .map((s) => ({
+            playerId: s.playerId,
+            points:
+              Math.floor(s.points / ROOM_POINTS_RATE) +
+              (s.playerId === winnerId ? ROOM_WIN_BONUS : 0),
+          }));
+        later(() => step({ kind: "credited", matchId, credited }), CREDIT_DELAY_MS);
+        return;
+      }
+      case "destroy":
+        for (const cancel of timers.values()) cancel();
+        timers.clear();
+        return;
+      case "void":
+      case "persist":
+        return;
+    }
+  };
+
+  function step(input: RoomInput) {
+    if (disposed) return;
+    const result = stepRoom(state, input, deps);
+    state = result.state;
+    for (const effect of result.effects) run(effect);
+  }
+
+  const now = () => clock.now();
+
+  return {
+    join(connection, user) {
       connections.set(connection.id, connection);
-      if (!slot(connection.id)) {
-        slots.push({
-          id: connection.id,
-          handle,
-          character: "ghost",
-          hearts: settings.startingLives,
-          points: 0,
-          answers: 0,
-          ready: false,
-          out: false,
-          connected: true,
-          linked: true,
-          bot: false,
+      step({ kind: "join", conn: connection.id, user, now: now() });
+      if (!state.conns[BOT_CONN] && state.phase === "lobby" && state.players.length === 1) {
+        step({ kind: "join", conn: BOT_CONN, user: BOT, now: now() });
+        step({
+          kind: "message",
+          conn: BOT_CONN,
+          message: { type: "ready", ready: true },
+          now: now(),
         });
       }
-      if (!hostId) hostId = connection.id;
-      if (slots.length === 1) {
-        slots.push({
-          id: "bot-bix",
-          handle: "Bix",
-          character: "ghost",
-          hearts: settings.startingLives,
-          points: 0,
-          answers: 0,
-          ready: true,
-          out: false,
-          connected: true,
-          linked: false,
-          bot: true,
-        });
+    },
+    leave(connectionId) {
+      connections.delete(connectionId);
+      step({ kind: "leave", conn: connectionId, now: now() });
+    },
+    receive(connectionId, raw) {
+      const read = readMessage(clientMessageSchema, raw);
+      if (!read.ok) {
+        step({ kind: "bad_frame", conn: connectionId, reason: read.reason, now: now() });
+        return;
       }
-      connection.send({
-        type: "hello",
-        protocolVersion: PROTOCOL_VERSION,
-        playerId: connection.id,
-        hostId,
-      });
-      connection.send(snapshot());
-      if (turn && !turn.ended && opLog.length > 0) {
-        connection.send({ type: "stroke", turnId: turn.turnId, seq: 0, ops: opLog.slice(0, 64) });
+      const message = read.message;
+      if (message.type === "power_up") {
+        const at = now();
+        void checkProof(message.proof, proofKey, Date.now()).then((proof) =>
+          step({ kind: "proof", conn: connectionId, turnId: message.turnId, proof, now: at }),
+        );
+        return;
       }
-      presence();
+      step({ kind: "message", conn: connectionId, message, now: now() });
     },
-    leave(id) {
-      connections.delete(id);
-      const s = slot(id);
-      if (phase === "lobby") slots.splice(slots.indexOf(s as Slot), 1);
-      else if (s) s.connected = false;
-      if (id === hostId) {
-        hostId = slots.find((p) => !p.bot && p.connected)?.id ?? "";
-      }
-      presence();
-    },
-    receive(id, message) {
-      const sender = slot(id);
-      if (!sender) return;
-      switch (message.type) {
-        case "ready":
-          sender.ready = message.ready;
-          presence();
-          break;
-        case "settings": {
-          if (id !== hostId) return fail(id, "not_host");
-          if (phase !== "lobby") return fail(id, "settings_locked");
-          const parsed = roomSettingsSchema.safeParse(message.settings);
-          if (!parsed.success || parsed.data.maxPlayers < slots.length) {
-            return fail(id, "invalid_settings");
-          }
-          settings = parsed.data;
-          broadcast({ type: "settings", settings });
-          changed();
-          break;
-        }
-        case "start":
-          start(id);
-          break;
-        case "stroke":
-          if (turn && !turn.ended && turn.turnId === message.turnId && turn.holderId === id) {
-            opLog.push(...message.ops);
-            broadcast(message, id);
-          }
-          break;
-        case "guess":
-          if (turn && !turn.ended && turn.turnId === message.turnId && turn.holderId === id) {
-            broadcast(message, id);
-          }
-          break;
-        case "submit": {
-          if (!turn || turn.ended || turn.turnId !== message.turnId || turn.holderId !== id) return;
-          const ok = turn.classes.includes(message.label) && !tombstones.includes(message.label);
-          if (ok) settle("confirmed", message.label);
-          else
-            connections
-              .get(id)
-              ?.send({ type: "submit_rejected", turnId: turn.turnId, reason: "off_theme" });
-          break;
-        }
-        case "chat":
-          if (settings.chatEnabled) {
-            broadcast({
-              type: "chat",
-              from: id,
-              handle: sender.handle,
-              text: message.text,
-              at: clock.now(),
-            });
-          }
-          break;
-        case "sync_request":
-          connections.get(id)?.send(snapshot());
-          if (turn && !turn.ended && opLog.length > 0) {
-            connections
-              .get(id)
-              ?.send({ type: "stroke", turnId: turn.turnId, seq: 0, ops: opLog.slice(0, 64) });
-          }
-          break;
-      }
-    },
-    card() {
-      return {
-        code,
-        hostHandle: slot(hostId)?.handle ?? "Host",
-        playerCount: slots.filter((s) => s.connected).length,
-        maxPlayers: settings.maxPlayers,
-        poolSize: settings.categoryPool.length,
-        phase: phase === "lobby" ? "lobby" : "playing",
-      };
-    },
-    onChange(listener) {
-      changeListeners.push(listener);
-    },
+    card: () => lobbyCardOf(state),
+    view: () => adminViewOf(state),
+    hasPlayer: (userId) => state.players.some((p) => p.id === userId),
+    close: () => step({ kind: "admin", action: "close" }),
+    kick: (userId) => step({ kind: "admin", action: "kick", userId, now: now() }),
     dispose() {
-      for (const cancel of cancels) cancel();
-      cancels.length = 0;
+      disposed = true;
+      for (const cancel of [...timers.values(), ...pending]) cancel();
+      timers.clear();
+      pending.clear();
     },
   };
 }

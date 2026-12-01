@@ -4,19 +4,19 @@ Setup, commands and gates are in [README.md](README.md) and [AGENTS.md](AGENTS.m
 
 ## Mock room server
 
-Ghost Rooms talk to a Cloudflare Worker. Until the Worker is deployed, `make mock-rooms` starts a local stand-in so the room screens run with no Worker.
+`make mock-rooms` starts a local stand-in for the realtime Worker, so the room screens run with no Worker and no Supabase.
 
 1. Run `make mock-rooms`. It listens on port 8787, or on `MOCK_ROOMS_PORT`.
 2. Set `NEXT_PUBLIC_ROOMS_URL="ws://localhost:8787"` in `.env`, then run `make dev`.
-3. Open `/rooms`. Room `ABCD` exists on start. Create more from the page.
+3. Open `/rooms`. Public room `ABCD` exists on start. Create more from the page.
 
-The server speaks the room protocol in `src/features/ghost-rooms/room-protocol.ts`, so the real transport and screens run unchanged.
+Each room runs the same room machine as the Worker (`packages/shared/contract/match/room-machine.ts`), so the messages, errors and close codes match.
 
-- `/lobby` sends the public room cards. Two of them (`WXYZ`, `QRST`) are static and show a full room and a gone room.
-- `/rooms/<CODE>` runs a small simulation: a bot named Bix joins every new room, the fuse runs, hearts drop on a burnt turn, and the match ends with a credit message.
-- `POST /rooms` creates a room from the settings JSON. More than 20 creates a minute answer 429 with `Retry-After`.
-- Every client frame goes through `parseMessage`; invalid frames are dropped.
-- It has no auth and keeps all state in memory. Never deploy it.
+- It serves the Worker's paths: the `/lobby` and `/rooms/<CODE>` sockets, `GET /rooms/<CODE>` (404 for an unknown code), `POST /rooms/<CODE>/init`, the admin `view`, `close` and `kick` endpoints and `GET /lobby/cards`, behind `WORKER_SECRET` (default `mock-worker-secret`).
+- `POST /rooms` creates a room from the settings JSON for the browser's room directory. More than 20 creates a minute answer 429 with `Retry-After`.
+- A bot named Bix joins every new room, is always ready and buries the first unused class of its turn. Match results are credited by the mock itself.
+- It reads the user id from the token's `sub` without verifying it, or makes a fresh id. Power-up proofs are checked with `POWERUP_PROOF_SECRET` (default: the contract fixture secret).
+- Two static cards (`WXYZ`, `QRST`) show a full room and a busy one. Never deploy it.
 
 ## Spike S1 procedure
 

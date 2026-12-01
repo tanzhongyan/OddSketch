@@ -2,6 +2,7 @@
 	anti-slop knip dupes db-generate db-push db-migrate db-check tokens contrast brand-check \
 	licenses security restore-drill seed new-feature clean-examples doctor \
 	e2e crawl a11y lighthouse static-routes stories stories-build mock-rooms \
+	workers-dev typecheck-workers test-workers \
 	smoke-realtime smoke-rls
 
 BIN := node_modules/.bin
@@ -99,6 +100,16 @@ stories-build:
 mock-rooms:
 	bun scripts/mock-room-server.ts
 
+# The realtime Worker under wrangler dev on port 8787, bindings from workers/.dev.vars.
+workers-dev:
+	cd workers && bun run dev
+
+typecheck-workers:
+	cd workers && ../$(BIN)/tsc --noEmit -p .
+
+test-workers:
+	cd workers && bun run test
+
 # Preview checks, run against PREVIEW_URL (or a local server).
 e2e:
 	node scripts/playwright-run.mjs smoke theme
@@ -116,10 +127,10 @@ static-routes: build
 	node scripts/static-routes.mjs
 
 # Fast gate for hooks: no database, no build.
-verify: typecheck lint test-unit anti-slop policy tokens contrast brand-check db-check
+verify: typecheck typecheck-workers lint test-unit test-workers anti-slop policy tokens contrast brand-check db-check
 
 # Full gate set used by CI. Tests need DATABASE_URL and a migrated database.
-check: typecheck lint test build knip dupes anti-slop policy tokens contrast brand-check db-check
+check: typecheck typecheck-workers lint test test-workers build knip dupes anti-slop policy tokens contrast brand-check db-check
 
 db-generate:
 	bun run db:generate

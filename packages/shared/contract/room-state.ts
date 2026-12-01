@@ -3,8 +3,8 @@ import { drawingSchema } from "./drawing";
 import { cosmeticIdSchema, labelSchema, roomCodeSchema, themeIdSchema, userIdSchema } from "./ids";
 import { roomSettingsSchema, SETTING_LIMITS } from "./room-settings";
 
-/** Most hearts a player can hold: the top of the lives setting. */
-export const HEARTS_MAX = SETTING_LIMITS.lives.max;
+/** Most hearts a player can hold: the top of the `maxLives` setting. */
+export const HEARTS_MAX = SETTING_LIMITS.maxLives.max;
 /** Longest player handle, the same as the profile handle. */
 export const HANDLE_MAX_CHARS = 40;
 /** Room chat line limit. */

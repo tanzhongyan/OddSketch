@@ -1,15 +1,15 @@
+import {
+  type LobbyChannel,
+  lobbyMessageSchema,
+  type RoomChannel,
+  serverMessageSchema,
+} from "@repo/shared/contract";
 import type { ZodType } from "zod";
 import { ensureGuestSession, getAccessToken, getSupabaseBrowserClient } from "~/features/auth";
 import { realClock } from "../realtime/clock";
 import { roomsBaseUrl } from "../realtime/endpoint";
 import { createHttpRoomDirectory, type RoomDirectory } from "../realtime/room-directory";
 import { createSocketChannel, type SocketLike } from "../realtime/socket-channel";
-import {
-  type LobbyChannel,
-  lobbyMessageSchema,
-  type RoomChannel,
-  serverMessageSchema,
-} from "../room-protocol";
 
 async function token(): Promise<string | null> {
   await ensureGuestSession();
@@ -44,6 +44,19 @@ export const openRoomChannel = (code: string): RoomChannel | null =>
   open(`/rooms/${code}`, serverMessageSchema);
 
 export const openLobbyChannel = (): LobbyChannel | null => open("/lobby", lobbyMessageSchema);
+
+/** False when the realtime server says no room has this code; true when it has one or cannot say. */
+export async function roomExists(code: string): Promise<boolean> {
+  const base = roomsBaseUrl();
+  if (!base) return true;
+  try {
+    const query = await token().then((t) => (t ? `?token=${encodeURIComponent(t)}` : ""));
+    const response = await fetch(`${base.replace(/^ws/, "http")}/rooms/${code}${query}`);
+    return response.status !== 404;
+  } catch {
+    return true;
+  }
+}
 
 export function browserRoomDirectory(): RoomDirectory | null {
   const base = roomsBaseUrl();

@@ -1,8 +1,8 @@
+import type { LobbyCard } from "@repo/shared/contract";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { cn } from "~/shared/lib/utils";
-import type { LobbyCard } from "../room-protocol";
 import { RoomCard } from "./room-card";
 
 export interface RoomListProps {

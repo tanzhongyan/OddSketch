@@ -46,6 +46,7 @@
     "coverage",
     "storybook-static",
     ".worktrees",
-    "preview-checks"
+    "preview-checks",
+    "workers"
   ]
 }

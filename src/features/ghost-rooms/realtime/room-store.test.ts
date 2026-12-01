@@ -1,8 +1,13 @@
+import type {
+  ChannelStatus,
+  ClientMessage,
+  RoomChannel,
+  ServerMessage,
+} from "@repo/shared/contract";
 import { GUESS_BROADCAST_MS, STROKE_BATCH_MS } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
-import type { ChannelStatus, ClientMessage, RoomChannel, ServerMessage } from "../room-protocol";
 import { createFakeClock } from "../testing/fake-clock";
-import { helloFor, makeSnapshot, makeTurn } from "../testing/room-fixtures";
+import { helloFor, ids, makeSnapshot, makeTurn } from "../testing/room-fixtures";
 import { acquireRoomStore, createRoomStore } from "./room-store";
 
 function fakeChannel() {
@@ -36,7 +41,7 @@ function playing() {
   const clock = createFakeClock(1000);
   const ch = fakeChannel();
   const store = createRoomStore(ch.channel, clock);
-  ch.push(helloFor("u1"));
+  ch.push(helloFor(ids.u1));
   ch.push({ type: "snapshot", ...makeSnapshot() });
   ch.push({ type: "turn_start", ...makeTurn() });
   return { clock, ch, store };

@@ -41,7 +41,6 @@ const routes: readonly RouteSpec[] = [
   createRoute("daily.labelRarity", "query", "protected", "read"),
   createRoute("rooms.create", "mutation", "protected", "roomCreate"),
   createRoute("rooms.lookup", "query", "protected", "read"),
-  createRoute("rooms.recordMatch", "mutation", "protected", "write"),
   createRoute("ads.list", "query", "public", "read"),
   createRoute("ads.submit", "mutation", "linked", "adSubmit"),
   createRoute("ads.report", "mutation", "linked", "write"),

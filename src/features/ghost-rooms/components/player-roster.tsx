@@ -1,7 +1,7 @@
+import type { Player } from "@repo/shared/contract";
 import { Cat, Cloud, Ghost, Rabbit, Sandwich, Skull } from "lucide-react";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
-import type { Player } from "../room-protocol";
 import { HeartPips } from "./heart-pips";
 
 const AVATARS = {

@@ -1,51 +1,57 @@
 import { z } from "zod";
+import { themeIdSchema } from "./ids";
 
-const range = {
-  startFuseS: [8, 30],
-  fuseShrinkS: [0, 3],
-  lives: [1, 5],
-  regainLifeAt: [100, 1000],
-  maxPoints: [500, 5000],
-  maxPlayers: [2, 8],
-} as const;
-
-/** Numeric ranges of the host settings form and the Room object. */
+/** Ranges and defaults of the host settings. The settings form and the Room object read only these. */
 export const SETTING_LIMITS = {
-  startFuseS: { min: range.startFuseS[0], max: range.startFuseS[1] },
-  fuseShrinkS: { min: range.fuseShrinkS[0], max: range.fuseShrinkS[1] },
-  lives: { min: range.lives[0], max: range.lives[1] },
-  regainLifeAt: { min: range.regainLifeAt[0], max: range.regainLifeAt[1] },
-  maxPoints: { min: range.maxPoints[0], max: range.maxPoints[1] },
-  maxPlayers: { min: range.maxPlayers[0], max: range.maxPlayers[1] },
+  maxPlayers: { min: 2, max: 8, default: 8 },
+  startingLives: { min: 1, max: 5, default: 2 },
+  maxLives: { min: 1, max: 5, default: 3 },
+  fuseSeconds: { min: 8, max: 30, default: 15 },
+  fuseShrinkSeconds: { min: 0, max: 3, default: 1 },
+  healPoints: { min: 100, max: 1000, default: 300 },
+  maxPoints: { min: 500, max: 5000 },
 } as const;
 
-const int = (key: keyof typeof range) => z.number().int().min(range[key][0]).max(range[key][1]);
+/** Most theme ids in one room's category pool; keeps a `settings` message under its size cap. */
+export const CATEGORY_POOL_MAX = 64;
 
-export const roomSettingsSchema = z.strictObject({
-  category: z.discriminatedUnion("mode", [
-    z.strictObject({ mode: z.literal("fixed"), themeId: z.string().min(1) }),
-    z.strictObject({ mode: z.literal("rotating") }),
-  ]),
-  startFuseS: int("startFuseS"),
-  fuseShrinkS: int("fuseShrinkS"),
-  lives: int("lives"),
-  regainLifeAt: int("regainLifeAt").nullable(),
-  maxPoints: int("maxPoints").nullable(),
-  visibility: z.enum(["public", "private"]),
-  maxPlayers: int("maxPlayers"),
-});
+const intIn = (limit: { min: number; max: number }) =>
+  z.number().int().min(limit.min).max(limit.max);
+
+export const roomSettingsSchema = z
+  .strictObject({
+    visibility: z.enum(["public", "private"]).default("public"),
+    maxPlayers: intIn(SETTING_LIMITS.maxPlayers).default(SETTING_LIMITS.maxPlayers.default),
+    startingLives: intIn(SETTING_LIMITS.startingLives).default(
+      SETTING_LIMITS.startingLives.default,
+    ),
+    maxLives: intIn(SETTING_LIMITS.maxLives).default(SETTING_LIMITS.maxLives.default),
+    fuseSeconds: intIn(SETTING_LIMITS.fuseSeconds).default(SETTING_LIMITS.fuseSeconds.default),
+    fuseShrinkSeconds: intIn(SETTING_LIMITS.fuseShrinkSeconds).default(
+      SETTING_LIMITS.fuseShrinkSeconds.default,
+    ),
+    /** Null turns healing off. */
+    healPoints: intIn(SETTING_LIMITS.healPoints)
+      .nullable()
+      .default(SETTING_LIMITS.healPoints.default),
+    /** Null means no points cap. */
+    maxPoints: intIn(SETTING_LIMITS.maxPoints).nullable().default(null),
+    /** Theme ids of the prompt data the match deals from, distinct. */
+    categoryPool: z
+      .array(themeIdSchema)
+      .min(1)
+      .max(CATEGORY_POOL_MAX)
+      .refine((ids) => new Set(ids).size === ids.length, { message: "Duplicate theme id" }),
+    chatEnabled: z.boolean().default(true),
+  })
+  .refine((settings) => settings.maxLives >= settings.startingLives, {
+    path: ["maxLives"],
+    message: "maxLives is below startingLives",
+  });
 
 export type RoomSettings = z.infer<typeof roomSettingsSchema>;
 
-export function defaultSettings(): RoomSettings {
-  return {
-    category: { mode: "rotating" },
-    startFuseS: 15,
-    fuseShrinkS: 1,
-    lives: 2,
-    regainLifeAt: 300,
-    maxPoints: null,
-    visibility: "public",
-    maxPlayers: 8,
-  };
+/** Defaults for a new room dealing from `categoryPool`. */
+export function defaultSettings(categoryPool: readonly string[]): RoomSettings {
+  return roomSettingsSchema.parse({ categoryPool: [...categoryPool] });
 }

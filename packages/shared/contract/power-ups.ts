@@ -98,7 +98,10 @@ export const POWER_UP_VOID_REASONS = [
   "power_up_limit",
 ] as const satisfies readonly PowerUpRejectReason[];
 
-/** Body the Room object posts to `POST /api/internal/powerups/void`. */
+/** Server-only app route the Room object posts a rejected proof's nonce to, so the player is refunded. */
+export const POWERUP_VOID_PATH = "/api/internal/powerups/void";
+
+/** Body the Room object posts to `POWERUP_VOID_PATH`. */
 export const powerUpVoidBodySchema = z.strictObject({
   nonce: proofNonceSchema,
   reason: z.enum(POWER_UP_VOID_REASONS),
@@ -143,7 +146,8 @@ const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> | null => {
   }
 };
 
-const signedPart = (body: string) => new TextEncoder().encode(`${PROOF_PREFIX}${body}`);
+const signedPart = (body: string) =>
+  new Uint8Array(new TextEncoder().encode(`${PROOF_PREFIX}${body}`));
 
 /** 16 random bytes for a proof nonce. */
 export function newProofNonce(): string {
@@ -170,7 +174,9 @@ export function decodeProof(
   if (!bodyBytes || !mac || mac.length === 0) return null;
   let value: unknown;
   try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bodyBytes));
+    value = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bodyBytes),
+    );
   } catch {
     return null;
   }

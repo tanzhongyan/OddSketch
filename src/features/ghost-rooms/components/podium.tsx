@@ -1,6 +1,6 @@
+import type { Standing } from "@repo/shared/contract";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
-import type { Standing } from "../room-protocol";
 
 export interface PodiumProps {
   standings: readonly Standing[];
@@ -8,7 +8,7 @@ export interface PodiumProps {
   className?: string;
 }
 
-const placeStyle = ["bg-mode-daily", "bg-secondary", "bg-card"];
+const placeStyle = ["bg-mode-daily text-mode-daily-ink", "bg-secondary", "bg-card"];
 
 /** Final standings, best first. Ties share a place number. Handles are clamped and clipped. */
 export function Podium({ standings, selfId, className }: PodiumProps) {

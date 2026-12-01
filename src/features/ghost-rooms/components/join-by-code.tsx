@@ -1,11 +1,11 @@
 "use client";
 
+import { roomCodeSchema } from "@repo/shared/contract";
 import { useState } from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { Input } from "~/shared/components/ui/input";
 import { Label } from "~/shared/components/ui/label";
 import { cn } from "~/shared/lib/utils";
-import { roomCodeSchema } from "../room-protocol";
 
 export interface JoinByCodeProps {
   onJoin: (code: string) => void;

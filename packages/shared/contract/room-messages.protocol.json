@@ -30,57 +30,46 @@
           "settings": {
             "type": "object",
             "properties": {
-              "category": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "mode": {
-                        "type": "string",
-                        "const": "fixed"
-                      },
-                      "themeId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "mode",
-                      "themeId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "mode": {
-                        "type": "string",
-                        "const": "rotating"
-                      }
-                    },
-                    "required": [
-                      "mode"
-                    ],
-                    "additionalProperties": false
-                  }
+              "visibility": {
+                "default": "public",
+                "type": "string",
+                "enum": [
+                  "public",
+                  "private"
                 ]
               },
-              "startFuseS": {
+              "maxPlayers": {
+                "default": 8,
                 "type": "integer",
-                "minimum": 8,
-                "maximum": 30
+                "minimum": 2,
+                "maximum": 8
               },
-              "fuseShrinkS": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 3
-              },
-              "lives": {
+              "startingLives": {
+                "default": 2,
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 5
               },
-              "regainLifeAt": {
+              "maxLives": {
+                "default": 3,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fuseSeconds": {
+                "default": 15,
+                "type": "integer",
+                "minimum": 8,
+                "maximum": 30
+              },
+              "fuseShrinkSeconds": {
+                "default": 1,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "healPoints": {
+                "default": 300,
                 "anyOf": [
                   {
                     "type": "integer",
@@ -93,6 +82,7 @@
                 ]
               },
               "maxPoints": {
+                "default": null,
                 "anyOf": [
                   {
                     "type": "integer",
@@ -104,28 +94,32 @@
                   }
                 ]
               },
-              "visibility": {
-                "type": "string",
-                "enum": [
-                  "public",
-                  "private"
-                ]
+              "categoryPool": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
               },
-              "maxPlayers": {
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 8
+              "chatEnabled": {
+                "default": true,
+                "type": "boolean"
               }
             },
             "required": [
-              "category",
-              "startFuseS",
-              "fuseShrinkS",
-              "lives",
-              "regainLifeAt",
-              "maxPoints",
               "visibility",
-              "maxPlayers"
+              "maxPlayers",
+              "startingLives",
+              "maxLives",
+              "fuseSeconds",
+              "fuseShrinkSeconds",
+              "healPoints",
+              "maxPoints",
+              "categoryPool",
+              "chatEnabled"
             ],
             "additionalProperties": false
           }
@@ -510,57 +504,46 @@
           "settings": {
             "type": "object",
             "properties": {
-              "category": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "mode": {
-                        "type": "string",
-                        "const": "fixed"
-                      },
-                      "themeId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "mode",
-                      "themeId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "mode": {
-                        "type": "string",
-                        "const": "rotating"
-                      }
-                    },
-                    "required": [
-                      "mode"
-                    ],
-                    "additionalProperties": false
-                  }
+              "visibility": {
+                "default": "public",
+                "type": "string",
+                "enum": [
+                  "public",
+                  "private"
                 ]
               },
-              "startFuseS": {
+              "maxPlayers": {
+                "default": 8,
                 "type": "integer",
-                "minimum": 8,
-                "maximum": 30
+                "minimum": 2,
+                "maximum": 8
               },
-              "fuseShrinkS": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 3
-              },
-              "lives": {
+              "startingLives": {
+                "default": 2,
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 5
               },
-              "regainLifeAt": {
+              "maxLives": {
+                "default": 3,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fuseSeconds": {
+                "default": 15,
+                "type": "integer",
+                "minimum": 8,
+                "maximum": 30
+              },
+              "fuseShrinkSeconds": {
+                "default": 1,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "healPoints": {
+                "default": 300,
                 "anyOf": [
                   {
                     "type": "integer",
@@ -573,6 +556,7 @@
                 ]
               },
               "maxPoints": {
+                "default": null,
                 "anyOf": [
                   {
                     "type": "integer",
@@ -584,28 +568,32 @@
                   }
                 ]
               },
-              "visibility": {
-                "type": "string",
-                "enum": [
-                  "public",
-                  "private"
-                ]
+              "categoryPool": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
               },
-              "maxPlayers": {
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 8
+              "chatEnabled": {
+                "default": true,
+                "type": "boolean"
               }
             },
             "required": [
-              "category",
-              "startFuseS",
-              "fuseShrinkS",
-              "lives",
-              "regainLifeAt",
-              "maxPoints",
               "visibility",
-              "maxPlayers"
+              "maxPlayers",
+              "startingLives",
+              "maxLives",
+              "fuseSeconds",
+              "fuseShrinkSeconds",
+              "healPoints",
+              "maxPoints",
+              "categoryPool",
+              "chatEnabled"
             ],
             "additionalProperties": false
           },
@@ -965,57 +953,46 @@
           "settings": {
             "type": "object",
             "properties": {
-              "category": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "mode": {
-                        "type": "string",
-                        "const": "fixed"
-                      },
-                      "themeId": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "required": [
-                      "mode",
-                      "themeId"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "mode": {
-                        "type": "string",
-                        "const": "rotating"
-                      }
-                    },
-                    "required": [
-                      "mode"
-                    ],
-                    "additionalProperties": false
-                  }
+              "visibility": {
+                "default": "public",
+                "type": "string",
+                "enum": [
+                  "public",
+                  "private"
                 ]
               },
-              "startFuseS": {
+              "maxPlayers": {
+                "default": 8,
                 "type": "integer",
-                "minimum": 8,
-                "maximum": 30
+                "minimum": 2,
+                "maximum": 8
               },
-              "fuseShrinkS": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 3
-              },
-              "lives": {
+              "startingLives": {
+                "default": 2,
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 5
               },
-              "regainLifeAt": {
+              "maxLives": {
+                "default": 3,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "fuseSeconds": {
+                "default": 15,
+                "type": "integer",
+                "minimum": 8,
+                "maximum": 30
+              },
+              "fuseShrinkSeconds": {
+                "default": 1,
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              },
+              "healPoints": {
+                "default": 300,
                 "anyOf": [
                   {
                     "type": "integer",
@@ -1028,6 +1005,7 @@
                 ]
               },
               "maxPoints": {
+                "default": null,
                 "anyOf": [
                   {
                     "type": "integer",
@@ -1039,28 +1017,32 @@
                   }
                 ]
               },
-              "visibility": {
-                "type": "string",
-                "enum": [
-                  "public",
-                  "private"
-                ]
+              "categoryPool": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
               },
-              "maxPlayers": {
-                "type": "integer",
-                "minimum": 2,
-                "maximum": 8
+              "chatEnabled": {
+                "default": true,
+                "type": "boolean"
               }
             },
             "required": [
-              "category",
-              "startFuseS",
-              "fuseShrinkS",
-              "lives",
-              "regainLifeAt",
-              "maxPoints",
               "visibility",
-              "maxPlayers"
+              "maxPlayers",
+              "startingLives",
+              "maxLives",
+              "fuseSeconds",
+              "fuseShrinkSeconds",
+              "healPoints",
+              "maxPoints",
+              "categoryPool",
+              "chatEnabled"
             ],
             "additionalProperties": false
           }
@@ -1784,6 +1766,9 @@
               "room_full",
               "not_host",
               "settings_locked",
+              "invalid_settings",
+              "cannot_start",
+              "pool_too_small",
               "public_rooms_full",
               "room_closed"
             ]

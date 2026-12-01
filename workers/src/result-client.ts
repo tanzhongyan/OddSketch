@@ -1,0 +1,58 @@
+import {
+  MATCH_RESULT_PATH,
+  type MatchResultResponse,
+  matchResultResponseSchema,
+  POWERUP_VOID_PATH,
+  WORKER_SECRET_HEADER,
+} from "@repo/shared/contract";
+import { logLine } from "./log";
+import type { PendingRow } from "./room-storage";
+
+/** First retry delay; each later one doubles. */
+const RETRY_FIRST_MS = 2000;
+/** Longest wait between two tries. */
+export const RETRY_MAX_MS = 10 * 60_000;
+/** A call still failing this long after its first try is dropped. */
+export const GIVE_UP_MS = 24 * 60 * 60_000;
+
+export type Delivery =
+  | { kind: "done"; credited: MatchResultResponse["credited"] | null }
+  | { kind: "drop" }
+  | { kind: "retry"; at: number };
+
+const PATHS = { result: MATCH_RESULT_PATH, void: POWERUP_VOID_PATH } as const;
+
+/** Posts one stored result or void call to the app with the Worker secret and says what to do next. */
+export async function deliver(
+  row: PendingRow,
+  env: Pick<Env, "APP_URL" | "WORKER_SECRET">,
+  now: number,
+): Promise<Delivery> {
+  const path = PATHS[row.kind];
+  let status = 0;
+  let credited: MatchResultResponse["credited"] | null = null;
+  try {
+    const response = await fetch(`${env.APP_URL.replace(/\/$/, "")}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", [WORKER_SECRET_HEADER]: env.WORKER_SECRET },
+      body: row.body,
+    });
+    status = response.status;
+    if (response.ok && row.kind === "result") {
+      const parsed = matchResultResponseSchema.safeParse(await response.json().catch(() => null));
+      credited = parsed.success ? parsed.data.credited : null;
+    }
+  } catch {
+    status = 0;
+  }
+  if (status >= 200 && status < 300) return { kind: "done", credited };
+  if (status >= 400 && status < 500 && status !== 429) {
+    logLine({ event: "delivery_dropped", path, status });
+    return { kind: "drop" };
+  }
+  if (now - row.firstTry >= GIVE_UP_MS) {
+    logLine({ event: "delivery_expired", path, status, attempts: row.attempts + 1 });
+    return { kind: "drop" };
+  }
+  return { kind: "retry", at: now + Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** row.attempts) };
+}

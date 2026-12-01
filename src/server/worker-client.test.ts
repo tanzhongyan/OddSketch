@@ -1,0 +1,73 @@
+import { WORKER_SECRET_HEADER, workerBodyFixtures } from "@repo/shared/contract";
+import { describe, expect, it, vi } from "vitest";
+import { createWorkerClient, WorkerUnavailableError } from "./worker-client";
+
+const reply = (status: number, body: unknown) =>
+  vi.fn<typeof fetch>(async () => new Response(JSON.stringify(body), { status }));
+
+const client = (fetchFn: typeof fetch) =>
+  createWorkerClient({ baseUrl: "http://worker.test/", secret: "s".repeat(32), fetch: fetchFn });
+
+describe("workerClient.initRoom", () => {
+  it("posts the contract body with the secret and returns the code on 201", async () => {
+    const fetchFn = reply(201, workerBodyFixtures.roomInitResponse);
+    expect(await client(fetchFn).initRoom("ABCD", workerBodyFixtures.roomInit)).toEqual({
+      ok: true,
+      code: "ABCD",
+    });
+    const [url, init] = fetchFn.mock.calls[0] ?? [];
+    expect(url).toBe("http://worker.test/rooms/ABCD/init");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get(WORKER_SECRET_HEADER)).toBe("s".repeat(32));
+    expect(JSON.parse(String(init?.body))).toEqual(workerBodyFixtures.roomInit);
+  });
+
+  it("maps a 409 to public_rooms_full or room_exists", async () => {
+    expect(
+      await client(reply(409, workerBodyFixtures.roomInitConflict)).initRoom(
+        "ABCD",
+        workerBodyFixtures.roomInit,
+      ),
+    ).toEqual({ ok: false, reason: "public_rooms_full" });
+    expect(
+      await client(reply(409, { code: "room_exists" })).initRoom(
+        "ABCD",
+        workerBodyFixtures.roomInit,
+      ),
+    ).toEqual({ ok: false, reason: "room_exists" });
+  });
+
+  it("throws WorkerUnavailableError on any other answer, a network error or no config", async () => {
+    for (const fetchFn of [
+      reply(500, {}),
+      reply(401, null),
+      reply(409, { code: "other" }),
+      vi.fn<typeof fetch>(async () => {
+        throw new Error("down");
+      }),
+    ]) {
+      await expect(client(fetchFn).initRoom("ABCD", workerBodyFixtures.roomInit)).rejects.toThrow(
+        WorkerUnavailableError,
+      );
+    }
+    const unset = createWorkerClient({
+      baseUrl: undefined,
+      secret: undefined,
+      fetch: reply(201, {}),
+    });
+    await expect(unset.lobbyCards()).rejects.toThrow(WorkerUnavailableError);
+  });
+});
+
+describe("workerClient.lobbyCards", () => {
+  it("reads the cards with the secret and refuses a body off the contract", async () => {
+    const fetchFn = reply(200, workerBodyFixtures.lobbyCards);
+    expect(await client(fetchFn).lobbyCards()).toEqual(workerBodyFixtures.lobbyCards.cards);
+    expect(new Headers(fetchFn.mock.calls[0]?.[1]?.headers).get(WORKER_SECRET_HEADER)).toBe(
+      "s".repeat(32),
+    );
+    await expect(client(reply(200, { cards: "nope" })).lobbyCards()).rejects.toThrow(
+      WorkerUnavailableError,
+    );
+  });
+});
