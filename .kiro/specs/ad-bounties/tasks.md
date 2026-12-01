@@ -133,7 +133,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/votes.db.test.ts`
   - _Requirements: 4.1, 4.2, 4.13, 4.14, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 7.3_
 
-- [ ] 17. Close step with prizes
+- [x] 17. Close step with prizes
   - Files: modify `ABD/server/campaigns.ts` (`closeCampaign` replaces `pinCampaign`; `advanceCampaign`, `runCampaignTransitions`), `ABD/server/campaigns.db.test.ts`
   - Needs: sponsor-and-cosmetics S6 (`earnPlayPoints`), fe-be-contract task 19.8 (`VOTE_POINTS`)
   - Produces: the close step of the design: replay, rank, pin, places, inventory rows, `ad_place` points and `ad_vote` points, then `pinned`. Tests: nothing ranked ends `pinned` with no prize; a failure midway leaves `voting`; a rerun adds nothing; a voter with 5 counted votes gets 10 points; a one-sided voter gets nothing; a voter who already earned 36 vote points that day gets 4. Property P13.
