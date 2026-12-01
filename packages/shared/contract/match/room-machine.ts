@@ -472,7 +472,7 @@ class Run {
 
   // Messages
 
-  /** Counts one inbound frame; false when it closed the connection for going over the window. */
+  /** Counts one inbound frame; false when it closed the connection for going over the cap. */
   counted(conn: ConnId, now: number): boolean {
     const c = this.s.conns[conn];
     if (!c) return false;
