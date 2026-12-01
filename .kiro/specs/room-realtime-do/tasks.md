@@ -67,7 +67,7 @@
   - Proof: `make test-workers` (the 21st reservation is refused; 20 reservations hold 20 distinct names; a removed card frees a slot and its name; a viewer gets the cards, then each change)
   - _Requirements: 3.1, 3.2, 3.8 to 3.10, 9.1_
 
-- [ ] 6. Room_DO on the Room_Machine
+- [x] 6. Room_DO on the Room_Machine
   - Files: create `workers/src/room-do.ts`, `workers/src/room-storage.ts`, `workers/src/room-do.test.ts`; modify `workers/src/index.ts`, `workers/wrangler.jsonc` (SQLite migration `v1`)
   - Produces: `RoomDO` that parses every frame with `parseMessage` and the size caps, closes at 30 messages a second, runs `stepRoom`, applies effects, keeps attachments across hibernation, writes state at turn boundaries, keeps one alarm at the earliest deadline, restarts a turn after an eviction, replaces an older socket of the same user; `POST /rooms/<CODE>/init` with the cap reservation and 409 answers
   - Proof: `make test-workers` (a 3-player match with the host leaving, a rejected then accepted submit, a fuse burn, a grace expiry, an eviction mid-turn, a 31st message in one second, a frame one byte over its cap)

@@ -1,18 +1,17 @@
-import { lobbyCardsResponseSchema, roomCodeSchema } from "@repo/shared/contract";
+import {
+  lobbyCardsResponseSchema,
+  ROOM_THEMES,
+  roomCodeSchema,
+  roomInitBodySchema,
+} from "@repo/shared/contract";
 import { verifyAccessToken } from "./auth";
+import { USER_HEADERS } from "./headers";
 import { LobbyDO } from "./lobby-do";
 import { logLine } from "./log";
 import { RoomDO } from "./room-do";
 import { hasWorkerSecret } from "./secret";
 
 export { LobbyDO, RoomDO };
-
-/** Headers the Worker sets on a forwarded upgrade; any copy sent by a client is dropped. */
-export const USER_HEADERS = {
-  id: "x-room-user-id",
-  linked: "x-room-user-linked",
-  handle: "x-room-user-handle",
-};
 
 const HANDLE_MAX = 40;
 
@@ -54,6 +53,26 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!hasWorkerSecret(request, env)) return unauthorized();
     const cards = await env.LOBBY.getByName("lobby").cards();
     return json(lobbyCardsResponseSchema.parse({ cards }));
+  }
+
+  const admin = /^\/rooms\/([^/]+)\/(init|view|close|kick)$/.exec(url.pathname);
+  if (admin) {
+    if (!hasWorkerSecret(request, env)) return unauthorized();
+    const code = roomCodeSchema.safeParse(admin[1]);
+    if (!code.success) return json({ error: "not_found" }, 404);
+    const room = env.ROOM.getByName(code.data);
+    if (admin[2] === "init" && request.method === "POST") {
+      const body = roomInitBodySchema.safeParse(await request.json().catch(() => null));
+      const known = new Set(ROOM_THEMES.map((t) => t.id));
+      if (!body.success || !body.data.settings.categoryPool.every((id) => known.has(id))) {
+        return json({ error: "bad_body" }, 400);
+      }
+      const outcome = await room.init(code.data, body.data);
+      return outcome.status === 201
+        ? json({ code: code.data }, 201)
+        : json({ code: outcome.code }, 409);
+    }
+    return json({ error: "not_found" }, 404);
   }
 
   const match = /^\/rooms\/([^/]+)$/.exec(url.pathname);
