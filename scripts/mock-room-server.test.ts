@@ -1,14 +1,16 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
+import { adminRoomViewSchema, defaultSettings, FIXTURE_THEME_POOL } from "@repo/shared/contract";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const PORT = 20_000 + Math.floor(Math.random() * 20_000);
 const BASE = `127.0.0.1:${PORT}`;
+const SECRET = "test-worker-secret";
 let child: ChildProcess;
 
 beforeAll(async () => {
   child = spawn("bun", [path.resolve(import.meta.dirname, "mock-room-server.ts")], {
-    env: { ...process.env, MOCK_ROOMS_PORT: String(PORT) },
+    env: { ...process.env, MOCK_ROOMS_PORT: String(PORT), WORKER_SECRET: SECRET },
     stdio: ["ignore", "pipe", "inherit"],
   });
   await new Promise<void>((resolve, reject) => {
@@ -46,12 +48,19 @@ function collect(path: string, done: (frames: { type: string }[]) => boolean) {
   });
 }
 
+const call = (route: string, init: RequestInit & { secret?: boolean } = {}) =>
+  fetch(`http://${BASE}${route}`, {
+    ...init,
+    headers: init.secret === false ? {} : { "x-worker-secret": SECRET },
+  });
+
 describe("mock room server", () => {
   it("sends hello and the first snapshot for a room", async () => {
     const frames = await collect("/rooms/ABCD", (f) => f.some((m) => m.type === "snapshot"));
     expect(frames[0]).toMatchObject({ type: "hello", protocolVersion: 1 });
     expect(frames.find((m) => m.type === "snapshot")).toMatchObject({
       code: "ABCD",
+      name: "Creaky Attic",
       phase: "lobby",
     });
   });
@@ -62,7 +71,7 @@ describe("mock room server", () => {
     expect(cards.map((c) => c.code)).toContain("ABCD");
   });
 
-  it("creates a room that can then be joined, and answers 404 for an unknown room", async () => {
+  it("creates a room for the browser and answers 404 for an unknown room", async () => {
     const created = await fetch(`http://${BASE}/rooms`, {
       method: "POST",
       body: JSON.stringify({ categoryPool: ["spk-witch"] }),
@@ -71,10 +80,35 @@ describe("mock room server", () => {
     expect(code).toMatch(/^[A-Z]{4}$/);
     expect((await fetch(`http://${BASE}/rooms/${code}`)).status).toBe(200);
     expect((await fetch(`http://${BASE}/rooms/ZZZZ`)).status).toBe(404);
+    const bad = await fetch(`http://${BASE}/rooms`, { method: "POST", body: "{}" });
+    expect(bad.status).toBe(400);
   });
 
-  it("rejects invalid settings", async () => {
-    const response = await fetch(`http://${BASE}/rooms`, { method: "POST", body: "{}" });
-    expect(response.status).toBe(400);
+  it("serves the Worker's init, view, kick and close behind the secret", async () => {
+    const body = JSON.stringify({
+      hostId: "11111111-1111-4111-8111-111111111111",
+      settings: { ...defaultSettings(FIXTURE_THEME_POOL), visibility: "private" },
+    });
+    expect((await call("/rooms/MOCK/init", { method: "POST", body, secret: false })).status).toBe(
+      401,
+    );
+    expect((await call("/rooms/MOCK/init", { method: "POST", body })).status).toBe(201);
+    const again = await call("/rooms/MOCK/init", { method: "POST", body });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ code: "room_exists" });
+    const view = await call("/rooms/MOCK/view");
+    expect(adminRoomViewSchema.parse(await view.json())).toMatchObject({
+      code: "MOCK",
+      name: null,
+    });
+    const kick = await call("/rooms/MOCK/kick", {
+      method: "POST",
+      body: JSON.stringify({ userId: "22222222-2222-4222-8222-222222222222" }),
+    });
+    expect(kick.status).toBe(404);
+    expect((await call("/rooms/MOCK/close", { method: "POST" })).status).toBe(204);
+    expect((await call("/rooms/MOCK/view")).status).toBe(404);
+    expect((await call("/lobby/cards")).status).toBe(200);
+    expect((await call("/lobby/cards", { secret: false })).status).toBe(401);
   });
 });

@@ -50,7 +50,10 @@ export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProp
         ) : null}
         <LabelTag
           tilt="none"
-          className={cn("px-1.5 py-0.5 text-xs", player.ready ? "bg-mode-daily" : "border-dashed")}
+          className={cn(
+            "px-1.5 py-0.5 text-xs",
+            player.ready ? "bg-mode-daily text-mode-daily-ink" : "border-dashed",
+          )}
         >
           {player.ready ? "Ready" : "Not ready"}
         </LabelTag>

@@ -21,7 +21,7 @@ const HOST_NOTICE_MS = 4000;
 
 /** `/rooms/[code]`: one socket from lobby to results, and the screen that fits the room's phase. */
 export function RoomScreen({ code }: { code: string }) {
-  const { state, store, available, role } = useGhostRoom(code);
+  const { state, store, available, missing, role } = useGhostRoom(code);
   const reducedMotion = usePrefersReducedMotion();
   const fuseRunning = state.turn !== null && state.turn.endedAt === null;
   const now = useNow(fuseRunning);
@@ -43,7 +43,7 @@ export function RoomScreen({ code }: { code: string }) {
     body = <RoomNotice kind="unavailable" />;
   } else if (state.status === "outdated") {
     body = <RoomNotice kind="outdated" onReload={() => window.location.reload()} />;
-  } else if (state.phase === "gone") {
+  } else if (missing || state.phase === "gone") {
     body = <RoomNotice kind="gone" />;
   } else if (state.phase === "connecting") {
     body = <RoomNotice kind="joining" />;

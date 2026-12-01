@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { realClock } from "../realtime/clock";
 import { initialRoomState, type RoomState, selectRole } from "../realtime/room-state";
 import { acquireRoomStore, createRoomStore, type RoomStore } from "../realtime/room-store";
-import { openRoomChannel } from "./browser-channels";
+import { openRoomChannel, roomExists } from "./browser-channels";
 
 const idle = initialRoomState();
 const noopSubscribe = () => () => {};
@@ -14,6 +14,8 @@ export type GhostRoom = {
   /** Null until the socket is acquired on the client, and when no Worker is configured. */
   store: RoomStore | null;
   available: boolean;
+  /** True once the realtime server answered that no room has this code. */
+  missing: boolean;
   role: ReturnType<typeof selectRole>;
 };
 
@@ -24,6 +26,17 @@ export type GhostRoom = {
 export function useGhostRoom(code: string): GhostRoom {
   const [store, setStore] = useState<RoomStore | null>(null);
   const [available, setAvailable] = useState(true);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void roomExists(code).then((exists) => {
+      if (live) setMissing(!exists);
+    });
+    return () => {
+      live = false;
+    };
+  }, [code]);
 
   useEffect(() => {
     const lease = acquireRoomStore(code, () => {
@@ -46,7 +59,7 @@ export function useGhostRoom(code: string): GhostRoom {
   const getSnapshot = useCallback(() => (store ? store.getSnapshot() : idle), [store]);
   const state = useSyncExternalStore(subscribe, getSnapshot, () => idle);
   const role = useMemo(() => selectRole(state), [state]);
-  return { state, store, available, role };
+  return { state, store, available, missing, role };
 }
 
 const unavailableStore: RoomStore = {

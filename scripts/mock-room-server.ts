@@ -1,33 +1,47 @@
 /**
- * Mock room server: a stand-in for the Cloudflare Worker, for frontend work with no Worker.
+ * Mock room server: a stand-in for the realtime Worker, for frontend work with no Worker.
  *
- * Serves `/lobby` and `/rooms/<CODE>` WebSockets plus `POST /rooms` (create) and
- * `GET /rooms/<CODE>` (exists). Rooms run the in-memory simulation from
- * `src/features/ghost-rooms/testing/mock-room.ts`, and every client frame goes through
- * `parseMessage`. Start with `make mock-rooms`; the port comes from MOCK_ROOMS_PORT (8787).
+ * It serves the Worker's paths (`/lobby` and `/rooms/<CODE>` sockets, `GET /rooms/<CODE>`,
+ * `POST /rooms/<CODE>/init`, the admin endpoints and `GET /lobby/cards`) and runs each room on the
+ * contract's room machine through `src/features/ghost-rooms/testing/mock-room.ts`. `POST /rooms`
+ * creates a room for the browser's room directory. It verifies no token: the user id is the
+ * token's unverified `sub`, or a fresh id. Start with `make mock-rooms` (port MOCK_ROOMS_PORT, 8787).
  */
-
 import {
-  clientMessageSchema,
+  createProofKey,
   type LobbyCard,
   type LobbyMessage,
+  lobbyCardsResponseSchema,
   PROTOCOL_VERSION,
-  parseMessage,
+  PUBLIC_ROOMS_MAX,
+  purchaseProofFixture,
+  ROOM_NAMES,
+  type RoomSettings,
   roomCodeSchema,
+  roomInitBodySchema,
+  roomKickBodySchema,
   roomSettingsSchema,
   type ServerMessage,
+  WORKER_SECRET_HEADER,
 } from "@repo/shared/contract";
-import { realClock } from "../src/features/ghost-rooms/realtime/clock";
 import { createMockRoom, type MockRoom } from "../src/features/ghost-rooms/testing/mock-room";
 import { makeSettings } from "../src/features/ghost-rooms/testing/room-fixtures";
 
+type SocketData =
+  | { kind: "lobby" }
+  | {
+      kind: "room";
+      code: string;
+      conn: string;
+      user: { id: string; handle: string; linked: boolean };
+    };
 interface MockSocket {
-  data: { kind: "lobby" } | { kind: "room"; code: string; id: string };
+  data: SocketData;
   send(text: string): void;
-  close(): void;
+  close(code?: number): void;
 }
 interface MockServer {
-  upgrade(request: Request, options: { data: MockSocket["data"] }): boolean;
+  upgrade(request: Request, options: { data: SocketData }): boolean;
 }
 declare const Bun: {
   env: Record<string, string | undefined>;
@@ -46,6 +60,7 @@ declare const Bun: {
 };
 
 const PORT = Number(Bun.env.MOCK_ROOMS_PORT ?? 8787);
+const SECRET = Bun.env.WORKER_SECRET ?? "mock-worker-secret";
 const CREATE_LIMIT = 20;
 const CREATE_WINDOW_MS = 60_000;
 const CORS = {
@@ -53,8 +68,16 @@ const CORS = {
   "access-control-allow-headers": "content-type, authorization",
   "access-control-allow-methods": "GET, POST, OPTIONS",
 };
+const clock = {
+  now: () => Date.now(),
+  setTimeout: (cb: () => void, ms: number) => {
+    const id = setTimeout(cb, ms);
+    return () => clearTimeout(id);
+  },
+};
+const proofKey = await createProofKey(Bun.env.POWERUP_PROOF_SECRET ?? purchaseProofFixture.secret);
 
-/** Cards for rooms that cannot be joined, so the list shows a full room and a gone room. */
+/** Cards for rooms that cannot be joined, so the list shows a full room and a busy one. */
 const STATIC_CARDS: LobbyCard[] = [
   {
     code: "WXYZ",
@@ -62,7 +85,7 @@ const STATIC_CARDS: LobbyCard[] = [
     hostHandle: "Moonlit Marmot",
     playerCount: 8,
     maxPlayers: 8,
-    poolSize: 12,
+    poolSize: 3,
     phase: "playing",
   },
   {
@@ -76,29 +99,85 @@ const STATIC_CARDS: LobbyCard[] = [
   },
 ];
 
-const rooms = new Map<string, { room: MockRoom; isPublic: () => boolean }>();
+interface Entry {
+  settings: RoomSettings;
+  hostId: string | null;
+  name: string | null;
+  room: MockRoom | null;
+}
+
+const rooms = new Map<string, Entry>();
+const cards = new Map<string, LobbyCard>(STATIC_CARDS.map((card) => [card.code, card]));
+const names = new Map<string, string>(STATIC_CARDS.map((card) => [card.code, card.name]));
 const lobbyViewers = new Set<MockSocket>();
-let nextPlayer = 1;
 const creates: number[] = [];
+let guestNo = 1;
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
+  new Response(body === null ? null : JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json", ...CORS, ...headers },
   });
 
-function sendLobby(ws: MockSocket, message: LobbyMessage) {
-  ws.send(JSON.stringify(message));
+const toViewers = (message: LobbyMessage) => {
+  for (const viewer of lobbyViewers) viewer.send(JSON.stringify(message));
+};
+
+const lobby = {
+  reserve(code: string): string | null {
+    const held = names.get(code);
+    if (held) return held;
+    if (names.size >= PUBLIC_ROOMS_MAX) return null;
+    const taken = new Set(names.values());
+    const name = ROOM_NAMES.find((n) => !taken.has(n)) ?? null;
+    if (name) names.set(code, name);
+    return name;
+  },
+  update(code: string, card: LobbyCard | null) {
+    if (card) {
+      cards.set(code, card);
+      toViewers({ type: "lobby_card", card });
+    } else {
+      cards.delete(code);
+      names.delete(code);
+      toViewers({ type: "lobby_remove", code });
+    }
+  },
+};
+
+/** Registers a room; a public one takes a Lobby slot first. Null when the public rooms are full. */
+function addRoom(code: string, settings: RoomSettings, hostId: string | null): Entry | null {
+  const name = settings.visibility === "public" ? lobby.reserve(code) : null;
+  if (settings.visibility === "public" && name === null) return null;
+  const entry: Entry = { settings, hostId, name, room: null };
+  rooms.set(code, entry);
+  if (name) {
+    lobby.update(code, {
+      code,
+      name,
+      hostHandle: "Host",
+      playerCount: 0,
+      maxPlayers: settings.maxPlayers,
+      poolSize: settings.categoryPool.length,
+      phase: "lobby",
+    });
+  }
+  return entry;
 }
 
-function openRoom(code: string, settings = makeSettings()) {
-  const room = createMockRoom({ code, clock: realClock, settings });
-  room.onChange(() => {
-    const card = room.card();
-    for (const viewer of lobbyViewers) sendLobby(viewer, { type: "lobby_card", card });
+function roomOf(code: string, firstUser: string): MockRoom {
+  const entry = rooms.get(code);
+  if (!entry) throw new Error(`no room ${code}`);
+  entry.room ??= createMockRoom({
+    code,
+    clock,
+    settings: entry.settings,
+    hostId: entry.hostId ?? firstUser,
+    name: entry.name,
+    lobby,
+    proofKey,
   });
-  const isPublic = settings.visibility === "public";
-  rooms.set(code, { room, isPublic: () => isPublic });
+  return entry.room;
 }
 
 function freshCode(): string {
@@ -106,9 +185,28 @@ function freshCode(): string {
     const code = Array.from({ length: 4 }, () =>
       String.fromCharCode(65 + Math.floor(Math.random() * 26)),
     ).join("");
-    if (!rooms.has(code)) return code;
+    if (!rooms.has(code) && !cards.has(code)) return code;
   }
 }
+
+/** The unverified `sub` and anonymity of a JWT, or null. The mock trusts tokens blindly. */
+function claimsOf(token: string | null): { sub: string; anonymous: boolean } | null {
+  const body = token?.split(".")[1];
+  if (!body) return null;
+  try {
+    const value = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))) as {
+      sub?: unknown;
+      is_anonymous?: unknown;
+    };
+    return typeof value.sub === "string"
+      ? { sub: value.sub, anonymous: value.is_anonymous === true }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+const authorised = (request: Request) => request.headers.get(WORKER_SECRET_HEADER) === SECRET;
 
 async function create(request: Request): Promise<Response> {
   const now = Date.now();
@@ -118,65 +216,118 @@ async function create(request: Request): Promise<Response> {
   if (!parsed.success) return json({ error: "invalid_settings" }, 400);
   creates.push(now);
   const code = freshCode();
-  openRoom(code, parsed.data);
+  const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? null;
+  if (!addRoom(code, parsed.data, claimsOf(bearer)?.sub ?? null)) {
+    return json({ code: "public_rooms_full" }, 409);
+  }
   return json({ code });
 }
 
-openRoom("ABCD");
+async function init(request: Request, code: string): Promise<Response> {
+  if (!authorised(request)) return json(null, 401);
+  const parsed = roomInitBodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return json({ error: "bad_body" }, 400);
+  if (rooms.has(code) || cards.has(code)) return json({ code: "room_exists" }, 409);
+  if (!addRoom(code, parsed.data.settings, parsed.data.hostId)) {
+    return json({ code: "public_rooms_full" }, 409);
+  }
+  return json({ code }, 201);
+}
+
+async function admin(request: Request, code: string, action: string): Promise<Response> {
+  if (!authorised(request)) return json(null, 401);
+  const entry = rooms.get(code);
+  if (!entry) return json({ error: "not_found" }, 404);
+  const room = roomOf(code, entry.hostId ?? crypto.randomUUID());
+  if (action === "view" && request.method === "GET") return json(room.view());
+  if (action === "close" && request.method === "POST") {
+    room.close();
+    room.dispose();
+    rooms.delete(code);
+    return json(null, 204);
+  }
+  if (action === "kick" && request.method === "POST") {
+    const body = roomKickBodySchema.safeParse(await request.json().catch(() => null));
+    if (!body.success) return json({ error: "bad_body" }, 400);
+    if (!room.hasPlayer(body.data.userId)) return json({ error: "not_found" }, 404);
+    room.kick(body.data.userId);
+    return json(null, 204);
+  }
+  return json({ error: "not_found" }, 404);
+}
+
+addRoom("ABCD", makeSettings({ visibility: "public" }), null);
 
 const server = Bun.serve({
   port: PORT,
-  fetch(request, srv) {
+  async fetch(request, srv) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const upgrading = request.headers.get("upgrade")?.toLowerCase() === "websocket";
+    if (url.pathname === "/health") return json({ ok: true });
     if (url.pathname === "/lobby" && upgrading) {
       return srv.upgrade(request, { data: { kind: "lobby" } })
         ? undefined
-        : new Response("upgrade failed", { status: 400 });
+        : json({ error: "upgrade failed" }, 400);
+    }
+    if (url.pathname === "/lobby/cards" && request.method === "GET") {
+      if (!authorised(request)) return json(null, 401);
+      return json(lobbyCardsResponseSchema.parse({ cards: [...cards.values()] }));
     }
     if (url.pathname === "/rooms" && request.method === "POST") return create(request);
-    const match = /^\/rooms\/([A-Z]{4})$/.exec(url.pathname);
-    if (match?.[1]) {
-      const code = match[1];
-      if (!rooms.has(code)) return json({ error: "not_found" }, 404);
-      if (!upgrading) return json({ exists: true });
-      const id = crypto.randomUUID();
-      return srv.upgrade(request, { data: { kind: "room", code, id } })
-        ? undefined
-        : new Response("upgrade failed", { status: 400 });
-    }
-    return json({ error: "not_found" }, 404);
+    const match = /^\/rooms\/([A-Z]{4})(?:\/(init|view|close|kick))?$/.exec(url.pathname);
+    const code = match?.[1];
+    if (!code || !roomCodeSchema.safeParse(code).success) return json({ error: "not_found" }, 404);
+    const action = match?.[2];
+    if (action === "init" && request.method === "POST") return init(request, code);
+    if (action) return admin(request, code, action);
+    if (!rooms.has(code)) return json({ error: "not_found" }, 404);
+    if (!upgrading) return json({ code });
+    const claims = claimsOf(url.searchParams.get("token"));
+    const handle = url.searchParams.get("handle")?.trim().slice(0, 40) || `Guest ${guestNo++}`;
+    const user = {
+      id: claims?.sub ?? crypto.randomUUID(),
+      handle,
+      linked: claims ? !claims.anonymous : true,
+    };
+    return srv.upgrade(request, {
+      data: { kind: "room", code, conn: crypto.randomUUID(), user },
+    })
+      ? undefined
+      : json({ error: "upgrade failed" }, 400);
   },
   websocket: {
     open(ws) {
       if (ws.data.kind === "lobby") {
         lobbyViewers.add(ws);
-        sendLobby(ws, { type: "hello", protocolVersion: PROTOCOL_VERSION });
-        const cards = [...rooms.values()].filter((r) => r.isPublic()).map((r) => r.room.card());
-        sendLobby(ws, { type: "lobby_cards", cards: [...cards, ...STATIC_CARDS] });
+        ws.send(JSON.stringify({ type: "hello", protocolVersion: PROTOCOL_VERSION }));
+        ws.send(JSON.stringify({ type: "lobby_cards", cards: [...cards.values()] }));
         return;
       }
-      const { code, id } = ws.data;
-      const entry = rooms.get(code);
-      const send = (m: ServerMessage) => ws.send(JSON.stringify(m));
-      if (!entry || !roomCodeSchema.safeParse(code).success) {
+      const { code, conn, user } = ws.data;
+      if (!rooms.has(code)) {
         ws.close();
         return;
       }
-      entry.room.join({ id, send }, `Guest ${nextPlayer++}`);
+      roomOf(code, user.id).join(
+        {
+          id: conn,
+          send: (message: ServerMessage) => ws.send(JSON.stringify(message)),
+          close: (closeCode: number) => ws.close(closeCode),
+        },
+        user,
+      );
     },
     message(ws, data) {
       if (ws.data.kind !== "room") return;
-      const message = parseMessage(clientMessageSchema, typeof data === "string" ? data : null);
-      if (message) rooms.get(ws.data.code)?.room.receive(ws.data.id, message);
+      rooms.get(ws.data.code)?.room?.receive(ws.data.conn, typeof data === "string" ? data : null);
     },
     close(ws) {
       if (ws.data.kind === "lobby") {
         lobbyViewers.delete(ws);
         return;
       }
-      rooms.get(ws.data.code)?.room.leave(ws.data.id);
+      rooms.get(ws.data.code)?.room?.leave(ws.data.conn);
     },
   },
 });

@@ -8,7 +8,7 @@ export interface PodiumProps {
   className?: string;
 }
 
-const placeStyle = ["bg-mode-daily", "bg-secondary", "bg-card"];
+const placeStyle = ["bg-mode-daily text-mode-daily-ink", "bg-secondary", "bg-card"];
 
 /** Final standings, best first. Ties share a place number. Handles are clamped and clipped. */
 export function Podium({ standings, selfId, className }: PodiumProps) {

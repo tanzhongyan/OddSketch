@@ -42,7 +42,7 @@
   - Proof: `bun run test:unit packages/shared/contract/match`
   - _Requirements: 1.4 to 1.9, 1.11, 1.13 to 1.17, 3.5, 3.6, 3.7, 3.11, 8.4 to 8.9, 9.2, 9.3; room-settings-and-rules 8.1 to 8.7, 8.9_
 
-- [ ] 2. Mock room server runs the Room_Machine
+- [x] 2. Mock room server runs the Room_Machine
   - Files: modify `src/features/ghost-rooms/testing/mock-room.ts`, `mock-room.test.ts`, `scripts/mock-room-server.ts`, `scripts/mock-room-server.test.ts`; delete every rule body in `mock-room.ts` that `stepRoom` now owns, keeping timers, sockets and bots
   - Order: runs after recognition-and-confirm task 7, which removes the confidence check from `mock-room.ts`; rebase on it rather than redo it
   - Produces: the mock answers the same messages, errors and close codes as the Worker (R5.5); `mock-room.ts` imports no rule constant such as `TURN_PAUSE_MS` directly
