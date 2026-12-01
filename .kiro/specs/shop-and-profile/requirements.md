@@ -1,111 +1,136 @@
-# Requirements: Shop, Profile and Crayon Hill (frontend)
+# Requirements: Shop and Profile (frontend)
 
 ## Introduction
 
-This spec covers three player-facing surfaces that have no screens yet: the cosmetics shop at `/shop`, the profile at `/profile`, and the crayon hill on the home page at `/`. It builds on the contract routes `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip` and `profile.me` (`packages/shared/contract/api/cosmetics.ts`, `packages/shared/contract/api/profile.ts`, defaults K1 to K3 in `.kiro/specs/fe-be-contract/design.md`). The backend half is `.kiro/specs/sponsor-and-cosmetics/requirements.md`. Visuals follow `docs/design/DESIGN.md` and the Crayon World prototype `docs/design/prototypes/dir-2.html`. Catalogue content is in `docs/design/cosmetics.md`. Flows and routes are in `docs/product/experience.md`.
+This spec covers two player screens: the shop at `/shop` and the profile at `/profile`. The shop sells cosmetics and power-ups for points; the profile shows progress and owned items. The home page belongs to [app-shell-and-comfort](../app-shell-and-comfort/requirements.md).
 
-Owner: Zhong Yan (`@tanzhongyan`). Backend owner: Weishen (`@weishenl`).
+Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `docs/design/DESIGN.md`. Item data is in [the catalogue seed](../sponsor-and-cosmetics/catalogue.md).
+
+Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: Weishen (`@weishenl`).
 
 ## Glossary
 
-- **Catalogue**: the list of cosmetics returned by `cosmetics.list`. Kinds are `tool`, `character`, `pen`, `frame`.
-- **Starter item**: a free cosmetic with inventory source `starter`, owned by everyone.
-- **Sponsor exclusive**: a cosmetic with `pricePoints: null` and a `sponsorTier`. It is never bought with points.
+- **Catalogue**: the cosmetics returned by `cosmetics.list`. Kinds are `tool`, `character`, `pen` and `frame`.
+- **Limited_Item**: a cosmetic of rarity `limited`, with a stock count and an end date.
+- **Offer**: a power-up returned by `powerups.list`, with its price, held count and free uses today.
+- **Card**: one item or Offer in the shop grid, with its own action button.
+- **Try_It_On**: the preview panel that shows the player's look with a picked cosmetic.
+- **Kind_Filter**: All, Tools, Characters, Pens, Frames or Power-ups.
+- **Rarity_Filter**: any mix of Common, Rare, Epic, Limited and Unobtainable; none picked means all.
 - **Guest**: an anonymous Supabase user. **Linked**: a user with a Google or Discord identity on the same id.
-- **Hill**: the home scene with one landmark per mode.
 
 ## Requirements
 
-### Requirement 1: Shop page
+### Requirement 1: Shop grid and filters
 
-**User story:** As a player, I want to browse cosmetics and spend my points, so that my doodler looks the way I like.
+**User story:** As a player, I want to see everything for sale at once and narrow it down, so that I find what I want fast.
 
-1. THE `/shop` page SHALL list the catalogue grouped by kind, in the order Tools, Characters, Pens, Frames, one section per kind with a label tag heading.
-2. EACH item card SHALL show the image, name, rarity chip and one state: price in points, Owned, Equipped, or Sold out.
-3. WHEN `pricePoints` is a number and the item is not owned, THE card SHALL show a Buy button that opens a confirm dialog naming the item, its price and the balance after purchase.
-4. WHEN the player confirms, THE page SHALL call `cosmetics.buy` with a fresh `idempotencyKey` uuid, reuse the same key on a retry of the same confirm, and update balance and inventory from the response.
-5. WHEN the balance is below the price, THE Buy button SHALL stay enabled only to explain, and show "Need N more points". It SHALL NOT call the server.
-6. WHEN the server answers `insufficient_points`, `sold_out` or `already_owned`, THE page SHALL refetch `cosmetics.list` and show a plain toast for that code.
-7. WHEN an item has `stock` that is a number, THE card SHALL show "N left"; at zero it SHALL read Sold out and have no Buy button.
-8. WHEN an item has `pricePoints: null`, THE card SHALL show the gold look and a "Sponsor exclusive" tag with a link to `/sponsor` instead of a price. The sponsor surface is the only place that uses the words sponsor and brand (decision S58).
-9. THE page SHALL show the points balance in the header and update it after a purchase without a reload.
-10. WHEN the `cosmetics_shop` flag is off, THE page SHALL render a "Shop is closed for now" empty page with a link home and SHALL NOT call `cosmetics.buy`. See Requirement 6.
+#### Acceptance criteria
 
-### Requirement 2: Shop for guests
+1. THE `/shop` page SHALL open on the All Kind_Filter, showing every cosmetic and every Offer in one grid.
+2. THE Kind_Filter SHALL offer All, Tools, Characters, Pens, Frames and Power-ups, one at a time.
+3. THE Rarity_Filter SHALL offer Common, Rare, Epic, Limited and Unobtainable as toggles, and SHALL hide Offers while any rarity is picked.
+4. WHEN the player changes a filter, THE page SHALL write it to the URL as `?kind=` and `?rarity=`, and a reload SHALL restore it.
+5. WHEN no item matches the filters, THE grid SHALL show "Nothing here. Try another filter." with a Clear filters button.
+6. THE grid SHALL order cards by kind, then by rarity from common to unobtainable, then by price.
+7. THE page SHALL show the points balance and update it after a purchase without a reload.
 
-1. A guest SHALL see the full catalogue and their balance.
-2. WHEN a guest presses Buy, THE page SHALL open the "Save your bones" link modal (flow F5) instead of the confirm dialog, and after a successful link SHALL return to the same item with the confirm dialog open.
-3. A guest SHALL be able to equip owned items (starter set) because `cosmetics.equip` is a protected route.
+### Requirement 2: Card actions
 
-### Requirement 3: Equipping
+**User story:** As a player, I want each card to show what I can do with it, so that I never hunt for a side panel.
 
-1. EACH owned, not revoked item SHALL show an Equip button. The equipped item of each kind SHALL show Equipped and no button.
-2. WHEN the player presses Equip, THE page SHALL call `cosmetics.equip` and move the Equipped mark optimistically, rolling back with a toast on an error.
-3. A revoked item SHALL NOT show Equip and SHALL read "Refunded".
-4. THE Equipped item SHALL show on the profile card and (where the feature exists) on the Daily scene and the canvas dock without another request.
+#### Acceptance criteria
 
-### Requirement 4: Profile page
+1. EVERY Card SHALL show the image, name, a rarity tag, the one-line description and exactly one action button or status text.
+2. THE action SHALL follow the state table in `design.md`, from Buy for N pts to Event only.
+3. WHEN a Card is a Limited_Item, IT SHALL show "N left" and "Ends <day month>".
+4. WHEN a cosmetic grants a power-up, ITS Card SHALL show "Free <power-up name> every day".
+5. WHEN a Card is an Offer, IT SHALL show the price, "You have N" when N is above 0, and "N free today" when above 0.
+6. WHEN the player presses Need N more points, THE page SHALL announce the shortfall and call no server route.
+7. WHEN the player presses Sponsor, THE page SHALL go to `/sponsor`.
+8. THE action button SHALL sit inside the Card, reachable by Tab after the Card's Try on control.
 
-**User story:** As a player, I want one page with my progress, so that I can see what I earned and what I wear.
+### Requirement 3: Buying
 
-1. THE `/profile` page SHALL show a profile card: handle, equipped frame around the equipped character, and a Guest or Linked tag with the provider name when linked.
-2. THE page SHALL show the points balance (`cosmetics.list.balance`) and the current streak (`daily.history` is not enough; use `daily.summary.streak` of the latest played date, or 0).
-3. THE page SHALL show daily history from `daily.history` `{ limit: 30 }`: date, total metres, layer name and rounds played, newest first, with an empty state "Nothing dug yet" and a link to `/daily`.
-4. THE page SHALL show stats: days played, best depth, room wins and room matches from `profile.me`.
-5. THE page SHALL show an inventory section of owned items grouped by kind with Equip actions as in Requirement 3.
-6. WHILE the player is a guest, THE page SHALL show a link CTA card "Save your bones" with Google and Discord buttons through `linkProvider` from `~/features/auth`, and a line that room wins are not stored for guests.
-7. WHEN the player is linked, THE CTA SHALL be replaced by the provider name and no unlink control.
-8. THE page SHALL NOT show another player's data.
+**User story:** As a Linked player, I want to confirm before I spend, so that I never buy by mistake.
 
-### Requirement 5: Crayon hill on the home page
+#### Acceptance criteria
 
-**User story:** As a visitor, I want the home page to show the three game modes as places on a hill, so that I know where to go.
+1. WHEN a Linked player presses Buy, THE page SHALL open a confirm dialog naming the item, its price and the balance after.
+2. WHEN the player confirms a cosmetic, THE page SHALL call `cosmetics.buy` with a fresh idempotency key, reused on a retry of the same dialog.
+3. WHEN the player confirms an Offer, THE page SHALL call `powerups.buy` the same way and update the held count.
+4. WHEN the server answers `insufficient_points`, `sold_out`, `not_for_sale` or `already_owned`, THE page SHALL refetch, close the dialog and show a plain toast for that code.
+5. WHEN a Guest presses Buy, THE page SHALL open the link dialog instead, and after linking SHALL return to the same item with the confirm dialog open.
+6. WHEN `cosmetics_shop` is off, THE page SHALL show "Shop is closed for now" with a link home and SHALL call no buy route.
 
-1. THE home page SHALL show a hill scene with three landmarks: a shaft for Daily, a house for Ghost Rooms and a signboard for Doodle Requests. Each landmark SHALL be a link to `/daily`, `/rooms` and `/board`.
-2. EACH landmark SHALL be paired with a `ModeCard` (`src/shared/components/crayon/mode-card.tsx`) carrying the mode name, one line and the action. Below the `md` breakpoint the cards stack and the hill becomes a decorative banner above them.
-3. THE scene SHALL be decorative. Its SVG SHALL be `aria-hidden`. The links and cards SHALL be the only interactive elements and SHALL be reachable in reading order Daily, Rooms, Requests.
-4. THE Daily card SHALL show the streak from `profile.me` data when available and "Today's run is ready" otherwise.
-5. THE scene SHALL use light spooky touches only: a few ghost wisps and a moon in Dark theme, a pumpkin on the Rooms house. No gore, no dark overlays that lower contrast.
-6. WHEN `prefers-reduced-motion: reduce` is set, THE scene SHALL not animate. Otherwise at most three slow loops (wisp bob, smoke, moon glow) run with CSS only and pause when the tab is hidden.
-7. THE home copy SHALL NOT use the words ad, ads, advert, sponsor, brand or bounty (decision S58). The Requests card says "Doodle Requests".
-8. THE hill SHALL be a server component with no client JavaScript. It SHALL cause no layout shift and SHALL be usable at 360 px wide.
+### Requirement 4: Try it on
 
-### Requirement 6: Feature flag and states
+**User story:** As a player, I want to see an item on my doodler before I buy, so that I pick well.
 
-1. THE flag `cosmetics_shop` SHALL be read on the server (feature-flags spec) and passed to the shop page as a boolean. The Shop tab SHALL stay visible and lead to the closed page.
-2. EVERY data region SHALL have loading, empty, error and ready states (states table in `design.md`). Errors SHALL give a plain message and a Retry button. A 404 or 500 uses the existing not-found and error pages.
+#### Acceptance criteria
 
-### Requirement 7: Ports and fixtures
+1. EVERY cosmetic Card SHALL have a Try on control that shows the item in Try_It_On without buying it.
+2. Try_It_On SHALL show the equipped look of the other three kinds with the tried item.
+3. Try_It_On SHALL show the same action button as the tried item's Card.
+4. ON phones, Try_It_On SHALL be a compact panel above the grid that the player can collapse.
+5. WHEN an Offer is tried, Try_It_On SHALL show the power-up's effect line instead of a look.
 
-1. THE UI SHALL depend on two ports, `ShopPort` and `ProfilePort`, and SHALL NOT import `~/server/**`.
-2. FIRST implementation SHALL be fixture adapters built from `routeContract` fixtures in `packages/shared/contract/fixtures/routes.ts`, selected while no backend route exists. THE tRPC adapters SHALL replace them with no change to components.
-3. THE fixture adapters SHALL support `insufficient_points`, `sold_out`, `already_owned` and `link_required` through a scenario switch used by stories and e2e.
+### Requirement 5: Equipping
+
+1. WHEN the player presses Equip, THE page SHALL call `cosmetics.equip`, move the Equipped mark at once and roll it back with a toast on error.
+2. A revoked item SHALL read "Refunded" and a suspended item "On hold", both with no Equip button.
+3. THE equipped items SHALL show on the profile card, the Daily dig and the room screens with no extra request.
+4. A Guest SHALL equip owned items, since `cosmetics.equip` needs only a session.
+
+### Requirement 6: Profile
+
+**User story:** As a player, I want one page with my progress and my things, so that I can see and change what I wear.
+
+#### Acceptance criteria
+
+1. THE `/profile` page SHALL show a profile card with the handle, the equipped frame around the equipped character, and a Guest or Linked tag with the provider name.
+2. THE page SHALL show the balance and the current streak.
+3. THE page SHALL show daily history newest first, with date, total metres, layer and an Assisted tag when `assisted` is true.
+4. WHEN the history is empty, THE page SHALL show "Nothing dug yet" and a link to `/daily`.
+5. THE page SHALL show days played, best depth, room wins and room matches.
+6. THE page SHALL list every owned cosmetic grouped by kind, each with Equip, Equipped, Refunded or On hold, and a link to the shop.
+7. THE page SHALL list held power-ups with their counts and today's free uses.
+8. WHILE the player is a Guest, THE page SHALL show the link card with Google and Discord buttons and a line that room wins are not stored for guests.
+9. THE page SHALL show no other player's data.
+
+### Requirement 7: States and data
+
+1. EVERY data region SHALL have loading, empty, error and ready states, and errors SHALL give a plain message and a Retry button.
+2. THE UI SHALL read data through `ShopPort` and `ProfilePort` and SHALL NOT import `~/server/**`.
+3. THE card copy SHALL come from the Catalogue `description`, never from a client copy table.
 
 ### Requirement 8: Accessibility
 
-1. EVERY control SHALL be keyboard reachable with a visible focus ring from `src/shared/components/crayon/focus.ts`.
-2. THE confirm dialog SHALL trap focus, close on Escape and return focus to the Buy button.
-3. STATE changes (bought, equipped, error) SHALL be announced through `announcer.ts` in the crayon folder.
-4. TEXT and tokens SHALL pass `make contrast`. State SHALL never rely on colour alone: Owned, Equipped and Sold out are text.
-5. ITEM images SHALL have `alt` equal to the item name; the hill scene is decorative.
+1. EVERY control SHALL be keyboard reachable with the focus ring from `src/shared/components/crayon/focus.ts`.
+2. THE confirm and link dialogs SHALL trap focus, close on Escape and return focus to the control that opened them.
+3. Bought, equipped and error changes SHALL be announced through the status region.
+4. State SHALL never rely on colour alone; every state is text.
+5. Item images SHALL have `alt` equal to the item name.
+6. Touch targets SHALL be at least 44 px.
 
 ### Requirement 9: Testing
 
-1. PURE view-model functions (`groupByKind`, `itemState`, `canAfford`) SHALL have unit tests.
+1. THE view-model functions `itemState`, `itemAction`, `filterItems` and `sortItems` SHALL have unit tests.
 2. EACH presentational component SHALL have Storybook stories for its states.
-3. E2E SHALL cover: guest sees link prompt on Buy; linked buy lowers balance; equip persists after reload; shop flag off; home hill links and axe pass.
+3. E2E SHALL cover All as the default, the frames and limited filters, a card buy, the guest link dialog and a power-up buy.
+4. E2E SHALL also cover an equip from the profile that survives a reload, the shop flag off, and axe on `/shop` and `/profile`.
 
 ## Out of scope
 
-- Sponsor page and checkout (`.kiro/specs/sponsor-and-cosmetics/`, `.kiro/specs/payments-provider-port/`).
-- Selling points for money. Players never buy points.
-- Backend routes and tables. They are Weishen's, defined by the contract and `.kiro/specs/sponsor-and-cosmetics/requirements.md`.
-- Unlinking an account, deleting a profile, avatars from uploads.
+- The sponsor page (sponsor-and-cosmetics) and the home page (app-shell-and-comfort).
+- Using power-ups in a round or turn (power-ups, daily-dig, ghost-rooms).
+- Selling points. Players never buy points (S17).
+- Unlinking an account, deleting a profile, uploaded avatars.
 
 ## Open questions
 
-| #   | Question                                                            | Default used here                                                                                                   |
-| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| P1  | Is the streak read from `daily.summary` or a field on `profile.me`? | Use `daily.summary` of the latest played date. Weishen may add `streak` to `profile.me`; the port hides the change. |
-| P2  | Does a guest keep points when linking?                              | Yes, same user id (spike S3). The page refetches after link.                                                        |
-| P3  | Is there a `/sponsor` route yet?                                    | Link target only; the page is owned by sponsor-and-cosmetics.                                                       |
+| #   | Question                                                            | Default used here                                                     |
+| --- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| P1  | Is the streak read from `daily.summary` or a field on `profile.me`? | `daily.summary` of the latest played date; the port hides the change. |
+| P2  | Does a guest keep points when linking?                              | Yes, the same user id (spike S3). The page refetches after linking.   |
+| P3  | Do ended limited items stay visible in the shop?                    | Yes, as "Ended", until staff retire them.                             |

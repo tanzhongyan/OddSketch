@@ -1,4 +1,4 @@
-# Design: Shop, Profile and Crayon Hill (frontend)
+# Design: Shop and Profile (frontend)
 
 Requirements: `.kiro/specs/shop-and-profile/requirements.md`. Style: Crayon World, `docs/design/DESIGN.md`.
 
@@ -7,23 +7,29 @@ Requirements: `.kiro/specs/shop-and-profile/requirements.md`. Style: Crayon Worl
 ```text
 src/features/shop/
   index.ts                  pure and port exports; UI exports below "// UI exports"
-  ports.ts                  ShopPort, ProfilePort types
-  view-model.ts             groupByKind, itemState, canAfford, afterBalance
-  fixtures.ts               fixture adapters, scenario switch
-  trpc-adapter.ts           tRPC adapters (task F8)
-  components/               item-card, shop-section, buy-dialog, balance-pill, shop-closed
+  ports.ts                  ShopPort, ProfilePort
+  view-model.ts             itemState, itemAction, filterItems, sortItems, equippedOf, withEquipped, withPurchase, lookOf
+  filters.ts                parseFilters, filtersToSearch
+  fixtures.ts               fixture adapters with the scenario switch
+  components/
+    shop-client.tsx         filters, grid, Try it on, dialogs
+    shop-filters.tsx        Kind_Filter chips and Rarity_Filter toggles
+    item-card.tsx           cosmetic Card with Try on and its action
+    offer-card.tsx          power-up Card
+    try-it-on.tsx           preview panel
+    buy-dialog.tsx          confirm dialog for cosmetics and Offers
+    link-dialog.tsx, shop-closed.tsx, status-region.tsx, item-art.tsx, rarity-tag.tsx
 src/features/profile/
-  index.ts
-  view-model.ts             streakOf, statsOf
-  components/               profile-card, history-list, stats-grid, inventory-grid, link-cta
-src/features/home-hill/
-  components/               hill-scene, hill-landmarks, home-modes
+  view-model.ts             streakOf, statsOf, ownedByKind
+  components/
+    profile-client.tsx      card, link card, stats, history, inventory, power-ups
+    inventory-grid.tsx      owned cosmetics with Equip
+    power-up-stock.tsx      held counts and free uses
 src/app/shop/page.tsx       server component, reads the flag
 src/app/profile/page.tsx
-src/app/page.tsx            renders HomeModes
 ```
 
-Scaffold with `make new-feature name=shop`, `profile` and `home-hill`. Features import each other only through `~/features/<name>`. Profile imports the shop item card through the shop barrel for the inventory grid.
+Deleted: `components/sponsor-card.tsx` (sponsor items are Cards now), the `BuyBar` in `try-it-on.tsx` (every Card has its action), and the `COPY` table in `item-copy.ts` (copy comes from `description`). `sponsorTierLabel` stays.
 
 ## Ports
 
@@ -35,106 +41,98 @@ interface ShopPort {
     idempotencyKey: string;
   }): Promise<{ balance: number; item: InventoryItem }>;
   equip(cosmeticId: string): Promise<{ equipped: Equipped }>;
+  powerUps(): Promise<PowerUpsListOutput>; // powerups.list
+  buyPowerUp(input: {
+    powerUpId: PowerUpId;
+    idempotencyKey: string;
+  }): Promise<{ balance: number; held: number }>;
 }
 interface ProfilePort {
-  me(): Promise<Profile>; // profile.me
-  history(limit: number): Promise<DailyHistory>; // daily.history
-  streak(): Promise<number>; // daily.summary of the latest date, 0 when none
+  me(): Promise<Profile>;
+  history(limit: number): Promise<DailyHistory>;
+  streak(): Promise<number>;
 }
 ```
 
-Types come from `packages/shared/contract`. Failures reject with an `AppError` carrying the `appCode` from the contract error table. Components receive plain props; a connected wrapper per page uses TanStack Query with `ShopPort`.
+Types come from `packages/shared/contract`. fe-be-contract swaps the fixture adapters for tRPC adapters with no change to components. The fixture scenario switch (`ok`, `guest`, `insufficient_points`, `sold_out`, `not_for_sale`, `already_owned`, `link_required`, `slow`, `empty`, `error`) is read from `?scenario=` only outside production.
 
-Adapter choice: `ShopProvider` takes the port. Fixtures first (`routeContract["cosmetics.list"]` fixtures), then the tRPC adapter via `useTRPC`. A scenario value (`ok`, `insufficient_points`, `sold_out`, `already_owned`, `link_required`, `slow`, `empty`, `error`) makes the fixture adapter reject buy as that code. Stories and Playwright set it with a `?scenario=` query only when `NODE_ENV !== "production"`.
+## Filters
 
-## Item state
+`parseFilters(search)` returns `{ kind: "all" | CosmeticKind | "power-up", rarities: Rarity[] }`; unknown values fall back to All and none. `filtersToSearch` writes them back with `router.replace`, so the back button does not step through filter clicks. `filterItems` keeps:
 
-`itemState(item, inventory, equipped, balance, isLinked)` returns one of:
+- kind All: every cosmetic and, when `rarities` is empty, every Offer;
+- kind Power-ups: Offers only, rarities ignored;
+- a cosmetic kind: that kind, narrowed by `rarities` when any is picked.
 
-| State     | Rule                                           | Card shows                          |
-| --------- | ---------------------------------------------- | ----------------------------------- |
-| equipped  | owned, not revoked, id equals `equipped[kind]` | "Equipped" text, no button          |
-| owned     | owned, not revoked                             | "Owned", Equip button               |
-| revoked   | owned and `revoked`                            | "Refunded", no button               |
-| sold-out  | not owned, `stock === 0`                       | "Sold out", no button               |
-| exclusive | not owned, `pricePoints === null`              | gold look, "Sponsor exclusive" link |
-| too-poor  | not owned, price over balance                  | price, "Need N more points"         |
-| buyable   | not owned, price within balance                | price, Buy button                   |
-| guest-buy | buyable or too-poor and viewer is a guest      | Buy opens the link modal            |
+`sortItems` orders by kind (tools, characters, pens, frames, then Offers), then rarity (common, rare, epic, limited, unobtainable), then price, then name.
 
-Priority top to bottom. Pure, covered by unit tests.
+## Card states
+
+`itemState(item, context)` returns the first matching row, top to bottom. `itemAction` maps it to the button.
+
+| State       | Rule                                  | Button or text                           | Calls              |
+| ----------- | ------------------------------------- | ---------------------------------------- | ------------------ |
+| `revoked`   | owned and revoked                     | text "Refunded"                          | none               |
+| `suspended` | owned and suspended                   | text "On hold"                           | none               |
+| `equipped`  | owned, id equals equipped of its kind | text "Equipped"                          | none               |
+| `owned`     | owned                                 | Equip                                    | `cosmetics.equip`  |
+| `sponsor`   | obtain `sponsor`                      | Sponsor (gold)                           | link to `/sponsor` |
+| `request`   | obtain `request`                      | text "Request prize"                     | none               |
+| `event`     | obtain `event`                        | text "Event only"                        | none               |
+| `ended`     | `saleState` is `ended`                | text "Ended"                             | none               |
+| `sold-out`  | `saleState` is `sold_out`             | text "Sold out"                          | none               |
+| `guest-buy` | for sale and viewer is a guest        | Buy for N pts                            | link dialog        |
+| `too-poor`  | for sale, price over balance          | Need N more points (focusable, explains) | none               |
+| `buyable`   | for sale, price within balance        | Buy for N pts                            | confirm dialog     |
+
+`saleState` is imported from `~/features/cosmetics` (sponsor-and-cosmetics) so the card and the server agree. An Offer uses only `guest-buy`, `too-poor` and `buyable`; it is never owned, so it can always be bought again.
+
+## Card layout
+
+A Card is a `StickerCard`: art (pixelated, 4:3 well), name, rarity tag, description, optional notes ("N left", "Ends 31 Jan", "Free Peek every day"), then the action row. The art and name form one Try on button with the accessible name "Try on <name>". The action button sits below it. Sponsor Cards get the gold border and a sparkle that stops under reduced motion. Grid: two columns on phones, `repeat(auto-fill, minmax(168px, 1fr))` from 700 px.
 
 ## Buy flow
 
-1. Buy opens `BuyDialog` (Base UI dialog, `ui/` primitive). It shows name, price, "Balance after: N" and Cancel and Confirm.
-2. On open it creates `crypto.randomUUID()` once; Confirm sends it. A network retry reuses it; a closed and reopened dialog makes a new one.
-3. On success, query data for `cosmetics.list` is patched: balance, inventory item added, stock minus one when numeric. Announce "Bought <name>".
-4. On error, refetch and toast by code: `insufficient_points` "Not enough points", `sold_out` "Someone got the last one", `already_owned` "You already have this", `link_required` opens the link modal.
+1. Buy opens `BuyDialog` with name, price, "Balance after: N", Cancel and Confirm.
+2. The dialog makes one `crypto.randomUUID()` on open; Confirm sends it, a retry reuses it, a reopen makes a new one.
+3. On success the query data is patched: balance, inventory or held count, and stock minus one when numeric. The status region announces "Bought <name>".
+4. On an app code the page refetches, closes the dialog and toasts: `insufficient_points` "Not enough points", `sold_out` "Someone got the last one", `not_for_sale` "This one is no longer for sale", `already_owned` "You already have this"; `link_required` opens the link dialog. A network error keeps the dialog open with an inline message.
 
-## Equip flow
+## Profile
 
-Optimistic update of `equipped[kind]`, then `cosmetics.equip`. Failure restores the previous value and toasts "Could not equip, try again".
-
-## Shop page
-
-Server component reads the `cosmetics_shop` flag and renders `ShopClient` or `ShopClosed`. Layout: header (`ModeHeader` style tape "Shop", balance pill), four sections each a `LabelTag` heading and a responsive grid (`grid-cols-2 md:grid-cols-3 xl:grid-cols-4`). Item card is a `StickerCard`; image 96 px pixelated; rarity `Chip`; sponsor exclusives get the gold crayon border and a small CSS sparkle that stops under reduced motion.
-
-## Profile page
-
-Two columns from `lg`, one column on phones, in this order: profile card, link CTA (guests), stats, history, inventory. History rows are a list, not a table, with metres right aligned. The frame cosmetic wraps the character image; frame and character images come from `public/cosmetics/`.
-
-## Crayon hill
-
-`HillScene` is an inline SVG in a 960x360 viewBox, `preserveAspectRatio="xMidYMax slice"`, colours from tokens only. Layers: sky, moon (Dark), far hill, near hill, landmarks, wisps. Landmarks are positioned by CSS grid on top of the scene; each is an anchor with an accessible name ("Daily Dig", "Ghost Rooms", "Doodle Requests"). `HomeModes` renders the scene and the three `ModeCard`s. Motion is CSS keyframes inside a `@media (prefers-reduced-motion: no-preference)` block with `animation-play-state` paused when `[data-hidden]`; no JavaScript.
-
-Copy (S58 safe): Daily "Seven rounds, one dig. Go deeper than yesterday." Rooms "Pass the doodle before the fuse pops." Requests "Draw what a Request asks for, then vote."
+Two columns from `lg`, one on phones, in this order: profile card, link card (guests), stats, power-ups, history, inventory. `ownedByKind` groups owned cosmetics by kind in the shop's sort order. The inventory reuses the shop's `ItemCard` with the action row only (no price). History rows show an "Assisted" tag when `assisted` is true (power-ups, Requirement 10).
 
 ## States
 
-| Region       | Loading                         | Empty                                                          | Error                      | Ready    |
-| ------------ | ------------------------------- | -------------------------------------------------------------- | -------------------------- | -------- |
-| Shop grid    | skeleton cards, dig loader      | "Nothing for sale yet" (never in practice, starters are owned) | message and Retry          | sections |
-| Balance pill | "..."                           | 0                                                              | hidden, grid still shows   | number   |
-| Buy dialog   | Confirm shows spinner, disabled | n/a                                                            | inline message, stays open | closes   |
-| Profile card | skeleton                        | n/a                                                            | message and Retry          | card     |
-| History      | 3 skeleton rows                 | "Nothing dug yet" and link                                     | message and Retry          | rows     |
-| Inventory    | skeleton                        | starter items always present                                   | message and Retry          | grid     |
-| Shop closed  | n/a                             | "Shop is closed for now"                                       | n/a                        | n/a      |
-| Hill         | static, no loading              | n/a                                                            | n/a                        | scene    |
-
-Route-level `loading.tsx` and `error.tsx` exist for `/shop` and `/profile`.
-
-## Accessibility
-
-Dialog focus trap and return, `announcer` messages, focus ring from `focus.ts`, text states, alt text from names, decorative SVG hidden, link order as in Requirement 5.3, touch targets 44 px, contrast through `make contrast`.
+| Region       | Loading                   | Empty                               | Error                      | Ready  |
+| ------------ | ------------------------- | ----------------------------------- | -------------------------- | ------ |
+| Shop grid    | six skeleton cards        | "Nothing here. Try another filter." | message and Retry          | cards  |
+| Offers       | skeleton cards            | hidden                              | message and Retry          | cards  |
+| Balance      | "..."                     | 0                                   | hidden, grid still shows   | number |
+| Buy dialog   | Confirm spinner, disabled | n/a                                 | inline message, stays open | closes |
+| Profile card | skeleton                  | n/a                                 | message and Retry          | card   |
+| History      | three skeleton rows       | "Nothing dug yet" and a link        | message and Retry          | rows   |
+| Inventory    | skeleton                  | starter items are always present    | message and Retry          | grid   |
+| Power-ups    | skeleton                  | "No power-ups yet" and a shop link  | message and Retry          | list   |
+| Shop closed  | n/a                       | "Shop is closed for now"            | n/a                        | n/a    |
 
 ## Stories
 
-| Component     | Stories                                                                     |
-| ------------- | --------------------------------------------------------------------------- |
-| ItemCard      | buyable, too-poor, owned, equipped, revoked, sold-out, exclusive, low-stock |
-| ShopSection   | tools, mixed states                                                         |
-| BuyDialog     | open, pending, error                                                        |
-| BalancePill   | normal, zero, loading                                                       |
-| ShopClosed    | default                                                                     |
-| ProfileCard   | guest, linked google, linked discord                                        |
-| LinkCta       | default, pending, error                                                     |
-| HistoryList   | rows, empty, loading, error                                                 |
-| StatsGrid     | normal, zeros                                                               |
-| InventoryGrid | starter only, full                                                          |
-| HillScene     | Light, Dark, reduced motion, 360 px                                         |
-| HomeModes     | with streak, without streak                                                 |
-
-Light, Dark and a narrow viewport run through the existing Storybook theme toolbar.
+| Component     | Stories                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| ItemCard      | buyable, too-poor, guest, owned, equipped, revoked, on hold, sponsor, request, event, sold out, ended, limited with stock, grants a power-up |
+| OfferCard     | buyable, too-poor, guest, held, free today                                                                                                   |
+| ShopFilters   | All, Frames, Limited and Epic, Power-ups                                                                                                     |
+| TryItOn       | cosmetic, Offer, phone collapsed                                                                                                             |
+| BuyDialog     | cosmetic, Offer, pending, error                                                                                                              |
+| ShopClient    | All, filtered, empty filter, loading, error                                                                                                  |
+| InventoryGrid | starter only, full, with refunded                                                                                                            |
+| PowerUpStock  | none, held, free today                                                                                                                       |
+| ProfileClient | guest, linked                                                                                                                                |
 
 ## Tests
 
-| Layer     | What                                                                                     |
-| --------- | ---------------------------------------------------------------------------------------- |
-| Unit      | `itemState` priority table, `groupByKind` order, `canAfford`, `afterBalance`, `streakOf` |
-| Component | ItemCard buttons per state; BuyDialog keeps one key on retry and a new key on reopen     |
-| E2E       | R9.3 flows against fixture adapters, axe on `/`, `/shop`, `/profile`                     |
-
-## Backend dependencies
-
-None block the first pass. Weishen's `cosmetics.*` and `profile.me` routes replace the fixture adapters at task F8. Questions P1 to P3 in the requirements carry defaults.
+| Layer | What                                                                                                                               |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Unit  | `itemState` priority, `itemAction` labels, `filterItems` per kind and rarity, `sortItems`, `parseFilters` fallbacks, `ownedByKind` |
+| E2E   | `e2e/shop-profile.spec.ts`: the flows of Requirements 9.3 and 9.4                                                                  |

@@ -1,126 +1,193 @@
-# Requirements Document
+# Requirements: sponsor-and-cosmetics
 
 ## Introduction
 
-Points buy cosmetics and nothing else. Nothing in the app pays out money, gift cards or physical goods. This spec defines the cosmetics catalogue (tools, characters, pens and frames), the points shop, the first-party ways to earn points, and a sponsor page where people support the project and receive an exclusive cosmetic. Both the shop and the sponsor page sit behind feature flags.
+Points buy cosmetics and power-ups (S17). Nothing in the app pays out money, gift cards or physical goods. This spec defines the cosmetics catalogue, rarity levels, buying with points, and limited stock and end dates. It also defines how play earns points (S29) and the sponsor page (S32). The shop and the sponsor page sit behind feature flags (S28).
 
-Related specs: [payments-provider-port](../payments-provider-port/requirements.md) (checkout, refunds, entitlement hooks), [feature-flags](../feature-flags/requirements.md) (switches), [adblock-monetisation](../adblock-monetisation/requirements.md) (house card that links here), [admin-console](../admin-console/requirements.md) (read-only analytics).
+Related specs:
 
-The ledger reasons and `inventory` columns this spec uses are in [platform](../platform/requirements.md). Request rewards are described in [ad-bounties](../ad-bounties/requirements.md), the spec of the Doodle Requests pillar. Item names, looks, prices and sprite sizes are in `docs/design/cosmetics.md`; this spec links that document and does not copy it. The dig animation that uses the equipped tool is in `docs/design/motion-and-strata.md` section 3.
+- [shop-and-profile](../shop-and-profile/requirements.md): the shop and profile screens.
+- [power-ups](../power-ups/requirements.md): power-up prices, use, and the daily free power-up a cosmetic grants.
+- [payments-provider-port](../payments-provider-port/requirements.md): checkout, refunds, disputes and the entitlement hooks.
+- [feature-flags](../feature-flags/requirements.md): the `cosmetics_shop` and `sponsor_page` switches.
+- [admin-console](../admin-console/requirements.md): the screens where staff edit the catalogue.
+- [admin-access](../admin-access/requirements.md): the audit log every admin write goes to.
+- [adblock-monetisation](../adblock-monetisation/requirements.md): the house card that links to the sponsor page.
+- [ad-bounties](../ad-bounties/requirements.md): Request prizes (A32).
+- [platform](../platform/requirements.md): the points ledger and its `LEDGER_REASONS`.
+
+The seed items are listed in [catalogue.md](catalogue.md). Animation briefs and sprite sizes are in `docs/design/cosmetics.md`.
+
+Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan builds the sponsor page.
 
 ## Glossary
 
-- **Cosmetic**: A purely visual item with a kind of `tool`, `character`, `pen` or `frame`. A tool is a digging implement such as a spade, pickaxe, jackhammer, drill or spoon.
-- **Starter_Set**: The four free Cosmetics that every player owns and has equipped from the first visit: Wobble Spade (tool), Blobby (character), Plain Crayon (pen) and Doodle Box (frame).
-- **Catalogue**: The `cosmetics` table with id, kind, name, image path, point price, optional sponsor tier and optional stock.
-- **Inventory_Row**: A row that links a player to an owned Cosmetic with its source and a revoked time.
-- **Point_Source**: An entry in the earn registry with a name, an amount, a daily cap and an on or off state.
-- **Sponsor_Tier**: A one-off payment level that grants one exclusive Cosmetic.
-- **Linked_Player**: A player with a linked Google or Discord account.
-- **Guest**: A Supabase anonymous user.
-- **Ledger**: The append-only points ledger of the platform spec.
+- **Cosmetic**: a purely visual item of kind `tool`, `character`, `pen` or `frame`.
+- **Rarity**: one of `common`, `rare`, `epic`, `limited` or `unobtainable`.
+- **Obtain**: how a player gets a Cosmetic: `starter`, `points`, `sponsor`, `request` or `event`.
+- **Limited_Item**: a Cosmetic of rarity `limited`, sold for points with a stock count and an end date.
+- **Starter_Set**: Wobble Spade, Blobby, Plain Crayon and Doodle Box, owned and equipped by every player.
+- **Catalogue**: the `cosmetics` table.
+- **Inventory_Row**: a row that links a player to an owned Cosmetic, with its source, order id, revoked time and suspended time.
+- **Sponsor_Tier**: a one-off real-money payment level that grants one exclusive Cosmetic and Bonus_Points.
+- **Bonus_Points**: points credited with a Sponsor_Tier purchase, with ledger reason `sponsor_bonus`.
+- **Point_Source**: a first-party play source of points with an amount and a daily cap.
+- **Linked_Player**: a player with a linked Google or Discord account. **Guest**: a Supabase anonymous user.
+- **Ledger**: the append-only points ledger of the platform spec.
 
 ## Requirements
 
 ### Requirement 1: Catalogue
 
-**User Story:** As a player, I want a clear set of cosmetics, so that points have a purpose.
+**User story:** As a player, I want a varied set of cosmetics, so that points have a purpose.
 
-#### Acceptance Criteria
+#### Acceptance criteria
 
-1. THE Catalogue SHALL hold, for each Cosmetic, an id, a kind, a name, an image path under `public/cosmetics/`, a price in integer points or a Sponsor_Tier, and a stock that is a count or null for unlimited.
-2. THE Cosmetic SHALL change only how a player's tool, character, pen or frame looks and sounds, and SHALL give no gameplay or scoring advantage and SHALL change no depth, tier or score.
-3. THE Catalogue rows SHALL be written by a seed script and migrations, run from the command line, and no player or admin route SHALL write them.
-4. THE Catalogue SHALL use only original artwork and fictional names, and SHALL avoid the names and look-alikes listed in decisions A13.
-5. THE `public/cosmetics/` images SHALL be committed assets and no player SHALL upload an image.
-6. THE Catalogue seed SHALL hold the items of `docs/design/cosmetics.md` by their names there: the Starter_Set, the points shop items (6 tools, 6 characters, 4 pens and 4 frames) at the prices and rarities listed there, the three sponsor exclusives, the three Request rewards (Espresso Auger, Spoke Pick, Suds Scoop) and the three seasonal Halloween items.
-7. THE Catalogue SHALL contain only items named in `docs/design/cosmetics.md`.
-8. THE server SHALL give every player an Inventory_Row with source `starter` for each Starter_Set item and SHALL equip it, so that a new player has one tool, one character, one pen and one frame equipped.
-9. WHILE the date is from October through early November, THE shop SHALL list the seasonal Halloween items, and THE server SHALL keep an owned seasonal item in the inventory after the season ends.
+1. EACH Cosmetic SHALL have an id, kind, name, one-line description, image path, Rarity and Obtain.
+2. EACH Cosmetic SHALL have a nullable price, Sponsor_Tier, stock, end date, `grantsPowerUp` and retired time.
+3. THE price SHALL be a positive integer exactly when Obtain is `points`, and null otherwise.
+4. THE stock and end date SHALL be set exactly when Rarity is `limited`.
+5. THE Sponsor_Tier SHALL be set exactly when Obtain is `sponsor`.
+6. THE Rarity SHALL be `unobtainable` exactly when Obtain is `sponsor`, `request` or `event`.
+7. THE seed script SHALL insert the 46 items of [catalogue.md](catalogue.md), add only missing ids and never overwrite a row.
+8. A Cosmetic SHALL change only how a tool, character, pen or frame looks and sounds, and SHALL change no tier, depth, score or recognition result.
+9. A Cosmetic with `grantsPowerUp` set SHALL give its owner one free use of that power-up each UTC day (power-ups, Requirement 3).
+10. THE Catalogue SHALL use only original art and fictional names, and SHALL avoid the names and look-alikes of A13.
+11. THE server SHALL give every player an Inventory_Row with source `starter` for each Starter_Set item, equipped.
+12. THE `cosmetics.list` route SHALL return every item that is not retired, plus retired items the caller owns.
 
-### Requirement 2: Buying with points
+### Requirement 2: Limited items
 
-**User Story:** As a Linked_Player, I want to spend points on a cosmetic, so that my play shows on my profile.
+**User story:** As a player, I want rare drops that run out, so that owning one means something.
 
-#### Acceptance Criteria
+#### Acceptance criteria
 
-1. WHEN a Linked_Player buys a Cosmetic with points, THE server SHALL in one database transaction check the balance, check the stock, append a negative Ledger row with reason `shop_purchase`, decrement the stock and create an Inventory_Row.
-2. IF the balance is below the price, THEN THE server SHALL refuse with the error code `insufficient_points` and change nothing.
-3. IF the stock is zero, THEN THE server SHALL refuse with `sold_out` and change nothing.
-4. IF the player already owns the Cosmetic, THEN THE server SHALL refuse with `already_owned` and change nothing.
-5. IF the caller is a Guest, THEN THE server SHALL refuse with a link-account error, and the client SHALL show a prompt to link an account.
-6. THE server SHALL rate-limit shop purchases to 20 per hour per user.
-7. THE server SHALL treat a repeated request with the same idempotency key as the first and charge once.
-8. THE Ledger balance SHALL never be negative.
-9. THE app SHALL offer no way to convert points to money, gift cards or physical goods.
+1. THE shop SHALL show a Limited_Item's remaining stock and its end date.
+2. WHEN a purchase takes the last unit, THE stock SHALL read 0 and THE item SHALL be sold out.
+3. WHILE the current UTC date is after a Limited_Item's end date, THE item SHALL be ended and no one SHALL buy it.
+4. A sold-out or ended item SHALL stay in the Catalogue and in every owner's inventory (S27).
+5. FOR ALL concurrent purchases of one Limited_Item, THE number sold SHALL never exceed its starting stock.
 
-### Requirement 3: Equipping and showing
+### Requirement 3: Buying with points
 
-**User Story:** As a player, I want to wear what I own, so that other players see it.
+**User story:** As a Linked_Player, I want to spend points on a cosmetic, so that my play shows.
 
-#### Acceptance Criteria
+#### Acceptance criteria
 
-1. THE server SHALL let a player equip one Cosmetic per kind and slot, and only a Cosmetic with an Inventory_Row that is not revoked.
-2. THE room screens SHALL show the equipped character and pen, THE daily dig SHALL use the equipped tool for every block it breaks and for its break-apart beat at the core, and THE profile SHALL show the equipped frame.
-3. WHEN an Inventory_Row is revoked, THE server SHALL unequip that Cosmetic in the same transaction.
-4. WHILE `cosmetics_shop` is off, THE player SHALL keep equipping owned Cosmetics (see [feature-flags](../feature-flags/requirements.md)).
+1. WHEN a Linked_Player buys a Cosmetic, THE server SHALL, in one transaction, debit the price with reason `shop_purchase`, take one from a numeric stock and add an Inventory_Row.
+2. IF the balance is below the price, THEN THE server SHALL refuse with `insufficient_points` and change nothing.
+3. IF the stock is 0, THEN THE server SHALL refuse with `sold_out` and change nothing.
+4. IF the item is ended, retired or not of Obtain `points`, THEN THE server SHALL refuse with `not_for_sale` and change nothing.
+5. IF the player already owns the item, THEN THE server SHALL refuse with `already_owned` and change nothing.
+6. IF the caller is a Guest, THEN THE server SHALL refuse with `link_required` (A4).
+7. THE server SHALL limit shop purchases to 20 an hour per user, shared with power-up purchases.
+8. WHEN a request repeats an idempotency key of the same player, THE server SHALL return the first result and charge once.
+9. THE Ledger balance SHALL never be negative.
+10. THE app SHALL offer no way to turn points into money, gift cards or physical goods (S17).
 
-### Requirement 4: Earning points from first-party play
+### Requirement 4: Equipping and showing
 
-**User Story:** As a player, I want points from playing, so that I do not need to pay to unlock the shop.
+**User story:** As a player, I want to wear what I own, so that other players see it.
 
-#### Acceptance Criteria
+#### Acceptance criteria
 
-1. THE app SHALL hold the Point_Source registry in code, and every Ledger credit SHALL name a registered Point_Source.
-2. IF a credit names no registered Point_Source, THEN THE server SHALL refuse the credit.
-3. THE registry SHALL contain `daily_dig`, `room_answer`, `room_win`, `room_survival`, `ad_vote`, `ad_entry_approved` and `daily_streak`, each with an amount and a daily cap from the daily-dig, room-settings-and-rules and ad-bounties specs.
-4. THE server SHALL cap the total points one Linked_Player earns per UTC day across all sources at `DAILY_POINTS_CAP`, default 5000, and SHALL credit only the part up to the cap.
-5. THE app SHALL integrate no survey, offerwall or mini-game provider in v1.
-6. THE server SHALL write every credit with its source and the source's record id.
-7. FOR ALL sequences of credits and purchases, THE Ledger balance SHALL equal the sum of its rows and stay at or above zero.
+1. THE server SHALL let a player equip one Cosmetic per kind, and only one with an Inventory_Row that is neither revoked nor suspended.
+2. THE room screens SHALL show the equipped character and pen, the daily dig the equipped tool, and the profile the equipped frame.
+3. WHEN an Inventory_Row is revoked or suspended, THE server SHALL equip the Starter_Set item of that kind in the same transaction.
+4. WHILE `cosmetics_shop` is off, THE player SHALL still equip owned Cosmetics.
 
-### Requirement 5: Sponsor page and tiers
+### Requirement 5: Earning points
 
-**User Story:** As a supporter, I want to back the project and get something unique, so that my support is visible and rewarded.
+**User story:** As a player, I want points from playing, so that I never need to pay to use the shop.
 
-#### Acceptance Criteria
+#### Acceptance criteria
 
-1. WHILE `sponsor_page` is on, THE sponsor page at `/sponsor` SHALL show each Sponsor_Tier with its price, the name and kind of its exclusive Cosmetic, its image and a one-line description of what it does, and a start button.
-2. THE Sponsor_Tier list SHALL hold three one-off tiers, each priced in integer minor units in the Product catalogue of payments-provider-port, with defaults of SGD 5, SGD 15 and SGD 50 (500, 1500 and 5000 minor units).
-3. THE three tiers SHALL grant these exclusive Cosmetics: SGD 5 gives Gold Sticker Pack (frame), SGD 15 gives Goldie (character) and SGD 50 gives The Golden Spoon (tool).
-4. WHEN a Linked_Player presses start, THE server SHALL create a checkout through the Payment_Port and send the player to the hosted page.
-5. IF the caller is a Guest, THEN THE server SHALL ask the player to link an account first and create no Order.
-6. WHEN the Order is paid, THE Entitlement_Hook SHALL create an Inventory_Row with source `sponsor` for the tier's exclusive Cosmetic.
-7. WHEN the Order is refunded or a dispute is lost, THE Entitlement_Hook SHALL revoke that Inventory_Row.
-8. WHEN a dispute opens, THE Entitlement_Hook SHALL mark the Inventory_Row suspended and hide the Cosmetic from public views until the dispute closes.
-9. THE exclusive Cosmetic of a Sponsor_Tier SHALL be unavailable for points.
-10. THE server SHALL allow one Inventory_Row per tier per account.
-11. THE sponsor page SHALL state that sponsoring grants a cosmetic only and carries no gameplay advantage.
-12. THE page SHALL pass the axe check at 375 px and 1280 px and use the brand tokens and shared primitives.
+1. THE app SHALL hold the Point_Source registry in code, and every play credit SHALL name a registered Point_Source.
+2. IF a credit names no registered Point_Source, THEN THE server SHALL refuse it.
+3. THE registry SHALL hold `daily`, `daily_streak`, `room_answer`, `room_win`, `ad_approved` and `ad_place`, each with an amount and a daily cap from the daily-dig, ghost-rooms and ad-bounties specs.
+4. THE server SHALL cap one player's play points per UTC day at `DAILY_POINTS_CAP`, default 5000 (A21), and credit only the part up to the cap.
+5. Bonus_Points and refunds SHALL not count toward `DAILY_POINTS_CAP`.
+6. THE app SHALL integrate no survey, offerwall or mini-game provider (S29).
+7. FOR ALL sequences of credits, purchases and refunds, THE balance SHALL equal the sum of the player's Ledger rows and stay at or above zero.
 
-### Requirement 6: Request rewards
+### Requirement 6: Sponsor page and tiers
 
-**User Story:** As the owner, I want Doodle Requests to reward with cosmetics, so that nothing ships and nothing is paid out.
+**User story:** As a supporter, I want to back the project and get something shiny, so that my support shows.
 
-#### Acceptance Criteria
+#### Acceptance criteria
 
-1. THE reward line of a Doodle Request SHALL name a Cosmetic from the Catalogue. The seeded fictional requesters reward Grave Grounds Coffee's Request with Espresso Auger (tool), Bonebreak Bikes' Request with Spoke Pick (tool) and Mothball Laundromat's Request with Suds Scoop (tool).
-2. WHEN a Request closes, THE server SHALL create an Inventory_Row with source `campaign` for each winner, with no ledger charge.
+1. WHILE `sponsor_page` is on, THE page at `/sponsor` SHALL show each Sponsor_Tier with its price, its exclusive Cosmetic's name, kind and image, its Bonus_Points and a start button.
+2. THE system SHALL offer three one-off Sponsor_Tiers, priced in integer minor units in the payments Product catalogue: `sgd-5` (500), `sgd-15` (1500) and `sgd-50` (5000).
+3. THE tiers SHALL grant: `sgd-5` Gold Sticker Pack and 500 Bonus_Points; `sgd-15` Goldie and 1500; `sgd-50` The Golden Spoon and 5000.
+4. WHEN a Linked_Player presses start, THE server SHALL create a checkout through the payment port and send the player to the hosted page.
+5. IF the caller is a Guest, THEN THE page SHALL ask the player to link an account first, and THE server SHALL create no Order.
+6. WHEN an Order is paid, THE entitlement hook SHALL, in one transaction, add a `sponsor` Inventory_Row and credit the Bonus_Points with reason `sponsor_bonus`.
+7. THE server SHALL allow one paid Order per Sponsor_Tier per account, and THE page SHALL show "Owned" on a tier the player already has.
+8. THE page SHALL state that sponsor items are for looks only and that Bonus_Points buy the same things as earned points.
+9. WHILE `sponsor_page` is off, THE page SHALL show "Sponsoring is closed for now" with a link home, and THE server SHALL create no checkout.
+10. THE page SHALL pass the axe check at 375 px and 1440 px in Light and Dark.
+
+### Requirement 7: Refunds and disputes
+
+**User story:** As the owner, I want refunds to take back what the payment gave, so that the shop stays honest.
+
+#### Acceptance criteria
+
+1. WHEN an Order is fully refunded, THE entitlement hook SHALL revoke the tier's Inventory_Row and take back the unspent Bonus_Points in one transaction.
+2. THE unspent Bonus_Points SHALL be the smaller of the tier's Bonus_Points and the balance, debited with reason `sponsor_bonus_revoke`.
+3. Items and power-ups bought with Bonus_Points before the refund SHALL stay with the player.
+4. WHEN a dispute opens, THE entitlement hook SHALL mark the Inventory_Row suspended, hide the Cosmetic from public views and leave the points unchanged.
+5. WHEN a dispute closes as won, THE entitlement hook SHALL clear the suspension; WHEN it closes as lost, THE hook SHALL act as for a full refund.
+6. WHEN a partial refund arrives, THE entitlement hook SHALL keep the item and the points.
+7. WHEN a refund event repeats, THE hook SHALL revoke and debit once.
+
+### Requirement 8: Catalogue editing by staff
+
+**User story:** As staff, I want to add and tune items in the console, so that drops do not need a deploy.
+
+#### Acceptance criteria
+
+1. THE admin console SHALL let staff create an item, edit its name, description, image, price, Rarity, stock, end date and `grantsPowerUp`, and retire it.
+2. THE server SHALL validate every staff write against the rules of Requirement 1 and refuse an invalid one with `BAD_REQUEST`.
+3. WHEN a price changes, THE change SHALL apply to later purchases only.
+4. WHILE any Inventory_Row exists for an item, THE server SHALL refuse a change of its kind or Obtain, and SHALL refuse to delete it.
+5. WHEN staff retire an item, THE shop SHALL stop listing it for players who do not own it, and owners SHALL keep it.
+6. WHEN staff grant an `event` item to a player, THE server SHALL create an Inventory_Row with source `event`.
+7. THE server SHALL write every catalogue change and event grant to the admin audit log in the same transaction (admin-access).
+8. An item id SHALL be a lower-case slug of at most 64 characters and SHALL never be reused.
+
+### Requirement 9: Request prizes
+
+1. THE prize of a Doodle Request SHALL name a Cosmetic of Obtain `request`.
+2. WHEN a Request closes, THE server SHALL create an Inventory_Row with source `campaign` for each top-3 winner, with no Ledger charge (A32).
 3. THE app SHALL hold no claim form, shipping address field or fulfilment queue.
 
-### Requirement 7: Ownership and privacy
+### Requirement 10: Ownership and privacy
 
-**User Story:** As a player, I want my inventory to be mine alone, so that nobody can read or change it.
-
-#### Acceptance Criteria
-
-1. THE server SHALL filter every inventory and equip query by the caller's user id.
+1. THE server SHALL filter every inventory and equip query by `ctx.ownerId`.
 2. THE tests SHALL prove that one player cannot read, equip or spend against another player's Inventory_Row.
-3. THE `inventory` and `cosmetics` tables SHALL have row-level security on with no public policy, and `inventory` SHALL carry the columns `source`, `order_id`, `revoked_at` and `suspended_at`.
+3. THE `inventory` and `cosmetics` tables SHALL have row-level security on with no public policy.
+
+### Requirement 11: Testing
+
+1. THE db tests SHALL cover `insufficient_points`, `sold_out`, `not_for_sale` for an ended item, `already_owned`, `link_required` and a repeated idempotency key.
+2. THE db tests SHALL prove that concurrent buys never oversell a Limited_Item and never drive the balance below zero.
+3. THE db tests SHALL prove that a refund revokes the item, takes back at most the balance, and runs once for a repeated event.
+4. THE db tests SHALL prove that a staff write breaking a rule of Requirement 1 is refused and leaves no audit row.
+
+## Out of scope
+
+- Selling points on their own. Points come only with a sponsor item (S17).
+- Subscriptions and recurring payments.
+- Player uploads of cosmetic art.
 
 ## Open questions
 
-1. Are the points prices of `docs/design/cosmetics.md` right? Recommended default: seed them as written (300 to 3000 points by rarity), with the 3 sponsor exclusives and the 3 Request rewards, and tune after playtests.
-2. Are the sponsor tiers right? Recommended default: SGD 5, 15 and 50 as one-off tiers, as in `docs/design/cosmetics.md` section 4.
-3. Is `DAILY_POINTS_CAP` of 5000 right? Recommended default: 5000, which is above the 3000 room cap plus the daily dig.
-4. May staff edit the Catalogue in the console? Recommended default: no, seed script only, so the console stays read-only.
+| #   | Question                                          | Default used here                                                                                                                                                        |
+| --- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SC1 | What does a refund do to unspent Bonus_Points?    | Take back the smaller of the bonus and the balance; never go negative.                                                                                                   |
+| SC2 | Are the Bonus_Points amounts right?               | 500, 1500 and 5000: 100 points per SGD.                                                                                                                                  |
+| SC3 | Are the tier prices right?                        | SGD 5, 15 and 50, one-off (A17).                                                                                                                                         |
+| SC4 | Are the limited stock counts and end dates right? | As in [catalogue.md](catalogue.md); the Halloween three (Candy Corn Pick, Jack O'Lil, Moonbeam Chalk) end on 2027-10-31, the next Halloween; the rest end on 2027-01-31. |
+| SC5 | Does a dispute freeze the Bonus_Points?           | No. Only the item is suspended; a lost dispute then acts as a refund.                                                                                                    |
+| SC6 | Is `DAILY_POINTS_CAP` of 5000 right?              | 5000 (A21).                                                                                                                                                              |
