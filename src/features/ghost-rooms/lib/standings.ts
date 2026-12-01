@@ -1,5 +1,5 @@
+import type { UserId } from "@repo/shared/contract";
 import type { PlayerState, Standing } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 
 function comparePlayers(
   a: PlayerState,

@@ -1,3 +1,4 @@
+import type { Label, RoomSettings, UserId } from "@repo/shared/contract";
 import type { Theme } from "~/features/daily-dig";
 import { fuseMs } from "../lib/fuse";
 import type { EvaluateEndResult } from "../lib/match-end";
@@ -16,7 +17,6 @@ import type {
   TurnResultMsg,
   TurnStartMsg,
 } from "../schemas/messages";
-import type { Label, RoomSettings, UserId } from "../schemas/settings";
 import type { Clock } from "./clock";
 import type { RoomChannel } from "./room-channel";
 

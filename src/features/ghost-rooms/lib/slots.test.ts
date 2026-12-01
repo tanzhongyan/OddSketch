@@ -1,6 +1,6 @@
+import type { UserId } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import type { RoomPresence } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import { rankInRoom, shouldLeaveFullRoom } from "./slots";
 
 describe("slots", () => {

@@ -1,6 +1,6 @@
+import type { RoomSettings, UserId } from "@repo/shared/contract";
 import { roomEligible, type Theme } from "~/features/daily-dig";
 import type { RoomPresence } from "../schemas/messages";
-import type { RoomSettings, UserId } from "../schemas/settings";
 
 export type StartBlocker = "need_two" | "not_ready" | "theme_too_small";
 

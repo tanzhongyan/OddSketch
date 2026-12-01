@@ -1,4 +1,4 @@
-import type { RoomCode, UserId } from "../schemas/settings";
+import type { RoomCode, UserId } from "@repo/shared/contract";
 
 export const LOBBY_TOPIC = "lobby";
 

@@ -87,13 +87,13 @@
   - _Requirements: 1.1, 1.7_
   - Done: `drawing.ts` and its two tests moved into the contract with `CANVAS_WIDTH`, `CANVAS_HEIGHT` and `LIMITS`; canvas-engine re-exports the constants and types from the contract and its callers import the schemas from `@repo/shared/contract`.
 
-- [ ] 3. (Both) Room settings and room state
+- [x] 3. (Both) Room settings and room state
   - Files: create `packages/shared/contract/room-settings.ts` from `src/features/ghost-rooms/schemas/settings.ts` with its test, and create `room-state.ts` with a test; delete the ghost-rooms `schemas/settings.ts` and `schemas/settings.test.ts`
   - Files, settings import rewritten: ghost-rooms `index.ts`; `lib/{card,election,fuse,grace,match-end,match-state,slots,standings,start-rules,themes,throttle,turn-order}.ts`; `realtime/{drawer-controller,host-controller,lobby-channel,player-controller,room-channel,room-session,topics}.ts`; `server/{code,router}.ts`; `testing/{arbitraries,fixtures}.ts`; tests `lib/{card,election,match-end,match-state,slots,standings,start-rules,themes,turn-order}.test.ts`, `realtime/{drawer-controller,host-controller,lobby-channel,player-controller,room-session}.test.ts` and `server/router.db.test.ts`
   - Produces: `roomCodeSchema`, `SETTING_LIMITS`, `roomSettingsSchema`, `defaultSettings`, `playerSchema`, `turnSchema`, `standingSchema`, `roomSnapshotSchema`, `lobbyCardSchema`, `roomPhaseSchema`
   - Proof: `make verify`
   - _Requirements: 1.1, 1.7_
-  - Partly done: `room-settings.ts` is in the contract and `src/features/ghost-rooms/schemas/settings.ts` is now a one-file re-export of it, so the 40 existing imports stay untouched until task 14. `room-state.ts` is not written.
+  - Done: `room-settings.test.ts` moved into the contract, the ghost-rooms shim is deleted and its importers read `@repo/shared/contract`. `room-state.ts` also exports `turnIdSchema`, `HEARTS_MAX`, `HANDLE_MAX_CHARS` and `CHAT_MAX_CHARS`, and `turnSchema` carries `powerUpUsed`.
 
 - [ ] 4. (Both) WebSocket unions, versioning and ChannelLike
   - Files: create `packages/shared/contract/room-messages.ts`, `room-messages.protocol.json`, `channel.ts`, `room-messages.test.ts`, `room-messages.property.test.ts`. New files only; no ghost-rooms file changes here (task 14 removes the old ones)

@@ -1,6 +1,6 @@
+import type { RoomSettings } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
 import { THEMES, type Theme } from "~/features/daily-dig";
-import type { RoomSettings } from "../schemas/settings";
 import {
   eligibleThemes,
   pickSeed,

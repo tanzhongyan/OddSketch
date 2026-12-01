@@ -1,6 +1,6 @@
+import type { Label, RoomSettings, ThemeId } from "@repo/shared/contract";
 import { roomEligible, type Theme } from "~/features/daily-dig";
 import type { ThemeRef } from "../schemas/messages";
-import type { Label, RoomSettings, ThemeId } from "../schemas/settings";
 
 export function toThemeRef(t: Theme): ThemeRef {
   return {

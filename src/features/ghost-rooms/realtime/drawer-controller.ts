@@ -1,7 +1,7 @@
+import type { UserId } from "@repo/shared/contract";
 import type { CanvasOp, Drawing } from "~/features/canvas-engine";
 import { createRateGate, GATES } from "../lib/throttle";
 import type { Guess, MatchState, Payload } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import type { Clock } from "./clock";
 import type { RoomChannel } from "./room-channel";
 

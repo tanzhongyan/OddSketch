@@ -1,3 +1,9 @@
+import {
+  type RoomSettings,
+  roomCodeSchema,
+  roomSettingsSchema,
+  type UserId,
+} from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -7,12 +13,6 @@ import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import { matchResults, players, rooms } from "~/server/db/schema";
 import { releaseExpiredRoomCode } from "~/server/retention";
-import {
-  type RoomSettings,
-  roomCodeSchema,
-  roomSettingsSchema,
-  type UserId,
-} from "../schemas/settings";
 import { pickFreeCode } from "./code";
 import { catalogueClassCount, isPlausibleStanding, planCredit } from "./credit";
 

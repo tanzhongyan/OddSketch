@@ -1,7 +1,7 @@
+import type { UserId } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { RoomPresence } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import { electHost } from "./election";
 
 describe("electHost", () => {

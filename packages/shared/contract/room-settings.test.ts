@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, roomCodeSchema, roomSettingsSchema, SETTING_LIMITS } from "./settings";
+import { defaultSettings, roomCodeSchema, roomSettingsSchema, SETTING_LIMITS } from "./index";
 
 describe("roomSettingsSchema", () => {
   it("accepts the defaults", () => {

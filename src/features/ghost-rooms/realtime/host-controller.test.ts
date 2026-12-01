@@ -1,3 +1,4 @@
+import type { RoomSettings, UserId } from "@repo/shared/contract";
 import { describe, expect, it, vi } from "vitest";
 import type { Theme } from "~/features/daily-dig";
 import { validateTurnStart } from "../lib/match-state";
@@ -8,7 +9,6 @@ import type {
   TurnResultMsg,
   TurnStartMsg,
 } from "../schemas/messages";
-import type { RoomSettings, UserId } from "../schemas/settings";
 import type { FakeRoom } from "../testing/fake-channel";
 import { createFakeRoom } from "../testing/fake-channel";
 import { createFakeClock } from "../testing/fake-clock";

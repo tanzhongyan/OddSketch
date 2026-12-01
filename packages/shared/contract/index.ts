@@ -14,3 +14,4 @@ export * from "./fixtures/routes";
 export * from "./ids";
 export * from "./rates";
 export * from "./room-settings";
+export * from "./room-state";

@@ -1,6 +1,6 @@
+import type { UserId } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import type { PlayerState } from "../schemas/messages";
-import type { UserId } from "../schemas/settings";
 import { rankStandings } from "./standings";
 
 describe("rankStandings", () => {

@@ -1,4 +1,4 @@
-import type { RoomSettings } from "../schemas/settings";
+import type { RoomSettings } from "@repo/shared/contract";
 
 /** The fuse never shrinks below this many milliseconds. */
 const FUSE_FLOOR_MS = 6000;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { roomCodeSchema, timestampSchema, userIdSchema } from "../ids";
 import { roomSettingsSchema } from "../room-settings";
+import { roomPhaseSchema } from "../room-state";
 
 /** Server-only route the Room object calls at match end. Not a tRPC procedure (decision K1). */
 export const MATCH_RESULT_PATH = "/api/internal/rooms/match-result";
@@ -14,7 +15,7 @@ export const roomsLookupInputSchema = z.strictObject({ code: roomCodeSchema });
 export const roomsLookupOutputSchema = z.strictObject({
   code: roomCodeSchema,
   visibility: z.enum(["public", "private"]),
-  phase: z.enum(["lobby", "playing", "ended"]),
+  phase: roomPhaseSchema,
   players: z.number().int().min(0).max(8),
   maxPlayers: z.number().int().min(2).max(8),
 });

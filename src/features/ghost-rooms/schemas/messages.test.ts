@@ -1,3 +1,4 @@
+import { defaultSettings } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import {
   EVENT_NAMES,
@@ -10,7 +11,6 @@ import {
   parseRoomCard,
   payloadSchemas,
 } from "./messages";
-import { defaultSettings } from "./settings";
 
 const env = { v: 1, from: "p1", matchId: "m1" };
 
