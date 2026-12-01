@@ -31,8 +31,8 @@ export function pickWinners<T extends RankableEntry>(
   places: readonly Place[],
 ): { pinned: T[]; placed: ({ entry: T } & Place)[] } {
   const pinned = ranked.slice(0, slots);
-  const placed = places.flatMap((place, index) => {
-    const entry = pinned[index];
+  const placed = places.flatMap((place) => {
+    const entry = pinned[place.place - 1];
     return entry === undefined ? [] : [{ entry, ...place }];
   });
   return { pinned, placed };

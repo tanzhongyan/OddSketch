@@ -72,7 +72,11 @@ export async function getDuel(
   }));
 
   const dropped = oneSidedVoters(sidedVotes);
-  const duels = countedDuels(sidedVotes, dropped);
+  const approvedIds = new Set(ads.map((ad) => ad.id));
+  const approvedSidedVotes = sidedVotes.filter(
+    (vote) => approvedIds.has(vote.adLowId) && approvedIds.has(vote.adHighId),
+  );
+  const duels = countedDuels(approvedSidedVotes, dropped);
   const voted = new Set(
     sidedVotes
       .filter((row) => row.voterId === voterId)
@@ -143,19 +147,23 @@ export async function castVote(
 
     requireVotingCampaign(campaignRow);
 
-    const candidates = await tx
+    const lockedAds = await tx
       .select({
         id: adEntries.id,
         campaignId: adEntries.campaignId,
         playerId: adEntries.playerId,
         moderationState: adEntries.moderationState,
+        mu: adEntries.mu,
+        sigma: adEntries.sigma,
       })
       .from(adEntries)
-      .where(inArray(adEntries.id, [low, high]));
+      .where(inArray(adEntries.id, [low, high]))
+      .orderBy(asc(adEntries.id))
+      .for("update");
 
     if (
-      candidates.length !== 2 ||
-      candidates.some(
+      lockedAds.length !== 2 ||
+      lockedAds.some(
         (ad) =>
           ad.campaignId !== input.campaignId ||
           ad.moderationState !== "approved" ||
@@ -186,17 +194,6 @@ export async function castVote(
       }
       throw err;
     }
-
-    const lockedAds = await tx
-      .select({
-        id: adEntries.id,
-        mu: adEntries.mu,
-        sigma: adEntries.sigma,
-      })
-      .from(adEntries)
-      .where(inArray(adEntries.id, [low, high]))
-      .orderBy(asc(adEntries.id))
-      .for("update");
 
     const winnerAd = lockedAds.find((ad) => ad.id === input.winnerId);
     const loserAd = lockedAds.find((ad) => ad.id === input.loserId);

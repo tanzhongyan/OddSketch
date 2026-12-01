@@ -87,6 +87,19 @@ describe("pickWinners", () => {
     expect(pickWinners([], 3, places)).toEqual({ pinned: [], placed: [] });
   });
 
+  it("matches each prize by place number even if places are unsorted", () => {
+    const ranked = [entry("a", 30, 1), entry("b", 28, 1), entry("c", 26, 1)];
+    const unsorted = [
+      { place: 3, cosmeticId: "c3", points: 100 },
+      { place: 1, cosmeticId: "c1", points: 300 },
+    ];
+    const { placed } = pickWinners(ranked, 3, unsorted);
+    expect(placed.map((p) => [p.entry.id, p.place, p.cosmeticId, p.points])).toEqual([
+      ["c", 3, "c3", 100],
+      ["a", 1, "c1", 300],
+    ]);
+  });
+
   it("P5: pins the first min(slots, n) and gives place k to entry k only when it exists", () => {
     fc.assert(
       fc.property(

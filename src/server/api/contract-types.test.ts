@@ -13,16 +13,13 @@ type At<T, P extends string> = P extends `${infer Head}.${infer Rest}`
 /** Same list as `contract.test.ts`: routes still on their pillar's old shapes. */
 type Pending =
   | `daily.${"today" | "submit" | "distribution" | "history"}`
-  | `rooms.${"create" | "lookup"}`
-  | `ads.${"list" | "submit" | "report"}`
-  | `votes.${"duel" | "cast"}`
-  | `admin.${"hideAd" | "approveAd" | "rejectAd" | "reviewReports" | "seedCampaign" | "advanceCampaign"}`;
+  | `rooms.${"create" | "lookup"}`;
 
 type Checked = Exclude<RoutePath, Pending>;
 
 type Same<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-type NoInput<T> = [T] extends [undefined] ? void : T;
+type NoInput<T> = [T] extends [undefined] ? void : undefined extends T ? T | void : T;
 
 type OutputDrift = { [P in Checked]: Same<At<RouterOutputs, P>, RouteOutput<P>> };
 type InputDrift = { [P in Checked]: Same<At<RouterInputs, P>, NoInput<RouteInput<P>>> };

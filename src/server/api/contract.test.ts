@@ -17,17 +17,6 @@ const PENDING: readonly RoutePath[] = [
   "daily.history",
   "rooms.create",
   "rooms.lookup",
-  "ads.list",
-  "ads.submit",
-  "ads.report",
-  "votes.duel",
-  "votes.cast",
-  "admin.hideAd",
-  "admin.approveAd",
-  "admin.rejectAd",
-  "admin.reviewReports",
-  "admin.seedCampaign",
-  "admin.advanceCampaign",
 ];
 
 /** Old procedures the same rewrites delete. */

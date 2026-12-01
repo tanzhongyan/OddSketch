@@ -7,7 +7,7 @@ import { makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf, earnPlayPoints } from "~/features/points";
 import { appCodeOf } from "~/server/api/app-error";
 import { db } from "~/server/db";
-import { adEntries, adReports, pointsLedger } from "~/server/db/schema";
+import { adEntries, adReports, campaigns, pointsLedger } from "~/server/db/schema";
 import { requestRows } from "../testing/db-fixtures";
 import { pngHeader } from "../testing/image-headers";
 import { approveAd } from "./admin";
@@ -158,6 +158,31 @@ describe("submitAd", () => {
     expect(await ledgerOf(playerId)).toEqual([
       { delta: 80, reason: "ad_approved", refKey: result.adId },
     ]);
+  });
+
+  it("refuses with request_not_open and pays nothing if the Request closes while moderation runs", async () => {
+    const campaign = await liveRequest({ entryPoints: 80 });
+    const playerId = await rows.player();
+    vi.mocked(moderateAd).mockImplementationOnce(async () => {
+      await db.update(campaigns).set({ status: "voting" }).where(eq(campaigns.id, campaign.id));
+      return "approved";
+    });
+
+    const error = await submitAd(
+      db,
+      playerId,
+      { campaignId: campaign.id, strokes: makeFakeDrawing(1) },
+      NOW,
+    ).catch((e: unknown) => e);
+
+    expect(appCodeOf(error)).toBe("request_not_open");
+    expect(error).toMatchObject({ code: "CONFLICT" });
+    const stored = await db
+      .select({ id: adEntries.id })
+      .from(adEntries)
+      .where(eq(adEntries.campaignId, campaign.id));
+    expect(stored).toEqual([]);
+    expect(await ledgerOf(playerId)).toEqual([]);
   });
 
   it("pays nothing when the Request's entry points are 0", async () => {

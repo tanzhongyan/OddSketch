@@ -12,6 +12,7 @@ import {
   campaigns,
   cosmetics,
   inventory,
+  players,
   votes,
 } from "~/server/db/schema";
 import { type CampaignStatus, nextCampaignStatus } from "../lib/lifecycle";
@@ -160,7 +161,11 @@ export async function closeCampaign(tx: Tx, campaignId: string): Promise<{ pinne
   }));
 
   const dropped = oneSidedVoters(sidedVotes);
-  const duels = countedDuels(sidedVotes, dropped);
+  const approvedIds = new Set(entries.map((entry) => entry.id));
+  const approvedSidedVotes = sidedVotes.filter(
+    (vote) => approvedIds.has(vote.adLowId) && approvedIds.has(vote.adHighId),
+  );
+  const duels = countedDuels(approvedSidedVotes, dropped);
   const countedVotes = voteRows.filter((vote) => !dropped.has(vote.voterId));
 
   const replayed = replayVotes(
@@ -222,6 +227,29 @@ export async function closeCampaign(tx: Tx, campaignId: string): Promise<{ pinne
       .where(eq(adEntries.id, entry.id));
   }
 
+  const votesByVoter = new Map<string, number>();
+  for (const vote of countedVotes) {
+    votesByVoter.set(vote.voterId, (votesByVoter.get(vote.voterId) ?? 0) + 1);
+  }
+  const voterIds = [...votesByVoter.keys()].sort();
+
+  const creditPlayerIds = [
+    ...new Set([
+      ...placed
+        .filter((winner) => winner.points !== null && winner.points > 0)
+        .map((winner) => winner.entry.playerId),
+      ...voterIds,
+    ]),
+  ].sort();
+  if (creditPlayerIds.length > 0) {
+    await tx
+      .select({ id: players.id })
+      .from(players)
+      .where(inArray(players.id, creditPlayerIds))
+      .orderBy(asc(players.id))
+      .for("update");
+  }
+
   for (const winner of placed) {
     await tx
       .insert(inventory)
@@ -242,11 +270,6 @@ export async function closeCampaign(tx: Tx, campaignId: string): Promise<{ pinne
     }
   }
 
-  const votesByVoter = new Map<string, number>();
-  for (const vote of countedVotes) {
-    votesByVoter.set(vote.voterId, (votesByVoter.get(vote.voterId) ?? 0) + 1);
-  }
-  const voterIds = [...votesByVoter.keys()].sort();
   for (const voterId of voterIds) {
     const counted = votesByVoter.get(voterId) ?? 0;
     if (counted <= 0) continue;
@@ -351,8 +374,7 @@ export async function runCampaignTransitions(
   for (const candidate of candidateCampaigns) {
     try {
       while (true) {
-        let stepped = false;
-        await db.transaction(async (tx) => {
+        const stepped = await db.transaction(async (tx) => {
           const [c] = await tx
             .select()
             .from(campaigns)
@@ -360,7 +382,7 @@ export async function runCampaignTransitions(
             .for("update");
 
           if (!c || c.status === "draft" || c.status === "pinned") {
-            return;
+            return false;
           }
 
           const next = nextCampaignStatus(
@@ -369,23 +391,24 @@ export async function runCampaignTransitions(
           );
 
           if (!next) {
-            return;
+            return false;
           }
 
           if (next === "voting") {
             await tx.update(campaigns).set({ status: "voting" }).where(eq(campaigns.id, c.id));
-            stepped = true;
-            advanced++;
-          } else if (next === "closed") {
-            await closeCampaign(tx, c.id);
-            stepped = true;
-            advanced++;
+            return true;
           }
+          if (next === "closed") {
+            await closeCampaign(tx, c.id);
+            return true;
+          }
+          return false;
         });
 
         if (!stepped) {
           break;
         }
+        advanced++;
       }
     } catch (err: unknown) {
       failures.push({

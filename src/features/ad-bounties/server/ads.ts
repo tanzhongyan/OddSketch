@@ -44,6 +44,22 @@ export async function payEntryPoints(
   });
 }
 
+function assertRequestOpen(
+  campaign: { status: string; startsAt: Date; endsAt: Date } | undefined,
+  now: Date,
+): asserts campaign is { status: string; startsAt: Date; endsAt: Date } {
+  if (!campaign) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Request not found" });
+  }
+  if (
+    campaign.status !== "live" ||
+    now.getTime() < campaign.startsAt.getTime() ||
+    now.getTime() >= campaign.endsAt.getTime()
+  ) {
+    throw appError("request_not_open", "This Request is not taking drawings");
+  }
+}
+
 export async function submitAd(
   db: Db | Tx,
   playerId: string,
@@ -56,26 +72,29 @@ export async function submitAd(
       status: campaigns.status,
       startsAt: campaigns.startsAt,
       endsAt: campaigns.endsAt,
-      entryPoints: campaigns.entryPoints,
     })
     .from(campaigns)
     .where(eq(campaigns.id, input.campaignId));
 
-  if (!campaign) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Request not found" });
-  }
-
-  if (
-    campaign.status !== "live" ||
-    now.getTime() < campaign.startsAt.getTime() ||
-    now.getTime() >= campaign.endsAt.getTime()
-  ) {
-    throw appError("request_not_open", "This Request is not taking drawings");
-  }
+  assertRequestOpen(campaign, now);
 
   const verdict = await moderateAd({ strokes: input.strokes });
 
   return await withTx(db, async (tx) => {
+    const [lockedCampaign] = await tx
+      .select({
+        id: campaigns.id,
+        status: campaigns.status,
+        startsAt: campaigns.startsAt,
+        endsAt: campaigns.endsAt,
+        entryPoints: campaigns.entryPoints,
+      })
+      .from(campaigns)
+      .where(eq(campaigns.id, input.campaignId))
+      .for("share");
+
+    assertRequestOpen(lockedCampaign, now);
+
     try {
       const [row] = await tx
         .insert(adEntries)
@@ -92,7 +111,11 @@ export async function submitAd(
       }
 
       if (verdict === "approved") {
-        await payEntryPoints(tx, { adId: row.id, playerId, entryPoints: campaign.entryPoints });
+        await payEntryPoints(tx, {
+          adId: row.id,
+          playerId,
+          entryPoints: lockedCampaign.entryPoints,
+        });
       }
 
       return { adId: row.id, moderationState: verdict };

@@ -594,4 +594,26 @@ describe("castVote", () => {
       { numRuns: 25 },
     );
   });
+
+  it("handles concurrent distinct voters on overlapping pairs without deadlocking", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const adX = await rows.ad(campaign.id);
+    const adY = await rows.ad(campaign.id);
+    const adZ = await rows.ad(campaign.id);
+    const voters = await Promise.all(Array.from({ length: 12 }, () => rows.player()));
+
+    const outcomes = await Promise.all(
+      voters.map((voter, idx) =>
+        castVote(db, voter, {
+          campaignId: campaign.id,
+          winnerId: idx % 2 === 0 ? adX.id : adY.id,
+          loserId: idx % 3 === 0 ? adZ.id : idx % 2 === 0 ? adY.id : adX.id,
+        }),
+      ),
+    );
+
+    expect(outcomes.every((o) => o.ok)).toBe(true);
+    const stored = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
+    expect(stored).toHaveLength(12);
+  });
 });

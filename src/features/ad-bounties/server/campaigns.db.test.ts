@@ -390,6 +390,39 @@ describe("closeCampaign", () => {
     expect(await balanceOf(db, voter)).toBe(VOTE_POINTS);
   });
 
+  it("does not let votes against a hidden entry push an approved drawing over VOTE_MIN_DUELS", async () => {
+    const campaign = await rows.campaign({ status: "voting", slots: 2 });
+    const approvedA = await rows.ad(campaign.id);
+    const approvedB = await rows.ad(campaign.id);
+    const hiddenAd = await rows.ad(campaign.id, undefined, { moderationState: "hidden" });
+    const voters = await Promise.all(Array.from({ length: 12 }, () => rows.player()));
+
+    // 10 votes between approvedA and hiddenAd (should not count toward approvedA's duels), plus 2 between A and B
+    for (let i = 0; i < 10; i += 1) {
+      const voter = voters[i] as string;
+      await rows.vote(
+        campaign.id,
+        voter,
+        approvedA.id,
+        hiddenAd.id,
+        i % 2 === 0 ? "left" : "right",
+      );
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const voter = voters[i] as string;
+      await rows.vote(
+        campaign.id,
+        voter,
+        approvedA.id,
+        approvedB.id,
+        i % 2 === 0 ? "left" : "right",
+      );
+    }
+
+    const result = await db.transaction((tx) => closeCampaign(tx, campaign.id));
+    expect(result).toEqual({ pinned: 0 });
+  });
+
   it("pays a voter with 5 counted votes 10 points, pays a one-sided voter nothing, and caps daily vote points at 40", async () => {
     const campaign = await rows.campaign({ status: "voting", slots: 2 });
     // 6 entries -> 15 pairs
