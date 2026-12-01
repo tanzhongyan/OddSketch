@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { earnPlayPoints, type Tx } from "~/features/points";
 import { appError } from "~/server/api/app-error";
+import { recordAudit } from "~/server/auth/audit";
 import type { Db } from "~/server/db";
 import {
   adEntries,
@@ -18,11 +19,12 @@ import { pickWinners, rankEntries } from "../lib/ranking";
 import { replayVotes, START_RATING } from "../lib/ratings";
 import { sniffImage } from "../lib/request-fields";
 import { countedDuels, oneSidedVoters, type SidedVote } from "../lib/side-bias";
+import type { StaffActor } from "./admin";
 import { moderateImage } from "./moderation";
 
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-type SeedDeps = { moderateImage?: typeof moderateImage };
+type SeedDeps = { moderateImage?: typeof moderateImage; actor?: StaffActor };
 
 /** Decodes, sniffs and moderates a picture upload. Nothing is stored here. */
 async function checkPicture(
@@ -91,6 +93,17 @@ export async function seedCampaign(
       .insert(campaignPlaces)
       .values(input.prizes.places.map((place) => ({ campaignId: row.id, ...place })));
     if (picture) await tx.insert(campaignImages).values({ campaignId: row.id, ...picture });
+    if (deps.actor) {
+      await recordAudit(tx, {
+        actorId: deps.actor.id,
+        actorRole: deps.actor.role,
+        action: "request.create",
+        targetType: "campaign",
+        targetId: row.id,
+        result: "ok",
+        requestId: deps.actor.requestId,
+      });
+    }
     return { campaignId: row.id };
   });
 }
@@ -259,6 +272,7 @@ export async function advanceCampaign(
   db: Db,
   campaignId: string,
   expectedStatus?: CampaignStatus,
+  actor?: StaffActor,
 ): Promise<CampaignStatus> {
   return await db.transaction(async (tx) => {
     const [c] = await tx.select().from(campaigns).where(eq(campaigns.id, campaignId)).for("update");
@@ -283,25 +297,37 @@ export async function advanceCampaign(
       });
     }
 
+    let nextStatus: CampaignStatus;
     if (currentStatus === "draft") {
       await tx.update(campaigns).set({ status: "live" }).where(eq(campaigns.id, campaignId));
-      return "live";
-    }
-
-    if (currentStatus === "live") {
+      nextStatus = "live";
+    } else if (currentStatus === "live") {
       await tx.update(campaigns).set({ status: "voting" }).where(eq(campaigns.id, campaignId));
-      return "voting";
-    }
-
-    if (currentStatus === "voting" || currentStatus === "closed") {
+      nextStatus = "voting";
+    } else if (currentStatus === "voting" || currentStatus === "closed") {
       await closeCampaign(tx, campaignId);
-      return "pinned";
+      nextStatus = "pinned";
+    } else {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: `Cannot advance Request from status ${currentStatus}`,
+      });
     }
 
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: `Cannot advance Request from status ${currentStatus}`,
-    });
+    if (actor) {
+      await recordAudit(tx, {
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "request.advance",
+        targetType: "campaign",
+        targetId: campaignId,
+        detail: { from: currentStatus, to: nextStatus },
+        result: "ok",
+        requestId: actor.requestId,
+      });
+    }
+
+    return nextStatus;
   });
 }
 

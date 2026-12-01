@@ -146,7 +146,7 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/ads.db.test.ts`
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 11.11_
 
-- [ ] 19. Routers on the contract schemas
+- [x] 19. Routers on the contract schemas
   - Files: modify `ABD/server/ads-router.ts`, `ABD/server/votes-router.ts`, `ABD/server/admin-router.ts`, `ABD/schemas/ad-bounties.ts` (keeps only server-only helpers), `ABD/server/routers.db.test.ts`
   - Produces: every route validates with the contract schema and raises the contract app codes. Tests: a guest gets `link_required` and a non-admin `NOT_FOUND`. No claim or reward route exists. Rate limits hold. A `playerId` or side key in input is rejected. The issue path names an invalid seed field.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/routers.db.test.ts`
