@@ -216,7 +216,7 @@ Each line has its test in the task named.
   - For any set of distinct dates (offsets from 2026-12-01, `fc.uniqueArray`) and any `today`, `currentStreak` equals the length of the run computed by a naive reference (count back from today or yesterday while the date is in the set), is 0 when neither is in the set, never decreases when a date `<= today` is added, and is the same for a shuffled input. In `src/features/daily-dig/streak.property.test.ts`; run `bun run test:unit src/features/daily-dig/streak.property.test.ts`; commit `test(daily-dig): streak properties`
   - _Validates: 9.1, 9.2, 9.3_
 
-- [ ] 7. Share text
+- [x] 7. Share text
   - Files: create `src/features/daily-dig/share.ts`, `src/features/daily-dig/share.test.ts`
   - Consumes: `Tier` from `packages/shared/contract` (task 1)
   - Produces: `type ShareRound = { tier: Tier | null; metres: number }`; `TIER_SQUARE: Readonly<Record<Tier, string>>` (Crumb 🟫, Pebble ⬜, Nugget 🟨, Crystal 🟦, Relic 🟧, Moonstone 🟪); `FAIL_SQUARE = "⬛"`; `buildShareText(r: { dayNumber: number; rounds: readonly ShareRound[] }): string` returning one line `OddSketch Daily Dig #<day number> · <total> m · <strip>`, where `total` is the sum of the round metres and the strip has one square per round in round order. The function takes no label, prompt or theme, so none can appear.

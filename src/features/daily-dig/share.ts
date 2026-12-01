@@ -1,37 +1,22 @@
-import { site } from "~/shared/config/site";
-import { STRATA, type StratumId, stratumName } from "./rarity";
+import type { Tier } from "@repo/shared/contract";
 
-const STRATUM_EMOJI: Record<StratumId, string> = {
-  lawn: "🟩",
-  topsoil: "🟫",
-  "grave-row": "🟫",
-  catacombs: "⬛",
-  fossil: "🦴",
-  core: "🔥",
-  fog: "🌫",
+export type ShareRound = { tier: Tier | null; metres: number };
+
+export const TIER_SQUARE: Readonly<Record<Tier, string>> = {
+  1: "🟫",
+  2: "⬜",
+  3: "🟨",
+  4: "🟦",
+  5: "🟧",
+  6: "🟪",
 };
 
-export function buildShareText(
-  r: { dayNumber: number; depth: number; stratum: StratumId },
-  url?: string,
-): string {
-  const line1 = `OddSketch #${r.dayNumber} ⛏ ${r.depth} m — ${stratumName(r.stratum)}`;
+export const FAIL_SQUARE = "⬛";
 
-  let line2: string;
-  if (r.stratum === "fog") {
-    line2 = STRATUM_EMOJI.fog;
-  } else {
-    const strip: string[] = [];
-    for (const stratum of STRATA) {
-      strip.push(STRATUM_EMOJI[stratum.id]);
-      if (stratum.id === r.stratum) {
-        break;
-      }
-    }
-    line2 = strip.join("");
-  }
-
-  const line3 = url ?? site.host;
-
-  return `${line1}\n${line2}\n${line3}`;
+export function buildShareText(r: { dayNumber: number; rounds: readonly ShareRound[] }): string {
+  const total = r.rounds.reduce((sum, round) => sum + round.metres, 0);
+  const strip = r.rounds
+    .map((round) => (round.tier === null ? FAIL_SQUARE : TIER_SQUARE[round.tier]))
+    .join("");
+  return `OddSketch Daily Dig #${r.dayNumber} · ${total} m · ${strip}`;
 }
