@@ -71,7 +71,7 @@
   - Check: at 375 and 1440, in Light and Dark, open `/terms`, `/privacy` and `/refund`; read every section, including the Age line with 13 or older and the parent or guardian rule; see no age gate screen anywhere; follow the contact address link; tab through the page and see each focus ring; run axe on all three
   - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9_
 
-- [ ] 3. (FE, Opus 5.5) Dark palette and scribble tokens
+- [x] 3. (FE, Opus 5.5) Dark palette and scribble tokens
   - Files: modify `packages/shared/tokens.ts`, `packages/shared/tokens.test.ts`, `docs/design/DESIGN.md` (section 1 Dark row, section 2 Dark columns, the Dark contrast column, the Home world row's Dark values, a new "Scribble crayons" table, the section 4 phone row); regenerate `src/styles/generated/tokens.css` with `make tokens`
   - Produces: the Dark values of the design table; tokens `scribble-1` to `scribble-5`; the tokens test checks the Dark surface chroma ceiling of 0.03 and the 12:1 to 16:1 band for Dark body text on paper, and still checks DESIGN.md against `tokens.ts`
   - Proof: `make verify`
