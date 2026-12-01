@@ -1,10 +1,15 @@
 import { type ZodType, z } from "zod";
 import {
   adminAdInputSchema,
+  adminDailyClearOverrideInputSchema,
+  adminDailyOverrideInputSchema,
+  adminScheduleInputSchema,
+  adminScheduleOutputSchema,
   adminWhoamiSchema,
   advanceCampaignInputSchema,
   advanceCampaignOutputSchema,
   reportQueueSchema,
+  scheduleDaySchema,
   seedCampaignInputSchema,
   seedCampaignOutputSchema,
   themeFailRatesInputSchema,
@@ -299,6 +304,27 @@ export const routeContract = {
     limit: "write",
     input: advanceCampaignInputSchema,
     output: advanceCampaignOutputSchema,
+  },
+  "admin.daily.schedule": {
+    kind: "query",
+    level: "admin",
+    limit: "read",
+    input: adminScheduleInputSchema,
+    output: adminScheduleOutputSchema,
+  },
+  "admin.daily.override": {
+    kind: "mutation",
+    level: "admin",
+    limit: "write",
+    input: adminDailyOverrideInputSchema,
+    output: scheduleDaySchema,
+  },
+  "admin.daily.clearOverride": {
+    kind: "mutation",
+    level: "admin",
+    limit: "write",
+    input: adminDailyClearOverrideInputSchema,
+    output: scheduleDaySchema,
   },
   "admin.themeFailRates": {
     kind: "query",

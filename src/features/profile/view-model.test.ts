@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { layerLabel, shortDate, statsOf, weekOf } from "./view-model";
 
 const history = [
-  { date: "2026-11-18", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7 },
-  { date: "2026-11-20", totalMetres: 96, layer: "wormy-soil", roundsPlayed: 5 },
-  { date: "2026-11-19", totalMetres: 0, layer: "sunny-lawn", roundsPlayed: 0 },
+  { date: "2026-11-18", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7, assisted: false },
+  { date: "2026-11-20", totalMetres: 96, layer: "wormy-soil", roundsPlayed: 5, assisted: false },
+  { date: "2026-11-19", totalMetres: 0, layer: "sunny-lawn", roundsPlayed: 0, assisted: false },
 ] as const;
 
 describe("profile view model", () => {
@@ -46,6 +46,7 @@ describe("profile view model", () => {
       totalMetres: 10 + i,
       layer: "sunny-lawn" as const,
       roundsPlayed: 7,
+      assisted: false,
     }));
     const week = weekOf(many);
     expect(week).toHaveLength(7);

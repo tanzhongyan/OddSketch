@@ -118,17 +118,24 @@ export const routeFixtures = {
     date: "2026-11-20",
     dayNumber: 12,
     rounds: [
-      { round: 1, drawing: fixtureDrawing, label: "hot_dog", tier: 3, metres: 15 },
-      { round: 2, drawing: null, label: null, tier: null, metres: 0 },
+      { round: 1, drawing: fixtureDrawing, label: "hot_dog", tier: 3, metres: 15, powerUp: "hint" },
+      { round: 2, drawing: null, label: null, tier: null, metres: 0, powerUp: null },
     ],
     totalMetres: 15,
     layer: "wormy-soil",
     streak: 4,
+    assisted: true,
     beatPercent: 62,
   },
   "daily.history": [
-    { date: "2026-11-20", totalMetres: 15, layer: "wormy-soil", roundsPlayed: 2 },
-    { date: "2026-11-19", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7 },
+    { date: "2026-11-20", totalMetres: 15, layer: "wormy-soil", roundsPlayed: 2, assisted: true },
+    {
+      date: "2026-11-19",
+      totalMetres: 180,
+      layer: "clay-cellar",
+      roundsPlayed: 7,
+      assisted: false,
+    },
   ],
   "rooms.create": { code: "ABCD" },
   "rooms.lookup": {
@@ -283,6 +290,34 @@ export const routeFixtures = {
   "admin.reviewReports": [{ adId: AD_LEFT, reports: 3, state: "hidden", strokes: fixtureDrawing }],
   "admin.seedCampaign": { campaignId: CAMPAIGN_ID },
   "admin.advanceCampaign": { campaignId: CAMPAIGN_ID, status: "voting" },
+  "admin.daily.schedule": [
+    {
+      date: "2026-11-20",
+      themeIds: ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+      source: "rotation",
+      played: true,
+    },
+    {
+      date: "2026-11-21",
+      themeIds: ["theme-8", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+      source: "override",
+      played: false,
+      override: { by: USER_A, at: "2026-11-19T08:00:00.000Z" },
+    },
+  ],
+  "admin.daily.override": {
+    date: "2026-11-21",
+    themeIds: ["theme-8", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+    source: "override",
+    played: false,
+    override: { by: USER_A, at: "2026-11-19T08:00:00.000Z" },
+  },
+  "admin.daily.clearOverride": {
+    date: "2026-11-21",
+    themeIds: ["theme-1", "theme-2", "theme-3", "theme-4", "theme-5", "theme-6", "theme-7"],
+    source: "rotation",
+    played: false,
+  },
   "admin.themeFailRates": [{ themeId: "theme-1", rounds: 240, failRate: 0.18 }],
   "feedback.submit": { success: true, id: 1 },
   "feedback.listMine": [

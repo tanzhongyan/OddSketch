@@ -183,3 +183,23 @@ describe("flags", () => {
     expect(Object.keys(flagsSchema.shape)).toEqual(FLAG_NAMES);
   });
 });
+
+describe("admin daily schedule", () => {
+  const seven = ["a", "b", "c", "d", "e", "f", "g"];
+
+  it("takes 7 distinct themes for an override", () => {
+    const input = routeContract["admin.daily.override"].input;
+    expect(input.safeParse({ date: "2026-11-21", themeIds: seven }).success).toBe(true);
+    expect(input.safeParse({ date: "2026-11-21", themeIds: seven.slice(1) }).success).toBe(false);
+    expect(
+      input.safeParse({ date: "2026-11-21", themeIds: [...seven.slice(1), "a", "a"] }).success,
+    ).toBe(false);
+  });
+
+  it("reads at most 121 days, in order", () => {
+    const input = routeContract["admin.daily.schedule"].input;
+    expect(input.safeParse({ from: "2026-10-01", to: "2027-01-29" }).success).toBe(true);
+    expect(input.safeParse({ from: "2026-10-01", to: "2027-01-30" }).success).toBe(false);
+    expect(input.safeParse({ from: "2026-10-02", to: "2026-10-01" }).success).toBe(false);
+  });
+});

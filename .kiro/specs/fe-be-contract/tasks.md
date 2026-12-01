@@ -271,10 +271,11 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - Done: also `roomNameSchema` (18 characters), `roomInitResponseSchema`, `roomInitConflictSchema` (`room_exists` or `public_rooms_full`) and `workerBodyFixtures`. `name` and `powerUpUsed` are in room state from the first protocol file, so ghost-rooms task 1 only adds `ROOM_NAMES` and needs no version bump.
 
-- [ ] 19.6 (Both) Daily: run mark and schedule override
+- [x] 19.6 (Both) Daily: run mark and schedule override
   - Files: modify `packages/shared/contract/api/daily.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`
   - Needs: daily-dig design (summary and history shapes, override rule), power-ups design (`assisted` and `powerUp` per round)
   - Proof: `bun run test:unit packages/shared/contract`
+  - Done: `assisted` on the summary and each history row, `powerUp` per summary round; `admin.daily.schedule`, `admin.daily.override` and `admin.daily.clearOverride` with `scheduleDaySchema` (`source` is `rotation` or `override`) and a 121-day read window (admin-console Requirement 2.1). The override schema checks 7 distinct ids; `validDay` in daily-dig checks the shared-class rule on the server. The admin limit class stays `read`/`write` until admin-access backend task 1 adds `admin`.
 
 - [ ] 19.7 (Both) Requests: prizes, admin list, vote side
   - Files: modify `packages/shared/contract/api/requests.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`

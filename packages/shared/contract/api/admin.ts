@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { drawingSchema } from "../drawing";
-import { cosmeticIdSchema, dateSchema, themeIdSchema, timestampSchema } from "../ids";
+import { cosmeticIdSchema, dateSchema, themeIdSchema, timestampSchema, userIdSchema } from "../ids";
 import { uuidSchema } from "./common";
+import { ROUNDS_PER_RUN } from "./daily";
 import {
   MAX_SLOTS,
   referenceImageUploadSchema,
@@ -69,6 +70,46 @@ export const themeFailRatesSchema = z.array(
   }),
 );
 
+/** Widest schedule view: 30 days back to 90 days ahead. */
+export const SCHEDULE_RANGE_MAX_DAYS = 121;
+const DAY_MS = 86_400_000;
+
+export const adminScheduleInputSchema = z
+  .strictObject({ from: dateSchema, to: dateSchema })
+  .refine((range) => range.to >= range.from, {
+    message: "The end date is before the start date",
+    path: ["to"],
+  })
+  .refine(
+    (range) => (Date.parse(range.to) - Date.parse(range.from)) / DAY_MS < SCHEDULE_RANGE_MAX_DAYS,
+    { message: `At most ${SCHEDULE_RANGE_MAX_DAYS} days`, path: ["to"] },
+  );
+
+const dayThemesSchema = z
+  .array(themeIdSchema)
+  .length(ROUNDS_PER_RUN)
+  .refine((ids) => new Set(ids).size === ids.length, { message: "Themes must differ" });
+
+/** One date of the Daily schedule as the console shows it. */
+export const scheduleDaySchema = z.strictObject({
+  date: dateSchema,
+  /** The 7 themes in round order. */
+  themeIds: dayThemesSchema,
+  source: z.enum(["rotation", "override"]),
+  /** True once any round of the date is stored; such a date cannot be overridden. */
+  played: z.boolean(),
+  /** Who set the override and when, from the audit log. Absent for the rotation. */
+  override: z.strictObject({ by: userIdSchema, at: timestampSchema }).optional(),
+});
+export const adminScheduleOutputSchema = z.array(scheduleDaySchema);
+
+export const adminDailyOverrideInputSchema = z.strictObject({
+  date: dateSchema,
+  themeIds: dayThemesSchema,
+});
+export const adminDailyClearOverrideInputSchema = z.strictObject({ date: dateSchema });
+
+export type ScheduleDay = z.infer<typeof scheduleDaySchema>;
 export type AdminWhoami = z.infer<typeof adminWhoamiSchema>;
 export type SeedCampaignInput = z.infer<typeof seedCampaignInputSchema>;
 export type ReportQueue = z.infer<typeof reportQueueSchema>;
