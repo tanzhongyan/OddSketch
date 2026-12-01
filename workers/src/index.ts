@@ -1,8 +1,9 @@
-import { roomCodeSchema } from "@repo/shared/contract";
+import { lobbyCardsResponseSchema, roomCodeSchema } from "@repo/shared/contract";
 import { verifyAccessToken } from "./auth";
 import { LobbyDO } from "./lobby-do";
 import { logLine } from "./log";
 import { RoomDO } from "./room-do";
+import { hasWorkerSecret } from "./secret";
 
 export { LobbyDO, RoomDO };
 
@@ -47,6 +48,12 @@ async function route(request: Request, env: Env): Promise<Response> {
     const user = await verifyAccessToken(url.searchParams.get("token"), env);
     if (!user) return unauthorized();
     return env.LOBBY.getByName("lobby").fetch(request);
+  }
+
+  if (url.pathname === "/lobby/cards" && request.method === "GET") {
+    if (!hasWorkerSecret(request, env)) return unauthorized();
+    const cards = await env.LOBBY.getByName("lobby").cards();
+    return json(lobbyCardsResponseSchema.parse({ cards }));
   }
 
   const match = /^\/rooms\/([^/]+)$/.exec(url.pathname);

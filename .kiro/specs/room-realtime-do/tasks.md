@@ -61,7 +61,7 @@
   - Proof: `make test-workers` (missing, malformed, expired, wrong-issuer and forged tokens get 401 and open no socket; an unknown code gets 404)
   - _Requirements: 1.1, 2.1 to 2.5, 2.7_
 
-- [ ] 5. Lobby_DO and the 20-room cap
+- [x] 5. Lobby_DO and the 20-room cap
   - Files: create `workers/src/lobby-do.ts`, `workers/src/lobby-do.test.ts`; modify `workers/src/index.ts`, `workers/wrangler.jsonc`
   - Produces: `LobbyDO` with `reserve` (returns the Room_Name or `false`), `upsert`, `remove` over Durable Object RPC, viewer fan-out, `PUBLIC_ROOMS_MAX` counted over cards and reservations, names unique among cards and reservations, `GET /lobby/cards` behind the Worker_Secret
   - Proof: `make test-workers` (the 21st reservation is refused; 20 reservations hold 20 distinct names; a removed card frees a slot and its name; a viewer gets the cards, then each change)
