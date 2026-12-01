@@ -24,7 +24,6 @@ const unbuilt: string[] = [
   "daily.summary",
   "sponsor.tiers",
   "sponsor.checkout",
-  "profile.me",
   "powerups.list",
   "powerups.buy",
   "powerups.use",

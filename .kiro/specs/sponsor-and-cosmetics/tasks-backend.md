@@ -41,7 +41,7 @@
   - Proof: `bun run test src/features/cosmetics/server/service.db.test.ts`
   - _Requirements: 1.12, 2.1, 2.2, 2.4, 2.5, 3.1 to 3.9, 4.1, 4.3, 4.4, 10.1, 10.2, 11.1, 11.2_
 
-- [ ] S5. (BE) Profile route
+- [x] S5. (BE) Profile route
   - Files: create `src/features/profile/server/router.ts`, `server/router.db.test.ts`; add `profile` to `src/server/api/root.ts`
   - Produces: `profile.me` with handle, link state, equipped items, and room wins and matches for linked players (zero for a guest)
   - Proof: `bun run test src/features/profile/server/router.db.test.ts`

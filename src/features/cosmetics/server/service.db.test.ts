@@ -59,8 +59,7 @@ type Caller = Awaited<ReturnType<typeof player>>["caller"];
 const buy = (caller: Caller, cosmeticId: string, key = randomUUID()) =>
   caller.cosmetics.buy({ cosmeticId, idempotencyKey: key });
 
-const appCodeOf = (error: unknown) =>
-  ((error as { cause?: { appCode?: string } }).cause ?? {}).appCode;
+const appCodeOf = (error: unknown) => (error as { cause?: { appCode?: string } }).cause?.appCode;
 
 beforeAll(async () => {
   await seedCatalogue(db);
