@@ -8,6 +8,11 @@ import {
   ROOM_NAMES,
 } from "@repo/shared/contract";
 
+/** Most browsers watching the Lobby at once; a newer viewer past it is closed. */
+export const LOBBY_VIEWERS_MAX = 500;
+/** WebSocket "try again later", sent to a viewer past the cap. */
+export const LOBBY_FULL_CLOSE_CODE = 1013;
+
 /** A reservation holds a slot while the Room object initialises. */
 const RESERVATION_MS = 30_000;
 
@@ -112,6 +117,10 @@ export class LobbyDO extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
+    if (this.ctx.getWebSockets().length > LOBBY_VIEWERS_MAX) {
+      server.close(LOBBY_FULL_CLOSE_CODE, "lobby_full");
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const send = (message: LobbyMessage) => server.send(JSON.stringify(message));
     send({ type: "hello", protocolVersion: PROTOCOL_VERSION });
     send({ type: "lobby_cards", cards: await this.cards() });
@@ -123,6 +132,14 @@ export class LobbyDO extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
     ws.close(code === 1005 ? 1000 : code);
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    try {
+      ws.close(1011);
+    } catch {
+      // Already closed.
+    }
   }
 
   private toViewers(message: LobbyMessage) {

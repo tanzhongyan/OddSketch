@@ -6,6 +6,7 @@ import {
   WORKER_SECRET_HEADER,
 } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
+import { LOBBY_FULL_CLOSE_CODE, LOBBY_VIEWERS_MAX } from "./lobby-do";
 
 const codes = Array.from({ length: 26 }, (_, i) => `ROO${String.fromCharCode(65 + i)}`);
 const card = (code: string, name = "anything"): LobbyCard => ({
@@ -61,6 +62,28 @@ describe("LobbyDO", () => {
     expect(got.map((m) => m.type)).toEqual(["hello", "lobby_cards", "lobby_card", "lobby_remove"]);
     expect(got[1]).toMatchObject({ cards: [{ code: "VIEW" }] });
     ws.close();
+  });
+
+  it("closes a viewer past LOBBY_VIEWERS_MAX and keeps the others", async () => {
+    const stub = lobby("viewers");
+    const open = async () => {
+      const ws = (await stub.fetch("http://lobby/", { headers: { upgrade: "websocket" } }))
+        .webSocket;
+      if (!ws) throw new Error("no socket");
+      const seen = { closed: null as number | null, ws };
+      ws.addEventListener("close", (event) => {
+        seen.closed = event.code;
+      });
+      ws.accept();
+      return seen;
+    };
+    const viewers = [];
+    for (let i = 0; i < LOBBY_VIEWERS_MAX; i++) viewers.push(await open());
+    const extra = await open();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(extra.closed).toBe(LOBBY_FULL_CLOSE_CODE);
+    expect(viewers.filter((v) => v.closed !== null)).toEqual([]);
+    for (const v of viewers) v.ws.close();
   });
 
   it("serves GET /lobby/cards behind the Worker secret", async () => {
