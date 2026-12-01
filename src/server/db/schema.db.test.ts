@@ -351,6 +351,7 @@ describe("core schema", () => {
         "power_up_uses",
         "power_ups",
         "rooms",
+        "sponsor_revocations",
         "votes",
         "webhook_events",
       ].sort(),
