@@ -36,7 +36,7 @@
 
 ## Tasks
 
-- [ ] 1. Room_Machine in the contract
+- [x] 1. Room_Machine in the contract
   - Files: create `packages/shared/contract/match/room-machine.ts`, `room-machine.test.ts`, `room-machine.property.test.ts`; modify `packages/shared/contract/index.ts`, `index.test.ts`
   - Produces: `initialRoomState(code, settings, hostId)`, `stepRoom(state, input, random)`, the `RoomInput`, `RoomEffect` and `TimerKind` types of design "Room_Machine"; joins, ready, settings, start, turns, `submit` and `submit_rejected`, fuse and pause deadlines, grace, host handover, `category_change`, chat filter, `match_end`, lobby card effects, the private-to-public cap error, the Room_Name from the Lobby reservation and `name: null` for a private room, proof acceptance rules with the reject reasons of design "Purchase_Proof check"; on an accepted proof, the fuse reset to the Lap's full length with the turn id, canvas, Hearts, points, Tombstones, Lap and order kept; a property that at most one power-up per turn is accepted and the fuse never exceeds the turn's full length; close and kick; no confidence check on `submit`
   - Proof: `bun run test:unit packages/shared/contract/match`
