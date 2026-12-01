@@ -19,20 +19,20 @@ test("home shows the hill with links to the three modes", async ({ page }) => {
   );
 });
 
-test("a guest sees the link prompt on Buy", async ({ page }) => {
+test("a guest sees the link prompt on Redeem", async ({ page }) => {
   await page.goto("/shop?scenario=guest");
   await pick(page, "Big Spoon");
-  await page.getByRole("button", { name: "Buy Big Spoon" }).click();
+  await page.getByRole("button", { name: "Redeem Big Spoon" }).click();
   await expect(page.getByRole("heading", { name: "Save your bones" })).toBeVisible();
 });
 
-test("a linked buy lowers the balance", async ({ page }) => {
+test("a linked redeem lowers the balance", async ({ page }) => {
   await page.goto("/shop");
   await expect(balance(page)).toHaveText("520");
   await pick(page, "Big Spoon");
-  await page.getByRole("button", { name: "Buy Big Spoon" }).click();
-  await expect(page.getByText("You will have")).toContainText("220");
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Redeem Big Spoon" }).click();
+  await expect(page.getByText("Balance after:")).toContainText("220");
+  await page.getByRole("button", { name: "Redeem", exact: true }).click();
   await expect(balance(page)).toHaveText("220");
   await expect(page.getByRole("button", { name: "Equip Big Spoon" })).toBeVisible();
 });
@@ -59,8 +59,8 @@ test("the closed shop shows the empty page", async ({ page }) => {
 test("a sold-out answer from the server shows a toast", async ({ page }) => {
   await page.goto("/shop?scenario=sold_out");
   await pick(page, "Big Spoon");
-  await page.getByRole("button", { name: "Buy Big Spoon" }).click();
-  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.getByRole("button", { name: "Redeem Big Spoon" }).click();
+  await page.getByRole("button", { name: "Redeem", exact: true }).click();
   await expect(
     page.getByRole("region", { name: /Notifications/ }).getByText("Someone got the last one"),
   ).toBeVisible();

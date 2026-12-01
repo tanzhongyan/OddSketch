@@ -1,9 +1,8 @@
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
-import { itemCopy, sponsorTierLabel } from "../item-copy";
 import type { Cosmetic } from "../ports";
-import type { ItemState } from "../view-model";
+import { type ItemState, itemAction, itemNotes } from "../view-model";
 import { ItemThumb } from "./item-art";
 import { EventTag, RarityTag } from "./rarity-tag";
 
@@ -18,34 +17,19 @@ export interface ItemCardProps {
 }
 
 function Foot({ item, state }: { item: Cosmetic; state: ItemState }) {
-  const copy = itemCopy(item.id);
-  switch (state) {
-    case "equipped":
-      return <span className="font-pixel text-lg">Equipped</span>;
-    case "owned":
-      return <span className="font-pixel text-lg">Owned</span>;
-    case "revoked":
-      return <span className="font-bold text-muted-foreground">Refunded</span>;
-    case "sold-out":
-      return <span className="font-bold text-muted-foreground">Sold out</span>;
-    case "exclusive":
-      return (
-        <span className="text-sm text-muted-foreground">
-          {copy.requestReward
-            ? `Win a ${copy.requestReward} request`
-            : `Sponsor ${sponsorTierLabel(item.sponsorTier ?? "")}`}
-        </span>
-      );
-    default:
-      return (
-        <span className="flex flex-col gap-0.5">
-          <span className="font-pixel text-lg">{item.pricePoints?.toLocaleString("en")} pts</span>
-          {item.stock !== null ? (
-            <span className="text-sm font-bold">{item.stock} left</span>
-          ) : null}
-        </span>
-      );
+  if (state === "redeemable" || state === "guest-redeem" || state === "too-poor") {
+    return (
+      <span className="flex flex-col gap-0.5">
+        <span className="font-pixel text-lg">{item.pricePoints?.toLocaleString("en")} pts</span>
+        {itemNotes(item).map((note) => (
+          <span key={note} className="text-sm font-bold">
+            {note}
+          </span>
+        ))}
+      </span>
+    );
   }
+  return <span className="font-bold">{itemAction(item, state, 0).label}</span>;
 }
 
 /** One cosmetic as a selectable sticker: art, name, chips, one line of copy and the price or status. */
@@ -57,7 +41,6 @@ export function ItemCard({
   onSelect,
   className,
 }: ItemCardProps) {
-  const copy = itemCopy(item.id);
   const sponsor = item.sponsorTier !== null;
   return (
     <StickerCard
@@ -90,12 +73,10 @@ export function ItemCard({
       </h3>
       <span className="flex flex-wrap gap-1">
         <RarityTag rarity={starter ? "starter" : item.rarity} />
-        {copy.halloween ? <EventTag>Halloween</EventTag> : null}
-        {copy.requestReward ? <EventTag>Request</EventTag> : null}
         {sponsor ? <EventTag sponsor>Sponsor</EventTag> : null}
       </span>
-      {copy.description ? (
-        <p className="m-0 text-sm text-pretty text-muted-foreground">{copy.description}</p>
+      {item.description ? (
+        <p className="m-0 text-sm text-pretty text-muted-foreground">{item.description}</p>
       ) : null}
       <span className="mt-auto pt-1">
         <Foot item={item} state={state} />

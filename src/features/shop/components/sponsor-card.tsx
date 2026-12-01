@@ -1,6 +1,6 @@
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
-import { itemCopy, sponsorTierLabel } from "../item-copy";
+import { sponsorTierLabel } from "../item-copy";
 import type { Cosmetic } from "../ports";
 import { ItemThumb } from "./item-art";
 
@@ -39,7 +39,7 @@ export function SponsorCard({
                 </span>
                 <p className="m-0 font-pixel text-3xl">{tier}</p>
                 <h3 className="m-0 font-heading text-2xl leading-tight">{item.name}</h3>
-                <p className="m-0 text-sm text-muted-foreground">{itemCopy(item.id).sponsorLine}</p>
+                <p className="m-0 text-sm text-muted-foreground">{item.description}</p>
                 <CrayonButton
                   tone="primary"
                   onClick={() => onSponsor(item)}

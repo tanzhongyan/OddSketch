@@ -3,7 +3,6 @@ import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { useDockRaise } from "~/shared/hooks/use-floating-dock";
 import { cn } from "~/shared/lib/utils";
-import { itemCopy } from "../item-copy";
 import type { Cosmetic } from "../ports";
 import type { ItemAction } from "../view-model";
 import { type Look, TryOnScene } from "./cosmetic-scene";
@@ -16,7 +15,7 @@ export interface SelectedItemProps {
   onAct: (item: Cosmetic, action: ItemAction) => void;
 }
 
-/** The action button for the selected item. A disabled buy stays focusable so a tap explains it. */
+/** The action button for the selected item. A disabled redeem stays focusable so a tap explains it. */
 function ActionButton({
   item,
   action,
@@ -24,18 +23,18 @@ function ActionButton({
   onAct,
   compact = false,
 }: SelectedItemProps & { compact?: boolean }) {
-  const soft = action.kind === "buy" && action.disabled;
+  const soft = action.kind === "short";
   return (
     <CrayonButton
       tone="daily"
       aria-label={action.ariaLabel}
-      disabled={(action.disabled && !soft) || pending}
+      disabled={action.kind === "none" || pending}
       aria-disabled={soft || undefined}
       data-disabled={soft ? "" : undefined}
       onClick={() => onAct(item, action)}
       className={cn(compact ? "min-h-12 shrink-0 text-xl" : "min-h-12 self-start text-2xl")}
     >
-      {compact ? action.short : action.label}
+      {action.label}
     </CrayonButton>
   );
 }
@@ -46,7 +45,7 @@ export function TryItOn({
   lookLabel,
   ...props
 }: SelectedItemProps & { look: Look; lookLabel: string }) {
-  const { item, action } = props;
+  const { item } = props;
   return (
     <StickerCard
       role="region"
@@ -57,15 +56,10 @@ export function TryItOn({
       <TryOnScene look={look} label={lookLabel} />
       <div className="min-w-0">
         <p className="m-0 font-heading text-2xl leading-tight">{item.name}</p>
-        <p className="m-0 text-sm text-pretty text-muted-foreground">
-          {itemCopy(item.id).description}
-        </p>
+        <p className="m-0 text-sm text-pretty text-muted-foreground">{item.description}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3 max-[699px]:hidden">
         <ActionButton {...props} />
-        {action.disabled && action.kind === "none" && action.note !== action.label ? (
-          <span className="text-sm text-muted-foreground">{action.note}</span>
-        ) : null}
       </div>
       <p className="m-0 text-sm text-muted-foreground max-[699px]:col-span-2">
         Cosmetics change looks and sound only. They never change score.
@@ -92,7 +86,7 @@ function useShownHeight<T extends HTMLElement>() {
 }
 
 export function BuyBar(props: SelectedItemProps) {
-  const { item, action } = props;
+  const { item } = props;
   const [ref, height] = useShownHeight<HTMLDivElement>();
   useDockRaise(height > 0 ? height + 8 : 0);
   return (
@@ -107,7 +101,7 @@ export function BuyBar(props: SelectedItemProps) {
       </span>
       <div className="min-w-0 flex-1" aria-live="polite">
         <p className="m-0 truncate font-heading text-xl leading-tight">{item.name}</p>
-        <p className="m-0 truncate text-sm">{action.note}</p>
+        <p className="m-0 truncate text-sm">{item.description}</p>
       </div>
       <ActionButton {...props} compact />
     </StickerCard>

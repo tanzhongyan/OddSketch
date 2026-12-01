@@ -7,14 +7,14 @@ import { ShopClient } from "./shop-client";
 /** The connected /shop screen: ports first, then the page. */
 export function ShopScreen({
   scenario,
-  resumeBuyId,
+  resumeRedeemId,
 }: {
   scenario?: Scenario;
-  resumeBuyId?: string | null;
+  resumeRedeemId?: string | null;
 }) {
   return (
     <PortsProvider scenario={scenario}>
-      <ShopClient resumeBuyId={resumeBuyId} />
+      <ShopClient resumeRedeemId={resumeRedeemId} />
     </PortsProvider>
   );
 }

@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "~/shared/components/ui/dialog";
 
-/** The "Save your bones" modal a guest sees on Buy. */
+/** The "Save your bones" modal a guest sees on Redeem. */
 export function LinkDialog({
   open,
   onClose,
@@ -17,15 +17,15 @@ export function LinkDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  /** Where the sign-in returns to, so the buy can resume. */
+  /** Where the sign-in returns to, so the redeem can resume. */
   redirectTo: () => string;
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent showCloseButton className="border-3 border-border">
-        <DialogTitle className="sr-only">Link an account to buy</DialogTitle>
+        <DialogTitle className="sr-only">Link an account to redeem</DialogTitle>
         <DialogDescription className="sr-only">
-          Buying needs a linked account. Your points stay with you.
+          Redeeming needs a linked account. Your points stay with you.
         </DialogDescription>
         {open ? <LinkBody redirectTo={redirectTo()} /> : null}
       </DialogContent>
@@ -39,7 +39,7 @@ function LinkBody({ redirectTo }: { redirectTo: string }) {
     <LinkCtaView
       {...signIn}
       headingLevel={3}
-      note="Cosmetics are bought with a linked account."
+      note="Redeeming points needs a linked account."
       className="border-0 shadow-none"
     />
   );

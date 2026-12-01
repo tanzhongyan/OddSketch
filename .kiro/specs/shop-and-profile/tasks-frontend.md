@@ -34,7 +34,7 @@
 
 ## Tasks
 
-- [ ] F1. (FE, non-UI) View model, filters and fixtures
+- [x] F1. (FE, non-UI) View model, filters and fixtures
   - Files: `src/features/shop/view-model.ts`, `view-model.test.ts`, create `filters.ts`, `filters.test.ts`; `ports.ts` and `fixtures.ts` gain `powerUps` and `buyPowerUp` and the `not_for_sale` and `held_limit` scenarios; delete the `COPY` table from `item-copy.ts`
   - Produces: `itemState` and `itemAction` with every row of the design's state table, `filterItems`, `sortItems`, `parseFilters`, `filtersToSearch`
   - Proof: `bun run test:unit src/features/shop`
@@ -62,7 +62,7 @@
   - Proof: `bunx playwright test e2e/shop-profile.spec.ts`
   - _Requirements: 5.1 to 5.4, 6.1 to 6.9, 7.1, 9.3, 9.4_
 
-- [ ] F5. (FE, Opus 5.5) Shared RedeemDialog
+- [x] F5. (FE, Opus 5.5) Shared RedeemDialog
   - Files: create `src/shared/components/crayon/redeem-dialog.tsx`, `redeem-dialog.stories.tsx`, `redeem-dialog.test.tsx`, and a copy test in `src/features/shop/` that also reads `src/features/power-ups/` copy
   - Produces: `RedeemDialog` and the pure `redeemTitle` of the design, on the `Dialog` primitive; points, free, held, too-poor, pending and error states; the `sheet` placement under 700 px; focus trap, Escape as Cancel and focus return; the copy test fails on "Buy" in shop or power-up copy. power-ups F2, daily-dig F16 and ghost-rooms F13 reuse it
   - Check: in Storybook at 375 px and 1440 px, Light and Dark: open the points story and read "Redeem 150 points for Peek?" and "Balance after"; open the free and held stories and read their titles; open the too-poor story and see Redeem disabled with "Need N more points"; press Redeem on the pending story and see "Redeeming..."; press Escape and see focus return to the opener; open the sheet story at 375 px and see the top half of the screen clear; on `/shop`, press Redeem on a card, confirm, and see the dialog close with the confirmation; the Storybook axe panel shows no violations
