@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Points buy cosmetics and power-ups (S17). Nothing in the app pays out money, gift cards or physical goods. This spec defines the cosmetics catalogue, rarity levels, buying with points, and limited stock and end dates. It also defines how play earns points (S29) and the sponsor page (S32). The shop and the sponsor page sit behind feature flags (S28).
+Points buy cosmetics and power-ups (S17). Nothing in the app pays out money, gift cards or physical goods. This spec defines the cosmetics catalogue, rarity levels, redeeming points for cosmetics, and limited stock and end dates. It also defines how play earns points and the daily caps (S29, A21, A33, A34), and the sponsor page (S32, S67). Redeeming points and sponsoring with money are separate flows (S68). The shop and the sponsor page sit behind feature flags (S28).
 
 Related specs:
 
@@ -31,7 +31,9 @@ Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan 
 - **Inventory_Row**: a row that links a player to an owned Cosmetic, with its source, order id, revoked time and suspended time.
 - **Sponsor_Tier**: a one-off real-money payment level that grants one exclusive Cosmetic and Bonus_Points.
 - **Bonus_Points**: points credited with a Sponsor_Tier purchase, with ledger reason `sponsor_bonus`.
-- **Point_Source**: a first-party play source of points with an amount and a daily cap.
+- **Point_Source**: a first-party play source of points, named by its ledger reason, with a cap group.
+- **Cap_Group**: one or more Point_Sources that share a daily cap.
+- **Play_Points**: points credited from any Point_Source.
 - **Linked_Player**: a player with a linked Google or Discord account. **Guest**: a Supabase anonymous user.
 - **Ledger**: the append-only points ledger of the platform spec.
 
@@ -68,19 +70,19 @@ Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan 
 4. A sold-out or ended item SHALL stay in the Catalogue and in every owner's inventory (S27).
 5. FOR ALL concurrent purchases of one Limited_Item, THE number sold SHALL never exceed its starting stock.
 
-### Requirement 3: Buying with points
+### Requirement 3: Redeeming points for a cosmetic
 
-**User story:** As a Linked_Player, I want to spend points on a cosmetic, so that my play shows.
+**User story:** As a Linked_Player, I want to redeem points for a cosmetic, so that my play shows.
 
 #### Acceptance criteria
 
-1. WHEN a Linked_Player buys a Cosmetic, THE server SHALL, in one transaction, debit the price with reason `shop_purchase`, take one from a numeric stock and add an Inventory_Row.
+1. WHEN a Linked_Player redeems points for a Cosmetic through `cosmetics.buy`, THE server SHALL, in one transaction, debit the price with reason `shop_purchase`, take one from a numeric stock and add an Inventory_Row.
 2. IF the balance is below the price, THEN THE server SHALL refuse with `insufficient_points` and change nothing.
 3. IF the stock is 0, THEN THE server SHALL refuse with `sold_out` and change nothing.
 4. IF the item is ended, retired or not of Obtain `points`, THEN THE server SHALL refuse with `not_for_sale` and change nothing.
 5. IF the player already owns the item, THEN THE server SHALL refuse with `already_owned` and change nothing.
 6. IF the caller is a Guest, THEN THE server SHALL refuse with `link_required` (A4).
-7. THE server SHALL limit shop purchases to 20 an hour per user, shared with power-up purchases.
+7. THE server SHALL limit shop redeems to 20 an hour per user, shared with power-up redeems.
 8. WHEN a request repeats an idempotency key of the same player, THE server SHALL return the first result and charge once.
 9. THE Ledger balance SHALL never be negative.
 10. THE app SHALL offer no way to turn points into money, gift cards or physical goods (S17).
@@ -102,13 +104,16 @@ Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan 
 
 #### Acceptance criteria
 
-1. THE app SHALL hold the Point_Source registry in code, and every play credit SHALL name a registered Point_Source.
+1. THE app SHALL hold the Point_Source registry in code, and every play credit SHALL go through `earnPlayPoints` with a registered Point_Source.
 2. IF a credit names no registered Point_Source, THEN THE server SHALL refuse it.
-3. THE registry SHALL hold `daily`, `daily_streak`, `room_answer`, `room_win`, `ad_approved` and `ad_place`, each with an amount and a daily cap from the daily-dig, ghost-rooms and ad-bounties specs.
-4. THE server SHALL cap one player's play points per UTC day at `DAILY_POINTS_CAP`, default 5000 (A21), and credit only the part up to the cap.
-5. Bonus_Points and refunds SHALL not count toward `DAILY_POINTS_CAP`.
-6. THE app SHALL integrate no survey, offerwall or mini-game provider (S29).
-7. FOR ALL sequences of credits, purchases and refunds, THE balance SHALL equal the sum of the player's Ledger rows and stay at or above zero.
+3. THE registry SHALL hold `daily`, `daily_streak`, `room_answer`, `room_win`, `ad_approved`, `ad_place` and `ad_vote`, each in the Cap_Group of the design.
+4. THE server SHALL cap the `room` Cap_Group (`room_answer`, `room_win`) at `ROOM_POINTS_DAILY_MAX` (300) and the `vote` Cap_Group (`ad_vote`) at `VOTE_POINTS_DAILY_MAX` (40) per player per UTC day (A33, A34).
+5. THE server SHALL cap one player's Play_Points per UTC day at `DAILY_POINTS_CAP`, default 1000 (A21).
+6. WHEN a credit would pass a cap, THE server SHALL credit only the part up to the lowest remaining cap, and credit nothing when no room is left.
+7. Bonus_Points, refunds and `guest_merge` rows SHALL not count toward any cap.
+8. THE app SHALL integrate no survey, offerwall or mini-game provider (S29).
+9. FOR ALL sequences of credits, redeems and refunds, THE balance SHALL equal the sum of the player's Ledger rows and stay at or above zero.
+10. FOR ALL sequences of play credits on one UTC day, THE Play_Points credited SHALL never pass `DAILY_POINTS_CAP`, and each Cap_Group SHALL never pass its own cap.
 
 ### Requirement 6: Sponsor page and tiers
 
@@ -119,13 +124,17 @@ Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan 
 1. WHILE `sponsor_page` is on, THE page at `/sponsor` SHALL show each Sponsor_Tier with its price, its exclusive Cosmetic's name, kind and image, its Bonus_Points and a start button.
 2. THE system SHALL offer three one-off Sponsor_Tiers, priced in integer minor units in the payments Product catalogue: `sgd-5` (500), `sgd-15` (1500) and `sgd-50` (5000).
 3. THE tiers SHALL grant: `sgd-5` Gold Sticker Pack and 500 Bonus_Points; `sgd-15` Goldie and 1500; `sgd-50` The Golden Spoon and 5000.
-4. WHEN a Linked_Player presses start, THE server SHALL create a checkout through the payment port and send the player to the hosted page.
+4. WHEN a Linked_Player presses start with the age checkbox ticked, THE server SHALL create a checkout through the payment port and send the player to the hosted page.
 5. IF the caller is a Guest, THEN THE page SHALL ask the player to link an account first, and THE server SHALL create no Order.
 6. WHEN an Order is paid, THE entitlement hook SHALL, in one transaction, add a `sponsor` Inventory_Row and credit the Bonus_Points with reason `sponsor_bonus`.
 7. THE server SHALL allow one paid Order per Sponsor_Tier per account, and THE page SHALL show "Owned" on a tier the player already has.
 8. THE page SHALL state that sponsor items are for looks only and that Bonus_Points buy the same things as earned points.
 9. WHILE `sponsor_page` is off, THE page SHALL show "Sponsoring is closed for now" with a link home, and THE server SHALL create no checkout.
 10. THE page SHALL pass the axe check at 375 px and 1440 px in Light and Dark.
+11. THE page SHALL show one checkbox above the tiers, "I am 18 or older, or a parent or guardian agrees to this purchase", unticked on every visit (S67).
+12. WHILE the checkbox is unticked, EVERY start button SHALL be disabled, and the page SHALL say why next to the checkbox.
+13. THE `sponsor.checkout` input SHALL carry `ageConfirmed: true`. IF it is missing or false, THEN THE server SHALL refuse with `BAD_REQUEST` and create no Order.
+14. THE sponsor page SHALL use the payment provider's hosted checkout and SHALL NOT open the `RedeemDialog`, because sponsoring is a real-money payment (S68).
 
 ### Requirement 7: Refunds and disputes
 
@@ -186,8 +195,6 @@ Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan 
 | #   | Question                                          | Default used here                                                                                                                                                        |
 | --- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | SC1 | What does a refund do to unspent Bonus_Points?    | Take back the smaller of the bonus and the balance; never go negative.                                                                                                   |
-| SC2 | Are the Bonus_Points amounts right?               | 500, 1500 and 5000: 100 points per SGD.                                                                                                                                  |
 | SC3 | Are the tier prices right?                        | SGD 5, 15 and 50, one-off (A17).                                                                                                                                         |
 | SC4 | Are the limited stock counts and end dates right? | As in [catalogue.md](catalogue.md); the Halloween three (Candy Corn Pick, Jack O'Lil, Moonbeam Chalk) end on 2027-10-31, the next Halloween; the rest end on 2027-01-31. |
 | SC5 | Does a dispute freeze the Bonus_Points?           | No. Only the item is suspended; a lost dispute then acts as a refund.                                                                                                    |
-| SC6 | Is `DAILY_POINTS_CAP` of 5000 right?              | 5000 (A21).                                                                                                                                                              |

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This spec covers the parts of OddSketch that every page shares, plus the home page. It adds sign-in and an account menu to the header. It adds a feedback button on every page and a short rating ask after a session. It adds one shared `AdSlot` for billboard space. It rebuilds the home page with a scribble layer, a village that names every public room, the Doodle Request board and the home billboard slot. It replaces the Dark palette, takes the site URL from env only and rewrites the legal copy.
+This spec covers the parts of OddSketch that every page shares, plus the home page. It adds sign-in and an account menu to the header, and moves a guest's points and items to an existing player on sign-in (A37). It adds a feedback button on every page and a short rating ask after a session. It adds one shared `AdSlot` for billboard space. It rebuilds the home page with a scribble layer, a village that names every public room, the Doodle Request board and the home billboard slot. It replaces the Dark palette, takes the site URL from env only and rewrites the legal copy with the minimum age (S67).
 
 The look is Crayon World (decision S47): `docs/design/DESIGN.md` and the prototype `docs/design/prototypes/dir-2.html`.
 
@@ -12,8 +12,9 @@ Related specs, by topic:
 - [adblock-monetisation](../adblock-monetisation/requirements.md): impressions, the house card and its dismissal (decision S30).
 - [ad-bounties](../ad-bounties/requirements.md): Requests, reference pictures, prizes and the pinned drawings.
 - [daily-dig](../daily-dig/requirements.md): the Daily slots and the run summary that shows the rating ask.
-- [shop-and-profile](../shop-and-profile/requirements.md): the points balance, `profile.me` and the in-flow link prompt on Buy.
-- [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md): the sponsor page at `/sponsor` and what a refund revokes.
+- [shop-and-profile](../shop-and-profile/requirements.md): the points balance, `profile.me` and the in-flow link prompt on Redeem.
+- [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md): the sponsor page at `/sponsor`, its age checkbox, what a refund revokes and the points caps.
+- [platform](../platform/requirements.md): token verification, the `players` table and the `guest_merge` ledger reason.
 - [feature-flags](../feature-flags/requirements.md): the `sponsor_page` flag.
 - [fe-be-contract](../fe-be-contract/requirements.md): the feedback route shapes.
 
@@ -24,6 +25,8 @@ Related specs, by topic:
 - **Account_Button**: The control at the top right of the header that opens the Account_Panel.
 - **Account_Panel**: The popover the Account_Button opens. It holds sign-in choices for a Guest, and the profile, points and sign-out for a Linked_Player.
 - **Identity_Conflict**: A link attempt whose Google or Discord identity already belongs to another player.
+- **Guest_Merge**: Moving a Guest's points balance and owned items to the existing player the Guest signs in to after an Identity_Conflict.
+- **Kept_Guest_Token**: The Guest's access token, kept in sessionStorage just before "Switch to that player" and removed after the merge call.
 - **Feedback_Dock**: The floating feedback button at the bottom right of every page.
 - **Rating_Ask**: The small inline card that asks "How was that?" at the end of a Session_End screen.
 - **Session_End**: The end of a ranked Daily run, the end of a room match, or the end of a Vote_Session.
@@ -54,8 +57,8 @@ Related specs, by topic:
 3. WHEN a Guest picks a provider, THE client SHALL call `linkProvider` from `~/features/auth` and return to the current page. The player keeps the same user id (decision A3).
 4. WHILE the provider redirect is starting, THE chosen button SHALL read "Opening Google..." or "Opening Discord...", and both buttons SHALL be disabled.
 5. WHEN the player returns from a successful link, THE client SHALL refetch the profile and balance. It SHALL show the toast "Signed in as <handle>. Your guest progress came with you."
-6. WHEN the player returns with an Identity_Conflict, THE Account_Panel SHALL open with "That Google account already has a player." (or Discord). It SHALL offer "Switch to that player" and "Stay a guest".
-7. WHEN the player activates "Switch to that player", THE client SHALL sign in to that player through `signInWithProvider` from `~/features/auth`.
+6. WHEN the player returns with an Identity_Conflict, THE Account_Panel SHALL open with "That Google account already has a player." (or Discord) and "Your guest points and items move to that player. Your guest dig history stays behind." It SHALL offer "Switch to that player" and "Stay a guest".
+7. WHEN the player activates "Switch to that player", THE client SHALL store the Kept_Guest_Token, then sign in to that player through `signInWithProvider` from `~/features/auth` (Requirement 16).
 8. WHEN the player returns from a cancelled or failed sign-in, THE client SHALL show the toast "Sign-in did not finish. Try again." It SHALL remove the error parameters from the address.
 9. WHILE the session is still loading, THE header SHALL reserve the Account_Button's width, so the header does not shift when it appears.
 
@@ -94,8 +97,8 @@ Related specs, by topic:
 
 #### Acceptance Criteria
 
-1. THE Account_Panel, the shop's Buy prompt and the Request draw and vote prompts SHALL use one sign-in body. It has the same provider buttons, pending text, error text and Identity_Conflict step everywhere.
-2. THE shop's Buy prompt and the Request prompts SHALL stay, because they explain why that action needs a linked account (decision A4).
+1. THE Account_Panel, the shop's Redeem prompt and the Request draw and vote prompts SHALL use one sign-in body. It has the same provider buttons, pending text, error text and Identity_Conflict step everywhere.
+2. THE shop's Redeem prompt and the Request prompts SHALL stay, because they explain why that action needs a linked account (decision A4).
 3. THE Profile page SHALL NOT show its own "Save your bones" card.
 4. WHILE the player is a Guest, THE Profile page SHALL show "You are playing as a guest. Sign in at the top right to keep your points, cosmetics and streak."
 5. EVERY sign-in prompt SHALL offer both Google and Discord, and none SHALL hard-code one provider.
@@ -262,6 +265,8 @@ Related specs, by topic:
 5. THE Privacy copy SHALL say what is collected, why, who processes it and how long it is kept.
 6. THE Privacy copy SHALL say how to ask for a copy of your data or its deletion.
 7. A unit test SHALL fail when the legal copy holds a file name with an extension, "subscription" or "billing portal".
+8. THE Terms SHALL say that players must be 13 or older, and that a player under 18 needs a parent's or guardian's agreement before a sponsor purchase (S67).
+9. THE app SHALL show no age gate screen, because a Guest gives no personal data (S67).
 
 ### Requirement 15: Checks for every shared surface
 
@@ -274,15 +279,34 @@ Related specs, by topic:
 3. EVERY animation in this spec SHALL have a reduced-motion version.
 4. EVERY colour in product code SHALL come from a token name. No raw hex SHALL appear in components.
 
+### Requirement 16: Guest merge on sign-in
+
+**User Story:** As a Guest who signs in to an account that already has a player, I want my guest points and items to come with me, so that playing first never costs me anything (A37).
+
+#### Acceptance Criteria
+
+1. WHEN the player returns signed in with a Kept_Guest_Token, THE client SHALL call `account.mergeGuest` once with that token, then remove the Kept_Guest_Token whatever the answer.
+2. THE `account.mergeGuest` route SHALL be a `linked` procedure in the `write` limit class that takes `{ guestToken }`.
+3. THE server SHALL verify the guest token as an unexpired Supabase token with `is_anonymous` true for a user id other than the caller's. IF it fails, THEN THE server SHALL refuse with `guest_token_invalid` and change nothing.
+4. THE server SHALL, in one transaction, lock both `players` rows in id order and move the Guest's whole balance with one `guest_merge` row pair: a debit on the Guest and an equal credit on the player, both with ref key `merge:<guestId>`.
+5. IN the same transaction, THE server SHALL move every owned cosmetic the player does not own yet, and SHALL leave starter items and duplicates with the Guest.
+6. IN the same transaction, THE server SHALL set `merged_into` on the Guest's `players` row to the player's id.
+7. THE server SHALL leave the Guest's daily rounds, streak, history and room results with the Guest, and SHALL change the player's equipped items in no way.
+8. WHEN the transaction commits, THE server SHALL delete the Guest's anonymous Supabase user. IF that delete fails, THEN THE server SHALL log it and keep the merge.
+9. WHEN the Guest is already merged or has no `players` row, THE server SHALL move nothing and return `merged: false`, so two racing calls move points once. A retry after a finished merge gets `guest_token_invalid`, because the guest sign-in is gone, and the client treats that as done.
+10. THE route SHALL return `{ merged, points, items }`, the points and the number of items moved.
+11. WHEN `merged` is true, THE client SHALL refetch every query and show "Signed in as <handle>. Your guest points and items came with you."
+12. WHEN `merged` is false or the call fails, THE client SHALL show "Signed in as <handle>. Your guest points stayed behind."
+13. THE `guest_merge` rows SHALL count toward no points cap (sponsor-and-cosmetics Requirement 5).
+14. THE db tests SHALL prove one balance move and one item move per Guest under two racing calls, duplicates skipped, daily rounds left behind, and `guest_token_invalid` for a linked, expired or own token.
+
 ## Open questions
 
 Each default is chosen and used in the design. The owner confirms or changes it.
 
-1. Identity_Conflict: switching to the existing player leaves the guest's points on that device behind. Default: allow it, with the warning line. Should guest points merge into the existing player instead?
-2. The Rating_Ask limit lives in local storage. Default: once per UTC day per player per device. Should the server keep it, so it is once a day across devices?
-3. The Scribble_Layer runs on the home page only. The prototype also lets players scribble on the bare paper of other screens. Default: home only. Extend it?
-4. The contact addresses derive from the Site_URL host, so a `vercel.app` host gives addresses with no inbox. Default: set `NEXT_PUBLIC_SITE_URL` to a domain with mailboxes before launch. Or should the contact address get its own env variable?
-5. Refund window. Default: ask by email within 14 days of a purchase, and the payment provider returns the money. Confirm the window.
-6. Minimum age. Default: 13 or older to play; under 18 asks a parent before a sponsor purchase. Confirm.
-7. A Linked_Player who signs out becomes a new Guest with an empty balance. Default: no confirmation step. Add one?
-8. With 16 to 20 public rooms, the home page scrolls by up to 80 px at 1440 by 900, because every house has a two-line name. Default: accept the scroll. The other choice is one-line back-row names that end in an ellipsis.
+1. The Rating_Ask limit lives in local storage. Default: once per UTC day per player per device. Should the server keep it, so it is once a day across devices?
+2. The Scribble_Layer runs on the home page only. The prototype also lets players scribble on the bare paper of other screens. Default: home only. Extend it?
+3. The contact addresses derive from the Site_URL host, so a `vercel.app` host gives addresses with no inbox. Default: set `NEXT_PUBLIC_SITE_URL` to a domain with mailboxes before launch. Or should the contact address get its own env variable?
+4. Refund window. Default: ask by email within 14 days of a purchase, and the payment provider returns the money. Confirm the window.
+5. A Linked_Player who signs out becomes a new Guest with an empty balance. Default: no confirmation step. Add one?
+6. With 16 to 20 public rooms, the home page scrolls by up to 80 px at 1440 by 900, because every house has a two-line name. Default: accept the scroll. The other choice is one-line back-row names that end in an ellipsis.

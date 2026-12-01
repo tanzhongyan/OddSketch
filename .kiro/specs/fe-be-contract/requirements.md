@@ -123,7 +123,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the Work
 #### Acceptance Criteria
 
 1. THE Route_Table SHALL hold every browser-facing procedure that any spec names, with its kind, level, limit class, input and output.
-2. THE Route_Table SHALL hold the `cosmetics.*`, `profile.*`, `powerups.*`, `sponsor.*`, `flags.get` and admin console procedures listed in design "Route table".
+2. THE Route_Table SHALL hold the `cosmetics.*`, `profile.*`, `powerups.*`, `sponsor.*`, `account.mergeGuest`, `flags.get` and admin console procedures listed in design "Route table".
 3. WHEN a spec's design changes a procedure name or shape, THE contract pull request for that spec SHALL update design "Route table" and "Error codes" in the same pull request.
 4. THE `appRouter` SHALL register every Route_Table key and no browser-facing procedure outside it, and `contract.test.ts` SHALL fail otherwise.
 5. THE Route_Table SHALL hold no `rooms.recordMatch` and no `points.spend` (decisions A23, A24).

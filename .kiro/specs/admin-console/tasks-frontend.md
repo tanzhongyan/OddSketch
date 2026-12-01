@@ -88,7 +88,7 @@
   - Files: create `src/features/admin/screens/shop/*.tsx` with stories; `src/app/admin/shop/page.tsx`, `new/page.tsx`, `[id]/page.tsx`, `power-ups/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/shop.spec.ts`
   - Produces: the item list with filters and search; the item form with the catalogue fields, art upload and a shop-card preview in Light and Dark; the sponsor tier field shown only to a Super_Admin; stock, end-date and retire errors from the server; the power-up list with edit in place
   - Proof: `bunx playwright test e2e/admin/shop.spec.ts`
-  - Click-through: at 375 px and 1440 px, in Light and Dark. Create a limited frame with art, a stock of 5 and an end date next week. Find it in `/shop` as a player and buy one. Back in the console, set its stock to 0 and read the "1 sold" error. Change its price, then retire it with confirmation and see it leave `/shop`. Change the reference peek price and see the new price in a Daily round. Run axe.
+  - Click-through: at 375 px and 1440 px, in Light and Dark. Create a limited frame with art, a stock of 5 and an end date next week. Find it in `/shop` as a player and redeem one. Back in the console, set its stock to 0 and read the "1 sold" error. Change its price, then retire it with confirmation and see it leave `/shop`. Change the reference peek price and see the new price in a Daily round. Run axe.
   - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.8, 7.9, 7.10, 7.11, 8.1, 8.2, 8.3, 8.5_
 
 - [ ] F7. (FE, Opus 5.5) Users

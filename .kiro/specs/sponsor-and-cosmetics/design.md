@@ -1,6 +1,6 @@
 # Design: sponsor-and-cosmetics
 
-Requirements: [requirements.md](requirements.md). Seed items: [catalogue.md](catalogue.md). Decisions: S17, S27, S28, S29, S32, A4, A17, A21.
+Requirements: [requirements.md](requirements.md). Seed items: [catalogue.md](catalogue.md). Decisions: S17, S27, S28, S29, S32, S67, S68, A4, A17, A21, A33, A34.
 
 ## Layout of code
 
@@ -68,9 +68,9 @@ New app code `not_for_sale` (`CONFLICT`): `cosmetics.buy` for an ended, retired 
 | `cosmetics.equip`  | mutation | protected | `write` | `{ cosmeticId }`                       | `{ equipped }`                                |
 | `profile.me`       | query    | protected | `read`  | none                                   | `profileSchema`                               |
 | `sponsor.tiers`    | query    | public    | `read`  | none                                   | `{ tiers: SponsorTierView[], open: boolean }` |
-| `sponsor.checkout` | mutation | linked    | `shop`  | `{ tier }`                             | `{ url }`                                     |
+| `sponsor.checkout` | mutation | linked    | `shop`  | `{ tier, ageConfirmed: true }`         | `{ url }`                                     |
 
-`SponsorTierView` is `{ tier, priceMinor, currency, cosmetic: Cosmetic, bonusPoints, owned }`; `owned` is false for a caller with no session. `sponsor.checkout` refuses `already_owned` when the caller holds a paid Order for the tier. The admin routes that call `upsertCosmetic`, `retireCosmetic` and `grantEventItem` are named in admin-console.
+`SponsorTierView` is `{ tier, priceMinor, currency, cosmetic: Cosmetic, bonusPoints, owned }`; `owned` is false for a caller with no session. `sponsor.checkout` refuses `already_owned` when the caller holds a paid Order for the tier. Its input schema takes `ageConfirmed: z.literal(true)`, so a call without the tick fails `BAD_REQUEST` before any Order exists (S67). The admin routes that call `upsertCosmetic`, `retireCosmetic` and `grantEventItem` are named in admin-console.
 
 ## Tables
 
@@ -123,7 +123,7 @@ The table checks back the Zod rules, so a bad staff write fails twice over. RLS 
 | `sold_out`     | `stock` is 0                      |
 | `on_sale`      | otherwise                         |
 
-## Buy
+## Redeem
 
 `buyCosmetic(tx, { playerId, cosmeticId, idempotencyKey, today })`:
 
@@ -133,7 +133,33 @@ The table checks back the Zod rules, so a bad staff write fails twice over. RLS 
 4. `spendPoints` with reason `shop_purchase` and ref key the idempotency key; it refuses `insufficient_points`.
 5. Take one from a numeric stock and insert the Inventory_Row with source `shop`.
 
-Locking the cosmetic row serialises buyers of one Limited_Item, so the stock never goes below zero.
+Locking the cosmetic row serialises redeems of one Limited_Item, so the stock never goes below zero.
+
+## Earning and caps
+
+`src/features/points/server/sources.ts` holds the registry. `earnPlayPoints` is exported from `~/features/points`, and every play credit calls it instead of `earnPoints`.
+
+| Point_Source   | Cap_Group | Group cap                     | Amount comes from                                                      |
+| -------------- | --------- | ----------------------------- | ---------------------------------------------------------------------- |
+| `daily`        | `daily`   | none                          | metres of the round (daily-dig)                                        |
+| `daily_streak` | `daily`   | none                          | 50 on every 7th streak day (daily-dig)                                 |
+| `room_answer`  | `room`    | `ROOM_POINTS_DAILY_MAX` (300) | final in-match points / `ROOM_POINTS_RATE`, rounded down (ghost-rooms) |
+| `room_win`     | `room`    | `ROOM_POINTS_DAILY_MAX` (300) | `ROOM_WIN_BONUS` (25) for the winner (ghost-rooms)                     |
+| `ad_approved`  | `request` | none                          | the Request's entry points, at most 200 (ad-bounties)                  |
+| `ad_place`     | `request` | none                          | the place's points, at most 500 (ad-bounties)                          |
+| `ad_vote`      | `vote`    | `VOTE_POINTS_DAILY_MAX` (40)  | `VOTE_POINTS` (2) per counted vote (ad-bounties)                       |
+
+```ts
+earnPlayPoints(tx, { playerId, source, amount, refKey }): Promise<{ credited: number }>;
+```
+
+1. Lock the player row `for update`.
+2. When a row exists for `(player, source, refKey)`, return its delta, so a retry credits nothing new.
+3. Read the group's points today and all Play_Points today with `pointsEarnedOn`.
+4. `credited = min(amount, groupCap - group, DAILY_POINTS_CAP - all)`, floored at 0.
+5. Call `earnPoints` when `credited > 0`.
+
+The caps and rates come from the contract economy module (fe-be-contract), so the app, tests and any screen read one copy. A player who meets a cap still keeps the round, match or vote; only the credit shrinks. Sponsor bonus rows, refunds, `admin_adjust` and `guest_merge` never call `earnPlayPoints` and count toward no cap.
 
 ## Sponsor tiers and entitlement
 

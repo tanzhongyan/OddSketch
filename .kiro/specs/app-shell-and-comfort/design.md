@@ -7,7 +7,7 @@ This spec changes what every page shares and rebuilds the home page. It stays in
 The work splits into eight parts:
 
 1. Header sign-in and account menu, with a phone layout.
-2. One sign-in body for every link prompt, including the Identity_Conflict step.
+2. One sign-in body for every link prompt, including the Identity_Conflict step and the Guest_Merge after it.
 3. The Feedback_Dock on every page and the inline Rating_Ask after a session.
 4. The shared `AdSlot` with fixed sizes, the House_Card and the Board_Card.
 5. The home page: layout, Scribble_Layer, Village, Notice_Board and the home billboard slot.
@@ -29,19 +29,20 @@ src/app/layout.tsx
 └─ Toaster (shared)
 ```
 
-| Part                     | Lives in                                                    | Imports                                                       |
-| ------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------- |
-| `SiteHeader`             | `src/shared/components/site-header.tsx`                     | shared only; takes `points` and `account` nodes               |
-| `AccountMenu`            | new feature `account` (`make new-feature name=account`)     | `~/features/auth`, `~/features/shop`, shared                  |
-| Auth client and sign-in  | `src/features/auth/`                                        | Supabase client, shared                                       |
-| Sign-in body             | `src/shared/components/crayon/link-cta.tsx`                 | shared only; presentational                                   |
-| `FeedbackDock`           | `src/features/feedback/components/`                         | shared, `~/trpc/react`                                        |
-| `RatingAsk`              | `src/features/feedback/components/`                         | `~/features/auth` (user id), shared, `~/trpc/react`           |
-| Dock store               | `src/shared/hooks/` (a planned `use-floating-dock.ts`)      | React only                                                    |
-| `AdSlot`, cards          | `src/shared/components/` (a planned `ad-slot.tsx`)          | shared only; the drawing arrives as a node                    |
-| Pinned drawing in a slot | `src/features/ad-bounties/` (a `PinnedDrawingSlot` wrapper) | `~/shared/components/ad-slot`, canvas-engine `ReplayCanvas`   |
-| Home page                | `src/features/home-hill/`                                   | `~/features/ghost-rooms`, `~/features/ad-bounties`, daily-dig |
-| Site_URL                 | `src/shared/config/site.ts`, `src/shared/config/env.js`     | env only                                                      |
+| Part                     | Lives in                                                            | Imports                                                       |
+| ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `SiteHeader`             | `src/shared/components/site-header.tsx`                             | shared only; takes `points` and `account` nodes               |
+| `AccountMenu`            | new feature `account` (`make new-feature name=account`)             | `~/features/auth`, `~/features/shop`, shared                  |
+| Auth client and sign-in  | `src/features/auth/`                                                | Supabase client, shared                                       |
+| `account.mergeGuest`     | `src/features/auth/server/` (`account-router.ts`, `merge-guest.ts`) | `~/server/auth`, `~/features/points`, the db                  |
+| Sign-in body             | `src/shared/components/crayon/link-cta.tsx`                         | shared only; presentational                                   |
+| `FeedbackDock`           | `src/features/feedback/components/`                                 | shared, `~/trpc/react`                                        |
+| `RatingAsk`              | `src/features/feedback/components/`                                 | `~/features/auth` (user id), shared, `~/trpc/react`           |
+| Dock store               | `src/shared/hooks/` (a planned `use-floating-dock.ts`)              | React only                                                    |
+| `AdSlot`, cards          | `src/shared/components/` (a planned `ad-slot.tsx`)                  | shared only; the drawing arrives as a node                    |
+| Pinned drawing in a slot | `src/features/ad-bounties/` (a `PinnedDrawingSlot` wrapper)         | `~/shared/components/ad-slot`, canvas-engine `ReplayCanvas`   |
+| Home page                | `src/features/home-hill/`                                           | `~/features/ghost-rooms`, `~/features/ad-bounties`, daily-dig |
+| Site_URL                 | `src/shared/config/site.ts`, `src/shared/config/env.js`             | env only                                                      |
 
 The account feature exists because the header needs both auth and shop data. Shop already imports auth, so putting the menu in either would create an import cycle.
 
@@ -59,11 +60,15 @@ export function linkProvider(
   options?: { redirectTo?: string },
 ): Promise<LinkResult>;
 
-/** Signs in to the player that owns this identity. Used only after an Identity_Conflict. */
+/** Signs in to the player that owns this identity. Used only after an Identity_Conflict.
+ *  First stores the Guest's access token under `oddsketch-guest-merge` in sessionStorage. */
 export function signInWithProvider(
   provider: LinkProvider,
   options?: { redirectTo?: string },
 ): Promise<LinkResult>;
+
+/** Returns the Kept_Guest_Token and removes it, or null when none is kept. */
+export function takeGuestMergeToken(): string | null;
 
 /** Signs out locally, then starts a new Guest session with ensureGuestSession(). */
 export function signOut(): Promise<LinkResult>;
@@ -106,7 +111,7 @@ export interface SignInState {
 export function useSignIn(options?: { redirectTo?: string }): SignInState;
 ```
 
-On mount the hook calls `readAuthReturn(new URL(location.href), storedAttempt)`. It sets `conflict`, shows the failure toast or reports a link, then calls `clearAuthReturn()`.
+On mount the hook calls `readAuthReturn(new URL(location.href), storedAttempt)`. It sets `conflict`, shows the failure toast or reports a link, then calls `clearAuthReturn()`. On a `linked` return, when `takeGuestMergeToken()` gives a token, the hook calls `account.mergeGuest({ guestToken })` once and shows the merge toast of Requirement 16 instead of the link toast. On a `failed` return it still calls `takeGuestMergeToken()`, so no token outlives the attempt.
 
 ### Sign-in body (`LinkCtaView` in `src/shared/components/crayon/link-cta.tsx`)
 
@@ -127,14 +132,34 @@ export interface LinkCtaViewProps {
 }
 ```
 
-| State    | Heading         | Body                                                                                                                  | Buttons                                                    |
-| -------- | --------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Idle     | Save your bones | Link an account to keep your points, cosmetics and streak on any device.                                              | Google, Discord (`draw` tone)                              |
-| Pending  | Save your bones | same                                                                                                                  | "Opening Google..." on the chosen one; both disabled       |
-| Error    | Save your bones | same, then the error in `text-error` with `role="alert"`                                                              | Google, Discord                                            |
-| Conflict | Save your bones | "That Google account already has a player." then muted "Points this guest earned on this device stay with the guest." | Switch to that player (`draw`), Stay a guest (`secondary`) |
+| State    | Heading         | Body                                                                                                                                           | Buttons                                                    |
+| -------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Idle     | Save your bones | Link an account to keep your points, cosmetics and streak on any device.                                                                       | Google, Discord (`draw` tone)                              |
+| Pending  | Save your bones | same                                                                                                                                           | "Opening Google..." on the chosen one; both disabled       |
+| Error    | Save your bones | same, then the error in `text-error` with `role="alert"`                                                                                       | Google, Discord                                            |
+| Conflict | Save your bones | "That Google account already has a player." then muted "Your guest points and items move to that player. Your guest dig history stays behind." | Switch to that player (`draw`), Stay a guest (`secondary`) |
 
-The connected `LinkCta` wrapper is deleted. The shop `LinkDialog`, the ad-bounties link prompt and the Account_Panel all render `LinkCtaView` with `useSignIn()`. Each in-flow prompt keeps its own `note`, for example "Cosmetics are bought with a linked account."
+There is no connected `LinkCta` wrapper; its ticket deletes it. The shop `LinkDialog`, the ad-bounties link prompt and the Account_Panel all render `LinkCtaView` with `useSignIn()`. Each in-flow prompt keeps its own `note`, for example "Redeeming points needs a linked account."
+
+### Guest merge (`account.mergeGuest`)
+
+```ts
+account.mergeGuest: linked, limit `write`
+  input  { guestToken: z.string().min(1).max(4096) }
+  output { merged: boolean; points: number; items: number }
+  error  guest_token_invalid (BAD_REQUEST)
+```
+
+`mergeGuest(db, { playerId, guestToken })`:
+
+1. `verifyAccessToken(guestToken)` from `~/server/auth`. Refuse `guest_token_invalid` when it returns null, `is_anonymous` is not true, or `sub` equals `playerId`.
+2. Open a transaction and lock both `players` rows `for update` in id order. Return `{ merged: false, points: 0, items: 0 }` when the Guest row is missing or `merged_into` is set.
+3. `balance = balanceOf(tx, guestId)`. When it is above 0, `spendPoints` on the Guest and `earnPoints` on the player, both with reason `guest_merge` and ref key `merge:<guestId>`.
+4. Move inventory: update `player_id` to the player on the Guest's rows whose source is not `starter` and whose cosmetic the player does not own.
+5. Set `merged_into = playerId` and `merged_at = now` on the Guest row. Commit.
+6. Call the Supabase admin API to delete the anonymous user `guestId` with `SUPABASE_SERVICE_ROLE_KEY`. A failure, or a missing key in local runs, is logged with `src/server/log.ts` and never undoes the merge.
+
+The Guest row stays because its daily rounds and append-only ledger rows point to it. Guests cannot redeem points (A4), so a Guest holds no power-ups and no bought cosmetics; the items that move are event grants. The token is never logged.
 
 ### Account menu (`src/features/account/`)
 
@@ -170,12 +195,12 @@ The avatar is a circle with a 2 px `border` ring, `chip` fill and the equipped c
 
 Account_Panel, built on `Popover` from `src/shared/components/ui/popover.tsx`, styled as a sticker card (3 px `border`, hard `shadow`, `card` fill):
 
-| Area    | Guest                                                                            | Linked                                                                   |
-| ------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Top     | `LinkCtaView` with `density="compact"`, heading level 2                          | 48 px avatar, handle (bold 18 px), "Signed in with Google" (muted 14 px) |
-| Points  | under 1440 px: "1,240 pts" in `font-pixel`, "Points buy power-ups and cosmetics" | under 1440 px: the same row; from 1440 px the header pill shows it       |
-| Actions | none                                                                             | "Profile" `CrayonLink` to `/profile`; "Sign out" secondary button        |
-| Theme   | under 1180 px: a "Theme" label and `ThemeSwitch` at full width                   | same                                                                     |
+| Area    | Guest                                                                                   | Linked                                                                   |
+| ------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Top     | `LinkCtaView` with `density="compact"`, heading level 2                                 | 48 px avatar, handle (bold 18 px), "Signed in with Google" (muted 14 px) |
+| Points  | under 1440 px: "1,240 pts" in `font-pixel`, "Redeem points for power-ups and cosmetics" | under 1440 px: the same row; from 1440 px the header pill shows it       |
+| Actions | none                                                                                    | "Profile" `CrayonLink` to `/profile`; "Sign out" secondary button        |
+| Theme   | under 1180 px: a "Theme" label and `ThemeSwitch` at full width                          | same                                                                     |
 
 Width is 320 px from 700 px up. Under 700 px it is `calc(100vw - 24px)`, at most 360 px, anchored under the Account_Button. Focus moves to the panel heading on open and returns to the button on close. The open animation is a 120 ms fade and 4 px drop; reduced motion keeps only the fade.
 
@@ -589,9 +614,9 @@ Vercel sets `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` at build and runtime for
 - The game: "OddSketch is a free doodle game run by {company}. You can play as a guest, or sign in with Google or Discord to keep your progress."
 - Your drawings: "You keep the rights to what you draw. When you send a drawing to a Doodle Request, you let us show it in the game and in posts about the game."
 - Fair play: "Do not draw or write anything hateful, sexual or violent. Do not cheat, spam or attack the service. We remove drawings that break these rules and may block accounts that keep breaking them."
-- Points and cosmetics: "Points come from playing. They buy power-ups and cosmetics in the game. Points and cosmetics have no cash value, are never sold on their own and never turn into money. There are no real prizes."
+- Points and cosmetics: "Points come from playing. You redeem them for power-ups and cosmetics in the game. Points and cosmetics have no cash value, are never sold on their own and never turn into money. There are no real prizes."
 - Sponsor purchases: "A sponsor purchase is a one-off payment that gives an exclusive cosmetic and bonus points. Nothing renews. Our payment provider takes the payment and sends your receipt."
-- Age: "You need to be 13 or older to play. If you are under 18, ask a parent before you make a sponsor purchase."
+- Age: "You need to be 13 or older to play. If you are under 18, a parent or guardian must agree before you make a sponsor purchase."
 - Changes: "The game may change or stop at any time. When these terms change, we update this page and its date."
 
 **Privacy**
@@ -614,15 +639,16 @@ Vercel sets `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` at build and runtime for
 
 ## Data Models
 
-No database table changes. The feedback table already stores `kind`, `score` and `body`.
+The `players` table gains `merged_into uuid null` and `merged_at timestamptz null` for the Guest_Merge. The ledger gains the reason `guest_merge` (platform). The feedback table already stores `kind`, `score` and `body`.
 
 Client storage keys:
 
-| Key                                 | Store          | Value                 | Written by                           |
-| ----------------------------------- | -------------- | --------------------- | ------------------------------------ |
-| `oddsketch-link-attempt`            | sessionStorage | `google` or `discord` | `linkProvider`, `signInWithProvider` |
-| `oddsketch-rating-asked:<userId>`   | localStorage   | UTC day, `YYYY-MM-DD` | `RatingAsk`                          |
-| `oddsketch-house-card-hidden-until` | localStorage   | epoch ms              | House_Card hide                      |
+| Key                                 | Store          | Value                    | Written by                                             |
+| ----------------------------------- | -------------- | ------------------------ | ------------------------------------------------------ |
+| `oddsketch-link-attempt`            | sessionStorage | `google` or `discord`    | `linkProvider`, `signInWithProvider`                   |
+| `oddsketch-guest-merge`             | sessionStorage | the Guest's access token | `signInWithProvider`; removed by `takeGuestMergeToken` |
+| `oddsketch-rating-asked:<userId>`   | localStorage   | UTC day, `YYYY-MM-DD`    | `RatingAsk`                                            |
+| `oddsketch-house-card-hidden-until` | localStorage   | epoch ms                 | House_Card hide                                        |
 
 ## Correctness Properties
 
@@ -636,20 +662,22 @@ Each property is a `fast-check` test over the public function.
 - P6 Site_URL: for every input, `resolveSiteUrl` returns an origin with no trailing slash, and an explicit `NEXT_PUBLIC_SITE_URL` always wins.
 - P7 Ask rule: `askDue` is false for the same UTC day and true for any other.
 - P8 Auth return: `readAuthReturn` with no stored attempt is always `null`.
+- P9 Merge conservation: for any Guest and player balances, a merge leaves the sum of both balances unchanged and the Guest at 0, and a second merge changes nothing.
 
 ## Error Handling
 
-| Case                                       | Handling                                                                                             |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `linkProvider` rejects before the redirect | The sign-in body shows the message with `role="alert"`; buttons enable again                         |
-| Return with Identity_Conflict              | The conflict step; nothing changes until the player picks                                            |
-| Return with another error                  | Toast "Sign-in did not finish. Try again."; parameters cleared                                       |
-| `signOut` fails                            | Toast "We could not sign you out. Try again."; the menu stays open                                   |
-| `profile.me` fails                         | The Account_Button shows the guest look with "Sign in"; a retry runs on the next focus               |
-| `feedback.submit` fails                    | The existing dialog messages; the Rating_Ask shows "Could not send. Try again." and keeps the choice |
-| `onImpression` rejects                     | Treated as not accepted; the 10 s rule decides                                                       |
-| Room list fails to load                    | The Village shows the ghost-rooms error line with a "Try again" button                               |
-| No Featured_Request                        | The empty Notice_Board line                                                                          |
+| Case                                        | Handling                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `linkProvider` rejects before the redirect  | The sign-in body shows the message with `role="alert"`; buttons enable again                         |
+| Return with Identity_Conflict               | The conflict step; nothing changes until the player picks                                            |
+| `account.mergeGuest` fails or moves nothing | Toast "Signed in as <handle>. Your guest points stayed behind."; the kept token is removed           |
+| Return with another error                   | Toast "Sign-in did not finish. Try again."; parameters cleared                                       |
+| `signOut` fails                             | Toast "We could not sign you out. Try again."; the menu stays open                                   |
+| `profile.me` fails                          | The Account_Button shows the guest look with "Sign in"; a retry runs on the next focus               |
+| `feedback.submit` fails                     | The existing dialog messages; the Rating_Ask shows "Could not send. Try again." and keeps the choice |
+| `onImpression` rejects                      | Treated as not accepted; the 10 s rule decides                                                       |
+| Room list fails to load                     | The Village shows the ghost-rooms error line with a "Try again" button                               |
+| No Featured_Request                         | The empty Notice_Board line                                                                          |
 
 ## Testing Strategy
 

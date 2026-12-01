@@ -195,7 +195,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
 - [x] 11. `pointsEarnedOn`
   - Files: modify `src/features/points/server/ledger.ts`, `src/features/points/server/ledger.db.test.ts`, `src/features/points/index.ts`, `src/features/points/index.test.ts`
   - Consumes: `Tx`, `LedgerReason`, `earnPoints` (task 10)
-  - Produces: `pointsEarnedOn(tx: Tx | Db, playerId: string, reasons: readonly LedgerReason[], utcDate: string): Promise<number>`, `utcDate` as `YYYY-MM-DD`; read-only, no lock; re-exported from `~/features/points` (the barrel test gains `pointsEarnedOn`). Ghost-rooms calls it as `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`.
+  - Produces: `pointsEarnedOn(tx: Tx | Db, playerId: string, reasons: readonly LedgerReason[], utcDate: string): Promise<number>`, `utcDate` as `YYYY-MM-DD`; read-only, no lock; re-exported from `~/features/points` (the barrel test gains `pointsEarnedOn`). `earnPlayPoints` (sponsor-and-cosmetics S6) calls it with each Cap_Group's reasons, for example `["room_answer", "room_win"]`.
   - Step 1: write failing db tests (a separate commit from task 10, as ghost-rooms asked): `it("is 0 for a player with no rows")`, `it("sums only the listed reasons")`, `it("counts rows from 00:00:00.000Z up to but not including the next 00:00Z")` by inserting rows with explicit `created_at` of `2026-12-01T00:00:00.000Z`, `2026-12-01T23:59:59.999Z` and `2026-12-02T00:00:00.000Z` and asking for `"2026-12-01"` (expect the first two), `it("ignores other players")`, `it("includes negative deltas of a listed reason")`
   - Step 2: run `bun run test --project=db src/features/points/server/ledger.db.test.ts`; expected FAIL
   - Step 3: implement with `select coalesce(sum(delta), 0)::int` and a half-open range on `created_at`
@@ -381,7 +381,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Files: modify `RUNBOOK.md` ("Spend & Load" rows for Workers and Durable Objects with the two `cf billing spend-policies create` commands and the Q12 amounts)
   - Produces: one `usage_block` limit and one `notification` alert each for `workers` and `durable_objects` on the team account
   - Proof: `cf billing spend-policies list` shows four enabled policies, two per product
-  - _Requirements: 14.9_
+  - _Requirements: 14.9; room-realtime-do 7.7_
 
 - [ ] 31. Launch checklist in the runbook
   - Files: modify `RUNBOOK.md` ("Deploy" section for `deploy.yml`, "Rotate secrets" with `WORKER_SECRET` and `POWERUP_PROOF_SECRET` rotated in the app and the Worker together, "Launch checklist" with the lines of design "Launch checklist"); create `scripts/runbook.test.ts`

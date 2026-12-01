@@ -86,10 +86,10 @@ The screens import only these. They never import `~/server/**` and never send a 
 
 - [ ] F5. (FE, Opus 5.5) Vote screen with "How voting works"
   - Files: create `ABD/components/how-voting-works.tsx`, `ABD/components/how-voting-works.stories.tsx`; modify `ABD/components/vote-duel.tsx`, `ABD/components/vote-duel.stories.tsx`, `ABD/components/vote-duel-view.tsx`, `ABD/components/duel-card.tsx`, `src/app/board/[campaign]/vote/page.tsx`, `e2e/board.spec.ts`
-  - Produces: the picture and description beside the duel from 1024 px, and above it below that. The drawings sit side by side from 640 px. `HowVotingWorks` is open on the first visit and collapsible, with the design's copy and the number from `VOTE_MIN_DUELS`. The screen shows the duels-judged count, a done state with a way back, and "Voting is not open yet" for a `live` Request.
-  - Click-through: at 375 px and 1440 px, in Light and Dark, open `/board`, pick the haunted loaf Request and press "Vote". Read the "How voting works" note. Vote ten duels with mixed left and right picks and one skip, then see "10 judged". Reload and check the note starts collapsed. Run the axe check on the vote screen at both widths and themes.
+  - Produces: the picture and description beside the duel from 1024 px, and above it below that. The drawings sit side by side from 640 px. `HowVotingWorks` is open on the first visit and collapsible, with the design's copy, the number from `VOTE_MIN_DUELS`, and the vote points line from `VOTE_POINTS` and `VOTE_POINTS_DAILY_MAX`. The screen shows the duels-judged count, a done state with a way back, and "Voting is not open yet" for a `live` Request.
+  - Click-through: at 375 px and 1440 px, in Light and Dark, open `/board`, pick the haunted loaf Request and press "Vote". Read the "How voting works" note, including "Each counted vote earns 2 points when the Request closes, up to 40 a day". Vote ten duels with mixed left and right picks and one skip, then see "10 judged". Reload and check the note starts collapsed. Run the axe check on the vote screen at both widths and themes.
   - Proof: `node scripts/playwright-run.mjs board`
-  - _Requirements: 4.14, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 12.14_
+  - _Requirements: 4.14, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 12.14_
 
 - [ ] F6. (FE, Opus 5.5) Frontend gates
   - Files: none; fix only what a gate reports, inside this plan's files

@@ -107,7 +107,7 @@ The typed schema with bounds is in `.kiro/specs/room-settings-and-rules/requirem
 
 ### Room points
 
-A valid answer earns 100 points, plus a rarity bonus from the fixed tier of the answer in the room's current theme: Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200.
+A valid answer earns 100 points, plus a rarity bonus from the fixed tier of the answer in the room's current theme: Crumb 0, Pebble 40, Nugget 80, Crystal 120, Relic 160, Moonstone 200. These in-match points decide hearts and standings. At match end a linked player's balance gets the final in-match points divided by 10, plus 25 for the winner (see Points economy).
 
 ### Chat
 
@@ -138,33 +138,41 @@ A fixed grid of slots in three sizes (1×1, 2×1, 2×2). Each slot shows the dra
 
 ## Points economy
 
-| Source                           | Points                                                     |
-| -------------------------------- | ---------------------------------------------------------- |
-| Daily dig                        | Metres of each round                                       |
-| Daily streak bonus               | +50 per 7-day streak                                       |
-| Room answer                      | 100 + rarity bonus                                         |
-| Room win                         | +250                                                       |
-| Request entry approved           | Entry points, default 50                                   |
-| Request place (top 3 by default) | Place cosmetic, plus optional place points set per Request |
+A regular player earns about 200 to 250 points a day: about 100 from the Daily, 60 to 100 from rooms and up to 40 from votes. A common cosmetic takes 1 to 2 days and an epic about a week. A power-up never pays for itself (A33 to A36).
 
-| Sink       | Item                                                                                |
-| ---------- | ----------------------------------------------------------------------------------- |
-| Tools      | Spade, spoon, pickaxe, drill and jackhammer styles that break the blocks in the dig |
-| Characters | Ghost and critter avatars shown in rooms and on the profile                         |
-| Pens       | Trail effects for the pen                                                           |
-| Frames     | Profile frames                                                                      |
-| Power-ups  | The reference peek and other aids for one Daily round or one room turn              |
+| Source                           | Points                                                                                      | Cap                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------- |
+| Daily dig                        | Metres of each round, 4 to 70 (at most 490 a run). Practice earns nothing                   | none of its own                 |
+| Daily streak bonus               | +50 on every 7th streak day                                                                 | none of its own                 |
+| Room match                       | Final in-match points divided by `ROOM_POINTS_RATE` (10), rounded down; linked players only | 300 a UTC day with the room win |
+| Room win                         | +25 (`ROOM_WIN_BONUS`)                                                                      | shares the room cap             |
+| Request entry approved           | Entry points, default 50, at most 200                                                       | none of its own                 |
+| Request place (top 3 by default) | Place cosmetic, plus optional place points of at most 500                                   | none of its own                 |
+| Request vote                     | 2 per counted vote (`VOTE_POINTS`), paid when the Request closes                            | 40 a UTC day                    |
+| Sponsor bonus                    | 100 points per SGD (500, 1500, 5000)                                                        | none; not play points           |
 
-Catalogue names, prices and rarities are in `docs/design/cosmetics.md`. Rare and limited cosmetics have a stock count and an end date; a sold-out or ended item becomes unobtainable. Some cosmetics grant a free power-up each day. A sponsor purchase gives an exclusive cosmetic plus bonus points. Points are never sold on their own, there are no real-life prizes and there is no points-to-money rate.
+All play points together stop at `DAILY_POINTS_CAP`, 1000 a UTC day (A21). Sponsor bonus points, refunds and a guest merge never count toward a cap. In-match room points (100 plus the rarity bonus, survival points, healing at 300) are gameplay only; the ledger sees the divided credit above.
+
+| Sink       | Item                                                                                | Price                                                                        |
+| ---------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Tools      | Spade, spoon, pickaxe, drill and jackhammer styles that break the blocks in the dig | common 300 to 450, rare 700 to 1100, epic 1400 to 2200, limited 1200 to 3000 |
+| Characters | Ghost and critter avatars shown in rooms and on the profile                         | as tools                                                                     |
+| Pens       | Trail effects for the pen                                                           | as tools                                                                     |
+| Frames     | Profile frames                                                                      | as tools                                                                     |
+| Power-ups  | Peek, Depth hint, and Extra time in practice                                        | 150, 100, 50                                                                 |
+
+Catalogue names and rarities are in `docs/design/cosmetics.md`. Rare and limited cosmetics have a stock count and an end date; a sold-out or ended item becomes unobtainable. Some cosmetics grant a free power-up each day. A sponsor purchase gives an exclusive cosmetic plus bonus points. Points are never sold on their own, there are no real-life prizes and there is no points-to-money rate.
+
+Every points spend goes through one `RedeemDialog`: `Redeem <price> points for <reward>?` with Redeem and Cancel. Player copy says "Redeem", never "Buy", for points. Sponsoring is a real-money payment through the provider's hosted checkout on `/sponsor` and never uses the `RedeemDialog` (S68).
 
 ## Power-ups
 
-Players buy power-ups with points. The main power-up is the reference peek: it shows a few real Quick, Draw! doodles (CC BY 4.0, with attribution) of the rarest class in the current theme.
+Players redeem points for power-ups. The main power-up is the reference peek: it shows a few real Quick, Draw! doodles (CC BY 4.0, with attribution) of the rarest class in the current theme.
 
-| Mode  | Rule                                                                                                                                                                                                                                                                                            |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Daily | Allowed in the ranked run. A run that used one carries a "Dug with help" mark wherever it is shown or compared: summary, history, the percentile line and any future leaderboard. The round timer pauses while the confirmation dialog is open, then restarts at a full 30 s after the purchase |
-| Rooms | The holder may buy one during their turn. The fuse keeps running while the dialog is open, then resets to that turn's full fuse length after the purchase                                                                                                                                       |
-| Both  | The confirmation dialog shows the name and the price. At most one power-up per Daily round and one per room turn                                                                                                                                                                                |
+| Mode  | Rule                                                                                                                                                                                                                                                                                     |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Daily | Allowed in the ranked run. A run that used one carries a "Dug with help" mark wherever it is shown or compared: summary, history, the percentile line and any future leaderboard. The round timer pauses while the `RedeemDialog` is open, then restarts at a full 30 s after the redeem |
+| Rooms | The holder may redeem one during their turn. The fuse keeps running while the dialog is open, then resets to that turn's full fuse length after the redeem                                                                                                                               |
+| Both  | The `RedeemDialog` shows the name and the cost. At most one power-up per Daily round and one per room turn, at most 3 a UTC day across all modes, free grants included, and at most 10 held of each (A29, A35)                                                                           |
 
 The Room Durable Object never reads Postgres. The app debits the points and returns a short-lived signed purchase proof, and the Durable Object verifies it before it resets the fuse. Spec: `power-ups`.

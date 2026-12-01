@@ -156,11 +156,11 @@ Related specs, one line each:
 4. THE S2 spike SHALL run 8 clients for 5 minutes against `wrangler dev` and a preview deployment and SHALL pass at a median stroke latency under 150 ms.
 5. THE spike result SHALL be recorded in `docs/product/tech-stack.md`, with request and duration numbers compared with its cost table.
 6. THE `make verify` gate SHALL typecheck and unit-test `workers/`, including token checks, message validation, the Fuse, hearts, host handover, the grace window, the Lobby cap and Purchase_Proof checks.
-7. THE Cloudflare account SHALL have Durable Objects and Workers spending limits with email alerts at 50% and 80% before judging (platform Requirement 14).
+7. THE Cloudflare account SHALL run on the Workers Paid plan (S66) and SHALL have Durable Objects and Workers spending limits with email alerts at 50% and 80% before judging (platform Requirement 14).
 
 ### Requirement 8: Power-up purchase proof in a turn
 
-**User Story:** As a Holder, I want a power-up I bought to reset my fuse at once, so that the extra time is fair and nobody can fake it.
+**User Story:** As a Holder, I want a power-up I redeemed to reset my fuse at once, so that the extra time is fair and nobody can fake it.
 
 #### Acceptance Criteria
 
@@ -171,7 +171,7 @@ Related specs, one line each:
 5. THE Room_DO SHALL store each accepted nonce until the proof expires and SHALL reject a proof whose nonce it has stored.
 6. THE Room_DO SHALL accept at most one power-up per turn (decision A29).
 7. WHEN a Purchase_Proof is accepted, THE Room_DO SHALL reset the Fuse deadline to the full fuse length of that turn and send every connection `{ type: "power_up_applied", turnId, playerId, powerUpId, fuseMs, seq }`.
-8. WHILE the Holder's purchase dialog is open, THE Room_DO SHALL keep the Fuse running (decision S64).
+8. WHILE the Holder's RedeemDialog is open, THE Room_DO SHALL keep the Fuse running (decision S64).
 9. IF a Purchase_Proof is rejected, THEN THE Room_DO SHALL change nothing and send only the sender `{ type: "power_up_rejected", turnId, reason }`, with `reason` from the reject table of the power-ups design.
 10. WHEN the Room_DO rejects a proof for any reason except `malformed`, `bad_signature` or `replayed`, THE Room_DO SHALL call `POST /api/internal/powerups/void` with `{ nonce, reason }` and the Worker_Secret. It SHALL make no void call for those three reasons (power-ups Requirement 6.5).
 11. IF the void call fails or answers 5xx, THEN THE Room_DO SHALL retry it with the backoff of Requirement 6.3 and drop it on any other 4xx.
@@ -219,6 +219,5 @@ Duration, not messages, sets the bill, so batching strokes further saves little 
 
 ## Open questions
 
-1. Is the Cloudflare Paid plan ($5 a month) approved for judging week? Recommended default: yes. Free covers development and the demo at about 170 matches a day, but a quota block mid-judging would be costly.
-2. Does the hosted Supabase project sign tokens with asymmetric keys (JWKS) or the shared JWT secret? Recommended default: JWKS, which projects created after May 2025 use; local Supabase falls back to the shared secret.
-3. Should a kicked user be refused only for the current match or for the room's whole life? Recommended default: the room's whole life (Requirement 9.3).
+1. Does the hosted Supabase project sign tokens with asymmetric keys (JWKS) or the shared JWT secret? Recommended default: JWKS, which projects created after May 2025 use; local Supabase falls back to the shared secret.
+2. Should a kicked user be refused only for the current match or for the room's whole life? Recommended default: the room's whole life (Requirement 9.3).

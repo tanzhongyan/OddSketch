@@ -8,7 +8,7 @@
 
 **Spec:** `.kiro/specs/app-shell-and-comfort/requirements.md` and `design.md`.
 
-**Side:** every ticket is FE (Zhong Yan, `@tanzhongyan`) except ticket 7, which changes the contract and needs both owners. UI tickets are built by Claude Opus 5.5 (decision S55).
+**Side:** every ticket is FE (Zhong Yan, `@tanzhongyan`) except ticket 7, which changes the contract and needs both owners, and ticket 16, which is BE (Weishen, `@weishenl`). UI tickets are built by Claude Opus 5.5 (decision S55).
 
 ## Global Constraints
 
@@ -28,7 +28,7 @@
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1", "2", "3", "4", "7"] },
+    { "id": 0, "tasks": ["1", "2", "3", "4", "7", "16"] },
     { "id": 1, "tasks": ["5", "8", "10", "12", "13"] },
     { "id": 2, "tasks": ["6", "9", "11", "14"] },
     { "id": 3, "tasks": ["15"] }
@@ -53,6 +53,7 @@
 | 13   | ghost-rooms Requirement 3 exports (`roomCardState`, `sortRoomCards`, the Room_Card type)                                     |
 | 14   | 10                                                                                                                           |
 | 15   | 11, 13, 14; ghost-rooms `useRoomList`; the daily-dig summary read; the ad-bounties open Request read; fe-be-contract task 17 |
+| 16   | fe-be-contract task 19.9 (`account.mergeGuest` in `routeContract`); platform ledger and `players` table                      |
 
 ## Tasks
 
@@ -67,8 +68,8 @@
   - Files: modify `src/shared/config/site.ts` (`site.legal.terms`, `privacy`, `refund`, `effectiveDate`); create a legal copy test in `src/shared/config/`
   - Produces: the Terms, Privacy and Refunds drafts of the design, word for word; the test fails on a file name with an extension, "subscription" or "billing portal" in any legal string
   - Proof: `bun run test:unit src/shared/config`
-  - Check: at 375 and 1440, in Light and Dark, open `/terms`, `/privacy` and `/refund`; read every section; follow the contact address link; tab through the page and see each focus ring; run axe on all three
-  - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
+  - Check: at 375 and 1440, in Light and Dark, open `/terms`, `/privacy` and `/refund`; read every section, including the Age line with 13 or older and the parent or guardian rule; see no age gate screen anywhere; follow the contact address link; tab through the page and see each focus ring; run axe on all three
+  - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9_
 
 - [ ] 3. (FE, Opus 5.5) Dark palette and scribble tokens
   - Files: modify `packages/shared/tokens.ts`, `packages/shared/tokens.test.ts`, `docs/design/DESIGN.md` (section 1 Dark row, section 2 Dark columns, the Dark contrast column, the Home world row's Dark values, a new "Scribble crayons" table, the section 4 phone row); regenerate `src/styles/generated/tokens.css` with `make tokens`
@@ -79,23 +80,23 @@
 
 - [ ] 4. (FE, non-UI) Auth client: switch player, sign out and the return URL
   - Files: modify `src/features/auth/client.ts`, `src/features/auth/index.ts`, `src/features/auth/client.test.ts`; create the planned `use-sign-in.ts` in `src/features/auth/`
-  - Produces: `signInWithProvider`, `signOut`, `readAuthReturn`, `clearAuthReturn`, `useSignIn`; `linkProvider` stores the attempted provider in sessionStorage; property P8; unit cases for every row of the `readAuthReturn` table
+  - Produces: `signInWithProvider` (keeps the Guest's access token under `oddsketch-guest-merge` first), `takeGuestMergeToken`, `signOut`, `readAuthReturn`, `clearAuthReturn`, `useSignIn` (calls `account.mergeGuest` once on a `linked` return with a kept token and shows the merge toasts); `linkProvider` stores the attempted provider in sessionStorage; property P8; unit cases for every row of the `readAuthReturn` table and for a kept token removed on every return
   - Proof: `bun run test:unit src/features/auth`
-  - _Requirements: 1.3, 1.5, 1.6, 1.7, 1.8, 2.5_
+  - _Requirements: 1.3, 1.5, 1.6, 1.7, 1.8, 2.5, 16.1, 16.11, 16.12_
 
 - [ ] 5. (FE, Opus 5.5) One sign-in body for every prompt
   - Files: modify `src/shared/components/crayon/link-cta.tsx` and `link-cta.stories.tsx`; create `src/shared/components/crayon/link-cta.test.tsx`; modify `src/features/shop/components/link-dialog.tsx`, `src/features/shop/components/shop-client.tsx`, `src/features/ad-bounties/components/link-required-notice.tsx` and its story, `src/features/ad-bounties/components/draw-ad-form.tsx`, `src/features/ad-bounties/components/vote-duel-view.tsx`, `src/features/profile/components/profile-client.tsx`
-  - Produces: `LinkCtaView` with the conflict step and `density`; the connected `LinkCta` wrapper deleted; the shop Buy prompt and the Request draw and vote prompts render `LinkCtaView` with `useSignIn` and keep their own note; the Profile "Save your bones" card replaced by the guest line; the admin queue keeps its message-only notice
+  - Produces: `LinkCtaView` with the conflict step and `density`; the connected `LinkCta` wrapper deleted; the shop Redeem prompt and the Request draw and vote prompts render `LinkCtaView` with `useSignIn` and keep their own note; the Profile "Save your bones" card replaced by the guest line; the admin queue keeps its message-only notice
   - Proof: `bun run test:unit src/shared/components/crayon/link-cta.test.tsx`
-  - Check: at 375 and 1440, in Light and Dark: as a guest on `/shop?scenario=guest`, pick Big Spoon and press Buy, see "Save your bones" with Google and Discord; on a Request press "Draw it" as a guest and see the same body; open a vote screen as a guest and see it too; open `/profile` as a guest and read the guest line; open the conflict story and press "Stay a guest"; run axe on each
+  - Check: at 375 and 1440, in Light and Dark: as a guest on `/shop?scenario=guest`, pick Big Spoon and press Redeem, see "Save your bones" with Google and Discord; on a Request press "Draw it" as a guest and see the same body; open a vote screen as a guest and see it too; open `/profile` as a guest and read the guest line; open the conflict story and press "Stay a guest"; run axe on each
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 1.6_
 
 - [ ] 6. (FE, Opus 5.5) Account menu in the header
   - Files: run `make new-feature name=account`; create in `src/features/account/` the planned `use-account.ts`, `components/account-menu.tsx`, `components/account-panel.tsx`, a story for each state and a static markup test of `AccountPanelView`; modify `src/shared/components/site-header.tsx`, `src/shared/components/nav-links.tsx` (compact tabs from 700 to 1179 px), `src/app/layout.tsx`; create the planned `e2e/shell.spec.ts`
   - Produces: `AccountMenu`, `AccountPanelView`, `useAccount`; `SiteHeader` takes `account`; the header layouts per width of the design; the sign-in, conflict, failure and sign-out toasts; stories for loading, guest, linked, conflict and error; the e2e spec covers the guest panel, the linked panel on the shop fixture scenarios, Escape returning focus, no sideways scroll from 360 to 1920 px, and axe at 375 and 1440 in both themes
   - Proof: `bunx playwright test e2e/shell.spec.ts` with `make dev` running
-  - Check: at 375 and 1440, in Light and Dark: as a guest tap "Sign in" in the header, see both providers and, at 375, the Theme row, then switch to Dark from the panel; with the linked fixture open the avatar menu, read the handle, provider and points, follow "Profile" and come back, press "Sign out" and read the toast; drag the window from 360 to 1920 px and see no sideways scroll; press Escape and see focus return to the Account_Button; run axe with the panel open
-  - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.9, 2.1, 2.2, 2.3, 2.4, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 15.1, 15.2_
+  - Check: at 375 and 1440, in Light and Dark: as a guest tap "Sign in" in the header, see both providers and, at 375, the Theme row, then switch to Dark from the panel; with the linked fixture open the avatar menu, read the handle, provider and points, follow "Profile" and come back, press "Sign out" and read the toast; drag the window from 360 to 1920 px and see no sideways scroll; press Escape and see focus return to the Account_Button; on the conflict fixture read "Your guest points and items move to that player.", press "Switch to that player", come back on the merge fixture and read "Signed in as <handle>. Your guest points and items came with you.", then repeat on the failed-merge fixture and read "Your guest points stayed behind."; run axe with the panel open
+  - _Requirements: 1.1, 1.2, 1.4, 1.5, 1.6, 1.9, 16.11, 16.12, 2.1, 2.2, 2.3, 2.4, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 15.1, 15.2_
 
 - [ ] 7. (Both) Feedback rating kind in the contract
   - Files: modify `packages/shared/contract/api/feedback.ts`, `packages/shared/contract/api/api.test.ts`, `packages/shared/contract/fixtures/routes.ts`, `src/features/feedback/schemas/feedback.ts`, `src/features/feedback/server/router.ts`
@@ -161,3 +162,9 @@
   - Proof: `bunx playwright test e2e/home.spec.ts` with `make dev` and `make mock-rooms` running
   - Check: at 375 and 1440, in Light and Dark, with `make mock-rooms` and local Supabase running: open home and see the live rooms; create a public room in another tab and see its house appear with its name; play one Daily round and see the dig tag move to round 2; see the open Request on the board and its pinned drawing in the slot; run axe on home
   - _Requirements: 8.9, 8.10, 10.1_
+
+- [ ] 16. (BE) Guest merge route
+  - Files: modify `src/server/db/schema.ts` (`players.merged_into`, `players.merged_at`) and run `make db-generate`; `src/features/points/server/ledger.ts` (`LEDGER_REASONS` gains `guest_merge`); create `src/features/auth/server/merge-guest.ts`, `src/features/auth/server/account-router.ts`, `src/features/auth/server/merge-guest.db.test.ts`; add `account` to `src/server/api/root.ts`
+  - Produces: `account.mergeGuest` (linked, `write`) with `.input` and `.output` from `routeContract`; `mergeGuest` of the design: token check, both rows locked in id order, one `guest_merge` row pair, items moved without duplicates or starters, `merged_into` set, the anonymous user deleted after commit; property P9; db tests for two racing calls, a repeat, a missing Guest row, daily rounds left behind and `guest_token_invalid` for a linked, expired or own token
+  - Proof: `bun run test src/features/auth/server/merge-guest.db.test.ts`
+  - _Requirements: 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.13, 16.14_

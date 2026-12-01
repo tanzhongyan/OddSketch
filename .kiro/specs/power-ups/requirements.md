@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Power-ups are one-use aids that players buy with points (S17, S63). This spec owns the power-up list, prices, held stock and the daily free grant from cosmetics. It also owns the live purchase rules, the signed room proof and the data behind the "Dug with help" mark (S64).
+Power-ups are one-use aids that players redeem with points (S17, S63, S68). This spec owns the power-up list, prices, held stock, the daily use limit and the daily free grant from cosmetics (A35). It also owns the live redeem rules, the signed room proof and the data behind the "Dug with help" mark (S64).
 
 Related specs, each owning one side:
 
@@ -10,12 +10,12 @@ Related specs, each owning one side:
 - [ghost-rooms](../ghost-rooms/requirements.md) and [room-settings-and-rules](../room-settings-and-rules/requirements.md): the Holder's power-up button and the room rules text.
 - [room-realtime-do](../room-realtime-do/requirements.md): proof verification and the fuse reset inside the Room Durable Object.
 - [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md): cosmetics that grant a free power-up each day.
-- [shop-and-profile](../shop-and-profile/requirements.md): power-up cards in the shop and held counts on the profile.
+- [shop-and-profile](../shop-and-profile/requirements.md): power-up cards in the shop, held counts on the profile and the shared `RedeemDialog`.
 - [fe-be-contract](../fe-be-contract/requirements.md): adds the `powerups.*` routes of this spec to `routeContract`.
 - [admin-console](../admin-console/requirements.md): the screen where staff edit power-up prices and switch power-ups off.
 - [platform](../platform/requirements.md): the points ledger and its `LEDGER_REASONS` list, which gains `powerup_purchase` and `powerup_refund`.
 
-Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan builds the shared power-up UI and the Durable Object check.
+Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan builds the power-up button, the effect views and the Durable Object check.
 
 ## Glossary
 
@@ -31,6 +31,9 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 - **Purchase_Proof**: a short-lived token that the app signs and the Room Durable Object verifies before it resets the fuse.
 - **Proof_Secret**: the server-only secret `POWERUP_PROOF_SECRET`, shared with the Worker as a binding.
 - **Linked_Player**: a player with a linked Google or Discord account (A4).
+- **Redeem**: to spend points, a held unit or a Free_Grant on a Power_Up. Player copy says "Redeem", never "Buy" (S68).
+- **RedeemDialog**: the shared modal of shop-and-profile that confirms every points spend.
+- **Daily_Uses**: the player's Use_Records on the current UTC day that are not voided, in every Mode and however paid.
 
 ## Requirements
 
@@ -41,16 +44,17 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 #### Acceptance criteria
 
 1. THE system SHALL offer exactly three Power_Ups: Reference_Peek (`peek`), Depth_Hint (`hint`) and Extra_Time (`extra_time`).
-2. THE seed prices SHALL be 120 points for `peek`, 80 for `hint` and 40 for `extra_time`, stored as integers.
+2. THE seed prices SHALL be 150 points for `peek`, 100 for `hint` and 50 for `extra_time`, stored as integers (A35).
 3. THE `peek` and `hint` Power_Ups SHALL be allowed in `ranked`, `practice` and `room`; `extra_time` SHALL be allowed in `practice` only.
 4. THE id, name, allowed modes and effect of each Power_Up SHALL live in code; THE price and an `enabled` switch SHALL live in the `power_ups` table.
 5. WHEN staff change a price or the `enabled` switch, THE next `powerups.list` SHALL return the new value, and past Use_Records SHALL keep their price.
 6. WHILE a Power_Up is disabled, THE system SHALL leave it out of `powerups.list` offers, and `powerups.buy` and `powerups.use` SHALL refuse it with `power_up_not_allowed`.
-7. THE `powerups.list` route SHALL return the caller's balance and, per Power_Up, its id, name, price, modes, Held_Stock and unused Free_Grants for today.
+7. THE `powerups.list` route SHALL return the caller's balance, the uses left today (`POWERUP_DAILY_USES_MAX` minus Daily_Uses) and, per Power_Up, its id, name, price, modes, Held_Stock and unused Free_Grants for today.
+8. IF staff set the price of a Power_Up allowed in `ranked` or `room` at or below `POWER_UP_PRICE_FLOOR`, the Moonstone depth of 70, THEN THE server SHALL refuse the update with `BAD_REQUEST` and change nothing (A35).
 
-### Requirement 2: Buying ahead and Held_Stock
+### Requirement 2: Redeeming ahead and Held_Stock
 
-**User story:** As a Linked_Player, I want to buy power-ups in the shop before I play, so that I am ready mid-round.
+**User story:** As a Linked_Player, I want to redeem power-ups in the shop before I play, so that I am ready mid-round.
 
 #### Acceptance criteria
 
@@ -62,6 +66,8 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 6. THE database SHALL reject any update or delete on the Power_Up_Ledger, including from the server role.
 7. FOR ALL sequences of buys, uses and refunds, THE points balance and every Held_Stock SHALL stay at or above zero.
 8. THE `powerups.buy` and `powerups.use` routes SHALL share the `shop` rate-limit class of 20 calls an hour per user.
+9. IF the player's Held_Stock of the Power_Up is already `POWERUP_HELD_MAX` (10), THEN `powerups.buy` SHALL refuse with `held_limit` and write nothing (A35).
+10. A refund of a held unit SHALL restore it even when Held_Stock is at `POWERUP_HELD_MAX`.
 
 ### Requirement 3: Daily Free_Grant from cosmetics
 
@@ -78,7 +84,7 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 
 ### Requirement 4: Using a power-up
 
-**User story:** As a player, I want one tap to use a power-up, paid the cheapest way I have, so that I do not manage stock by hand.
+**User story:** As a player, I want one tap to redeem a power-up, paid the cheapest way I have, so that I do not manage stock by hand.
 
 #### Acceptance criteria
 
@@ -93,30 +99,33 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 9. WHEN `powerups.use` repeats an idempotency key of the same player, THE server SHALL return the first result, including the same proof, and pay once.
 10. THE `powerups.use` output SHALL hold the balance, the Held_Stock, the payment kind (`free`, `held` or `points`) and, for `room` only, a Purchase_Proof.
 11. FOR `practice`, THE server SHALL keep no per-round limit, and THE client SHALL allow one use per practice round.
+12. IF the player already has `POWERUP_DAILY_USES_MAX` (3) Daily_Uses, THEN THE server SHALL refuse with `power_up_daily_limit` and write nothing (A35).
+13. A use paid with a Free_Grant SHALL count toward Daily_Uses, and a voided Use_Record SHALL not.
 
-### Requirement 5: Live purchase in the Daily
+### Requirement 5: Live redeem in the Daily
 
-**User story:** As a Daily player, I want to grab a power-up mid-round without losing time, so that the purchase never costs me the round.
+**User story:** As a Daily player, I want to grab a power-up mid-round without losing time, so that redeeming never costs me the round.
 
 #### Acceptance criteria
 
-1. WHEN the player taps the power-up button in a Daily round, THE client SHALL open a confirmation dialog with the name, effect and price, "Free today" or "1 held".
+1. WHEN the player picks a power-up in a Daily round, THE client SHALL open the `RedeemDialog` with the name, the effect line and the cost the server will take: the price in points, today's Free_Grant or one held unit.
 2. WHILE the dialog is open, THE round timer SHALL be paused (daily-dig, round reducer).
-3. WHEN `powerups.use` succeeds, THE round timer SHALL restart at the full `ROUND_MS` of 30 s, or `ROUND_MS + EXTRA_TIME_MS` for Extra_Time, and THE effect SHALL show at once.
+3. WHEN `powerups.use` succeeds, THE dialog SHALL close with the confirmation "Redeemed <name>", THE round timer SHALL restart at the full `ROUND_MS` of 30 s, or `ROUND_MS + EXTRA_TIME_MS` for Extra_Time, and THE effect SHALL show at once.
 4. WHEN the player cancels the dialog, THE round timer SHALL resume from where it paused and nothing SHALL be charged.
 5. IF `powerups.use` fails, THEN THE dialog SHALL stay open with a plain message, and the timer SHALL stay paused until a retry or cancel.
 6. WHILE a Daily round already has a power-up, THE power-up button SHALL read "Used" and be disabled (A29).
 7. WHILE the player is a guest, THE power-up button SHALL be disabled and read "Link your account to use power-ups", because linking leaves the page.
 8. THE dialog SHALL be keyboard operable, trap focus, close on Escape as a cancel, and return focus to the power-up button.
+9. WHILE the player has no uses left today, THE power-up button SHALL be disabled and read "No power-ups left today".
 
-### Requirement 6: Live purchase in rooms
+### Requirement 6: Live redeem in rooms
 
-**User story:** As the Holder in a room, I want to buy a power-up during my turn, so that I get a fresh fuse and help with my drawing.
+**User story:** As the Holder in a room, I want to redeem a power-up during my turn, so that I get a fresh fuse and help with my drawing.
 
 #### Acceptance criteria
 
-1. WHEN the Holder taps the power-up button during their turn, THE client SHALL open the confirmation dialog of Requirement 5.1 while the fuse keeps running.
-2. WHEN the Holder confirms, THE client SHALL call `powerups.use` with the room code and turn id, then send the Purchase_Proof in a `power_up` message.
+1. WHEN the Holder picks a power-up during their turn, THE client SHALL open the `RedeemDialog` of Requirement 5.1 while the fuse keeps running.
+2. WHEN the Holder presses Redeem, THE client SHALL call `powerups.use` with the room code and turn id, then send the Purchase_Proof in a `power_up` message.
 3. WHEN the Room Durable Object accepts the proof, IT SHALL reset the fuse to that turn's full fuse length and tell every player who used which Power_Up (room-realtime-do).
 4. WHEN the Room Durable Object accepts the proof, THE Holder's client SHALL show the effect. Every client SHALL show the notice "<handle> used <name>", such as "Mo used Peek".
 5. IF the Room Durable Object rejects a proof for any reason except `malformed`, `bad_signature` or `replayed`, THEN IT SHALL call the app's void route, and THE app SHALL refund the payment once. Those three reasons SHALL refund nothing.
@@ -124,6 +133,7 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 7. WHEN the fuse pops while the dialog is open, THE client SHALL close the dialog and call nothing.
 8. THE watchers SHALL see no power-up button.
 9. WHILE the Holder is a guest, THE power-up button SHALL be disabled and read "Link your account to use power-ups".
+10. WHILE the Holder has no uses left today, THE power-up button SHALL be disabled and read "No power-ups left today".
 
 ### Requirement 7: Purchase_Proof
 
@@ -194,6 +204,8 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 4. THE unit tests SHALL prove that the verifier rejects an expired proof, a proof with a changed field, a replayed nonce and a proof over the length cap.
 5. THE db tests SHALL prove the void route refunds once for a repeated nonce and refunds nothing for an unknown nonce.
 6. THE property test SHALL prove that encode then decode returns the same claims for any valid claims.
+7. THE property test SHALL prove, for every class of every theme in the prompt data, that its `TIER_METRES` value is below the seed price of every Power_Up allowed in `ranked`. It SHALL also prove that `floor((100 + TIER_ROOM_BONUS) / ROOM_POINTS_RATE)` of its tier plus `ROOM_WIN_BONUS` (at most 30 + 25 = 55) is below the seed price of every Power_Up allowed in `room`. So a power-up never pays for itself, even when it decides the match (A35).
+8. THE db tests SHALL prove `held_limit` at 10 held units and `power_up_daily_limit` on the fourth use of a day, with a Free_Grant use counted and a voided use not counted.
 
 ## Out of scope
 
@@ -204,12 +216,10 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 
 ## Open questions
 
-| #   | Question                                                                                                         | Default used here                                                                                  |
-| --- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| PU1 | Are the prices right?                                                                                            | 120 `peek`, 80 `hint`, 40 `extra_time`. A ranked peek never nets points: the deepest tier pays 70. |
-| PU2 | When a Daily player cancels the dialog, does the timer resume or restart?                                        | It resumes from where it paused.                                                                   |
-| PU3 | Does a Free_Grant need the cosmetic equipped, or only owned?                                                     | Owned is enough.                                                                                   |
-| PU4 | Do unused Free_Grants carry over to the next day?                                                                | No. They lapse at 00:00 UTC.                                                                       |
-| PU5 | Is there a cap on Held_Stock?                                                                                    | No cap; the `shop` rate limit bounds buying.                                                       |
-| PU6 | Are the peek doodles shown to watchers in a room?                                                                | No. Watchers see a line naming the player and the Power_Up.                                        |
-| PU7 | Is a room payment refunded when the proof never reaches the Room Durable Object, for example after a closed tab? | No. Only a proof the Durable Object rejects is refunded.                                           |
+| #   | Question                                                                                                         | Default used here                                           |
+| --- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| PU2 | When a Daily player cancels the dialog, does the timer resume or restart?                                        | It resumes from where it paused.                            |
+| PU3 | Does a Free_Grant need the cosmetic equipped, or only owned?                                                     | Owned is enough.                                            |
+| PU4 | Do unused Free_Grants carry over to the next day?                                                                | No. They lapse at 00:00 UTC.                                |
+| PU6 | Are the peek doodles shown to watchers in a room?                                                                | No. Watchers see a line naming the player and the Power_Up. |
+| PU7 | Is a room payment refunded when the proof never reaches the Room Durable Object, for example after a closed tab? | No. Only a proof the Durable Object rejects is refunded.    |

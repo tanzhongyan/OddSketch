@@ -34,9 +34,9 @@ Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate const
 | `src/app/api/internal/rooms/match-result/route.ts` | Backend  | Server-only result route (room-realtime-do Requirement 6).                                                                                                                  |
 | `src/features/ghost-rooms/realtime/`               | Frontend | `ChannelLike` over WebSocket, reconnect, session store.                                                                                                                     |
 | `src/features/ghost-rooms/lib/room-list.ts`        | Frontend | `roomCardState(card)` and `sortRoomCards(cards)`, used by `/rooms` and the home village.                                                                                    |
-| `src/features/ghost-rooms/hooks/`, `components/`   | Frontend | Hooks and screens, including the power-up button and dialog of a turn.                                                                                                      |
+| `src/features/ghost-rooms/hooks/`, `components/`   | Frontend | Hooks and screens, including the power-up button of a turn and its `RedeemDialog`.                                                                                          |
 
-`workers/` imports only from `packages/shared/contract`, never from `src/`. The match modules import no React, DOM, Cloudflare or Node API, so the Room_DO and Vitest run the same code. Imported, not defined here: canvas-engine for the stroke payload, receiver and `strokesToImageData`; the contract prompt data module (themes, Class_Lists, tiers, `tierOf`, `unusedClasses`, `pickNextTheme`); `~/features/points` for `earnPoints` and `pointsEarnedOn`; the power-ups feature for the power-up button, the confirmation dialog, the effect views and the purchase procedure. The Room_DO side (Room_Machine, Lobby_DO cap, Purchase_Proof check) is room-realtime-do's.
+`workers/` imports only from `packages/shared/contract`, never from `src/`. The match modules import no React, DOM, Cloudflare or Node API, so the Room_DO and Vitest run the same code. Imported, not defined here: canvas-engine for the stroke payload, receiver and `strokesToImageData`; the contract prompt data module (themes, Class_Lists, tiers, `tierOf`, `unusedClasses`, `pickNextTheme`); `~/features/points` for `earnPlayPoints`; the power-ups feature for the power-up button, the effect views and the purchase procedure; `~/shared/components/crayon/redeem-dialog` for the `RedeemDialog`. The Room_DO side (Room_Machine, Lobby_DO cap, Purchase_Proof check) is room-realtime-do's.
 
 ## Room lifecycle and init
 
@@ -118,8 +118,8 @@ sortRoomCards(cards): LobbyCard[]  // open, mid_match, full; then playerCount de
 ## Power-up in a turn
 
 ```text
-Holder taps power-up ──> power-ups dialog (name, price, balance)   fuse keeps running
-   confirm ──> powerups.use { powerUpId, context: { mode: "room", roomCode, turnId }, idempotencyKey }
+Holder picks power-up ──> RedeemDialog (name, cost, balance), sheet placement   fuse keeps running
+   Redeem ──> powerups.use { powerUpId, context: { mode: "room", roomCode, turnId }, idempotencyKey }
            <── { proof }
    power_up { turnId, proof } ──> Room_DO (room-realtime-do Requirement 8)
          accepted ──> Fuse reset to fuseMs(settings, lap); power_up_applied to every connection
@@ -149,7 +149,7 @@ rooms.lookup: input { code: RoomCode } -> { code; hostId; visibility; settings }
 
 - `create` uses `.use(limits.roomCreate)`, `lookup` uses `limits.read`. No browser procedure records a match.
 - `create` maps the init endpoint's `409 { code: "public_rooms_full" }` to tRPC `CONFLICT` with `data.appCode = "public_rooms_full"` and stores nothing. A `409 { code: "room_exists" }` retries with a new code.
-- Result route: body `{ matchId, code, standings (Linked_Players only) }`, parsed with `parseJsonBody`, secret checked in constant time. In one transaction it locks the standing players' rows in id order, reads `pointsEarnedOn(tx, playerId, ["room_answer", "room_win"], utcDate)`, credits `min(wanted, 3000 - earned)` with `earnPoints`, writes `match_results`. It returns `matchResultResponseSchema`: `{ recorded, credited: { playerId, points }[] }`; a repeat match id returns `recorded: false` and `credited: []`.
+- Result route: body `{ matchId, code, standings (Linked_Players only) }`, parsed with `parseJsonBody`, secret checked in constant time. In one transaction it locks the standing players' rows in id order, writes `match_results`, and for each Linked_Player calls `earnPlayPoints` with `room_answer` and `floor(points / ROOM_POINTS_RATE)`, then for the winner with `room_win` and `ROOM_WIN_BONUS`. `earnPlayPoints` applies `ROOM_POINTS_DAILY_MAX` (300) and `DAILY_POINTS_CAP`. `credited` is the sum it reports per player. It returns `matchResultResponseSchema`: `{ recorded, credited: { playerId, points }[] }`; a repeat match id returns `recorded: false` and `credited: []`.
 - Standing handles come from the player's row on the server, `Player` when missing.
 
 ## Failure handling
@@ -185,7 +185,7 @@ Property-based tests in `packages/shared/contract` (Vitest and `fast-check`).
 - **P6. Grace.** A player is restored if the return is under `RECONNECT_GRACE_MS` after the leave and out otherwise, with hearts and points unchanged. Validates: 9.2, 9.3.
 - **P7. Category selection.** `nextCategory` returns a theme from the pool with at least `ROOM_CATEGORY_MIN_UNUSED` unused classes and never a tombstoned class, or reports exhaustion when none qualifies. Validates: 14.6.
 - **P8. Points.** An accepted answer awards 100 plus a bonus from `TIER_ROOM_BONUS` (0, 40, 80, 120, 160 or 200) that never falls as the tier rises. Validates: 7.3, 7.4.
-- **P9. Daily cap.** For any sequence of result calls for one player in one UTC day, credited room points total at most 3000 and each call still stores its `match_results` row. Validates: 15.5, 15.6.
+- **P9. Room credit.** For any final standings, a Linked_Player's wanted credit is `floor(points / ROOM_POINTS_RATE)`, plus `ROOM_WIN_BONUS` for the winner. For any sequence of result calls for one player in one UTC day, credited room points total at most `ROOM_POINTS_DAILY_MAX`, and each call still stores its `match_results` row. Validates: 15.3, 15.5, 15.6.
 - **P10. Hearts bounds.** Under any event sequence a player's hearts stay between 0 and `maxLives` (room-settings-and-rules Requirement 4).
 - **P11. Unique names.** For any sequence of listings and removals at the Lobby_DO, the list holds at most `PUBLIC_ROOMS_MAX` cards and no two cards share a Room_Name. Validates: 3.1, 3.10.
 - **P12. List order.** For any list of cards, `sortRoomCards` returns a permutation in which no card has a later state than the card after it, and the result does not depend on input order. Validates: 3.4, 3.8.

@@ -252,12 +252,13 @@
 - [ ] 19.2 (Both) Register power-ups
   - Files: create `packages/shared/contract/fixtures/purchase-proof.ts`; modify `room-messages.ts`, `room-messages.protocol.json`, `errors.ts`, `api/routes.ts`, `fixtures/routes.ts`, `fixtures/messages.ts`
   - Needs: power-ups backend B1 (`power-ups.ts` and `api/power-ups.ts` with the proof functions and route schemas)
-  - Produces: `powerups.list`, `powerups.buy`, `powerups.use` in `routeContract`; the `power_up`, `power_up_applied` and `power_up_rejected` messages; the app codes `power_up_not_allowed`, `power_up_limit` and `round_closed`; `turnIdSchema`; one secret, claims object and token in `fixtures/purchase-proof.ts`
+  - Produces: `powerups.list`, `powerups.buy`, `powerups.use` in `routeContract`; the `power_up`, `power_up_applied` and `power_up_rejected` messages; the app codes `power_up_not_allowed`, `power_up_limit`, `power_up_daily_limit`, `held_limit` and `round_closed`; `usesLeftToday` on the `powerups.list` output; `turnIdSchema`; one secret, claims object and token in `fixtures/purchase-proof.ts`
   - Proof: `bun run test:unit packages/shared/contract`
 
 - [ ] 19.3 (Both) Sponsor and flags
   - Files: create `packages/shared/contract/api/sponsor.ts`, `api/flags.ts`; modify `api/routes.ts`, `errors.ts` (`feature_disabled`), `fixtures/routes.ts`
   - Needs: sponsor-and-cosmetics S1 (the cosmetics shapes and `not_for_sale`), payments-provider-port and feature-flags designs
+  - Produces: `sponsor.checkout` input `{ tier, ageConfirmed: z.literal(true) }`, so a call without the age tick fails the schema (S67)
   - Proof: `bun run test:unit packages/shared/contract`
 
 - [ ] 19.4 (Both) Rooms: cap, admin endpoints, Worker bodies
@@ -273,6 +274,18 @@
 - [ ] 19.7 (Both) Requests: prizes, admin list, vote side
   - Files: modify `packages/shared/contract/api/requests.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`
   - Needs: ad-bounties design (prizes per A32, OpenSkill pairing, the one-side rule of A7)
+  - Proof: `bun run test:unit packages/shared/contract`
+
+- [ ] 19.8 (Both) Economy constants
+  - Files: create `packages/shared/contract/economy.ts`, `economy.test.ts`; export them from `packages/shared/contract/index.ts`
+  - Needs: none
+  - Produces: `DAILY_POINTS_CAP` (1000), `ROOM_POINTS_RATE` (10), `ROOM_WIN_BONUS` (25), `ROOM_POINTS_DAILY_MAX` (300), `VOTE_POINTS` (2), `VOTE_POINTS_DAILY_MAX` (40), `POWERUP_DAILY_USES_MAX` (3), `POWERUP_HELD_MAX` (10), each with a one-line reason comment (A21, A33 to A35); the test pins each value and checks that `ROOM_POINTS_DAILY_MAX` and `VOTE_POINTS_DAILY_MAX` are each below `DAILY_POINTS_CAP`
+  - Proof: `bun run test:unit packages/shared/contract`
+
+- [ ] 19.9 (Both) Account: guest merge
+  - Files: create `packages/shared/contract/api/account.ts`; modify `api/routes.ts`, `errors.ts` (`guest_token_invalid`), `fixtures/routes.ts`
+  - Needs: app-shell-and-comfort design "Guest merge"
+  - Produces: `account.mergeGuest` in `routeContract` (linked, `write`): input `{ guestToken: string, 1 to 4096 characters }`, output `{ merged: boolean, points: int >= 0, items: int >= 0 }`; app code `guest_token_invalid` (`BAD_REQUEST`); one output fixture
   - Proof: `bun run test:unit packages/shared/contract`
 
 - [ ] 20. (Both) Check that `CONFIRM_CONFIDENCE_MIN` is gone

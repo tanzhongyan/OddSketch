@@ -45,7 +45,8 @@ Product sources: `docs/product/game-design.md` (Pillar 3), `docs/product/experie
 - Constants live once in the contract:
   - Request fields: `REQUEST_DESCRIPTION_MAX_CHARS` (140), `REFERENCE_ALT_MAX_CHARS` (140), `REFERENCE_IMAGE_MAX_BYTES` (262 144), `REFERENCE_IMAGE_MAX_SIDE_PX` (1024), `MAX_SLOTS` (12).
   - Drawing and duels: `MAX_AD_DURATION_MS` (35 000), `MAX_SKIP_KEYS` (20), `VOTE_MIN_DUELS` (10), `ONE_SIDED_MIN_VOTES` (10).
-  - Prizes: `PRIZE_PLACES_MAX` (3), `REQUEST_ENTRY_POINTS_DEFAULT` (50), `REQUEST_ENTRY_POINTS_MAX` (500), `REQUEST_PLACE_POINTS_MAX` (5000).
+  - Prizes: `PRIZE_PLACES_MAX` (3), `REQUEST_ENTRY_POINTS_DEFAULT` (50), `REQUEST_ENTRY_POINTS_MAX` (200), `REQUEST_PLACE_POINTS_MAX` (500) (A34).
+  - Vote points: `VOTE_POINTS` (2) and `VOTE_POINTS_DAILY_MAX` (40), from the contract economy module (A34).
 - Ratings use the `openskill` package on the server only. The design records the dependency rationale.
 - Tests follow `.kiro/steering/testing.md`: `*.test.ts` has no database and `*.db.test.ts` runs on compose Postgres.
 - Product copy uses fictional requester names (S18) and avoids Nintendo, Microsoft and Krillion names and look-alikes (A13).
@@ -173,7 +174,7 @@ _As a requester, I want each Request to say what it pays, so that players know w
 8.3 Each place SHALL hold its place number, a cosmetic id from the catalogue, and optional points from 1 to `REQUEST_PLACE_POINTS_MAX`.
 8.4 Place numbers SHALL run from 1 without gaps. The request form defaults to 3 places (A32).
 8.5 IF a place names a cosmetic outside the catalogue, or places outnumber slots, THEN THE SYSTEM SHALL reject the Request with `BAD_REQUEST`.
-8.6 WHEN a drawing first becomes `approved` and entry points are above 0 THE SYSTEM SHALL pay them through `earnPoints`. The reason is `ad_approved` and the ref key `<ad id>`.
+8.6 WHEN a drawing first becomes `approved` and entry points are above 0 THE SYSTEM SHALL pay them through `earnPlayPoints`. The reason is `ad_approved` and the ref key `<ad id>`.
 8.7 Points SHALL never buy or unlock a place cosmetic, and THE SYSTEM SHALL implement no claim route or winner contact.
 
 ### 9. Closing and pinning
@@ -185,11 +186,15 @@ _As an artist, I want winners pinned and paid once, so that the wall and my poin
 9.3 A drawing outside the ranking SHALL NOT be pinned, so a slot can stay empty.
 9.4 THE SYSTEM SHALL give place n of the prize list to the drawing ranked n. A place with no ranked drawing SHALL pay nothing.
 9.5 WHEN a drawing wins a place THE SYSTEM SHALL give its artist the place cosmetic. That is one inventory row with source `campaign` and no ledger charge.
-9.6 WHEN a place has points THE SYSTEM SHALL pay them through `earnPoints` with reason `ad_place` and ref key `<ad id>`.
+9.6 WHEN a place has points THE SYSTEM SHALL pay them through `earnPlayPoints` with reason `ad_place` and ref key `<ad id>`.
 9.7 WHEN the close step runs again for a Request THE SYSTEM SHALL add no second inventory row and no second ledger row.
 9.8 THE SYSTEM SHALL end in `pinned` after the close step, also when nothing is pinned.
 9.9 IF staff hide a pinned drawing THEN THE SYSTEM SHALL remove it from `ads.list`, promote no other drawing and take back no prize.
 9.10 Pinned drawings SHALL be kept forever. Unpinned drawings follow the platform's 90-day retention.
+9.11 WHEN a Request closes THE SYSTEM SHALL pay each voter `VOTE_POINTS` (2) per counted vote in that Request through `earnPlayPoints`, with reason `ad_vote` and ref key `<campaign id>` (S29, A34).
+9.12 Votes dropped by requirement 7 SHALL pay nothing, and a voter with no counted vote SHALL get no ledger row.
+9.13 THE vote credit SHALL count toward the `vote` Cap_Group of `VOTE_POINTS_DAILY_MAX` (40) on the UTC day of the close, so a voter is paid only the part up to the cap.
+9.14 WHEN the close step runs again THE SYSTEM SHALL pay no vote twice, because the ref key is unique per voter and Request.
 
 ### 10. Moderation
 
@@ -257,6 +262,7 @@ _As a voter, I want to see what was asked and how voting works, so that I judge 
 13.8 The vote screen SHALL show how many duels the player judged this visit. WHEN the pool runs out it SHALL show a done state with a way back.
 13.9 A double tap on a drawing SHALL send one `votes.cast` call, and a `CONFLICT` answer SHALL move to the next duel.
 13.10 The vote screen SHALL never show an artist, a rating or a count of votes, in the page, the props or the story data.
+13.11 The note SHALL also say that each counted vote earns `VOTE_POINTS` points when the Request closes, up to `VOTE_POINTS_DAILY_MAX` a day, with both numbers read from the contract.
 
 ### 14. Access and limits
 
@@ -293,7 +299,7 @@ This spec changes `src/server/db/schema.ts` only through its own tickets, with `
 15.5 `votes` SHALL hold `campaign_id`, `voter_id`, `ad_low_id`, `ad_high_id`, `winner_id`, `winner_side` (`left` or `right`) and `created_at`, with unique `(voter_id, ad_low_id, ad_high_id)`.
 15.6 `ad_reports (ad_id, reporter_id, created_at)` SHALL have unique `(ad_id, reporter_id)`.
 15.7 Votes SHALL live until the Request's voting end plus 30 days.
-15.8 The ledger reasons SHALL include `ad_approved` and `ad_place`.
+15.8 The ledger reasons SHALL include `ad_approved`, `ad_place` and `ad_vote`.
 
 ## Assumptions
 

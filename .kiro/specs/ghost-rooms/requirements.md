@@ -278,15 +278,16 @@ The `/rooms` page (Requirement 17) and the home village (app-shell-and-comfort, 
 
 1. WHEN a match ends with a winner, THE Room_DO SHALL call the server-only app route of room-realtime-do Requirement 6 with the match id, room code and the standings of Linked_Players.
 2. THE route SHALL be idempotent on the match id: a repeat creates nothing new and credits nothing twice.
-3. WHEN the route succeeds, THE app SHALL store a `match_results` row kept 30 days and credit each Linked_Player's room points to the points ledger, with +250 to the winner.
+3. WHEN the route succeeds, THE app SHALL store a `match_results` row kept 30 days and credit each Linked_Player the final in-match points divided by `ROOM_POINTS_RATE` (10), rounded down, with reason `room_answer`, plus `ROOM_WIN_BONUS` (25) to the winner with reason `room_win` (A33).
 4. THE app SHALL credit nothing for a Guest and nothing for a match with fewer than 3 players on distinct user ids.
-5. THE app SHALL credit a player at most 3000 room points per UTC day, counted as the sum of that player's ledger deltas with reasons `room_answer` and `room_win` that day plus the new credit.
+5. THE app SHALL credit through `earnPlayPoints`, so that a player gets at most `ROOM_POINTS_DAILY_MAX` (300) room points per UTC day across `room_answer` and `room_win`, within `DAILY_POINTS_CAP` (sponsor-and-cosmetics Requirement 5).
 6. WHEN a credit would pass the cap, THE app SHALL credit only the part up to the cap, still store the `match_results` row and still return success.
 7. WHEN two matches for the same player are recorded at once, THE app SHALL lock the players' rows before reading the day's total, so that the cap holds.
 8. THE route SHALL return `{ recorded, credited }`, where `credited` lists `{ playerId, points }` for each player the ledger credited; a repeat of a stored match id returns `recorded: false` and `credited: []`.
 9. WHEN the route returns, THE Room_DO SHALL send the credited points to the room, and THE match-end screen SHALL show a Linked_Player's credited points as points earned.
 10. THE app SHALL fill each standing's handle on the server from the player's row, falling back to `Player`.
 11. THE `rooms.recordMatch` browser procedure SHALL not exist.
+12. THE in-match points of Requirement 7 SHALL stay gameplay points for hearts and standings. Only the credit of 15.3 SHALL reach the points ledger.
 
 ### Requirement 16: Untrusted messages
 
@@ -320,41 +321,45 @@ The `/rooms` page (Requirement 17) and the home village (app-shell-and-comfort, 
 
 ### Requirement 18: Power-ups during a turn
 
-**User Story:** As the Holder, I want to buy a power-up with points mid-turn, so that a hard prompt does not cost me a heart.
+**User Story:** As the Holder, I want to redeem points for a power-up mid-turn, so that a hard prompt does not cost me a heart.
 
 #### Acceptance Criteria
 
 1. WHILE a player is the Holder and the turn is undecided, THE client SHALL show the power-ups button for each Power_Up that the power-ups spec allows in rooms.
 2. THE client SHALL show no power-up button to watchers or Spectators.
-3. WHEN the Holder taps a power-up button, THE client SHALL open the power-ups confirmation dialog with the Power_Up's name, its price and the player's balance.
+3. WHEN the Holder picks a power-up, THE client SHALL open the shared `RedeemDialog` (shop-and-profile Requirement 10) with the Power_Up's name, its cost and the player's balance, in the `sheet` placement.
 4. WHILE the dialog is open, THE Room_DO SHALL keep the Fuse running, and THE client SHALL keep the Fuse_Balloon visible outside the dialog at 375 px and 1440 px (decisions S64).
-5. WHEN the Holder confirms, THE client SHALL call `powerups.use` with a room context of the room code and turn id, then send the returned Purchase_Proof to the Room_DO in a `power_up` message.
+5. WHEN the Holder presses Redeem, THE client SHALL call `powerups.use` with a room context of the room code and turn id, then send the returned Purchase_Proof to the Room_DO in a `power_up` message.
 6. WHEN the Room_DO accepts a Purchase_Proof, THE Room_DO SHALL reset the Fuse as room-settings-and-rules Requirement 8 describes and send `power_up_applied` to every connection.
 7. WHEN a client receives `power_up_applied`, THE client SHALL restart the Fuse_Balloon at 100% from the received duration and keep the canvas and strokes.
 8. WHEN a client receives `power_up_applied`, THE client SHALL show a 3-second notice "<handle> used <name>", such as "Mo used Peek".
 9. WHEN a Power_Up is accepted, THE Holder's client SHALL show its effect from the power-ups spec, and watchers SHALL see only the notice.
 10. WHEN a Power_Up has been accepted in a turn, THE client SHALL disable every power-up button with the label "Used this turn" until the next turn (decisions A29).
 11. WHILE the Holder is a Guest, THE client SHALL show the power-up button disabled with the visible reason "Link your account to use power-ups" (decisions A4).
-12. WHILE the player cannot pay for a Power_Up, THE dialog SHALL disable the confirm button and show "Need N more points".
-13. WHEN the Holder cancels the dialog or presses Escape, THE client SHALL buy nothing, close the dialog and return focus to the power-up button.
-14. WHEN the turn is decided or the Fuse ends while the dialog is open, THE client SHALL close the dialog, buy nothing and show "The fuse burnt out first."
+12. WHILE the player cannot pay for a Power_Up, THE dialog SHALL disable the Redeem button and show "Need N more points".
+13. WHEN the Holder cancels the dialog or presses Escape, THE client SHALL redeem nothing, close the dialog and return focus to the power-up button.
+14. WHEN the turn is decided or the Fuse ends while the dialog is open, THE client SHALL close the dialog, redeem nothing and show "The fuse burnt out first."
 15. IF the Room_DO rejects a Purchase_Proof, THEN THE Room_DO SHALL change nothing in the turn and send the Holder `power_up_rejected` with the reason.
 16. WHEN the Holder receives `power_up_rejected`, THE client SHALL show "That power-up was not used. You get it back." for a reason that power-ups Requirement 6.5 refunds. For `malformed`, `bad_signature` or `replayed` it SHALL show "That power-up could not be used."
 17. WHEN a snapshot shows that the current turn already used a Power_Up, THE client SHALL show the "Used this turn" state.
 18. THE room screens with the power-up button and dialog SHALL have no axe violations in Light and Dark at 375 px and 1440 px.
+19. WHILE the Holder has no power-up uses left today (power-ups Requirement 4.12), THE client SHALL show the power-up button disabled with "No power-ups left today".
 
 ## Requirements on other specs
 
 - **platform:** a `match_results` table with a unique match id, room code, ended time, a non-null winner user id and standings (player id, handle, points, answers, placement), kept 30 days and cleaned by `src/server/cron.ts`.
 - **platform:** a points ledger credit that is idempotent per match id and player (`match:<matchId>:<playerId>`), written in the same transaction as the match result, and a read helper `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`.
-- **platform:** `earnPoints` and `pointsEarnedOn` exported from `~/features/points`, a `TOO_MANY_REQUESTS` error carrying `data.retryAfterSeconds`, and the `rooms` router stub exported as `roomsRouter`.
+- **sponsor-and-cosmetics:** `earnPlayPoints` exported from `~/features/points`, with the `room` Cap_Group at `ROOM_POINTS_DAILY_MAX`.
+- **fe-be-contract:** `ROOM_POINTS_RATE`, `ROOM_WIN_BONUS` and `ROOM_POINTS_DAILY_MAX` in the contract economy module.
+- **platform:** a `TOO_MANY_REQUESTS` error carrying `data.retryAfterSeconds`, and the `rooms` router stub exported as `roomsRouter`.
 - **room-realtime-do:** the server-only result route, authenticated with the Worker_Secret.
 - **canvas-engine:** the live stroke message types, the receiver with reset and `strokesToImageData(strokes)`.
 - **recognition-and-confirm:** `recognizeDoodle`, `preloadRecognizer`, the Submit_Button, `tierOf`, `unusedClasses` and `pickNextTheme`.
 - **daily-dig:** the prompt data module in the Contract_Package (themes, Class_Lists and tiers), which the Room_DO imports.
 - **fe-be-contract:** `ROOM_NAMES` (at least 40 spooky names of at most 18 characters, none a brand name, decisions A13), `name` on `lobbyCardSchema` and on the snapshot (null for a private room), and `powerUpUsed` on the turn state.
 - **room-realtime-do:** the Lobby_DO gives each listed room a Room_Name that no other listed card uses, and the snapshot carries `powerUpUsed`.
-- **power-ups:** the shared power-up button, confirmation dialog and effect views; `powerups.use` with a room context, which returns a Purchase_Proof; the void route that refunds a rejected proof.
+- **shop-and-profile:** the shared `RedeemDialog` with its `sheet` placement.
+- **power-ups:** the shared power-up button and effect views; `powerups.use` with a room context, which returns a Purchase_Proof; the void route that refunds a rejected proof.
 - **app-shell-and-comfort:** the home village lists rooms with `useRoomList`, `roomCardState` and `sortRoomCards` from the ghost-rooms barrel.
 
 ## Not doing

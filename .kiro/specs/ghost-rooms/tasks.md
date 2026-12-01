@@ -16,7 +16,7 @@
 - Pure match modules in `packages/shared/contract/match/` import no React, DOM, Cloudflare or Node API and hold no clock. Time comes in as a parameter.
 - Messages: names, shapes and size caps come from `packages/shared/contract/room-messages.ts`. A shape change bumps `PROTOCOL_VERSION`. The Room_DO drops and counts any message that fails its schema.
 - Rates and limits come only from the Rate_Constants of room-realtime-do Requirement 4 and `PUBLIC_ROOMS_MAX`. No second copy.
-- Numbers: answer 100 points plus `TIER_ROOM_BONUS` of the label's fixed tier (0, 40, 80, 120, 160, 200); pause between turns 3000 ms; grace 20000 ms; win bonus 250; daily room-points cap 3000 per UTC day; chat 140 characters; room card update at most every 2 s; snapshot request at most every 2 s; at most 20 public rooms; at most one power-up per turn.
+- Numbers: answer 100 points plus `TIER_ROOM_BONUS` of the label's fixed tier (0, 40, 80, 120, 160, 200); pause between turns 3000 ms; grace 20000 ms; ledger credit the final in-match points divided by `ROOM_POINTS_RATE` (10), rounded down; win bonus `ROOM_WIN_BONUS` (25); room credit cap `ROOM_POINTS_DAILY_MAX` (300) per UTC day, applied by `earnPlayPoints`; chat 140 characters; room card update at most every 2 s; snapshot request at most every 2 s; at most 20 public rooms; at most one power-up per turn.
 - A `submit` is judged on the Holder, the turn id, the Class_List and the Tombstones. No check reads the confidence (decisions S60).
 - Standings order: points descending, answers descending, earliest join time, user id.
 - Rate limits come only from `limits.roomCreate`, `limits.read` and `limits.write`. This feature never builds its own limiter.
@@ -29,20 +29,20 @@
 - A pool with no theme that has `ROOM_CATEGORY_MIN_UNUSED` unused classes reports exhaustion and never throws (task 3).
 - `evaluateEnd` ends the match `nobody_left` when everyone is out and names no winner (task 5).
 - A full Lobby_DO makes `rooms.create` reject with `public_rooms_full`, store nothing and not retry with a new code (task 9).
-- Two result calls for one player at once never pass the 3000-point daily cap (task 10).
+- Two result calls for one player at once never pass the 300-point room cap (task 10).
 - Payloads that are `null`, arrays, strings or carry extra fields fail the new contract fields (task 1).
 
 ## Task Dependency Graph
 
-| Task | Side | Needs                                                                  | Blocks                      |
-| ---- | ---- | ---------------------------------------------------------------------- | --------------------------- |
-| 1    | Both | fe-be-contract tasks 3, 4 and 19                                       | room-realtime-do tasks 1, 5 |
-| 2    | BE   | fe-be-contract task 3                                                  | room-realtime-do task 1     |
-| 3    | BE   | daily-dig task 1                                                       | room-realtime-do task 1     |
-| 4    | BE   | fe-be-contract task 4                                                  | room-realtime-do task 1     |
-| 5    | BE   | fe-be-contract task 3                                                  | room-realtime-do task 1     |
-| 9    | BE   | platform router stubs, fe-be-contract task 26, room-realtime-do task 6 |                             |
-| 10   | BE   | platform `match_results`, `earnPoints`, `pointsEarnedOn`               | room-realtime-do task 8     |
+| Task | Side | Needs                                                                                           | Blocks                      |
+| ---- | ---- | ----------------------------------------------------------------------------------------------- | --------------------------- |
+| 1    | Both | fe-be-contract tasks 3, 4 and 19                                                                | room-realtime-do tasks 1, 5 |
+| 2    | BE   | fe-be-contract task 3                                                                           | room-realtime-do task 1     |
+| 3    | BE   | daily-dig task 1                                                                                | room-realtime-do task 1     |
+| 4    | BE   | fe-be-contract task 4                                                                           | room-realtime-do task 1     |
+| 5    | BE   | fe-be-contract task 3                                                                           | room-realtime-do task 1     |
+| 9    | BE   | platform router stubs, fe-be-contract task 26, room-realtime-do task 6                          |                             |
+| 10   | BE   | platform `match_results`; sponsor-and-cosmetics S6 (`earnPlayPoints`); fe-be-contract task 19.8 | room-realtime-do task 8     |
 
 The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 and 10.
 
@@ -89,6 +89,6 @@ The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 
 
 - [ ] 10. (BE) Server-only result route
   - Files: create `src/app/api/internal/rooms/match-result/route.ts`, `src/features/ghost-rooms/server/credit.ts` and `match-result.db.test.ts`
-  - Produces: the result route (secret check, `parseJsonBody`, idempotent on match id, row locks in id order, daily cap of 3000, Guests and matches under 3 distinct players credit nothing, `match_results` stored regardless, `{ recorded, credited }` with `credited` as a list of `{ playerId, points }`); property P9 and two concurrent matches for one player
+  - Produces: the result route (secret check, `parseJsonBody`, idempotent on match id, row locks in id order, credit `floor(points / ROOM_POINTS_RATE)` plus `ROOM_WIN_BONUS` for the winner through `earnPlayPoints`, room cap of 300, Guests and matches under 3 distinct players credit nothing, `match_results` stored regardless, `{ recorded, credited }` with `credited` as a list of `{ playerId, points }`); property P9 and two concurrent matches for one player
   - Proof: `bun run test src/features/ghost-rooms/server/match-result.db.test.ts`
-  - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.10, 15.11_
+  - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.10, 15.11, 15.12_

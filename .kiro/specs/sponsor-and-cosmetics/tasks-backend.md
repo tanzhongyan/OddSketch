@@ -1,6 +1,6 @@
 # Implementation Plan: sponsor-and-cosmetics (backend)
 
-**Goal:** Build the catalogue, limited stock, points purchases, the sponsor entitlement with bonus points, and the rules staff edits follow.
+**Goal:** Build the catalogue, limited stock, points redeems, the earning caps, the sponsor entitlement with bonus points, and the rules staff edits follow.
 
 **Architecture:** Pure rules in `src/features/cosmetics/rules.ts` are shared by the server, the seed test and the shop view model. One service holds the buy, equip, staff-write and entitlement transactions over the platform points ledger.
 
@@ -47,17 +47,18 @@
   - Proof: `bun run test src/features/profile/server/router.db.test.ts`
   - _Requirements: 4.2, 10.1_
 
-- [ ] S6. (BE) Earn registry and daily cap
-  - Files: `src/features/points/server/ledger.ts`, `src/features/points/server/sources.ts`, `server/sources.db.test.ts`
-  - Produces: the Point_Source registry of Requirement 5.3, `DAILY_POINTS_CAP` over play sources only, and a property test that the balance equals the sum of rows and stays at or above zero
+- [ ] S6. (BE) Earn registry and daily caps
+  - Needs: fe-be-contract task 19.8 (the economy constants)
+  - Files: `src/features/points/server/ledger.ts` (`LEDGER_REASONS` gains `ad_vote`), create `src/features/points/server/sources.ts`, `server/sources.db.test.ts`; `src/features/points/index.ts` exports `earnPlayPoints`; `src/features/daily-dig/server/service.ts` switches its `daily` and `daily_streak` credits from `earnPoints` to `earnPlayPoints`. Ghost-rooms task 10 and ad-bounties tasks 15 and 17 call `earnPlayPoints` in their own tickets
+  - Produces: the Point_Source registry and Cap_Groups of the design, `earnPlayPoints` with the group caps and `DAILY_POINTS_CAP` (1000); property tests that the balance equals the sum of rows and stays at or above zero, and that a day's Play_Points never pass any cap
   - Proof: `bun run test src/features/points/server/sources.db.test.ts`
-  - _Requirements: 5.1 to 5.7_
+  - _Requirements: 5.1 to 5.10_
 
 - [ ] S7. (BE) Sponsor tiers and entitlement hook
   - Files: create `src/features/cosmetics/sponsor-tiers.ts`, `server/entitlement.ts`, `server/entitlement.db.test.ts`; register the hook with the payment port (payments-provider-port)
-  - Produces: `sponsor.tiers`, `sponsor.checkout`, and the grant, refund, dispute and partial-refund table of the design, idempotent per order
+  - Produces: `sponsor.tiers`, `sponsor.checkout` that refuses a call without `ageConfirmed: true`, and the grant, refund, dispute and partial-refund table of the design, idempotent per order
   - Proof: `bun run test src/features/cosmetics/server/entitlement.db.test.ts`
-  - _Requirements: 6.1 to 6.7, 6.9, 7.1 to 7.7, 11.3_
+  - _Requirements: 6.1 to 6.7, 6.9, 6.13, 7.1 to 7.7, 11.3_
 
 - [ ] S8. (BE) Staff catalogue writes
   - Files: `src/features/cosmetics/server/service.ts`, `server/staff.db.test.ts`

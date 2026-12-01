@@ -6,22 +6,22 @@ Production is Vercel (app), hosted Supabase (Auth and Postgres only) and Cloudfl
 
 ## Stack
 
-| Layer        | Choice                                                                                                         | Why                                                                       |
-| ------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| App          | Next.js 16 App Router, React 19, TypeScript strict, Bun                                                        | Already in the template                                                   |
-| API          | tRPC 11 for request/response (submit, vote, shop, admin)                                                       | Already in the template                                                   |
-| Database     | Supabase Postgres through Drizzle                                                                              | One hosted Postgres; keeps the template's schema and migrations           |
-| Auth         | Supabase Auth: anonymous sign-in, then link Google or Discord; TOTP for admins                                 | Guest play with no friction; upgrade keeps the same user id               |
-| Realtime     | Cloudflare Worker plus one Durable Object per room and one Lobby Durable Object                                | Server authority for turns and the fuse; cost tracks active rooms (below) |
-| Canvas       | Plain Canvas 2D, pointer events, Bresenham lines on a 320×240 logical buffer scaled up for display             | Aliased pixel strokes; the CNN input is 28×28 so display size is free     |
-| CNN          | Pretrained QuickDraw classifier in a Web Worker on TensorFlow.js (DoodleNet first) or ONNX Runtime Web         | $0 inference, no training; spike S1 picks the model                       |
-| Moderation   | OpenAI omni-moderation endpoint, called from the server on a drawing submit and on a Request reference picture | Free; screens images for sexual, violent and self-harm content            |
-| Vote ranking | OpenSkill rating (MIT, TrueSkill-style) for Request duels                                                      | Few votes still give an order, and its uncertainty steers pairing         |
-| Payments     | `PaymentProvider` port with Stripe and Adyen adapters, chosen by `PAYMENT_PROVIDER`                            | Hosted checkout; the provider issues receipts and handles tax             |
-| Flags        | Vercel Global Config for kill switches                                                                         | Server-read, no third-party key; PostHog stays for experiments            |
-| Share image  | Client-side PNG export of a 1080×1350 card (canvas), plus a plain-text strip                                   | No server rendering                                                       |
-| Audio        | Short Web Audio SFX generated with a retro sound tool; mute stored locally                                     | Tiny assets, no licensing issues                                          |
-| Hosting      | Vercel (Singapore region in the template), hosted Supabase, Cloudflare                                         | All have free tiers; Cloudflare Paid is $5 a month                        |
+| Layer        | Choice                                                                                                         | Why                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| App          | Next.js 16 App Router, React 19, TypeScript strict, Bun                                                        | Already in the template                                                                    |
+| API          | tRPC 11 for request/response (submit, vote, shop, admin)                                                       | Already in the template                                                                    |
+| Database     | Supabase Postgres through Drizzle                                                                              | One hosted Postgres; keeps the template's schema and migrations                            |
+| Auth         | Supabase Auth: anonymous sign-in, then link Google or Discord; TOTP for admins                                 | Guest play with no friction; upgrade keeps the same user id                                |
+| Realtime     | Cloudflare Worker plus one Durable Object per room and one Lobby Durable Object                                | Server authority for turns and the fuse; cost tracks active rooms (below)                  |
+| Canvas       | Plain Canvas 2D, pointer events, Bresenham lines on a 320×240 logical buffer scaled up for display             | Aliased pixel strokes; the CNN input is 28×28 so display size is free                      |
+| CNN          | Pretrained QuickDraw classifier in a Web Worker on TensorFlow.js (DoodleNet first) or ONNX Runtime Web         | $0 inference, no training; spike S1 picks the model                                        |
+| Moderation   | OpenAI omni-moderation endpoint, called from the server on a drawing submit and on a Request reference picture | Free; screens images for sexual, violent and self-harm content                             |
+| Vote ranking | OpenSkill rating (MIT, TrueSkill-style) for Request duels                                                      | Few votes still give an order, and its uncertainty steers pairing                          |
+| Payments     | `PaymentProvider` port with Stripe and Adyen adapters, chosen by `PAYMENT_PROVIDER`                            | Hosted checkout; the provider issues receipts and handles tax                              |
+| Flags        | Vercel Global Config for kill switches                                                                         | Server-read, no third-party key; PostHog stays for experiments                             |
+| Share image  | Client-side PNG export of a 1080×1350 card (canvas), plus a plain-text strip                                   | No server rendering                                                                        |
+| Audio        | Short Web Audio SFX generated with a retro sound tool; mute stored locally                                     | Tiny assets, no licensing issues                                                           |
+| Hosting      | Vercel (Singapore region in the template), hosted Supabase, Cloudflare                                         | Vercel and Supabase on free tiers; Cloudflare Workers Paid at $5 a month is approved (S66) |
 
 ## Realtime model for rooms
 
@@ -89,9 +89,11 @@ The live "% of players drew this" in the daily screens is a count query over sto
 4. Room chat passes a local profanity filter; drawings in rooms are not stored, so they are not screened.
 5. A Request's reference picture is checked for type and size from its own bytes (PNG, JPEG or WebP, 256 KiB, 1024 px a side), moderated before anything is stored, kept in Postgres and served from the app's own domain. A flagged picture or a failed moderation call rejects the Request, so staff retry.
 
-## Payments, flags and admin
+## Payments, points, flags and admin
 
-- Payments: `.kiro/specs/payments-provider-port/requirements.md`. Points are never sold on their own. A sponsor purchase gives an exclusive cosmetic plus bonus points, and points buy power-ups and cosmetics (S17).
+- Payments: `.kiro/specs/payments-provider-port/requirements.md`. Points are never sold on their own. A sponsor purchase gives an exclusive cosmetic plus bonus points, and points buy power-ups and cosmetics (S17). The sponsor checkout starts only after the player ticks "I am 18 or older, or a parent or guardian agrees to this purchase" (S67).
+- Points economy: earning rates, caps and prices are in `docs/product/game-design.md` "Points economy" (A21, A33 to A36). The numbers live once in the economy module of `packages/shared/contract/` (fe-be-contract task 19.8), and `earnPlayPoints` applies the caps on the server. Every points spend uses the shared `RedeemDialog` (S68).
+- Guest merge: a guest who signs in to an existing player sends both tokens to `account.mergeGuest`, which moves the points and items in one transaction (A37). Spec `app-shell-and-comfort`.
 - Flags: `.kiro/specs/feature-flags/requirements.md`. The cosmetics shop and the sponsor page are gated.
 - Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. An admin signs in with a linked Google or Discord account, then a TOTP factor at AAL2. Super-admins come from `SUPER_ADMIN_USER_IDS` and grant staff roles in an allowlist table with an append-only audit log. Sessions last 8 h. Others see a plain 404 (S33).
 

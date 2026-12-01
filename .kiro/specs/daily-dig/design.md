@@ -76,16 +76,17 @@ The contract package exports the prompt data, `TIER_METRES`, `TIER_ROOM_BONUS`, 
 
 ### Imports from other specs
 
-| From                                                  | Import                                                                                             | Used for           |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------ |
-| `~/features/canvas-engine`                            | `Drawing`, the canvas and tool components                                                          | R6.1, R4.2, R15.3  |
-| `~/features/doodle-recognition`                       | `recognizeDoodle(strokes)`, `preloadRecognizer`, `Guess`                                           | R4.8, R4.9         |
-| `packages/shared/contract`                            | `INFERENCE_INTERVAL_MS`, the drawing schema, the `daily` API schemas, the prompt data module       | R2, R3, R5, R6, R7 |
-| `~/features/power-ups`                                | `PowerUpButton`, `PowerUpDialog`, `useDailyPowerUp` (`onOpen`, `onCancel`, `onApplied(roundMs)`)   | R17                |
-| `~/shared/components/ad-slot` (app-shell-and-comfort) | `AdSlot`, `AD_SLOTS` with `daily-side` and `daily-bottom`                                          | R19                |
-| platform                                              | `players`, `dailyPrompts`, `dailySubmissions` tables, `earnPoints`, `protectedProcedure`, `limits` | R1 to R10          |
-| power-ups                                             | `power_up_uses` read for `assisted` and `powerUp` per round                                        | R8.5 to R8.7       |
-| sponsor-and-cosmetics                                 | The equipped tool of the player, for the dig sprite and the core-break quirk                       | R15.4              |
+| From                                                  | Import                                                                                                                                                                            | Used for           |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `~/features/canvas-engine`                            | `Drawing`, the canvas and tool components                                                                                                                                         | R6.1, R4.2, R15.3  |
+| `~/features/doodle-recognition`                       | `recognizeDoodle(strokes)`, `preloadRecognizer`, `Guess`                                                                                                                          | R4.8, R4.9         |
+| `packages/shared/contract`                            | `INFERENCE_INTERVAL_MS`, the drawing schema, the `daily` API schemas, the prompt data module                                                                                      | R2, R3, R5, R6, R7 |
+| `~/features/power-ups`                                | `PowerUpButton`, `useDailyPowerUp` (`onOpen`, `onCancel`, `onApplied(roundMs)`), which drives the `RedeemDialog` of `~/shared/components/crayon/redeem-dialog` (shop-and-profile) | R17                |
+| `~/shared/components/ad-slot` (app-shell-and-comfort) | `AdSlot`, `AD_SLOTS` with `daily-side` and `daily-bottom`                                                                                                                         | R19                |
+| platform                                              | `players`, `dailyPrompts`, `dailySubmissions` tables, `protectedProcedure`, `limits`                                                                                              | R1 to R10          |
+| sponsor-and-cosmetics                                 | `earnPlayPoints` from `~/features/points`, which applies the caps                                                                                                                 | R10                |
+| power-ups                                             | `power_up_uses` read for `assisted` and `powerUp` per round                                                                                                                       | R8.5 to R8.7       |
+| sponsor-and-cosmetics                                 | The equipped tool of the player, for the dig sprite and the core-break quirk                                                                                                      | R15.4              |
 
 If a name differs when the other spec lands, change the import, not this spec.
 
@@ -147,7 +148,7 @@ The cycle number in each slot makes the S61 rule testable from the public result
 4. Insert the round with do-nothing-on-conflict on (player, date, round). If nothing was inserted, read the existing row and return its result (R6.4, R6.5).
 5. If the insert won and the round is valid: `tier = tierOf(themeId, label)` and `depth = TIER_METRES[tier]`. If not valid: tier null and depth 0. Update the row. No counter row is written (R6.10).
 6. Read the player's round dates (newest 400 at most) and compute the streak with `currentStreak`.
-7. Append ledger entries through `earnPoints`: `daily` (`refKey` `<date>#<round>`) if depth > 0, and `daily_streak` (`refKey` the date) when this is the player's first stored round of the date and `streakBonusFor(streak) > 0`.
+7. Credit points through `earnPlayPoints`: `daily` (`refKey` `<date>#<round>`) if depth > 0, and `daily_streak` (`refKey` the date) when this is the player's first stored round of the date and `streakBonusFor(streak) > 0`.
 8. Sum the stored depths of the date for `totalMetres` and derive the layer with `layerOf`.
 
 Steps 5 to 8 run only for the winner of step 4.

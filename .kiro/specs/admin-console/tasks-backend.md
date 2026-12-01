@@ -80,7 +80,7 @@
 
 - [ ] B6. (BE) Shop item, power-up and art routes
   - Files: create `src/features/admin/lib/item-rules.ts`, `src/features/admin/lib/item-rules.test.ts`, `src/features/admin/server/shop.ts`, `src/features/admin/server/shop.db.test.ts`, `src/app/api/item-art/[id]/route.ts`; move the image check from ad-bounties to `src/server/images/sniff.ts` and rewrite its ad-bounties import; `src/features/admin/server/router.ts`
-  - Produces: `checkItemChange`; `admin.catalog.list`, `admin.catalog.create`, `admin.catalog.update`, `admin.catalog.retire`, `admin.catalog.uploadArt`, `admin.powerups.list`, `admin.powerups.update`; art served from the app domain with an immutable cache
+  - Produces: `checkItemChange`; `admin.catalog.list`, `admin.catalog.create`, `admin.catalog.update`, `admin.catalog.retire`, `admin.catalog.uploadArt`, `admin.powerups.list`, `admin.powerups.update` (refuses a `peek` or `hint` price at or below `POWER_UP_PRICE_FLOOR`); art served from the app domain with an immutable cache
   - Proof: `bun run test src/features/admin/lib/item-rules.test.ts src/features/admin/server/shop.db.test.ts`
   - _Requirements: 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.11, 8.1, 8.2, 8.3, 8.4, 8.5, 14.4, 14.1_
 

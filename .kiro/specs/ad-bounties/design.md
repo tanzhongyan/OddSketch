@@ -129,15 +129,17 @@ sequenceDiagram
 - `conservativeScore(r) = r.mu - CONSERVATIVE_SIGMAS * r.sigma`, with `CONSERVATIVE_SIGMAS = 2`.
 - `rankEntries` keeps entries with at least `VOTE_MIN_DUELS` counted duels and orders them by score descending, `createdAt` ascending, id ascending. Ids compare with `<` to match Postgres byte order.
 - `pickWinners(ranked, slots, places)` returns the first `min(slots, ranked.length)` as pinned, and pairs place n with the ranked entry n while one exists.
-- `closeCampaign(tx, id)` locks the Request `for update`, loads entries and votes, runs `oneSidedVoters`, `replayVotes` and `rankEntries`, then writes final mu, σ, `pinned`, `pin_rank` and `place`. It inserts inventory rows `on conflict do nothing`, pays place points with `earnPoints` (ref key = ad id, so a rerun adds nothing), and sets `pinned`.
+- `closeCampaign(tx, id)` locks the Request `for update`, loads entries and votes, runs `oneSidedVoters`, `replayVotes` and `rankEntries`, then writes final mu, σ, `pinned`, `pin_rank` and `place`. It inserts inventory rows `on conflict do nothing`, pays place points with `earnPlayPoints` (ref key = ad id, so a rerun adds nothing), pays vote points, and sets `pinned`.
+- Vote points: for each voter not in `oneSidedVoters`, `earnPlayPoints(tx, { playerId: voter, source: "ad_vote", amount: VOTE_POINTS * counted, refKey: campaignId })`. `counted` is that voter's votes in the Request. The `vote` Cap_Group stops the credit at `VOTE_POINTS_DAILY_MAX` for the day.
 
 ## Prizes
 
-| Prize          | Stored as                                            | Paid when                                  | Ledger                                     |
-| -------------- | ---------------------------------------------------- | ------------------------------------------ | ------------------------------------------ |
-| Entry points   | `campaigns.entry_points` (0 to 500, form default 50) | A drawing first becomes `approved`         | `ad_approved`, ref key ad id, skipped at 0 |
-| Place cosmetic | `campaign_places.cosmetic_id` for places 1 to 3      | Close, to the drawing ranked at that place | none; one inventory row, source `campaign` |
-| Place points   | `campaign_places.points`, nullable                   | Close, with the place cosmetic             | `ad_place`, ref key ad id                  |
+| Prize          | Stored as                                            | Paid when                                  | Ledger                                           |
+| -------------- | ---------------------------------------------------- | ------------------------------------------ | ------------------------------------------------ |
+| Entry points   | `campaigns.entry_points` (0 to 200, form default 50) | A drawing first becomes `approved`         | `ad_approved`, ref key ad id, skipped at 0       |
+| Place cosmetic | `campaign_places.cosmetic_id` for places 1 to 3      | Close, to the drawing ranked at that place | none; one inventory row, source `campaign`       |
+| Place points   | `campaign_places.points`, nullable, 1 to 500         | Close, with the place cosmetic             | `ad_place`, ref key ad id                        |
+| Vote points    | `VOTE_POINTS` (2) per counted vote, in code          | Close, to each voter with counted votes    | `ad_vote`, ref key campaign id; at most 40 a day |
 
 The wire shape is `prizes: { entryPoints: number; places: { place: number; cosmeticId: string; points: number | null }[] }`. The seeded fictional Requests use the Request rewards of `docs/design/cosmetics.md`. Grave Grounds Coffee gives Espresso Auger, Bonebreak Bikes gives Spoke Pick and Mothball Laundromat gives Suds Scoop. Each gives its reward to places 1 to 3. `formatPrizes(prizes, catalogue)` turns the list into the lines the screens show, such as "50 points for every approved drawing" and "1st: Espresso Auger + 300 points".
 
@@ -180,11 +182,12 @@ Every screen uses the draw-mode header (`ModeHeader mode="draw"`) and the crayon
 
 - `RequestDetail` (replaces `CampaignPanel`): picture, description, requester, prize lines, time left, the phase action, and "Voting opens when drawing closes" while `live`.
 - `ReferencePicture` (new): one component for all three screens, with `size` `large` or `thumb` and the given `alt`. The "Show picture" toggle is a `Button` with `aria-expanded`.
-- `HowVotingWorks` (new): a disclosure on the vote screen. It is open on the first visit, remembered in `localStorage` under `oddsketch.howVotingWorks.seen`. Copy, with the number from `VOTE_MIN_DUELS`:
+- `HowVotingWorks` (new): a disclosure on the vote screen. It is open on the first visit, remembered in `localStorage` under `oddsketch.howVotingWorks.seen`. Copy, with the numbers from `VOTE_MIN_DUELS`, `VOTE_POINTS` and `VOTE_POINTS_DAILY_MAX`:
   - "Sides are shuffled, and you never see your own drawing or the same pair twice."
   - "Every drawing gets 10 duels before any drawing gets more."
   - "The ranking counts steady wins, so a few lucky wins cannot reach the top."
   - "If someone taps the same side every time, none of their votes count."
+  - "Each counted vote earns 2 points when the Request closes, up to 40 a day."
 
 ## Interfaces
 
@@ -194,8 +197,8 @@ export const VOTE_MIN_DUELS = 10;
 export const ONE_SIDED_MIN_VOTES = 10;
 export const PRIZE_PLACES_MAX = 3;
 export const REQUEST_ENTRY_POINTS_DEFAULT = 50;
-export const REQUEST_ENTRY_POINTS_MAX = 500;
-export const REQUEST_PLACE_POINTS_MAX = 5000;
+export const REQUEST_ENTRY_POINTS_MAX = 200;
+export const REQUEST_PLACE_POINTS_MAX = 500;
 export const requestPrizesSchema: z.ZodType<{
   entryPoints: number;
   places: { place: number; cosmeticId: string; points: number | null }[];
@@ -283,7 +286,7 @@ Each becomes a property-based test with `fast-check`. Properties marked db run a
 - **P10. Pair keys are order-free.** `canonicalPair(a, b)` equals `canonicalPair(b, a)` with `low < high`. _Validates: 5.3._
 - **P11. Lifecycle moves forward by one.** `canAdvance` is true exactly for the next status. `nextCampaignStatus` is null for `draft`, `closed` and `pinned`, and before each end time. _Validates: 1.2, 1.7, 1.8, 1.9._
 - **P12. Duplicate votes rate once (db).** Run 1 to 8 simultaneous casts of one pair by one voter. One vote row exists and one call succeeds; the rest get `CONFLICT`. The cache equals one `rateDuel`. _Validates: 5.5, 5.6, 5.9._
-- **P13. Close pays once (db).** Running the close step 1 to 4 times leaves the same pins and places. Each placed artist has one inventory row, and each paid place one `ad_place` row. _Validates: 9.5, 9.6, 9.7._
+- **P13. Close pays once (db).** Running the close step 1 to 4 times leaves the same pins and places. Each placed artist has one inventory row, each paid place one `ad_place` row, and each voter with counted votes one `ad_vote` row of at most `VOTE_POINTS` times those votes. _Validates: 9.5, 9.6, 9.7, 9.11, 9.14._
 - **P14. The public wall never leaks (db).** For any mix of Requests, entries and votes, `ads.list` with no session returns only the keys of 2.5. It never returns a hidden, unpinned or draft-Request drawing. _Validates: 2.5, 2.6._
 - **P15. Description parsing is bounded.** For any string, `parseDescription` returns an error or a trimmed single line. That line has 1 to 140 code points and no control characters. _Validates: 11.1._
 - **P16. Image sniffing ignores the claimed type.** For any bytes, `sniffImage` returns a type only on matching magic bytes within the size limit. _Validates: 11.4._

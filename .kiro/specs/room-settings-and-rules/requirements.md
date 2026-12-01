@@ -20,7 +20,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 - **Lap**: One full pass of the turn order over living players.
 - **Linked_Player**: A player with a linked Google or Discord account.
 - **Guest**: A Supabase anonymous user.
-- **Power_Up**: An item bought with points that helps the Holder in one turn (power-ups spec).
+- **Power_Up**: An item redeemed with points that helps the Holder in one turn (power-ups spec).
 - **Purchase_Proof**: The short-lived signed proof of a power-up purchase, checked by the Room_DO (room-realtime-do).
 
 ## Requirements
@@ -113,7 +113,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 5. WHEN the match ends with a winner, THE Room_DO SHALL record a result only for each Linked_Player in the match, and SHALL record no result, win or points for any Guest.
 6. THE client SHALL show a Guest a prompt to link an account to keep wins and points.
 7. WHEN a Guest later links an account, THE app SHALL not back-fill earlier matches.
-8. THE Room_DO SHALL credit room points to the ledger only for a match with at least 3 players on distinct user ids, capped at 3000 points per Linked_Player per UTC day.
+8. THE app route called by the Room_DO at match end SHALL credit room points to the ledger only for a match with at least 3 players on distinct user ids. The credit is the final in-match points divided by `ROOM_POINTS_RATE` (10), rounded down, plus `ROOM_WIN_BONUS` (25) for the winner, capped at `ROOM_POINTS_DAILY_MAX` (300) per Linked_Player per UTC day (ghost-rooms Requirement 15, A33).
 
 ### Requirement 6: Chat setting
 
@@ -140,13 +140,13 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 
 ### Requirement 8: Power-ups during a turn
 
-**User Story:** As the Holder, I want a power-up to refill my fuse, so that buying help mid-turn is worth its points.
+**User Story:** As the Holder, I want a power-up to refill my fuse, so that redeeming help mid-turn is worth its points.
 
 #### Acceptance Criteria
 
 1. THE Room_DO SHALL accept a power-up only from the Holder, only for the current turn id, only while the turn is undecided and only with a Purchase_Proof that passes the room-realtime-do check.
 2. THE Room_DO SHALL accept at most one power-up per turn (decisions A29) and reject a second with the reason `power_up_limit`.
-3. WHILE the Holder's client shows the purchase confirmation, THE Room_DO SHALL keep the Fuse running and SHALL never pause it (decisions S64).
+3. WHILE the Holder's client shows the `RedeemDialog`, THE Room_DO SHALL keep the Fuse running and SHALL never pause it (decisions S64).
 4. WHEN the Room_DO accepts a power-up, THE Room_DO SHALL reset the Fuse to the full length of Requirement 3.2 for the turn's Lap, counted from the moment of acceptance, and move the Fuse alarm to match.
 5. WHEN the Room_DO resets the Fuse, THE Room_DO SHALL keep the turn id, the canvas, the Hearts, the points, the Tombstones, the Lap count and the turn order unchanged.
 6. THE Fuse of every later turn SHALL follow Requirement 3.2 with no carry-over from a reset.

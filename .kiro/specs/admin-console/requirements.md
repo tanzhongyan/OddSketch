@@ -175,7 +175,7 @@ Related specs, one line each:
 2. THE Power-ups view SHALL let staff edit the price and the `enabled` switch, with an Admin_Audit row per save.
 3. THE Console SHALL offer no way to create a Power_Up or edit its name, effect line or art, because these live in code (power-ups Requirement 1.4).
 4. WHEN staff switch a Power_Up off, THE server SHALL refuse every buy and use of it with `power_up_not_allowed` and keep each player's Held_Stock for when it is switched on again (power-ups Requirement 1.6).
-5. THE price SHALL be a whole number of points from 1 to 10,000.
+5. THE price SHALL be a whole number of points from 1 to 10,000. FOR `peek` and `hint`, THE server SHALL refuse a price at or below `POWER_UP_PRICE_FLOOR` (70) with `BAD_REQUEST`, so a power-up never pays for itself (power-ups Requirement 1.8, A35).
 
 ### Requirement 9: Users
 
@@ -266,7 +266,7 @@ Related specs, one line each:
 ## Open questions
 
 1. Is retiring an Item final? Recommended default: yes; a retired Item never returns to the shop, like a sold-out limited Item (S27).
-2. How large may one points adjustment be? Recommended default: plus or minus 5,000, the Daily cap of A21.
+2. How large may one points adjustment be? Recommended default: plus or minus 5,000, the largest sponsor bonus (A33).
 3. Should the Overview count room matches started rather than finished? Recommended default: finished, from stored match results, until the Worker reports starts.
 4. Should Super_Admins flip flags in the console? Recommended default: no; the Vercel dashboard stays the only writer (feature-flags).
 5. Should staff export CSV? Recommended default: no.

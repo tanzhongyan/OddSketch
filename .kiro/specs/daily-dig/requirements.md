@@ -18,7 +18,7 @@ Each question is answered from the project's own documents. Anything those docum
 | How is rarity set?                      | Fixed in advance: one tier per class and theme from six tiers, Crumb 4 m to Moonstone 70 m, and points equal metres (S50).                                                                                                                                                                                 |
 | What does the player see after a round? | The dig animation with the equipped tool, block by block down the layers, the tier badge and the metres; then "what others drew" (social info only). Failed rounds get the shake, scribble and "Nothing dug up" beat (S51).                                                                                |
 | What happens after round 7?             | An end-of-day summary: the shaft with the 7 drawings at depth, total metres, the layer reached and a share card. There is no separate Results screen (S49).                                                                                                                                                |
-| Can a player get help?                  | Yes. Power-ups may be used in the ranked run, one per round (S64, A29). The round timer pauses while the purchase dialog is open and restarts at a full 30 s after a purchase. A run that used one is marked. The power-ups spec owns the economy.                                                         |
+| Can a player get help?                  | Yes. Power-ups may be used in the ranked run, one per round (S64, A29). The round timer pauses while the RedeemDialog is open and restarts at a full 30 s after a redeem. A run that used one is marked. The power-ups spec owns the economy.                                                              |
 | Who may call it?                        | Guests, as anonymous Supabase users (TRACKER T3, T3c). Spending points needs a linked account (A4).                                                                                                                                                                                                        |
 | What are the limits?                    | Daily submit 10/min per user, reads 120/min per user (TRACKER T4).                                                                                                                                                                                                                                         |
 | What is kept, and for how long?         | Prompt row (date, 7 theme ids) forever; round rows keep strokes 30 days, label, tier and depth forever (`experience.md`, Data map; TRACKER T6).                                                                                                                                                            |
@@ -182,10 +182,11 @@ Each question is answered from the project's own documents. Anything those docum
 
 **User story:** As a player, I want my dig to earn points, so that I can spend them on power-ups and cosmetics.
 
-1. WHEN a round is stored with a depth above 0 THE SYSTEM SHALL append one points-ledger entry equal to that depth in metres (reason `daily`, `refKey` `<date>#<round>`), and for a 0 m round SHALL append none.
-2. WHEN the first stored round of a date makes the streak a positive multiple of 7 THE SYSTEM SHALL also append a 50-point entry (reason `daily_streak`) for that date (A5 of this spec).
+1. WHEN a round is stored with a depth above 0 THE SYSTEM SHALL credit points equal to that depth in metres through `earnPlayPoints` (reason `daily`, `refKey` `<date>#<round>`), and for a 0 m round SHALL credit none (A33).
+2. WHEN the first stored round of a date makes the streak a positive multiple of 7 THE SYSTEM SHALL also credit 50 points (reason `daily_streak`) for that date (A5 of this spec).
 3. THE SYSTEM SHALL make each entry unique per player, reason and `refKey`, so a retry cannot award twice.
-4. THE SYSTEM SHALL write entries only through the platform's ledger append function and never edit or delete one.
+4. THE SYSTEM SHALL write entries only through `earnPlayPoints`, which calls the platform's ledger append function, and never edit or delete one.
+5. THE credits SHALL count toward `DAILY_POINTS_CAP` (sponsor-and-cosmetics Requirement 5), and the round result SHALL report the points actually credited.
 
 ### Requirement 11: Share card
 
@@ -260,18 +261,18 @@ Each question is answered from the project's own documents. Anything those docum
 
 ### Requirement 17: Power-ups in the Daily
 
-**User story:** As a Daily player, I want to buy a power-up mid-round without losing drawing time, so that help never costs me the round.
+**User story:** As a Daily player, I want to redeem a power-up mid-round without losing drawing time, so that help never costs me the round.
 
 1. WHILE the drawing phase is active and the round has no power-up yet THE round screen SHALL show the power-up button of the power-ups spec (Requirement 5), for linked and guest players alike.
-2. WHEN the player opens the power-up dialog THE round SHALL enter a `paused` phase in which time does not count, the canvas is locked and no inference runs.
+2. WHEN the player picks a power-up and the shared `RedeemDialog` opens (shop-and-profile Requirement 10) THE round SHALL enter a `paused` phase in which time does not count, the canvas is locked and no inference runs.
 3. WHEN the player cancels the dialog THE round SHALL return to drawing with the time left it had when the dialog opened (open question O7).
-4. WHEN a power-up purchase succeeds THE round SHALL return to drawing with a fresh drawing time of the length the power-ups spec returns (`ROUND_MS`, or `ROUND_MS + EXTRA_TIME_MS` for Extra_Time in practice), counted from the moment of success.
-5. WHILE a purchase is failing and the dialog stays open THE round SHALL stay paused.
-6. THE round SHALL accept at most one successful power-up (A29), and the button SHALL read "Used" and be disabled afterwards.
+4. WHEN a power-up redeem succeeds THE round SHALL return to drawing with a fresh drawing time of the length the power-ups spec returns (`ROUND_MS`, or `ROUND_MS + EXTRA_TIME_MS` for Extra_Time in practice), counted from the moment of success.
+5. WHILE a redeem is failing and the dialog stays open THE round SHALL stay paused.
+6. THE round SHALL accept at most one successful power-up (A29), and the button SHALL read "Used" and be disabled afterwards. WHILE the player has no power-up uses left today (A35), the button SHALL read "No power-ups left today" and be disabled.
 7. WHILE the round is paused THE submit button SHALL be disabled, and no timeout SHALL fire.
 8. THE strokes drawn before the dialog opened SHALL stay on the canvas after it closes.
 9. THE round reducer SHALL take time only from events, so that FOR ALL sequences of open, cancel and success events the drawing time used never exceeds `ROUND_MS` since the last restart (invariant).
-10. WHEN the player confirms a power-up THE client SHALL call `powerups.use` with the `ranked` context (date and round) in a ranked round and the `practice` context in practice, and SHALL map the power-ups hook callbacks `onOpen`, `onCancel` and `onApplied(roundMs)` to the reducer events `POWER_UP_OPEN`, `POWER_UP_CANCEL` and `POWER_UP_APPLIED`.
+10. WHEN the player presses Redeem THE client SHALL call `powerups.use` with the `ranked` context (date and round) in a ranked round and the `practice` context in practice, and SHALL map the power-ups hook callbacks `onOpen`, `onCancel` and `onApplied(roundMs)` to the reducer events `POWER_UP_OPEN`, `POWER_UP_CANCEL` and `POWER_UP_APPLIED`.
 
 ### Requirement 18: Admin override of a date
 

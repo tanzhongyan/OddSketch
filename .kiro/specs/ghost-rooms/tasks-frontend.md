@@ -10,14 +10,14 @@
 
 ## Screens in this spec
 
-| Screen          | Route                              | Task         |
-| --------------- | ---------------------------------- | ------------ |
-| Room list       | `/rooms`                           | F4, F11, F12 |
-| Room lobby      | `/rooms/[code]` while in the lobby | F5, F12      |
-| Room match      | `/rooms/[code]` while playing      | F6, F13      |
-| Power-up dialog | power-ups dialog over the match    | F13          |
-| Turn result     | overlay on the match for 3 s       | F7           |
-| Match end       | `/rooms/[code]` after `match_end`  | F7           |
+| Screen       | Route                              | Task         |
+| ------------ | ---------------------------------- | ------------ |
+| Room list    | `/rooms`                           | F4, F11, F12 |
+| Room lobby   | `/rooms/[code]` while in the lobby | F5, F12      |
+| Room match   | `/rooms/[code]` while playing      | F6, F13      |
+| RedeemDialog | shared dialog over the match       | F13          |
+| Turn result  | overlay on the match for 3 s       | F7           |
+| Match end    | `/rooms/[code]` after `match_end`  | F7           |
 
 `/rooms/[code]` is one page because one WebSocket stays open from lobby to results (R2.6). Each screen has ready, loading, empty and error states where they apply.
 
@@ -25,18 +25,19 @@
 
 Frontend code imports message types, constants and settings from `packages/shared/contract`, and tRPC procedures through `~/trpc/react`. It never imports `~/server/**` or `workers/`.
 
-| Name                                                           | Where                      | Behaviour                                                                                              |
-| -------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Message unions, `PROTOCOL_VERSION`, `parseMessage`             | `packages/shared/contract` | typed WebSocket messages, including `power_up`, `power_up_applied`, `power_up_rejected`                |
-| `roomSettingsSchema`, `SETTING_LIMITS`                         | `packages/shared/contract` | form bounds and defaults, no second copy                                                               |
-| Rate constants, `PUBLIC_ROOMS_MAX`                             | `packages/shared/contract` | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, the 20-room cap                      |
-| `fuseMs(settings, lap)`                                        | `packages/shared/contract` | full fuse length for the Fuse_Balloon                                                                  |
-| `rooms.create`, `rooms.lookup`                                 | tRPC                       | `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`; `CONFLICT` carries `appCode` `public_rooms_full` |
-| Power-up button, dialog, effect views, `usePowerUp`            | `~/features/powerups`      | name, price, balance; the room purchase returns a Purchase_Proof                                       |
-| `ChannelLike` double and fixtures                              | `packages/shared/contract` | for Storybook and tests (fe-be-contract)                                                               |
-| `recognizeDoodle`, `preloadRecognizer`, submit button          | recognition-and-confirm    | top-1 guess and the `Pass it` button                                                                   |
-| `useRemoteCanvas`, `DrawingCanvas`, `StaticCanvas`, `ToolDock` | `~/features/canvas-engine` | strokes in and out                                                                                     |
-| `getSupabaseBrowserClient`, `ensureGuestSession`               | `~/features/auth`          | access token for the WebSocket, linked state for power-ups                                             |
+| Name                                                           | Where                                      | Behaviour                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Message unions, `PROTOCOL_VERSION`, `parseMessage`             | `packages/shared/contract`                 | typed WebSocket messages, including `power_up`, `power_up_applied`, `power_up_rejected`                |
+| `roomSettingsSchema`, `SETTING_LIMITS`                         | `packages/shared/contract`                 | form bounds and defaults, no second copy                                                               |
+| Rate constants, `PUBLIC_ROOMS_MAX`                             | `packages/shared/contract`                 | `STROKE_BATCH_MS`, `GUESS_BROADCAST_MS`, `INFERENCE_INTERVAL_MS`, the 20-room cap                      |
+| `fuseMs(settings, lap)`                                        | `packages/shared/contract`                 | full fuse length for the Fuse_Balloon                                                                  |
+| `rooms.create`, `rooms.lookup`                                 | tRPC                                       | `TOO_MANY_REQUESTS` carries `data.retryAfterSeconds`; `CONFLICT` carries `appCode` `public_rooms_full` |
+| Power-up button, effect views, `usePowerUp`                    | `~/features/power-ups`                     | name, cost, balance; the room redeem returns a Purchase_Proof                                          |
+| `RedeemDialog`                                                 | `~/shared/components/crayon/redeem-dialog` | shop-and-profile F5; the `sheet` placement keeps the Fuse_Balloon in view                              |
+| `ChannelLike` double and fixtures                              | `packages/shared/contract`                 | for Storybook and tests (fe-be-contract)                                                               |
+| `recognizeDoodle`, `preloadRecognizer`, submit button          | recognition-and-confirm                    | top-1 guess and the `Pass it` button                                                                   |
+| `useRemoteCanvas`, `DrawingCanvas`, `StaticCanvas`, `ToolDock` | `~/features/canvas-engine`                 | strokes in and out                                                                                     |
+| `getSupabaseBrowserClient`, `ensureGuestSession`               | `~/features/auth`                          | access token for the WebSocket, linked state for power-ups                                             |
 
 ## Global Constraints
 
@@ -151,12 +152,12 @@ Frontend code imports message types, constants and settings from `packages/share
   - _Requirements: 1.7, 1.8, 1.9, 1.10; room-settings-and-rules 2.8_
 
 - [ ] F13. (FE, Opus 5.5) Power-up during a turn
-  - Needs: power-ups frontend F1 to F3 (button, dialog, effect views, `usePowerUp`) and `powerups.use` with a room context (power-ups backend B4); room-realtime-do task 7; `make dev-all` from fe-be-contract
+  - Needs: shop-and-profile F5 (`RedeemDialog`); power-ups frontend F1 to F3 (button, effect views, `usePowerUp`) and `powerups.use` with a room context (power-ups backend B4); room-realtime-do task 7; `make dev-all` from fe-be-contract
   - Files: modify `components/holder-board.tsx`, `match-screen.tsx`, `fuse-balloon.tsx` and their stories; modify `realtime/room-state.ts`, `realtime/room-store.ts` and their tests; modify `scripts/mock-room-server.ts` (answer a `power_up` with a non-empty proof by `power_up_applied`, and a second one in the turn by `power_up_rejected` with reason `power_up_limit`); create `e2e/rooms-power-up.spec.ts`
-  - Produces: the power-ups button for the Holder of an undecided turn only, never for watchers or Spectators; the power-ups dialog over the match with the Fuse_Balloon still running and in view, as a bottom sheet below the balloon on phones; confirm sends `power_up` with the returned proof; `power_up_applied` restarts the balloon at 100% and keeps the canvas; the 3-second "<handle> used <name>" notice for everyone; the effect view for the Holder only; the "Used this turn", "Link your account to use power-ups" and "Need N more points" states; Escape and Cancel buy nothing and return focus; "The fuse burnt out first." when the turn ends with the dialog open; on `power_up_rejected`, "That power-up was not used. You get it back." for a refunded reason and "That power-up could not be used." for `malformed`, `bad_signature` or `replayed`; `powerUpUsed` restored from a snapshot; stories `HolderWithPowerUp`, `DialogOpen`, `NotEnoughPoints`, `Guest`, `UsedThisTurn`, `PowerUpApplied`, `Rejected`, `BurntWhileOpen`
+  - Produces: the power-ups button for the Holder of an undecided turn only, never for watchers or Spectators; the shared `RedeemDialog` over the match with the Fuse_Balloon still running and in view, in the `sheet` placement below the balloon on phones; Redeem sends `power_up` with the returned proof; `power_up_applied` restarts the balloon at 100% and keeps the canvas; the 3-second "<handle> used <name>" notice for everyone; the effect view for the Holder only; the "Used this turn", "Link your account to use power-ups", "No power-ups left today" and "Need N more points" states; Escape and Cancel redeem nothing and return focus; "The fuse burnt out first." when the turn ends with the dialog open; on `power_up_rejected`, "That power-up was not used. You get it back." for a refunded reason and "That power-up could not be used." for `malformed`, `bad_signature` or `replayed`; `powerUpUsed` restored from a snapshot; stories `HolderWithPowerUp`, `DialogOpen`, `NotEnoughPoints`, `Guest`, `NoneLeftToday`, `UsedThisTurn`, `PowerUpApplied`, `Rejected`, `BurntWhileOpen`
   - Proof: `bunx playwright test e2e/rooms-power-up.spec.ts` against `make dev-all` with a linked test player who holds points
-  - Click-through: at 375 px and 1440 px in Light and Dark, as a linked Holder open the peek dialog, watch the balloon keep inflating, confirm, see the balloon refill and the peek show, then see "Used this turn"; in a second browser as a watcher see the notice and the refilled balloon and no power-up button; as a Guest Holder see the disabled reason; with too few points see "Need N more points"; open the dialog and let the fuse burn; axe shows zero violations with the dialog open and closed
-  - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.7, 18.8, 18.9, 18.10, 18.11, 18.12, 18.13, 18.14, 18.16, 18.17, 18.18; room-settings-and-rules 8.8_
+  - Click-through: at 375 px and 1440 px in Light and Dark, as a linked Holder pick Peek, read "Redeem 150 points for Peek?", watch the balloon keep inflating, press Redeem, see the balloon refill and the peek show, then see "Used this turn"; in a second browser as a watcher see the notice and the refilled balloon and no power-up button; as a Guest Holder see the disabled reason; with too few points see "Need N more points"; with a player who used three power-ups today see "No power-ups left today"; open the dialog and let the fuse burn; axe shows zero violations with the dialog open and closed
+  - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.7, 18.8, 18.9, 18.10, 18.11, 18.12, 18.13, 18.14, 18.16, 18.17, 18.18, 18.19; room-settings-and-rules 8.8_
 
 - [ ] F14. (FE) Gates after F10 to F13
   - Files: frontend files only; a failure in a backend file goes to the backend plan

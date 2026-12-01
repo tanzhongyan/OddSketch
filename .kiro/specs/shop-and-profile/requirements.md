@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This spec covers two player screens: the shop at `/shop` and the profile at `/profile`. The shop sells cosmetics and power-ups for points; the profile shows progress and owned items. The home page belongs to [app-shell-and-comfort](../app-shell-and-comfort/requirements.md).
+This spec covers two player screens: the shop at `/shop` and the profile at `/profile`. In the shop, players redeem points for cosmetics and power-ups; the profile shows progress and owned items. This spec also builds the shared `RedeemDialog` that every points spend uses (S68). The home page belongs to [app-shell-and-comfort](../app-shell-and-comfort/requirements.md).
 
 Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `docs/design/DESIGN.md`. Item data is in [the catalogue seed](../sponsor-and-cosmetics/catalogue.md).
 
@@ -18,6 +18,9 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 - **Kind_Filter**: All, Tools, Characters, Pens, Frames or Power-ups.
 - **Rarity_Filter**: any mix of Common, Rare, Epic, Limited and Unobtainable; none picked means all.
 - **Guest**: an anonymous Supabase user. **Linked**: a user with a Google or Discord identity on the same id.
+- **Redeem**: to spend points on a reward. Player copy says "Redeem" for every points spend, never "Buy" (S68).
+- **RedeemDialog**: the shared modal that confirms a points spend, in `src/shared/components/crayon/redeem-dialog.tsx`.
+- **Cost**: what a redeem takes: a price in points, today's free grant or one held unit.
 
 ## Requirements
 
@@ -33,7 +36,7 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 4. WHEN the player changes a filter, THE page SHALL write it to the URL as `?kind=` and `?rarity=`, and a reload SHALL restore it.
 5. WHEN no item matches the filters, THE grid SHALL show "Nothing here. Try another filter." with a Clear filters button.
 6. THE grid SHALL order cards by kind, then by rarity from common to unobtainable, then by price.
-7. THE page SHALL show the points balance and update it after a purchase without a reload.
+7. THE page SHALL show the points balance and update it after a redeem without a reload.
 
 ### Requirement 2: Card actions
 
@@ -42,7 +45,7 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 #### Acceptance criteria
 
 1. EVERY Card SHALL show the image, name, a rarity tag, the one-line description and exactly one action button or status text.
-2. THE action SHALL follow the state table in `design.md`, from Buy for N pts to Event only.
+2. THE action SHALL follow the state table in `design.md`, from Redeem for N pts to Event only.
 3. WHEN a Card is a Limited_Item, IT SHALL show "N left" and "Ends <day month>".
 4. WHEN a cosmetic grants a power-up, ITS Card SHALL show "Free <power-up name> every day".
 5. WHEN a Card is an Offer, IT SHALL show the price, "You have N" when N is above 0, and "N free today" when above 0.
@@ -50,26 +53,28 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 7. WHEN the player presses Sponsor, THE page SHALL go to `/sponsor`.
 8. THE action button SHALL sit inside the Card, reachable by Tab after the Card's Try on control.
 
-### Requirement 3: Buying
+### Requirement 3: Redeeming
 
-**User story:** As a Linked player, I want to confirm before I spend, so that I never buy by mistake.
+**User story:** As a Linked player, I want to confirm before I spend, so that I never spend points by mistake.
 
 #### Acceptance criteria
 
-1. WHEN a Linked player presses Buy, THE page SHALL open a confirm dialog naming the item, its price and the balance after.
-2. WHEN the player confirms a cosmetic, THE page SHALL call `cosmetics.buy` with a fresh idempotency key, reused on a retry of the same dialog.
-3. WHEN the player confirms an Offer, THE page SHALL call `powerups.buy` the same way and update the held count.
-4. WHEN the server answers `insufficient_points`, `sold_out`, `not_for_sale` or `already_owned`, THE page SHALL refetch, close the dialog and show a plain toast for that code.
-5. WHEN a Guest presses Buy, THE page SHALL open the link dialog instead, and after linking SHALL return to the same item with the confirm dialog open.
-6. WHEN `cosmetics_shop` is off, THE page SHALL show "Shop is closed for now" with a link home and SHALL call no buy route.
+1. WHEN a Linked player presses Redeem on a Card, THE page SHALL open the RedeemDialog with the item's name, its price and the balance after.
+2. WHEN the player presses Redeem in the dialog for a cosmetic, THE page SHALL call `cosmetics.buy` with a fresh idempotency key, reused on a retry of the same dialog.
+3. WHEN the player presses Redeem in the dialog for an Offer, THE page SHALL call `powerups.buy` the same way and update the held count.
+4. WHEN the server answers `insufficient_points`, `sold_out`, `not_for_sale`, `already_owned` or `held_limit`, THE page SHALL refetch, close the dialog and show a plain toast for that code.
+5. WHEN a Guest presses Redeem, THE page SHALL open the link dialog instead, and after linking SHALL return to the same item with the RedeemDialog open.
+6. WHEN `cosmetics_shop` is off, THE page SHALL show "Shop is closed for now" with a link home and SHALL call no redeem route.
+7. WHEN a redeem succeeds, THE dialog SHALL close and THE status region SHALL announce "Redeemed <name>".
+8. WHILE an Offer's held count is `POWERUP_HELD_MAX` (10), ITS Card SHALL show the text "You hold the most" instead of a Redeem button (A35).
 
 ### Requirement 4: Try it on
 
-**User story:** As a player, I want to see an item on my doodler before I buy, so that I pick well.
+**User story:** As a player, I want to see an item on my doodler before I redeem it, so that I pick well.
 
 #### Acceptance criteria
 
-1. EVERY cosmetic Card SHALL have a Try on control that shows the item in Try_It_On without buying it.
+1. EVERY cosmetic Card SHALL have a Try on control that shows the item in Try_It_On without redeeming it.
 2. Try_It_On SHALL show the equipped look of the other three kinds with the tried item.
 3. Try_It_On SHALL show the same action button as the tried item's Card.
 4. ON phones, Try_It_On SHALL be a compact panel above the grid that the player can collapse.
@@ -107,8 +112,8 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 ### Requirement 8: Accessibility
 
 1. EVERY control SHALL be keyboard reachable with the focus ring from `src/shared/components/crayon/focus.ts`.
-2. THE confirm and link dialogs SHALL trap focus, close on Escape and return focus to the control that opened them.
-3. Bought, equipped and error changes SHALL be announced through the status region.
+2. THE RedeemDialog and the link dialog SHALL trap focus, close on Escape and return focus to the control that opened them.
+3. Redeemed, equipped and error changes SHALL be announced through the status region.
 4. State SHALL never rely on colour alone; every state is text.
 5. Item images SHALL have `alt` equal to the item name.
 6. Touch targets SHALL be at least 44 px.
@@ -117,8 +122,28 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 
 1. THE view-model functions `itemState`, `itemAction`, `filterItems` and `sortItems` SHALL have unit tests.
 2. EACH presentational component SHALL have Storybook stories for its states.
-3. E2E SHALL cover All as the default, the frames and limited filters, a card buy, the guest link dialog and a power-up buy.
+3. E2E SHALL cover All as the default, the frames and limited filters, a card redeem, the guest link dialog and a power-up redeem.
 4. E2E SHALL also cover an equip from the profile that survives a reload, the shop flag off, and axe on `/shop` and `/profile`.
+
+### Requirement 10: Shared RedeemDialog
+
+**User story:** As a player, I want every points spend to ask me the same clear question, so that I always know what I give and what I get.
+
+#### Acceptance criteria
+
+1. THE RedeemDialog SHALL live in `src/shared/components/crayon/redeem-dialog.tsx`, import no feature and take plain props.
+2. THE shop, the power-ups button in the Daily and the Holder's power-ups button in rooms SHALL use the RedeemDialog for every points spend, and no other confirmation dialog SHALL spend points.
+3. FOR a points Cost, THE title SHALL read "Redeem <price> points for <reward>?" and THE body SHALL show "Balance after: <n>".
+4. FOR a free-grant Cost, THE title SHALL read "Redeem today's free <reward>?"; FOR a held Cost, it SHALL read "Redeem 1 of your <n> held <reward>?".
+5. THE dialog SHALL show the reward's detail line and exactly two buttons, Redeem and Cancel.
+6. WHILE the balance is below a points price, THE Redeem button SHALL be disabled and THE dialog SHALL show "Need <n> more points".
+7. WHILE a redeem is pending, THE Redeem button SHALL show "Redeeming..." and both buttons SHALL be disabled.
+8. WHEN the caller passes an error, THE dialog SHALL stay open, show the message with `role="alert"` and enable Redeem for a retry.
+9. WHEN the player presses Cancel or Escape, THE dialog SHALL call `onCancel`, close and return focus to the control that opened it.
+10. WITH the `sheet` placement at widths under 700 px, THE dialog SHALL open as a bottom sheet that leaves the top half of the screen in view.
+11. Player copy SHALL say "Redeem" for every points spend, and a unit test SHALL fail when shop or power-up copy holds the word "Buy".
+12. THE sponsor page SHALL NOT use the RedeemDialog, because sponsoring is a real-money payment (sponsor-and-cosmetics Requirement 6).
+13. THE RedeemDialog SHALL pass the axe check at 375 px and 1440 px in Light and Dark, for every Cost and state.
 
 ## Out of scope
 
