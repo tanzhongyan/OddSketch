@@ -19,6 +19,7 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
       STRIPE_WEBHOOK_SECRET: "whsec_test_secret",
+      WORKER_SECRET: "test-worker-secret-0123456789abcdef",
     },
     projects: [
       {

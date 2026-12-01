@@ -219,7 +219,7 @@ async function resultOf(tx: Tx, row: UseRow): Promise<PowerUpsUseOutput> {
  * Uses a power-up in one transaction, paid with a Free_Grant, then a held unit, then points.
  * A room use returns a signed Purchase_Proof. A repeated key returns the first result and pays once.
  */
-export async function usePowerUp(
+export async function redeemPowerUpUse(
   db: Db,
   input: {
     playerId: string;

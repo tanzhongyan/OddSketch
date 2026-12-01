@@ -1,7 +1,7 @@
 import { routeContract } from "@repo/shared/contract";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure, protectedProcedure } from "~/server/api/trpc";
-import { buyPowerUp, listPowerUps, usePowerUp } from "./service";
+import { buyPowerUp, listPowerUps, redeemPowerUpUse } from "./service";
 
 export const powerUpsRouter = createTRPCRouter({
   list: protectedProcedure
@@ -26,7 +26,7 @@ export const powerUpsRouter = createTRPCRouter({
     .input(routeContract["powerups.use"].input)
     .output(routeContract["powerups.use"].output)
     .mutation(({ ctx, input }) =>
-      usePowerUp(ctx.db, {
+      redeemPowerUpUse(ctx.db, {
         playerId: ctx.ownerId,
         powerUpId: input.powerUpId,
         context: input.context,

@@ -55,7 +55,7 @@
   - Proof: `bun run test src/features/power-ups/server/router.db.test.ts`
   - _Requirements: 1.5, 1.6, 1.7, 2.3, 2.8, 4.5, 11.1, 11.2_
 
-- [ ] B5. (BE) Void route
+- [x] B5. (BE) Void route
   - Files: create `src/app/api/internal/powerups/void/route.ts`, `src/features/power-ups/server/void.ts`, `server/void.db.test.ts`
   - Produces: `POST /api/internal/powerups/void`, which checks `WORKER_SECRET` in constant time, parses with `parseJsonBody`, sets `voided_at` once per nonce and refunds by payment kind with reason `powerup_refund` or a `+1` power-up ledger row
   - Proof: `bun run test src/features/power-ups/server/void.db.test.ts`

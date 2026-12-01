@@ -14,7 +14,7 @@ import { db } from "~/server/db";
 import { dailySubmissions, inventory, players, powerUpUses } from "~/server/db/schema";
 import { env } from "~/shared/config/env";
 import { seedPowerUps } from "./seed";
-import { buyPowerUp, freeGrantsOf, heldOf, usePowerUp } from "./service";
+import { buyPowerUp, freeGrantsOf, heldOf, redeemPowerUpUse } from "./service";
 
 const now = new Date();
 const today = now.toISOString().slice(0, 10);
@@ -44,7 +44,7 @@ const use = (
   context: PowerUpContext,
   powerUpId: "peek" | "hint" | "extra_time" = "hint",
   key = randomUUID(),
-) => usePowerUp(db, { playerId, powerUpId, context, idempotencyKey: key, now });
+) => redeemPowerUpUse(db, { playerId, powerUpId, context, idempotencyKey: key, now });
 
 const appCodeOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -84,7 +84,7 @@ describe("buyPowerUp", () => {
   });
 });
 
-describe("usePowerUp", () => {
+describe("redeemPowerUpUse", () => {
   it("pays with a free grant, then a held unit, then points", async () => {
     const id = await player(500);
     await db.insert(inventory).values({ playerId: id, cosmeticId: "map-trowel", source: "shop" });
