@@ -85,7 +85,7 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 5.1, 5.2, 5.5_
 
-- [ ] 11. (BE) Server Outcome from label only
+- [x] 11. (BE) Server Outcome from label only
   - Files: daily router (daily-dig task 14), Room_DO `submit` handler (room-realtime-do)
   - Produces: `confirmed` exactly when the label is in the Class_List and, in a room, not a Tombstone; the confidence is stored and never read for a decision
   - Proof: `bun run test --project=db src/features/daily-dig/server/service.db.test.ts`

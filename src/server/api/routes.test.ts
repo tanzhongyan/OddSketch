@@ -21,7 +21,6 @@ const playerRoutes = routes.filter((r) => ["public", "protected", "linked"].incl
 
 /** Contract routes whose owning spec has not built them yet. Each pillar removes its own. */
 const unbuilt: string[] = [
-  "daily.summary",
   "admin.requests.list",
   "admin.requests.get",
   "admin.requests.updateDraft",
@@ -32,12 +31,10 @@ const unbuilt: string[] = [
 ];
 
 /** A valid input for an unbuilt route that takes one, so the call reaches its body. */
-const stubInputs: Record<string, unknown> = {
-  "daily.summary": { date: "2026-12-01" },
-};
+const stubInputs: Record<string, unknown> = {};
 
-/** Old routes the daily-dig and ghost-rooms router rewrites delete. */
-const retiring = ["daily.labelRarity", "rooms.recordMatch"];
+/** Old routes the ghost-rooms router rewrite deletes. */
+const retiring = ["rooms.recordMatch"];
 
 const guest = (id: string): SessionUser => ({
   id,
@@ -107,14 +104,18 @@ describe("tRPC routes against routeContract", () => {
     expect(["UNAUTHORIZED", "FORBIDDEN", "TOO_MANY_REQUESTS"]).not.toContain(error?.code);
   });
 
-  it.each(unbuilt.filter((path) => !path.startsWith("admin.")))(
-    "%s: still answers NOT_IMPLEMENTED",
-    async (path) => {
+  const unbuiltPlayer = unbuilt.filter((path) => !path.startsWith("admin."));
+  if (unbuiltPlayer.length > 0) {
+    it.each(unbuiltPlayer)("%s: still answers NOT_IMPLEMENTED", async (path) => {
       const level = routeContract[path as keyof typeof routeContract].level;
       const error = await errorOf(permittedCaller(level), path, stubInputs[path]);
       expect(error?.code).toBe("NOT_IMPLEMENTED");
-    },
-  );
+    });
+  } else {
+    it("all player routes are built (no non-admin unbuilt stubs remain)", () => {
+      expect(unbuiltPlayer).toEqual([]);
+    });
+  }
 
   it("the limit applies before the body, and read routes share one bucket", async () => {
     const caller = callerAs(linked(randomUUID()));

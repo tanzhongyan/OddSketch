@@ -7,20 +7,12 @@ import { appRouter } from "./root";
 
 /**
  * Routes that still answer on their pillar's old shapes. Each pillar's router rewrite removes its
- * own: daily-dig (seven-round daily), ad-bounties (Requests), admin-console (Request admin) and
- * the rooms Worker client.
+ * own: ad-bounties (Requests), admin-console (Request admin) and the rooms Worker client.
  */
-const PENDING: readonly RoutePath[] = [
-  "daily.today",
-  "daily.submit",
-  "daily.distribution",
-  "daily.history",
-  "rooms.create",
-  "rooms.lookup",
-];
+const PENDING: readonly RoutePath[] = ["rooms.create", "rooms.lookup"];
 
 /** Old procedures the same rewrites delete. */
-const RETIRING = ["daily.labelRarity", "rooms.recordMatch"];
+const RETIRING = ["rooms.recordMatch"];
 
 type ProcedureDef = { _def: { inputs: unknown[]; output?: unknown; type: string } };
 const procedures = appRouter._def.procedures as unknown as Record<string, ProcedureDef>;

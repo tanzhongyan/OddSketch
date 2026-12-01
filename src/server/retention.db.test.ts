@@ -163,11 +163,12 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2026-01-01",
+          round: 1,
           label: "apple",
           confidence: 0.95,
           valid: true,
-          depth: 10,
-          stratum: "Surface",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 1, y: 1 }],
           createdAt: outside,
         })
@@ -179,11 +180,12 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2026-01-02",
+          round: 1,
           label: "banana",
           confidence: 0.95,
           valid: true,
-          depth: 10,
-          stratum: "Surface",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 2, y: 2 }],
           createdAt: exactlyOn,
         })
@@ -195,11 +197,12 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2026-01-03",
+          round: 1,
           label: "cherry",
           confidence: 0.95,
           valid: true,
-          depth: 10,
-          stratum: "Surface",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 3, y: 3 }],
           createdAt: inside,
         })
@@ -603,9 +606,7 @@ describe("runRetention", () => {
     trackedPrompts.push(promptDate);
     await db.insert(dailyPrompts).values({
       date: promptDate,
-      themeId: "old",
-      prompt: "old prompt",
-      classes: ["tree"],
+      themeIds: ["t1", "t2", "t3", "t4", "t5", "t6", "t7"],
     });
 
     // pinned ad (older than 90 days)
@@ -630,11 +631,12 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2020-01-01",
+          round: 1,
           label: "tree",
           confidence: 0.9,
           valid: true,
-          depth: 5,
-          stratum: "Surface",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 1 }],
           createdAt: cutoff,
         })
@@ -683,10 +685,11 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2026-02-01",
+          round: 1,
           confidence: 0.9,
           valid: true,
-          depth: 1,
-          stratum: "A",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 0 }],
           createdAt: cutoff30d,
         })
@@ -771,10 +774,11 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2026-03-01",
+          round: 1,
           confidence: 0.9,
           valid: true,
-          depth: 1,
-          stratum: "A",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 0 }],
           createdAt: cutoff30d,
         })
@@ -821,10 +825,11 @@ describe("runRetention", () => {
         .values({
           playerId,
           date: "2026-04-01",
+          round: 1,
           confidence: 0.9,
           valid: true,
-          depth: 1,
-          stratum: "A",
+          tier: 1,
+          depth: 4,
           strokes: [{ x: 0 }],
           createdAt: cutoff30d,
         })
@@ -1083,10 +1088,11 @@ describe("Property P6: retention touches exactly the expired rows", () => {
                   .values({
                     playerId: pStrokes,
                     date: `2026-06-${dayStr}`,
+                    round: 1,
                     confidence: 0.9,
                     valid: true,
-                    depth: 10,
-                    stratum: "P6",
+                    tier: 1,
+                    depth: 4,
                     strokes: [{ x: 1 }],
                     createdAt,
                   })

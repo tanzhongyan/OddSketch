@@ -200,11 +200,22 @@ function buyOnce(
   });
 }
 
-async function roundSubmitted(tx: Tx, playerId: string, date: string): Promise<boolean> {
+async function roundSubmitted(
+  tx: Tx,
+  playerId: string,
+  date: string,
+  round: number,
+): Promise<boolean> {
   const [row] = await tx
     .select({ id: dailySubmissions.id })
     .from(dailySubmissions)
-    .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, date)));
+    .where(
+      and(
+        eq(dailySubmissions.playerId, playerId),
+        eq(dailySubmissions.date, date),
+        eq(dailySubmissions.round, round),
+      ),
+    );
   return row !== undefined;
 }
 
@@ -271,7 +282,10 @@ export async function redeemPowerUpUse(
         throw appError("power_up_daily_limit", "No power-ups left today");
       }
       if (context.mode === "ranked") {
-        if (context.date !== day || (await roundSubmitted(tx, input.playerId, context.date))) {
+        if (
+          context.date !== day ||
+          (await roundSubmitted(tx, input.playerId, context.date, context.round))
+        ) {
           throw appError("round_closed", "That round is closed");
         }
       }

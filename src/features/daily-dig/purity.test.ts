@@ -10,7 +10,6 @@ describe("pure modules", () => {
       "layers.ts",
       "hints.ts",
       "validity.ts",
-      "rarity.ts",
       "streak.ts",
       "share.ts",
       "round.ts",

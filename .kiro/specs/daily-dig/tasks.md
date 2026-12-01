@@ -216,7 +216,7 @@ Each line has its test in the task named.
   - For any set of distinct dates (offsets from 2026-12-01, `fc.uniqueArray`) and any `today`, `currentStreak` equals the length of the run computed by a naive reference (count back from today or yesterday while the date is in the set), is 0 when neither is in the set, never decreases when a date `<= today` is added, and is the same for a shuffled input. In `src/features/daily-dig/streak.property.test.ts`; run `bun run test:unit src/features/daily-dig/streak.property.test.ts`; commit `test(daily-dig): streak properties`
   - _Validates: 9.1, 9.2, 9.3_
 
-- [ ] 7. Share text
+- [x] 7. Share text
   - Files: create `src/features/daily-dig/share.ts`, `src/features/daily-dig/share.test.ts`
   - Consumes: `Tier` from `packages/shared/contract` (task 1)
   - Produces: `type ShareRound = { tier: Tier | null; metres: number }`; `TIER_SQUARE: Readonly<Record<Tier, string>>` (Crumb 🟫, Pebble ⬜, Nugget 🟨, Crystal 🟦, Relic 🟧, Moonstone 🟪); `FAIL_SQUARE = "⬛"`; `buildShareText(r: { dayNumber: number; rounds: readonly ShareRound[] }): string` returning one line `OddSketch Daily Dig #<day number> · <total> m · <strip>`, where `total` is the sum of the round metres and the strip has one square per round in round order. The function takes no label, prompt or theme, so none can appear.
@@ -237,11 +237,11 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): spoiler-free share text`
   - _Requirements: 11.1, 11.3, 11.7_
 
-- [ ] 7.1 Property test: Property 6, the share text and card have a fixed shape and take no answer text
+- [x] 7.1 Property test: Property 6, the share text and card have a fixed shape and take no answer text
   - For any day number 1 to 10000 and any 7 rounds of a tier or null: `buildShareText` matches `^OddSketch Daily Dig #<n> · <total> m · <strip>$`, `<total>` equals the sum of the round metres, and the strip is made only of the seven squares and has exactly 7 of them in round order, one per round by its tier. For the same input `buildShareCard` (task 7.2) returns an object whose JSON holds no string other than the title, date, layer name, the "Reached" line, the footer link and the optional account name. In `src/features/daily-dig/share.property.test.ts`; run `bun run test:unit src/features/daily-dig/share.property.test.ts`; commit `test(daily-dig): share properties`
   - _Validates: 11.1, 11.2, 11.3_
 
-- [ ] 7.2 Share card data
+- [x] 7.2 Share card data
   - Files: modify `src/features/daily-dig/share.ts`, `src/features/daily-dig/share.test.ts`
   - Consumes: `layerOf`, `LAYERS` (task 5), `ShareRound` (task 7)
   - Produces: `interface ShareCard { variant: "light" | "dark"; title: string; date: string; rounds: readonly { tier: Tier | null; metres: number; depthMetres: number }[]; totalMetres: number; layerName: string; reached: string; url: string; accountName?: string }`; `buildShareCard(r: { dayNumber: number; date: string; rounds: readonly ShareRound[]; variant: "light" | "dark"; url: string; accountName?: string }): ShareCard`. `title` is `OddSketch Daily Dig #<n>`, `reached` is `Reached <layer name>` for the layer of the total, `depthMetres` is the cumulative depth after the round (a fail round keeps the previous depth), `url` is the caller's site URL (`site.url` of app-shell-and-comfort, S65; this module holds no domain), and `accountName` is present only when passed (R11.4). The 1080×1350 painting is the frontend's (`tasks-frontend.md` F8); this function is pure data so the no-label rule is testable in Node.
@@ -309,7 +309,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): classify submit errors for retry and discard`
   - _Requirements: 12.1, 12.4, 12.5, 13.3_
 
-- [ ] 10. Schemas
+- [x] 10. Schemas
   - Files: create `src/features/daily-dig/schemas/daily.ts`, `src/features/daily-dig/schemas/daily.test.ts`
   - Consumes: `drawingSchema` from `~/features/canvas-engine` (canvas-engine task 13 barrel); `LayerId` (task 5); `Tier` from `packages/shared/contract`
   - Produces (zod schemas and `z.infer` types of the same names in PascalCase): `dateSchema` (`^\d{4}-\d{2}-\d{2}$` and a real date); `roundSchema` (integer 1 to 7); `labelSchema` (`^[A-Za-z0-9_-]+$`, 1 to 64 characters); `submitInputSchema` = `{ date, round, drawing: drawingSchema, label: labelSchema.nullable(), confidence: number 0 to 1 }` (no outcome field); `resultSchema` = `{ date, dayNumber, round, valid, outcome: "confirmed" | "timed_out" | "off_theme", label: string | null, tier: Tier | null, metres, totalMetres, layer: LayerId, streak, points: { depth, streakBonus } }`; `todaySchema` = `{ date, dayNumber, themes: { round, themeId, prompt, classes: string[] }[] (7), challenge, nextPromptAt: Date, rounds: Result[] }`; `distributionInputSchema` = `{ date, round }`; `distributionSchema` = `{ date, round, themeId, total, top: { label, count, percent }[] (at most 8), other: { count, percent } }`; `summaryInputSchema` = `{ date }`; `summarySchema` = `{ date, dayNumber, rounds: { round, drawing: Drawing | null, label: string | null, tier: Tier | null, metres, powerUp: PowerUpId | null }[] (7), totalMetres, layer: LayerId, streak, assisted: boolean, beatPercent: number | null }`; `historyInputSchema` = `{ limit?: int 1 to 100 }` (default 30 applied by the router); `historySchema` = `{ date, totalMetres, layer: LayerId, roundsPlayed, assisted: boolean }[]`; `failRatesInputSchema` = `{ from: date, to: date }` with `from <= to`; `failRatesSchema` = `{ themeId, rounds, failRounds, nullLabelRounds, classes: { label, rounds, confirmedRounds }[] }[]`; types `SubmitInput`, `Result`, `Today`, `Distribution`, `Summary`, `HistoryItem`, `ThemeFailRate`
@@ -339,7 +339,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): zod schemas for the daily procedures`
   - _Requirements: 6.1, 6.7, 8.1, 8.2, 8.5, 8.6, 8.9_
 
-- [ ] 11. Pending-submit storage over an injected store
+- [x] 11. Pending-submit storage over an injected store
   - Files: create `src/features/daily-dig/pending.ts`, `src/features/daily-dig/pending.test.ts`
   - Consumes: `isSubmittableDate` (task 2); `SubmitInput`, `submitInputSchema` (task 10)
   - Produces: `PENDING_KEY = "oddsketch.daily.pending"`; `interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }` (structurally `Storage`); `savePending(store: KeyValueStore, entry: SubmitInput): boolean` (adds the entry, replacing one with the same date and round; false when the store throws, for example quota or private mode); `loadPending(store: KeyValueStore, now: Date): SubmitInput[]` (the unsent rounds sorted by date then round; removes any entry that does not parse, fails `submitInputSchema`, or whose date `isSubmittableDate(entry.date, now)` refuses); `removePending(store: KeyValueStore, entry: { date: string; round: number }): void` (one sent round); `clearPending(store: KeyValueStore): void`
@@ -366,7 +366,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): pending submit storage over an injected store`
   - _Requirements: 12.1, 12.2_
 
-- [ ] 12. Pure barrel and purity check
+- [x] 12. Pure barrel and purity check
   - Files: create `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`, `src/features/daily-dig/purity.test.ts`
   - Consumes: every pure module (tasks 2 to 11) and `CREDIT_LINE` from `packages/shared/contract` (task 1)
   - Produces: `index.ts` re-exporting the public names of `schedule.ts`, `rotation.ts`, `validity.ts`, `hints.ts`, `layers.ts`, `streak.ts`, `share.ts`, `round.ts`, `submit-outcome.ts`, `pending.ts` and `schemas/daily.ts` (all names listed in those tasks' Produces lines), plus `export { CREDIT_LINE } from "packages/shared/contract"`, and nothing from `server/`. The prompt data itself is imported from the contract package, not from this barrel. Its last line, when this task commits it, is the comment `// UI exports`; the frontend plan adds only lines under that comment, so no test may assert the file ends with it (assert the line exists and nothing above it re-exports from `components/`).
@@ -377,13 +377,13 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): public barrel for the pure modules`
   - _Requirements: 15.1, 15.2_
 
-- [ ] 12.1 Remove live rarity
+- [x] 12.1 Remove live rarity
   - Files: delete `src/features/daily-dig/rarity.ts`, `rarity.test.ts`, `rarity.property.test.ts`; modify `src/features/daily-dig/share.ts` and `share.property.test.ts` (layers from `layers.ts`), `src/features/daily-dig/server/service.ts` (depth from `tierOf`, task 14), `src/features/daily-dig/index.ts`, `src/features/daily-dig/index.test.ts`; drop `labelRarity` schemas from `schemas/daily.ts`
   - Produces: no module computes a depth or a stratum from a share of answers (S50); `rg "rarityToDepth|STRATA|FOG|labelRarity" src` prints nothing
   - Proof: `bun run test:unit src/features/daily-dig`
   - _Requirements: 3.5, 3.8, 7.1_
 
-- [ ] 13. Prompt service
+- [x] 13. Prompt service
   - Files: create `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
   - Consumes: `dailyPrompts` (platform task 4), `scheduleForDate` (task 3), `addDays`, `utcDate` (task 2)
   - Produces: `type Db = typeof db` from `~/server/db`; `type PromptRow = { date: string; themeIds: string[]; challenge: boolean }`; `ensurePrompt(db: Db | Tx, date: string): Promise<PromptRow>`: computes `scheduleForDate(date)`, inserts the row (`theme_ids` from its slots in round order, `challenge`) with do-nothing-on-conflict on `date`, then reads and returns the stored row. It reads no other table.
@@ -403,7 +403,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): create each day's prompt row once`
   - _Requirements: 1.3, 1.4, 1.5, 2.15, 6.8_
 
-- [ ] 13.1 Admin override of a date
+- [x] 13.1 Admin override of a date
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`, `src/features/daily-dig/server/index.ts`
   - Consumes: `dailyPrompts`, `dailySubmissions` (platform task 4), `validDay`, `themeById` (tasks 1, 3), `isValidDateString` (task 2)
   - Produces: `overridePrompt(db: Db, input: { date: string; themeIds: readonly string[]; actorId: string }): Promise<PromptRow>` of design "The override": `BAD_REQUEST` with the `validDay` reason or for an invalid date; `CONFLICT` when any `daily_submissions` row exists for the date; otherwise an upsert of the row with `challenge` true exactly when a `wildcard` theme is named. `clearOverride(db, { date, actorId })` with the same checks, writing the rotation ids; `scheduleView(db, { from, to })` with `source` and `played` per date. Exported from `server/index.ts` for admin-console and the seed script.
@@ -411,7 +411,7 @@ Each line has its test in the task named.
   - Proof: `bun run test --project=db src/features/daily-dig/server/service.db.test.ts`
   - _Requirements: 1.5, 18.1 to 18.9_
 
-- [ ] 14. Submit service
+- [x] 14. Submit service
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`; create `src/features/daily-dig/server/index.ts` (re-exports `ensurePrompt` and `insertSubmission`; task 15.1 adds `themeFailRates`; no `server-only` import, so scripts run under Bun)
   - Consumes: `ensurePrompt` (task 13), `dailySubmissions`, `pointsLedger` (platform task 4), `earnPoints`, `Tx` (platform task 10), `isSubmittableDate`, `dayNumber`, `utcDate` (task 2), `isValidAnswer` (task 4), `roundDepth`, `totalDepth`, `layerOf` (task 5), `tierOf`, `themeById` from `packages/shared/contract` (task 1), `currentStreak`, `streakBonusFor`, `STREAK_BONUS` (task 6), `SubmitInput`, `Result` (task 10)
   - Produces: `submitDaily(db: Db, now: Date, playerId: string, input: SubmitInput): Promise<Result>`; `resultFromRow(tx: Tx | Db, now: Date, row: SubmissionRow): Promise<Result>` (also used by task 15); `insertSubmission(tx: Tx | Db, row: { playerId: string; date: string; round: number; label: string | null; confidence: number; valid: boolean; tier: Tier | null; depth: number; strokes: Drawing | null }): Promise<{ id: number } | null>` (null when the unique key (player, date, round) already existed; the one insert path shared with the seed script, task 17).
@@ -447,7 +447,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): per-round submit transaction with tier, depth, streak and points`
   - _Requirements: 5.2, 5.3, 5.4, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 7.5, 9.1, 10.1, 10.2, 10.3, 10.4, 13.5, 14.2_
 
-- [ ] 15. Read services
+- [x] 15. Read services
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`
   - Consumes: `ensurePrompt`, `resultFromRow` (tasks 13, 14), `nextPromptAt`, `dayNumber`, `utcDate` (task 2), `layerOf`, `totalDepth` (task 5), `currentStreak` (task 6), `themeById` (task 1), `Today`, `Distribution`, `Summary`, `HistoryItem` (task 10)
   - Produces: `getToday(db: Db, now: Date, playerId: string): Promise<Today>` (runs `ensurePrompt(utcDate(now))`; `themes` holds the 7 rounds with prompt text and class labels, no tiers; `rounds` is the caller's stored rounds as results); `getDistribution(db: Db, now: Date, playerId: string, date: string, round: number): Promise<Distribution>` (`BAD_REQUEST` when `date > utcDate(now)`, checked first; `FORBIDDEN` when the player has no stored round for that date and round; `total` is the valid answers of that date and round, `top` the 8 labels with most valid answers by count then label, each with `percent` rounded to one decimal, `other` the rest summed, a count query over the round rows); `getSummary(db: Db, now: Date, playerId: string, date: string): Promise<Summary>` (`BAD_REQUEST` for a date after today; `FORBIDDEN` unless all 7 rounds of `date` are stored for the player; each round carries its drawing or null, label, tier, metres and `powerUp` (the id of the player's ranked, not voided `power_up_uses` row for that date and round, or null); `assisted` is true when any such row exists for the date; `beatPercent` is `floor(100 * lower / others)` where `others` counts the other players with 7 stored rounds on `date` and `lower` those whose total is lower, null when `others` is 0); `getHistory(db: Db, playerId: string, limit: number): Promise<HistoryItem[]>` (the player's days newest first, each with the summed depth, `layerOf` of it, the rounds played and `assisted` from the same read; never any drawing or other player's data)
@@ -477,7 +477,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): today, distribution, summary and history reads`
   - _Requirements: 1.3, 1.4, 1.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 13.4, 14.2_
 
-- [ ] 15.1 Per-theme fail rates
+- [x] 15.1 Per-theme fail rates
   - Files: modify `src/features/daily-dig/server/service.ts`, `src/features/daily-dig/server/service.db.test.ts`, `src/features/daily-dig/server/index.ts`
   - Consumes: `dailySubmissions`, `dailyPrompts` (platform task 4), `ThemeFailRate`, `failRatesInputSchema` (task 10)
   - Produces: `themeFailRates(db: Db, range: { from: string; to: string }): Promise<ThemeFailRate[]>`: a read-only count query over the stored round rows of the inclusive date range, joined to `daily_prompts` so each row takes the theme id at position `round` of `theme_ids`; per theme `rounds`, `failRounds` (depth 0), `nullLabelRounds`, and per class `{ label, rounds, confirmedRounds }` (valid rounds with that label); sorted by theme id. It writes nothing and uses no counter table (R6.10, R8.9). Exported from `server/index.ts` for admin-console's `admin.themeFailRates`, which owns the admin gate and the 30-round "no data" rule.
@@ -497,7 +497,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): per-theme fail-rate query`
   - _Requirements: 6.10, 8.9_
 
-- [ ] 16. Router
+- [x] 16. Router
   - Files: modify `src/features/daily-dig/server/router.ts`, `src/server/api/routes.test.ts` (shrink its `unbuilt` list); create `src/features/daily-dig/server/router.db.test.ts`. Never edit `src/server/api/root.ts`.
   - Consumes: `protectedProcedure`, `createTRPCRouter` from `~/server/api/trpc`; `limits` from `~/server/api/rate-limit`; `callerAs` from `~/server/api/test-session`; service functions (tasks 13 to 15); schemas (task 10)
   - Produces: `dailyRouter` replacing the platform stub's body in the same file (never a second router) with `today` (query, `limits.read`), `submit` (mutation, `limits.dailySubmit`, input `submitInputSchema`, output `resultSchema`), `distribution` (query, `limits.read`, input `distributionInputSchema`), `summary` (query, `limits.read`, input `summaryInputSchema`), `history` (query, `limits.read`, input `historyInputSchema`, default limit 30). There is no admin procedure here: `admin.themeFailRates` is admin-console's. Each handler passes `new Date()` and `ctx.session.id` to the service. Platform task 13 registers `daily: dailyRouter` in `root.ts` under that export name; keep the name and do not touch `root.ts` (platform 4.1).
@@ -522,7 +522,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): the daily router`
   - _Requirements: 6.1, 6.2, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 13.1, 13.2, 13.3, 13.4_
 
-- [ ] 17. Demo seed script
+- [x] 17. Demo seed script
   - Files: create `scripts/seed-daily-demo.ts`, `scripts/seed-daily-demo.db.test.ts`
   - Consumes: `players` with `isSeed`, `assertNotProductionEnv` (platform task 18), `insertSubmission`, `ensurePrompt`, `overridePrompt` from `~/features/daily-dig/server` (tasks 13, 13.1, 14), `isValidAnswer`, `roundDepth` (pure modules), `themeById`, `tierOf` from `packages/shared/contract`, `makeFakeDrawing` from `~/features/canvas-engine`; platform `scripts/unseed.ts` removes the data
   - Produces: `seedDailyDemo(db: Db, opts: { recordingDay: string; players?: number; recordingThemeIds?: readonly string[] }): Promise<{ players: number; submissions: number }>` exported, run as `bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [themeId ...]` through an `import.meta.main` guard. It creates `players` rows with fixed ids derived from the index (so a second run finds the same ids) and `isSeed: true`, 60 players by default; for each of the 14 days before the recording day and for the recording day itself it inserts rounds 1 to 7 for each player through `insertSubmission` only (no points, no `earnPoints` import), taking each round's theme from the day's `daily_prompts` row. The recording day's labels follow a long tail over each round theme's class list: the first label about 40% of that round's valid answers, the next two about 15% each, and at least four labels that hold under 5% (R16.2); about 10% of rounds are fail rounds (some with a null label, some off-theme). Each row's `tier` and `depth` come from `tierOf` and `roundDepth`. When `recordingThemeIds` (7 ids) is given it first calls `overridePrompt` for the recording day, before any round of that day exists (R16.6); on a rerun the `CONFLICT` it gets once rounds exist is expected and skipped. It never writes `is_seed` outside `players` and never reads it.
@@ -545,7 +545,7 @@ Each line has its test in the task named.
   - Step 5: commit `feat(daily-dig): demo seed script writing is_seed players and fake rounds`
   - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7_
 
-- [ ] 18. Final gates
+- [x] 18. Final gates
   - Files: none (fix only what a gate reports, inside `src/features/daily-dig/`, `packages/shared/contract/prompt-*.ts`, `scripts/prompt-tiers/` and `scripts/seed-daily-demo*.ts`)
   - Step 1: run `make test-unit`; expected all daily-dig and pipeline unit tests PASS
   - Step 2: run the three db files (`service.db.test.ts`, `router.db.test.ts`, `scripts/seed-daily-demo.db.test.ts`) with `bun run test --project=db <file>`; expected PASS

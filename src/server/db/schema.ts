@@ -69,16 +69,18 @@ export const players = pgTable("players", (d) => ({
   mergedAt: d.timestamp("merged_at", { withTimezone: true }),
 })).enableRLS();
 
-/** One prompt per UTC day for daily-dig. */
-export const dailyPrompts = pgTable("daily_prompts", (d) => ({
-  date: d.date("date", { mode: "string" }).primaryKey(),
-  themeId: d.varchar("theme_id", { length: 64 }).notNull(),
-  prompt: d.text("prompt").notNull(),
-  challenge: d.boolean("challenge").notNull().default(false),
-  classes: d.text("classes").array().notNull(),
-})).enableRLS();
+/** One prompt per UTC day for daily-dig: 7 theme ids in round order and a challenge flag. */
+export const dailyPrompts = pgTable(
+  "daily_prompts",
+  (d) => ({
+    date: d.date("date", { mode: "string" }).primaryKey(),
+    themeIds: d.text("theme_ids").array().notNull(),
+    challenge: d.boolean("challenge").notNull().default(false),
+  }),
+  (t) => [check("daily_prompts_theme_ids_length", sql`cardinality(${t.themeIds}) = 7`)],
+).enableRLS();
 
-/** One daily-dig submission per player and UTC day. Label tallies count only valid rows. */
+/** One daily-dig submission per player, UTC day, and round (1 to 7). Label tallies count only valid rows. */
 export const dailySubmissions = pgTable(
   "daily_submissions",
   (d) => ({
@@ -88,18 +90,23 @@ export const dailySubmissions = pgTable(
       .notNull()
       .references(() => players.id),
     date: d.date("date", { mode: "string" }).notNull(),
+    round: d.smallint("round").notNull(),
     label: d.varchar("label", { length: 128 }),
     confidence: d.numeric("confidence", { precision: 5, scale: 4, mode: "number" }).notNull(),
     valid: d.boolean("valid").notNull(),
+    tier: d.smallint("tier"),
     depth: d.integer("depth").notNull(),
-    stratum: d.text("stratum").notNull(),
     strokes: d.jsonb("strokes"),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
-    unique("daily_submissions_player_date_uniq").on(t.playerId, t.date),
-    index("daily_submissions_date_label_valid_idx").on(t.date, t.label).where(sql`${t.valid}`),
-    index("daily_submissions_label_valid_idx").on(t.label).where(sql`${t.valid}`),
+    unique("daily_submissions_player_date_round_uniq").on(t.playerId, t.date, t.round),
+    check("daily_submissions_round_range", sql`${t.round} between 1 and 7`),
+    check("daily_submissions_tier_range", sql`${t.tier} is null or ${t.tier} between 1 and 6`),
+    index("daily_submissions_date_round_label_valid_idx")
+      .on(t.date, t.round, t.label)
+      .where(sql`${t.valid}`),
+    index("daily_submissions_date_round_idx").on(t.date, t.round),
   ],
 ).enableRLS();
 

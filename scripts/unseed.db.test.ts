@@ -140,10 +140,11 @@ describe("unseed script", () => {
       .values({
         playerId: seedPlayer1.id,
         date: "2026-11-20",
+        round: 1,
         confidence: 0.9,
         valid: true,
-        depth: 100,
-        stratum: "bedrock",
+        tier: 3,
+        depth: 15,
         strokes: {},
       })
       .returning();
@@ -155,10 +156,11 @@ describe("unseed script", () => {
       .values({
         playerId: normalPlayer.id,
         date: "2026-11-21",
+        round: 1,
         confidence: 0.8,
         valid: true,
-        depth: 50,
-        stratum: "sand",
+        tier: 2,
+        depth: 8,
         strokes: {},
       })
       .returning();
