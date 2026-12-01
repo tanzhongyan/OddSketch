@@ -276,7 +276,7 @@ Each line has its test in the task named.
   - Proof: `bun run test:unit src/features/daily-dig/round.property.test.ts`
   - _Requirements: 17.9_
 
-- [ ] 8.2 Things that count rows
+- [x] 8.2 Things that count rows
   - Files: create `src/features/daily-dig/hints.ts`, `src/features/daily-dig/hints.test.ts`; modify `src/features/daily-dig/index.ts`
   - Produces: `thingsThatCount(classes, guessLabel): HintRow[]` of design "Things that count"
   - Tests: rows are sorted by readable text (`hot_dog` as "hot dog"); exactly one row is current when the guess is in the list and none otherwise; the input order does not change the output; no row carries a tier.

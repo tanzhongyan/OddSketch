@@ -8,6 +8,7 @@ describe("pure modules", () => {
       "schedule.ts",
       "rotation.ts",
       "layers.ts",
+      "hints.ts",
       "validity.ts",
       "rarity.ts",
       "streak.ts",

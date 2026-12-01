@@ -19,6 +19,7 @@ describe("daily-dig index barrel", () => {
       "STRATA",
       "stratumName",
       "rarityToDepth",
+      "thingsThatCount",
       "LAYERS",
       "layerOf",
       "roundDepth",
