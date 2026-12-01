@@ -104,6 +104,8 @@ describe("points ledger", () => {
       "room_answer",
       "room_win",
       "shop_purchase",
+      "sponsor_bonus",
+      "sponsor_bonus_revoke",
     ]);
   });
 

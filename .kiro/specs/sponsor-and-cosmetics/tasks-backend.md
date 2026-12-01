@@ -22,7 +22,7 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 1.1 to 1.6, 3.4_
 
-- [ ] S2. (BE) Tables
+- [x] S2. (BE) Tables
   - Files: `src/server/db/schema.ts` (`cosmetics`, `player_equipped`, inventory columns `cosmetic_id`, `source`, `order_id`, `revoked_at`, `suspended_at`), `src/features/points/server/ledger.ts` (`sponsor_bonus`, `sponsor_bonus_revoke`, platform spec); then `make db-generate`
   - Produces: the tables and checks of the design with RLS on and no public policy
   - Proof: `make db-check`

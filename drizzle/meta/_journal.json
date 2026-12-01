@@ -43,6 +43,13 @@
       "when": 1796105910052,
       "tag": "0005_admin_audit_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796107816749,
+      "tag": "0006_cosmetics",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, unique, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, index, pgTable, primaryKey, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 const ownedTable = <TName extends string>(name: TName) =>
   pgTable(
@@ -256,7 +256,59 @@ export const pointsLedger = pgTable(
   ],
 ).enableRLS();
 
-/** Items a player owns. One row per player and item. */
+/**
+ * The cosmetics catalogue. The checks back the contract's cosmetic rules, so a bad staff write
+ * fails in the database too.
+ */
+export const cosmetics = pgTable(
+  "cosmetics",
+  (d) => ({
+    id: d.varchar("id", { length: 64 }).primaryKey(),
+    kind: d.varchar("kind", { length: 16 }).notNull(),
+    name: d.varchar("name", { length: 40 }).notNull(),
+    description: d.varchar("description", { length: 80 }).notNull(),
+    image: d.varchar("image", { length: 200 }).notNull(),
+    rarity: d.varchar("rarity", { length: 16 }).notNull(),
+    obtain: d.varchar("obtain", { length: 16 }).notNull(),
+    pricePoints: d.integer("price_points"),
+    sponsorTier: d.varchar("sponsor_tier", { length: 16 }),
+    stock: d.integer("stock"),
+    endsAt: d.date("ends_at", { mode: "string" }),
+    grantsPowerUp: d.varchar("grants_power_up", { length: 16 }),
+    retiredAt: d.timestamp("retired_at", { withTimezone: true }),
+  }),
+  (t) => [
+    check("cosmetics_kind_values", sql`${t.kind} in ('tool', 'character', 'pen', 'frame')`),
+    check(
+      "cosmetics_rarity_values",
+      sql`${t.rarity} in ('common', 'rare', 'epic', 'limited', 'unobtainable')`,
+    ),
+    check(
+      "cosmetics_obtain_values",
+      sql`${t.obtain} in ('starter', 'points', 'sponsor', 'request', 'event')`,
+    ),
+    check("cosmetics_price_positive", sql`${t.pricePoints} > 0`),
+    check("cosmetics_stock_nonnegative", sql`${t.stock} >= 0`),
+    check(
+      "cosmetics_price_when_points",
+      sql`(${t.pricePoints} is not null) = (${t.obtain} = 'points')`,
+    ),
+    check(
+      "cosmetics_stock_when_limited",
+      sql`(${t.stock} is not null) = (${t.rarity} = 'limited') and (${t.endsAt} is not null) = (${t.rarity} = 'limited')`,
+    ),
+    check(
+      "cosmetics_tier_when_sponsor",
+      sql`(${t.sponsorTier} is not null) = (${t.obtain} = 'sponsor')`,
+    ),
+    check(
+      "cosmetics_unobtainable_obtain",
+      sql`(${t.rarity} = 'unobtainable') = (${t.obtain} in ('sponsor', 'request', 'event'))`,
+    ),
+  ],
+).enableRLS();
+
+/** Cosmetics a player owns. One row per player and cosmetic. */
 export const inventory = pgTable(
   "inventory",
   (d) => ({
@@ -265,10 +317,43 @@ export const inventory = pgTable(
       .uuid("player_id")
       .notNull()
       .references(() => players.id),
-    item: d.varchar("item", { length: 64 }).notNull(),
+    cosmeticId: d
+      .varchar("cosmetic_id", { length: 64 })
+      .notNull()
+      .references(() => cosmetics.id),
+    source: d.varchar("source", { length: 16 }).notNull(),
+    orderId: d.uuid("order_id"),
+    revokedAt: d.timestamp("revoked_at", { withTimezone: true }),
+    suspendedAt: d.timestamp("suspended_at", { withTimezone: true }),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }),
-  (t) => [unique("inventory_player_item_uniq").on(t.playerId, t.item)],
+  (t) => [
+    unique("inventory_player_cosmetic_uniq").on(t.playerId, t.cosmeticId),
+    check(
+      "inventory_source_values",
+      sql`${t.source} in ('starter', 'shop', 'sponsor', 'campaign', 'event')`,
+    ),
+  ],
+).enableRLS();
+
+/** The one equipped cosmetic per player and kind. */
+export const playerEquipped = pgTable(
+  "player_equipped",
+  (d) => ({
+    playerId: d
+      .uuid("player_id")
+      .notNull()
+      .references(() => players.id),
+    kind: d.varchar("kind", { length: 16 }).notNull(),
+    cosmeticId: d
+      .varchar("cosmetic_id", { length: 64 })
+      .notNull()
+      .references(() => cosmetics.id),
+  }),
+  (t) => [
+    primaryKey({ columns: [t.playerId, t.kind] }),
+    check("player_equipped_kind_values", sql`${t.kind} in ('tool', 'character', 'pen', 'frame')`),
+  ],
 ).enableRLS();
 
 /** Staff granted by a super-admin. Super-admins come from env only, so the role is always `staff`. */

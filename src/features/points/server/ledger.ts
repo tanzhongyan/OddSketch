@@ -13,6 +13,8 @@ export const LEDGER_REASONS = [
   "room_answer",
   "room_win",
   "shop_purchase",
+  "sponsor_bonus",
+  "sponsor_bonus_revoke",
 ] as const;
 
 export type LedgerReason = (typeof LEDGER_REASONS)[number];

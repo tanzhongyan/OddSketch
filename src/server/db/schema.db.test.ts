@@ -6,6 +6,7 @@ import {
   adEntries,
   adReports,
   campaigns,
+  cosmetics,
   dailyPrompts,
   dailySubmissions,
   inventory,
@@ -99,6 +100,17 @@ const newAd = async (campaignId: string, playerId: string) => {
   return row;
 };
 
+const testCosmetic = {
+  id: "test-crayon",
+  kind: "pen",
+  name: "Test Crayon",
+  description: "A crayon for tests",
+  image: "/cosmetics/test-crayon.svg",
+  rarity: "common",
+  obtain: "points",
+  pricePoints: 300,
+};
+
 describe("core schema", () => {
   it("campaigns.id and ad_entries.id are uuid with a default", async () => {
     const result = await db.execute<{
@@ -183,10 +195,28 @@ describe("core schema", () => {
     await expectPgError(db.insert(dailyPrompts).values(row), "23505");
   });
 
-  it("inventory keeps one row per player and item", async () => {
+  it("inventory keeps one row per player and cosmetic", async () => {
     const playerId = await newPlayer();
-    await db.insert(inventory).values({ playerId, item: "hat" });
-    await expectPgError(db.insert(inventory).values({ playerId, item: "hat" }), "23505");
+    await db.insert(cosmetics).values(testCosmetic).onConflictDoNothing();
+    const owned = { playerId, cosmeticId: testCosmetic.id, source: "shop" };
+    await db.insert(inventory).values(owned);
+    await expectPgError(db.insert(inventory).values(owned), "23505");
+  });
+
+  it("cosmetics rejects a row that breaks a catalogue rule", async () => {
+    const id = `schema-bad-${randomUUID().slice(0, 8)}`;
+    await expectPgError(
+      db.insert(cosmetics).values({ ...testCosmetic, id, pricePoints: null }),
+      "23514",
+    );
+    await expectPgError(
+      db.insert(cosmetics).values({ ...testCosmetic, id, rarity: "limited" }),
+      "23514",
+    );
+    await expectPgError(
+      db.insert(cosmetics).values({ ...testCosmetic, id, obtain: "sponsor", pricePoints: null }),
+      "23514",
+    );
   });
 
   it("match_results keeps one row per match id and requires a winner", async () => {
@@ -305,12 +335,14 @@ describe("core schema", () => {
         "admin_allowlist",
         "admin_audit",
         "campaigns",
+        "cosmetics",
         "daily_prompts",
         "daily_submissions",
         "examples",
         "feedback",
         "inventory",
         "match_results",
+        "player_equipped",
         "players",
         "points_ledger",
         "rooms",

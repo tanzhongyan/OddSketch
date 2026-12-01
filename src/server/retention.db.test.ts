@@ -8,6 +8,7 @@ import {
   adminAudit,
   adReports,
   campaigns,
+  cosmetics,
   dailyPrompts,
   dailySubmissions,
   inventory,
@@ -28,6 +29,17 @@ import {
   STROKES_RETENTION_MS,
   VOTES_RETENTION_MS,
 } from "./retention";
+
+const testCosmetic = {
+  id: "test-crayon",
+  kind: "pen",
+  name: "Test Crayon",
+  description: "A crayon for tests",
+  image: "/cosmetics/test-crayon.svg",
+  rarity: "common",
+  obtain: "points",
+  pricePoints: 300,
+};
 
 const trackedPlayers: string[] = [];
 const trackedCampaigns: string[] = [];
@@ -572,13 +584,11 @@ describe("runRetention", () => {
     );
 
     // inventory
+    await db.insert(cosmetics).values(testCosmetic).onConflictDoNothing();
     const invRow = one(
       await db
         .insert(inventory)
-        .values({
-          playerId,
-          item: `item-${randomUUID().slice(0, 8)}`,
-        })
+        .values({ playerId, cosmeticId: testCosmetic.id, source: "shop" })
         .returning(),
     );
 
