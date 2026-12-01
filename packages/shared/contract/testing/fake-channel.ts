@@ -1,4 +1,4 @@
-import type { ChannelStatus, RoomChannel } from "../channel";
+import { type ChannelStatus, createChannelListeners, type RoomChannel } from "../channel";
 import type { ScriptStep } from "../fixtures/scripted-match";
 import { type ClientMessage, PROTOCOL_VERSION, type ServerMessage } from "../room-messages";
 
@@ -23,23 +23,16 @@ export function createFakeChannel(
   clock: ScriptClock,
 ): FakeRoomChannel {
   const sent: ClientMessage[] = [];
-  const messageListeners = new Set<(message: ServerMessage) => void>();
-  const statusListeners = new Set<(status: ChannelStatus) => void>();
-  let status: ChannelStatus = "connecting";
-
-  const setStatus = (next: ChannelStatus) => {
-    if (status === next) return;
-    status = next;
-    for (const listener of [...statusListeners]) listener(next);
-  };
+  const listeners = createChannelListeners<ServerMessage>();
+  const setStatus = listeners.setStatus;
 
   const deliver = (message: ServerMessage) => {
-    if (status === "closed" || status === "outdated") return;
+    if (listeners.status === "closed" || listeners.status === "outdated") return;
     if (message.type === "hello" && message.protocolVersion !== PROTOCOL_VERSION) {
       setStatus("outdated");
       return;
     }
-    for (const listener of [...messageListeners]) listener(message);
+    listeners.emit(message);
   };
 
   const cancels = [
@@ -52,19 +45,13 @@ export function createFakeChannel(
       return sent;
     },
     get status() {
-      return status;
+      return listeners.status;
     },
     send(message) {
-      if (status === "open") sent.push(message);
+      if (listeners.status === "open") sent.push(message);
     },
-    onMessage(listener) {
-      messageListeners.add(listener);
-      return () => messageListeners.delete(listener);
-    },
-    onStatus(listener) {
-      statusListeners.add(listener);
-      return () => statusListeners.delete(listener);
-    },
+    onMessage: listeners.onMessage,
+    onStatus: listeners.onStatus,
     close() {
       for (const cancel of cancels) cancel();
       setStatus("closed");

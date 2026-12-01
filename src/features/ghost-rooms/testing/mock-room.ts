@@ -1,5 +1,6 @@
 import {
   type AdminRoomView,
+  adminViewOf,
   checkProof,
   clientMessageSchema,
   initialRoomState,
@@ -223,19 +224,7 @@ export function createMockRoom(options: {
       step({ kind: "message", conn: connectionId, message, now: now() });
     },
     card: () => lobbyCardOf(state),
-    view: () => ({
-      code: state.code,
-      name: state.name,
-      hostId: state.hostId,
-      settings: state.settings,
-      phase: state.phase,
-      players: state.players.map((p) => ({
-        id: p.id,
-        handle: p.handle,
-        hearts: p.hearts,
-        linked: p.linked,
-      })),
-    }),
+    view: () => adminViewOf(state),
     hasPlayer: (userId) => state.players.some((p) => p.id === userId),
     close: () => step({ kind: "admin", action: "close" }),
     kick: (userId) => step({ kind: "admin", action: "kick", userId, now: now() }),

@@ -1,6 +1,6 @@
 import {
   type ChannelLike,
-  type ChannelStatus,
+  createChannelListeners,
   PROTOCOL_VERSION,
   parseMessage,
 } from "@repo/shared/contract";
@@ -38,20 +38,13 @@ export interface SocketChannelOptions<R extends { type: string }> {
 export function createSocketChannel<S, R extends { type: string }>(
   options: SocketChannelOptions<R>,
 ): ChannelLike<S, R> {
-  const messageListeners = new Set<(message: R) => void>();
-  const statusListeners = new Set<(status: ChannelStatus) => void>();
+  const listeners = createChannelListeners<R>();
+  const setStatus = listeners.setStatus;
   let socket: SocketLike | null = null;
-  let status: ChannelStatus = "connecting";
   let attempt = 0;
   let authRetried = false;
   let stopped = false;
   let cancelTimer: (() => void) | null = null;
-
-  const setStatus = (next: ChannelStatus) => {
-    if (status === next) return;
-    status = next;
-    for (const listener of [...statusListeners]) listener(next);
-  };
 
   const connect = async () => {
     if (stopped) return;
@@ -84,7 +77,7 @@ export function createSocketChannel<S, R extends { type: string }>(
         current.close();
         return;
       }
-      for (const listener of [...messageListeners]) listener(message);
+      listeners.emit(message);
     };
     current.onclose = () => {
       if (socket !== current || stopped) return;
@@ -122,16 +115,10 @@ export function createSocketChannel<S, R extends { type: string }>(
 
   return {
     send(message) {
-      if (status === "open" && socket) socket.send(JSON.stringify(message));
+      if (listeners.status === "open" && socket) socket.send(JSON.stringify(message));
     },
-    onMessage(listener) {
-      messageListeners.add(listener);
-      return () => messageListeners.delete(listener);
-    },
-    onStatus(listener) {
-      statusListeners.add(listener);
-      return () => statusListeners.delete(listener);
-    },
+    onMessage: listeners.onMessage,
+    onStatus: listeners.onStatus,
     close() {
       stopped = true;
       cancelTimer?.();

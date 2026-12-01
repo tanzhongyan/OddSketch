@@ -6,7 +6,7 @@ import {
   type ServerMessage,
   TURN_PAUSE_MS,
 } from "@repo/shared/contract";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFakeClock } from "./fake-clock";
 import { createMockRoom } from "./mock-room";
 import { ids, makeSettings } from "./room-fixtures";
@@ -91,7 +91,7 @@ describe("createMockRoom", () => {
     t.send("a", { type: "start" });
     const turn = t.last("a", "turn_start");
     t.send("a", { type: "power_up", turnId: turn.turnId, proof: purchaseProofFixture.token });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await vi.waitFor(() => expect(t.last("a", "power_up_rejected")).toBeDefined());
     expect(t.last("a", "power_up_rejected")).toMatchObject({
       turnId: turn.turnId,
       reason: "expired",

@@ -1,4 +1,4 @@
-import type { MatchResultBody, MatchResultResponse } from "../api/rooms";
+import type { AdminRoomView, MatchResultBody, MatchResultResponse } from "../api/rooms";
 import { CLOSE_CODES, type RoomErrorCode } from "../errors";
 import {
   decodeProof,
@@ -221,6 +221,23 @@ export function lobbyCardOf(state: RoomState): LobbyCard | null {
     maxPlayers: state.settings.maxPlayers,
     poolSize: state.settings.categoryPool.length,
     phase: state.phase,
+  };
+}
+
+/** The admin console's view of a room: host, settings, phase, name and each player's hearts. */
+export function adminViewOf(state: RoomState): AdminRoomView {
+  return {
+    code: state.code,
+    name: state.name,
+    hostId: state.hostId,
+    settings: state.settings,
+    phase: state.phase,
+    players: state.players.map((p) => ({
+      id: p.id,
+      handle: p.handle,
+      hearts: p.hearts,
+      linked: p.linked,
+    })),
   };
 }
 

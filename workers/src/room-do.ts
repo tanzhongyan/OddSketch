@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   type AdminRoomView,
+  adminViewOf,
   checkProof,
   clientMessageSchema,
   initialRoomState,
@@ -83,21 +84,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   async view(): Promise<AdminRoomView | null> {
-    const state = this.state;
-    if (!state) return null;
-    return {
-      code: state.code,
-      name: state.name,
-      hostId: state.hostId,
-      settings: state.settings,
-      phase: state.phase,
-      players: state.players.map((p) => ({
-        id: p.id,
-        handle: p.handle,
-        hearts: p.hearts,
-        linked: p.linked,
-      })),
-    };
+    return this.state ? adminViewOf(this.state) : null;
   }
 
   /** Closes every socket with `room_closed`, unlists the room and clears its state. False when unknown. */

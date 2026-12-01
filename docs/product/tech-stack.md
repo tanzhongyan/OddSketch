@@ -54,13 +54,13 @@ Prices from the [Durable Objects pricing page](https://developers.cloudflare.com
 
 Spike S2, local run (`bun workers/scripts/load.ts --url ws://127.0.0.1:8787 --minutes 5` against `make workers-dev`, one machine, 8 clients, one drawer at a time sending a stroke batch every `STROKE_BATCH_MS` and a guess every `GUESS_BROADCAST_MS`):
 
-| Measure                              | Result        | Against the table                                         |
-| ------------------------------------ | ------------- | --------------------------------------------------------- |
-| Median relay latency                 | 1.3 ms        | Pass bar is under 150 ms; `STROKE_BATCH_MS` stays 100     |
-| p95 relay latency                    | 6.6 ms        |                                                           |
-| Incoming messages in 5 minutes       | 3,590         | About 12 a second, close to the 13 a second assumed       |
-| Billable requests                    | about 188     | 3,590 / 20 plus 8 connects; about 375 per 10 min          |
-| Duration                             | 37.5 GB-s     | 300 s at 0.125 GB, half the 75 GB-s of a 10-minute match  |
+| Measure                        | Result    | Against the table                                        |
+| ------------------------------ | --------- | -------------------------------------------------------- |
+| Median relay latency           | 1.3 ms    | Pass bar is under 150 ms; `STROKE_BATCH_MS` stays 100    |
+| p95 relay latency              | 6.6 ms    |                                                          |
+| Incoming messages in 5 minutes | 3,590     | About 12 a second, close to the 13 a second assumed      |
+| Billable requests              | about 188 | 3,590 / 20 plus 8 connects; about 375 per 10 min         |
+| Duration                       | 37.5 GB-s | 300 s at 0.125 GB, half the 75 GB-s of a 10-minute match |
 
 The local run has no network hop, so it checks the message count and the Room object's own cost, not real latency. The run against a preview deployment is still to do.
 
