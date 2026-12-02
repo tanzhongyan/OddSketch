@@ -22,7 +22,6 @@ export default async function VoteCampaign({ params }: Props) {
       }
       backHref={`/board/${campaign}`}
       backLabel="Back"
-      selectedId={campaign}
     >
       <VoteDuelView campaignId={campaign} />
     </RequestScreen>

@@ -98,13 +98,46 @@ test("an unknown Request shows the empty grave", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "This grave is empty" })).toBeVisible();
 });
 
-test("the vote screen runs a duel", async ({ page }) => {
+test("the vote screen shows How voting works on first visit, judges 10 duels with a skip, and collapses on reload", async ({
+  page,
+}) => {
   await page.goto("/board");
   await page.getByRole("link", { name: /haunted loaf/ }).click();
   await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002$/);
   await page.getByRole("link", { name: "Vote" }).click();
-  await page.getByRole("button", { name: "This one, the left drawing" }).click();
-  await expect(page.getByText("1 voted")).toBeVisible();
+
+  const noteToggle = page.getByRole("button", { name: "How voting works" });
+  await expect(noteToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByText("Every drawing gets 10 duels before any drawing gets more."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Each counted vote earns 2 points when the Request closes, up to 40 a day."),
+  ).toBeVisible();
+
+  // Blind duel check: no artist names shown in main
+  const voteText = (await page.locator("main").textContent()) ?? "";
+  expect(voteText).not.toMatch(/Mossy Ghost|Sleepy Pumpkin|Tiny Bat/);
+
+  // 1 skip + 10 mixed left/right votes
+  await page.getByRole("button", { name: "Skip this pair" }).click();
+  for (let i = 0; i < 10; i++) {
+    const side = i % 2 === 0 ? "left" : "right";
+    await page.getByRole("button", { name: `This one, the ${side} drawing` }).click();
+    await expect(page.getByText(`${i + 1} judged`)).toBeVisible();
+  }
+
+  // Reload: "How voting works" starts collapsed on return visits
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: "How voting works" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
+test("opening vote on a live Request says Voting is not open yet", async ({ page }) => {
+  await page.goto("/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001/vote");
+  await expect(page.getByRole("heading", { name: "Voting is not open yet" })).toBeVisible();
 });
 
 test("the admin area is a plain 404 until the staff gate exists", async ({ page }) => {

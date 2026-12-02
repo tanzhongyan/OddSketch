@@ -18,9 +18,9 @@ export interface DuelCardProps {
 /** One side of a blind duel: the drawing, a pick button and a report button. No names or counts. */
 export function DuelCard({ ad, label, disabled, onPick, onReport }: DuelCardProps) {
   return (
-    <StickerCard className="min-w-0 flex-1 gap-3 py-3">
+    <StickerCard className="flex min-w-0 flex-1 flex-col gap-3 p-3.5">
       <StaticCanvas strokes={ad.strokes} fill />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <CrayonButton
           tone="draw"
           onClick={onPick}
@@ -34,7 +34,7 @@ export function DuelCard({ ad, label, disabled, onPick, onReport }: DuelCardProp
           variant="ghost"
           onClick={onReport}
           disabled={disabled}
-          className="h-auto min-h-11 px-3 text-base"
+          className="h-auto min-h-11 px-3 text-base text-muted-foreground hover:text-foreground"
           aria-label={`Report the ${label.toLowerCase()} drawing`}
         >
           Report

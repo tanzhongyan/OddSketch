@@ -21,7 +21,14 @@ const meta: Meta<typeof VoteDuel> = {
 export default meta;
 type Story = StoryObj<typeof VoteDuel>;
 
-export const Ready: Story = {};
-export const Casting: Story = { args: { isCasting: true } };
-export const Done: Story = { args: { duel: { done: true }, voted: 6 } };
-export const PhoneWidth: Story = { parameters: { viewport: { defaultViewport: "mobile1" } } };
+export const Ready: Story = { args: { noteDefaultOpen: true } };
+export const NoteCollapsed: Story = { args: { noteDefaultOpen: false } };
+export const NoPicture: Story = {
+  args: { duel: fixtureDuel({ referenceImage: null }), noteDefaultOpen: true },
+};
+export const Casting: Story = { args: { isCasting: true, noteDefaultOpen: false } };
+export const Done: Story = { args: { duel: { done: true }, voted: 10, noteDefaultOpen: false } };
+export const PhoneWidth: Story = {
+  args: { noteDefaultOpen: true },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};

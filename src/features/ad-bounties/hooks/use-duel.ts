@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { appendSkipKey, castOutcome } from "../lib/client-rules";
 import { pairKey } from "../lib/pairing";
@@ -22,6 +22,7 @@ export function useDuel(campaignId: string) {
   const query = useQuery<Duel>({
     queryKey: ["requests", "duel", campaignId, round],
     queryFn: () => port.duel({ campaignId, skip: skipKeys }),
+    placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -40,20 +41,21 @@ export function useDuel(campaignId: string) {
 
   const duel = query.data;
   const current = duel && !duel.done ? duel : undefined;
+  const busy = cast.isPending || query.isFetching;
 
   return {
     duel,
     isLoading: query.isLoading,
     error: query.error ?? cast.error,
     voted,
-    isCasting: cast.isPending,
+    isCasting: busy,
     pick(winnerId: string) {
-      if (!current || cast.isPending) return;
+      if (!current || busy) return;
       const loserId = winnerId === current.left.adId ? current.right.adId : current.left.adId;
       cast.mutate({ winnerId, loserId });
     },
     skip() {
-      if (!current || cast.isPending) return;
+      if (!current || busy) return;
       setSkipKeys((keys) => appendSkipKey(keys, pairKey(current.left.adId, current.right.adId)));
       setRound((n) => n + 1);
     },

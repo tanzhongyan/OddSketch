@@ -6,8 +6,6 @@ export interface RequestScreenProps {
   line: ReactNode;
   backHref: string;
   backLabel: string;
-  /** Optional legacy prop kept until subpage tickets F4 and F5 remove it. */
-  selectedId?: string;
   children: ReactNode;
 }
 
