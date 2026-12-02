@@ -138,7 +138,31 @@ export async function handlePortWebhook(request: Request, providerName: string):
         .update(webhookEvents)
         .set({ status: "processed" })
         .where(eq(webhookEvents.id, rowId));
-      if (result === "applied") await applyPostCommitEffects(provider, event);
+      if (result === "unknown_order") {
+        // Kept as 200 so the provider does not retry; logged so a paid event for no order is visible.
+        logError({
+          requestId,
+          event: "webhook.unknown_order",
+          provider: provider.name,
+          eventId: event.eventId,
+          type: event.type,
+          error: "no matching order for this event",
+        });
+      }
+      if (result === "applied") {
+        try {
+          await applyPostCommitEffects(provider, event);
+        } catch (error) {
+          // The event is already applied and marked processed, so a retry would only skip it. Answer 200.
+          logError({
+            requestId,
+            event: "webhook.post_commit_failed",
+            provider: provider.name,
+            eventId: event.eventId,
+            error: error instanceof Error ? error.message : "post-commit error",
+          });
+        }
+      }
     }
   } catch (error) {
     logError({

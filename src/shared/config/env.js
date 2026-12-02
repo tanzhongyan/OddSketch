@@ -74,7 +74,7 @@ export const env = createEnv({
     SENTRY_DSN: z.string().url().optional(),
     /** Bearer secret guarding /api/cron/*. Unset means crons run in local development only. */
     CRON_SECRET: z.string().min(1).optional(),
-    /** Active payment provider adapter key (`src/server/payments/index.ts`). */
+    /** Active payment provider adapter key (`src/server/payments/port/registry.ts`). */
     PAYMENT_PROVIDER: z.enum(["stripe", "adyen"]).default("stripe"),
     /** Adyen API key. With the merchant account and HMAC key it enables the Adyen order provider when PAYMENT_PROVIDER=adyen. */
     ADYEN_API_KEY: z.string().min(1).optional(),

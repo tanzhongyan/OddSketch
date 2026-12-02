@@ -52,7 +52,11 @@ afterEach(async () => {
 const superCaller = () => callerAs(aal2Session(SUPER_ADMIN_ID));
 
 /** A pending sponsor order for a new player, optionally with a stuck webhook an hour old. */
-async function seedOrder(opts: { stuck?: boolean; providerStatus: string | null }) {
+async function seedOrder(opts: {
+  stuck?: boolean;
+  providerStatus: string | null;
+  status?: "pending" | "paid" | "disputed";
+}) {
   await seedCatalogue(db);
   const playerId = randomUUID();
   const orderId = randomUUID();
@@ -66,6 +70,7 @@ async function seedOrder(opts: { stuck?: boolean; providerStatus: string | null 
     provider: "stripe",
     providerRef,
     playerId,
+    status: opts.status ?? "pending",
     productKey: "sponsor_sgd_15",
     amountMinor: 1500,
     currency: "SGD",
@@ -173,6 +178,32 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
       before: "pending",
       after: "pending",
     });
+  });
+
+  it("reconcile never moves a disputed order, even when the provider reports paid", async () => {
+    const orderId = await seedOrder({ status: "disputed", providerStatus: "paid" });
+    await expect(superCaller().admin.payments.reconcile({ orderId })).resolves.toEqual({
+      before: "disputed",
+      after: "disputed",
+    });
+    const audits = await db
+      .select()
+      .from(orderStatusAudit)
+      .where(and(eq(orderStatusAudit.orderId, orderId), eq(orderStatusAudit.toStatus, "paid")));
+    expect(audits).toHaveLength(0);
+  });
+
+  it("reconcile on a paid order leaves a stuck webhook event received, so it stays visible", async () => {
+    const orderId = await seedOrder({ status: "paid", stuck: true, providerStatus: "paid" });
+    await expect(superCaller().admin.payments.reconcile({ orderId })).resolves.toEqual({
+      before: "paid",
+      after: "paid",
+    });
+    const [row] = await db
+      .select({ status: webhookEvents.status })
+      .from(webhookEvents)
+      .where(eq(webhookEvents.orderId, orderId));
+    expect(row?.status).toBe("received");
   });
 
   it("admin.flags.list returns every registered flag with its safeDefault and source", async () => {

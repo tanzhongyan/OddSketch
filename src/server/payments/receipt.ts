@@ -26,6 +26,7 @@ export async function sendAdyenReceipt(order: ReceiptOrder): Promise<void> {
     }
     const product = PRODUCTS[order.productKey as keyof typeof PRODUCTS];
     const item = product?.name ?? order.productKey;
+    // shortcut: assumes 2-decimal currencies; use Intl.NumberFormat when a non-SGD product is added
     const amount = `${order.currency} ${(order.amountMinor / 100).toFixed(2)}`;
     const date = order.createdAt.toISOString().slice(0, 10);
     const lines = [

@@ -2,16 +2,25 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+const requests = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+
 vi.mock("~/server/payments/port/registry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/server/payments/port/registry")>()),
   getOrderProvider: () => ({
     name: "fake",
     isConfigured: () => true,
     webhookAck: "[accepted]",
-    createCheckout: async (request: { orderId: string }) => ({
-      checkoutUrl: "https://checkout.example.com/session/cs_test_1",
-      providerRef: `cs_${request.orderId}`,
-    }),
+    createCheckout: async (request: { orderId: string }) => {
+      // Records whether the pending Order row already existed when the provider was called.
+      const { db: liveDb } = await import("~/server/db");
+      const { orders: orderRows } = await import("~/server/db/schema");
+      const [row] = await liveDb.select().from(orderRows).where(eq(orderRows.id, request.orderId));
+      requests.push({ ...request, pendingBeforeCall: row?.status === "pending" });
+      return {
+        checkoutUrl: "https://checkout.example.com/session/cs_test_1",
+        providerRef: `cs_${request.orderId}`,
+      };
+    },
     getOrderStatus: async () => null,
     verifyWebhook: () => ({ ok: false, status: 400, reason: "unused" }),
   }),
@@ -26,6 +35,7 @@ import { createDbOrderStore } from "~/server/payments/port/db-store";
 import type { PortEvent } from "~/server/payments/port/types";
 import { seedCatalogue } from "./catalogue-seed";
 import { sponsorEntitlementHook } from "./entitlement";
+import { startSponsorCheckout } from "./sponsor";
 
 const linked = (): SessionUser => ({
   id: randomUUID(),
@@ -131,5 +141,35 @@ describe("sponsor.checkoutStatus", () => {
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "failed" });
     const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
     expect(row?.status).toBe("expired");
+  });
+});
+
+describe("startSponsorCheckout", () => {
+  it("inserts the pending Order before the provider call, then stores the provider ref", async () => {
+    const session = linked();
+    await callerAs(session).points.balance();
+    const before = requests.length;
+
+    const { url } = await startSponsorCheckout(db, {
+      playerId: session.id,
+      tier: "sgd-15",
+      now: Date.now(),
+    });
+
+    expect(url).toBe("https://checkout.example.com/session/cs_test_1");
+    const request = requests[before];
+    expect(request).toMatchObject({ pendingBeforeCall: true, idempotencyKey: request?.orderId });
+    expect(String(request?.returnUrl)).toContain(
+      `/sponsor?checkout=done&session_id=${request?.orderId}`,
+    );
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(eq(orders.id, String(request?.orderId)));
+    expect(order).toMatchObject({
+      status: "pending",
+      providerRef: `cs_${request?.orderId}`,
+      provider: "fake",
+    });
   });
 });

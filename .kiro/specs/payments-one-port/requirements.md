@@ -65,6 +65,6 @@ Today there are two payment code paths. Stripe runs on the old `PaymentProvider`
 
 ## Requirement 9: configuration
 
-1. `@adyen/api-library` (^32.3.0) SHALL be added. Its rationale (official, MIT, typed, maintained by Adyen) goes in ADR 0003 and the commit message.
+1. `@adyen/api-library` (^32.3.0) SHALL be added. Its rationale (official, MIT, typed, maintained by Adyen) goes in ADR 0004 (`docs/decisions/0004-adyen-api-library.md`) and the commit message.
 2. `ADYEN_*` and `PAYMENT_PROVIDER` stay as already documented in `src/shared/config/env.js`, `.env.example` and `DEVELOPMENT.md`; update only what changes (webhook URL `/api/webhooks/payments/adyen`).
 3. With no Adyen keys, nothing about Adyen runs and every test passes.

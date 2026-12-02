@@ -29,9 +29,6 @@ export const customProvider: PaymentProvider = {
     // Call gateway REST API with params.amountMinor (integer cents) and params.currency
     return { checkoutUrl: "https://...", sessionId: "req_..." };
   },
-  async createBillingPortal() {
-    throw new Error("Portal not supported on one-time rail");
-  },
   verifyWebhook(rawBody, headers) {
     // Verify HMAC-SHA256 signature with timingSafeEqual and parse into NormalizedPaymentEvent
     return { ok: false, status: 400, reason: "Implement verification" };

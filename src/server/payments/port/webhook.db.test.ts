@@ -8,14 +8,16 @@ const fake = vi.hoisted(() => {
   const bodies = new Map<string, VerifyResult>();
   return {
     bodies,
+    configured: true,
     provider: {
-      name: "stripe",
-      webhookAck: '{"received":true}',
-      isConfigured: () => true,
+      name: "stripe" as string,
+      webhookAck: '{"received":true}' as string,
+      isConfigured: () => fake.configured,
       createCheckout: async () => ({ providerRef: "unused", checkoutUrl: "https://x" }),
       getOrderStatus: async () => null,
       verifyWebhook: (raw: string): VerifyResult =>
         bodies.get(raw) ?? { ok: false, status: 400, reason: "Bad signature" },
+      resolveOrderId: undefined as undefined | ((event: PortEvent) => Promise<string | null>),
     },
   };
 });
@@ -25,13 +27,23 @@ vi.mock("~/server/payments/port/registry", async (importOriginal) => ({
   getOrderProvider: () => fake.provider,
 }));
 
+// The receipt would look up the buyer's email in Supabase. These tests only count the calls.
+vi.mock("~/server/payments/receipt", () => ({ sendAdyenReceipt: vi.fn(async () => {}) }));
+
+vi.mock("~/server/log", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/server/log")>();
+  return { ...actual, logError: vi.fn(actual.logError) };
+});
+
 import { seedCatalogue } from "~/features/cosmetics/server";
 import "~/features/cosmetics/server"; // registers the sponsor entitlement hook with the port
 import { callerAs } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { orderStatusAudit, orders, webhookEvents } from "~/server/db/schema";
+import { logError } from "~/server/log";
 import { entitlementHook } from "~/server/payments/port/registry";
+import { sendAdyenReceipt } from "~/server/payments/receipt";
 import { handlePortWebhook } from "./webhook";
 
 const linked = (): SessionUser => ({
@@ -43,14 +55,14 @@ const linked = (): SessionUser => ({
 });
 
 /** A pending sponsor order for a fresh player, with a provider reference the events can name. */
-async function pendingOrder() {
+async function pendingOrder(provider: "stripe" | "adyen" = "stripe") {
   const session = linked();
   await callerAs(session).points.balance();
   const id = randomUUID();
   const providerRef = `cs_${id}`;
   await db.insert(orders).values({
     id,
-    provider: "stripe",
+    provider,
     providerRef,
     playerId: session.id,
     productKey: "sponsor_sgd_5",
@@ -76,13 +88,17 @@ const send = (body: string, provider = "stripe") =>
     provider,
   );
 
-const paidEvent = (order: { id: string; providerRef: string }, eventId: string): PortEvent => ({
+const paidEvent = (
+  order: { id: string; providerRef: string },
+  eventId: string,
+  provider: "stripe" | "adyen" = "stripe",
+): PortEvent => ({
   eventId,
-  provider: "stripe",
+  provider,
   type: "checkout.completed",
   providerRef: order.providerRef,
   orderId: order.id,
-  rawType: "checkout.session.completed",
+  rawType: provider === "adyen" ? "AUTHORISATION" : "checkout.session.completed",
   payload: {},
   amountMinor: 500,
   currency: "SGD",
@@ -99,6 +115,12 @@ beforeAll(async () => {
 
 beforeEach(() => {
   fake.bodies.clear();
+  fake.configured = true;
+  fake.provider.name = "stripe";
+  fake.provider.webhookAck = '{"received":true}';
+  fake.provider.resolveOrderId = undefined;
+  vi.mocked(sendAdyenReceipt).mockClear();
+  vi.mocked(logError).mockClear();
 });
 
 describe("handlePortWebhook", () => {
@@ -160,5 +182,122 @@ describe("handlePortWebhook", () => {
   it("answers 404 for a provider name the app does not know", async () => {
     const response = await send("anything", "paddle");
     expect(response.status).toBe(404);
+  });
+
+  it("logs webhook.unknown_order and still acknowledges a paid event for no known order", async () => {
+    const missing = { id: randomUUID(), providerRef: `cs_${randomUUID()}` };
+    const eventId = `evt_${randomUUID()}`;
+    const body = deliver([paidEvent(missing, eventId)]);
+
+    const response = await send(body);
+    expect(response.status).toBe(200);
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "webhook.unknown_order",
+        eventId,
+        type: "checkout.completed",
+      }),
+    );
+    const [row] = await db
+      .select({ status: webhookEvents.status })
+      .from(webhookEvents)
+      .where(and(eq(webhookEvents.provider, "stripe"), eq(webhookEvents.eventId, eventId)));
+    expect(row?.status).toBe("processed");
+  });
+
+  it("acknowledges an Adyen batch with its fixed body, and answers 503 when Adyen is not configured", async () => {
+    fake.provider.name = "adyen";
+    fake.provider.webhookAck = "[accepted]";
+    const order = await pendingOrder("adyen");
+    const body = deliver([paidEvent(order, `evt_${randomUUID()}`, "adyen")]);
+
+    const ok = await send(body, "adyen");
+    expect(ok.status).toBe(200);
+    expect(await ok.text()).toBe("[accepted]");
+
+    fake.configured = false;
+    const unset = await send(body, "adyen");
+    expect(unset.status).toBe(503);
+  });
+
+  it("answers 500 for an Adyen batch whose second item fails, keeps the first applied, and applies only the second on retry", async () => {
+    fake.provider.name = "adyen";
+    fake.provider.webhookAck = "[accepted]";
+    const first = await pendingOrder("adyen");
+    const second = await pendingOrder("adyen");
+    const body = deliver([
+      paidEvent(first, `evt_${randomUUID()}`, "adyen"),
+      paidEvent(second, `evt_${randomUUID()}`, "adyen"),
+    ]);
+
+    const realGrant = entitlementHook.grant.bind(entitlementHook);
+    const grant = vi.spyOn(entitlementHook, "grant").mockImplementation(async (order, tx) => {
+      if (order.id === second.id) throw new Error("transient database error");
+      return realGrant(order, tx);
+    });
+    const failed = await send(body, "adyen");
+    grant.mockRestore();
+    expect(failed.status).toBe(500);
+    expect(await statusOf(first.id)).toBe("paid");
+    expect(await statusOf(second.id)).toBe("pending");
+
+    const retried = await send(body, "adyen");
+    expect(retried.status).toBe(200);
+    expect(await statusOf(second.id)).toBe("paid");
+    const firstAudits = await db
+      .select()
+      .from(orderStatusAudit)
+      .where(eq(orderStatusAudit.orderId, first.id));
+    expect(firstAudits).toHaveLength(1);
+  });
+
+  it("resolves the order of a Stripe dispute that carries no order id, and marks the order disputed", async () => {
+    const order = await pendingOrder();
+    await send(deliver([paidEvent(order, `evt_${randomUUID()}`)]));
+    fake.provider.resolveOrderId = async () => order.id;
+
+    const eventId = `evt_${randomUUID()}`;
+    const dispute: PortEvent = {
+      eventId,
+      provider: "stripe",
+      type: "payment.disputed",
+      providerRef: null,
+      rawType: "charge.dispute.created",
+      payload: {},
+    };
+    const response = await send(deliver([dispute]));
+    expect(response.status).toBe(200);
+    expect(await statusOf(order.id)).toBe("disputed");
+    const [row] = await db
+      .select({ orderId: webhookEvents.orderId })
+      .from(webhookEvents)
+      .where(and(eq(webhookEvents.provider, "stripe"), eq(webhookEvents.eventId, eventId)));
+    expect(row?.orderId).toBe(order.id);
+  });
+
+  it("sends the Adyen receipt once, on the first delivery of a paid event", async () => {
+    fake.provider.name = "adyen";
+    fake.provider.webhookAck = "[accepted]";
+    const order = await pendingOrder("adyen");
+    const body = deliver([paidEvent(order, `evt_${randomUUID()}`, "adyen")]);
+
+    await send(body, "adyen");
+    await send(body, "adyen");
+    expect(sendAdyenReceipt).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 200 and logs webhook.post_commit_failed when a post-commit effect throws after the event applied", async () => {
+    fake.provider.name = "adyen";
+    fake.provider.webhookAck = "[accepted]";
+    const order = await pendingOrder("adyen");
+    const body = deliver([paidEvent(order, `evt_${randomUUID()}`, "adyen")]);
+    vi.mocked(sendAdyenReceipt).mockRejectedValueOnce(new Error("mail relay down"));
+
+    const response = await send(body, "adyen");
+    expect(response.status).toBe(200);
+    expect(await statusOf(order.id)).toBe("paid");
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "webhook.post_commit_failed" }),
+    );
   });
 });

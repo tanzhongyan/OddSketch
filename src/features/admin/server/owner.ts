@@ -290,7 +290,8 @@ export const paymentRoutes = {
 
       const store = createDbOrderStore(ctx.db);
       const record = await store.findById(input.orderId);
-      if (record && providerStatus && providerStatus !== before) {
+      // Reconcile only resolves a pending order. A provider status never moves a disputed or refunded order.
+      if (record && before === "pending" && providerStatus && providerStatus !== "pending") {
         await applyStatusChange(
           { store, hooks: entitlementHook, now: () => new Date() },
           record,
@@ -301,7 +302,8 @@ export const paymentRoutes = {
 
       const after = (await store.findById(input.orderId))?.status ?? before;
       await ctx.db.transaction(async (tx) => {
-        if (after !== "pending" && order.stuckEventIds.length > 0) {
+        // Stuck events are marked processed only when this reconcile moved the order out of pending.
+        if (before === "pending" && after !== "pending" && order.stuckEventIds.length > 0) {
           await tx
             .update(webhookEvents)
             .set({ status: "processed" })
