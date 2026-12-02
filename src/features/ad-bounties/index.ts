@@ -34,5 +34,8 @@ export { BillboardView } from "./components/billboard-view";
 export { CampaignView } from "./components/campaign-view";
 export { DrawAdScreen } from "./components/draw-ad-screen";
 export { LinkRequiredNotice } from "./components/link-required-notice";
+/** @public */
+export { PinnedDrawingSlot, type PinnedDrawingSlotProps } from "./components/pinned-drawing-slot";
 export { RequestScreen } from "./components/request-screen";
 export { VoteDuelView } from "./components/vote-duel-view";
+export { useBillboard } from "./hooks/use-billboard";

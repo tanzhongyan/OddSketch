@@ -1,3 +1,4 @@
+import type { LobbyCard } from "@repo/shared/contract";
 import { ROUND_MS } from "~/features/daily-dig";
 
 /** Home copy. It never uses the words ad, ads, advert, sponsor, brand or bounty (decision S58). */
@@ -26,6 +27,8 @@ export const HOME_COPY = {
     facts: ["Just you, then everyone votes", "30 s"],
     action: "Draw it",
     vote: "Vote on drawings",
+    seeAll: "See all Requests",
+    emptyBoard: "New Requests get pinned here. Check the board for the ones open now.",
     href: "/board",
   },
 } as const;
@@ -55,33 +58,28 @@ export function dailyCopy(daily: HomeDaily): { status: string; action: string } 
   return { status: `Round ${round} of 7`, action: `Continue round ${round}` };
 }
 
-/** One live public room, drawn as a house on the hill. */
-export interface HomeRoom {
-  code: string;
-  name: string;
-  players: number;
-  maxPlayers: number;
-}
-
 /** "9 rooms live · 37 players", or the empty line. */
-export function roomsLine(rooms: readonly HomeRoom[]): { lead: string; rest: string | null } {
+export function roomsLine(rooms: readonly LobbyCard[]): { lead: string; rest: string | null } {
   if (rooms.length === 0) return { lead: "No rooms live yet", rest: null };
-  const players = rooms.reduce((sum, room) => sum + room.players, 0);
+  const players = rooms.reduce((sum, room) => sum + room.playerCount, 0);
   return {
     lead: `${rooms.length} room${rooms.length === 1 ? "" : "s"} live`,
     rest: `${players} player${players === 1 ? "" : "s"}`,
   };
 }
 
-/** The Request pinned on the home notice board. */
+/** The Featured_Request pinned on the home Notice_Board. */
 export interface HomeRequest {
-  requester: string;
-  ask: string;
-  endsIn: string;
+  id: string;
+  requesterName: string;
+  description: string;
+  phase: "drawing" | "voting";
+  endsAt: string;
   moreOpen: number;
-  referenceSrc: string | null;
-  upNow: { src: string; label: string; by: string } | null;
-  reward: { name: string; kind: string };
+  referenceImage: { url: string; alt: string } | null;
+  prizes: { entryPoints: number; topThree: string[] };
+  drawHref: string;
+  voteHref: string;
 }
 
 export const BANNED_WORDS = /\b(ads?|advert\w*|sponsors?|sponsored|brands?|bount(?:y|ies))\b/i;

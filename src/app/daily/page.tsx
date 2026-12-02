@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cache } from "react";
 import { DailyPage, fixtureToday, ROUND_MS, utcDate } from "~/features/daily-dig";
+import { currentFlags } from "~/features/shop/server";
 import { site } from "~/shared/config/site";
 
 const loadToday = cache(async () => {
@@ -20,5 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Daily() {
-  return <DailyPage initialToday={await loadToday()} />;
+  const today = await loadToday();
+  const supportHref = currentFlags().sponsor_page ? "/sponsor" : null;
+  return <DailyPage initialToday={today} supportHref={supportHref} />;
 }

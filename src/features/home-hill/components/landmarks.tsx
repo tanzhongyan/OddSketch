@@ -260,17 +260,3 @@ export function CupIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-
-/** The prize tool: an auger with a wooden handle. */
-export function AugerIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" className={className}>
-      <g filter={WOBBLE} className={INK} strokeWidth="2.4" strokeLinecap="round">
-        <path d="M20 12h24" className="stroke-pole" strokeWidth="6" />
-        <path d="M32 12v14" strokeWidth="3" />
-        <path d="M28 26h8l-1 24-3 6-3-6z" className="fill-stratum-4" />
-        <path d="M28 32l8 4M28 40l8 4M28 48l6 3" fill="none" strokeWidth="1.8" />
-      </g>
-    </svg>
-  );
-}

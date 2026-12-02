@@ -1,8 +1,9 @@
 "use client";
 
 import { CREDIT_LINE } from "@repo/shared/contract";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
+import { AdSlot } from "~/shared/components/ad-slot";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { createFixtureRunPort } from "../run/fixture-port";
@@ -24,18 +25,26 @@ const STARTER_TOOL = {
   breakQuirk: "the blade chips into three crumbs",
 };
 
+const subscribeNoop = () => () => {};
+const getHydrated = () => true;
+const getNotHydrated = () => false;
+
 /**
  * The /daily screen: the seven-round run, then the end-of-day summary. The server page passes
  * today's rounds; the port is the only link to a backend.
  */
 export function DailyPage({
   initialToday,
+  supportHref = null,
   bottomSlot,
 }: {
   initialToday: RunToday;
+  /** `/sponsor` while sponsor_page is on, else null. */
+  supportHref?: string | null;
   /** Below the whole board at every width, never between the canvas and the submit button. */
   bottomSlot?: ReactNode;
 }) {
+  const hydrated = useSyncExternalStore(subscribeNoop, getHydrated, getNotHydrated);
   const [port] = useState(() => createFixtureRunPort({ store: browserStore() }));
   const view = useDailyRound({ today: initialToday, port, syncOnMount: true });
   const powerUp = useDailyPowerUp(view, initialToday.date);
@@ -83,12 +92,14 @@ export function DailyPage({
             onRetry={view.refetchToday}
             onPractise={view.practise}
             drawHref={DRAW_HREF}
+            supportHref={supportHref}
           />
         ) : (
           <DailyRound
             view={view}
             today={initialToday}
             tool={STARTER_TOOL}
+            supportHref={supportHref}
             powerUpSlot={
               <PowerUpButton
                 offers={powerUp.offers}
@@ -107,7 +118,18 @@ export function DailyPage({
           />
         )}
       </div>
-      {bottomSlot ? <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div> : null}
+      {bottomSlot ? (
+        <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div>
+      ) : !summaryPhase ? (
+        <div className="px-2.5 min-[700px]:px-6">
+          <AdSlot
+            slot="daily-bottom"
+            drawing={null}
+            loading={!hydrated}
+            supportHref={supportHref}
+          />
+        </div>
+      ) : null}
       {view.recognizerNeeded ? <RecognizerBridge key={view.recognizerAttempt} view={view} /> : null}
       <p className="m-0 px-3 text-sm text-muted-foreground min-[700px]:px-6">{CREDIT_LINE}</p>
     </main>

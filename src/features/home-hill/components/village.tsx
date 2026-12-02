@@ -1,189 +1,349 @@
+"use client";
+
+import { type LobbyCard, PUBLIC_ROOMS_MAX } from "@repo/shared/contract";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { type RoomState, roomCardState, sortRoomCards } from "~/features/ghost-rooms";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { cn } from "~/shared/lib/utils";
-import type { HomeRoom } from "../copy";
+import { layoutVillage, villageColumns } from "../village-layout";
 import { HouseArt } from "./landmarks";
 
-const H = 250;
-const TAG_W = 32;
-const TAG_H = 48;
-const LEVEL_TOP = [0, 58] as const;
-const FRONT_W = 72;
-const BACK_W = 58;
-const RATIO = 124 / 110;
-const MAX_HOUSES = 12;
+const DEFAULT_VILLAGE_WIDTH = 505;
 
-const tagClass =
-  "flex flex-col justify-center rounded-[6px_12px_6px_12px] border-[2.5px] border-border bg-card px-3 pt-1 pb-[5px] leading-[1.2] text-foreground shadow-[2px_3px_0_var(--color-shadow)] transition-transform duration-100 motion-reduce:transition-none";
+const tagCardClass =
+  "flex flex-col justify-center rounded-[6px_12px_6px_12px] border-[2.5px] border-border bg-card px-2.5 py-1 leading-[1.15] text-foreground shadow-[2px_3px_0_var(--color-shadow)] transition-transform duration-100 motion-reduce:transition-none";
 
-function TagText({ room }: { room: HomeRoom }) {
-  return (
-    <>
-      <b className="truncate text-[15px]">{room.name}</b>
-      <span className="text-sm whitespace-nowrap text-muted-foreground">
-        {room.players} of {room.maxPlayers} ·{" "}
-        <i className="font-bold text-brand-purple-ink not-italic">Join</i>
+const plankClass =
+  "flex flex-col justify-center overflow-hidden rounded-[5px_10px_5px_10px] border-2 border-border bg-card px-1.5 py-1 leading-[1.15] text-foreground shadow-[2px_3px_0_var(--color-shadow)] transition-transform duration-100 motion-reduce:transition-none";
+
+function StateLine({
+  room,
+  state,
+  compact,
+}: {
+  room: LobbyCard;
+  state: RoomState;
+  compact?: boolean;
+}) {
+  const size = compact ? "text-[11px]" : "text-[13px]";
+  if (state === "open") {
+    return (
+      <span className={cn(size, "truncate whitespace-nowrap text-muted-foreground")}>
+        {room.playerCount} of {room.maxPlayers}
+        <span className="sr-only"> players, open. </span>
+        <span aria-hidden="true"> · </span>
+        <strong className="font-bold text-brand-purple-ink">Join</strong>
       </span>
-    </>
+    );
+  }
+  if (state === "mid_match") {
+    return (
+      <span className={cn(size, "truncate whitespace-nowrap text-muted-foreground")}>
+        <span className="sr-only">
+          {room.playerCount} of {room.maxPlayers} players,{" "}
+        </span>
+        <span className="inline-block capitalize">playing</span>
+        <span className="sr-only">. </span>
+        <span aria-hidden="true"> · </span>
+        <strong className="font-bold text-brand-purple-ink">Watch</strong>
+      </span>
+    );
+  }
+  return (
+    <span className={cn(size, "truncate whitespace-nowrap text-muted-foreground")}>
+      <span className="sr-only">
+        {room.playerCount} of {room.maxPlayers} players,{" "}
+      </span>
+      <span className="inline-block capitalize">full</span>
+    </span>
   );
 }
 
-interface Placed {
-  room: HomeRoom;
-  k: number;
-  x: number;
-  bottom: number;
-  w: number;
-  h: number;
-  apex: number;
-  tag: { left: number; top: number } | null;
-}
-
-/** A fixed layout for each room count: the same count always looks the same. */
-export function layoutVillage(rooms: readonly HomeRoom[]): Placed[] {
-  const shown = rooms.slice(0, MAX_HOUSES);
-  const front = Math.min(shown.length, 6);
-  const back = shown.length - front;
-  const placed: Placed[] = shown.map((room, k) => {
-    const isFront = k < front;
-    const w = isFront ? FRONT_W : BACK_W;
-    const h = w * RATIO;
-    // A back house sits in the gap between two front houses, higher up the back hill.
-    const gap = Math.floor(((k - front + 0.5) * Math.max(1, front - 1)) / Math.max(1, back));
-    const x = isFront ? ((k + 0.5) / front) * 100 : ((gap + 1) / front) * 100;
-    const bottom = isFront ? (k % 2 ? 2 : 0) : 46;
-    const apex = H - bottom - h + ((28 - (k % 3) * 6) / 124) * h;
-    return { room, k, x, bottom, w, h, apex, tag: null };
-  });
-  const cap = shown.length <= 6 ? shown.length : 5;
-  const busiest = [...placed]
-    .sort((a, b) => b.room.players - a.room.players || a.k - b.k)
-    .slice(0, cap)
-    .sort((a, b) => a.x - b.x);
-  const low = busiest.filter((_, i) => i % 2 === 0);
-  const high = busiest.filter((_, i) => i % 2 === 1);
-  const spread = (i: number, m: number) => (m <= 1 ? 0.5 : i / (m - 1));
-  low.forEach((p, i) => {
-    p.tag = { left: spread(i, low.length) * (100 - TAG_W), top: LEVEL_TOP[1] };
-  });
-  high.forEach((p, i) => {
-    // Two tags sit between the low ones; three need the full spread to keep apart.
-    const f = high.length >= 3 ? spread(i, high.length) : (i + 0.5) / high.length;
-    p.tag = { left: f * (100 - TAG_W), top: LEVEL_TOP[0] };
-  });
-  return placed;
-}
-
-/** The village at 1180 px and up: houses on the crest, tags on strings, flags on the rest. */
-export function Village({ rooms }: { rooms: readonly HomeRoom[] }) {
-  const placed = layoutVillage(rooms);
+function RoomLabelBody({
+  room,
+  state,
+  compact,
+}: {
+  room: LobbyCard;
+  state: RoomState;
+  compact?: boolean;
+}) {
   return (
-    <ul
-      aria-label="Public rooms"
-      className="relative m-0 w-full list-none p-0"
-      style={{ height: H }}
-    >
-      <svg
-        aria-hidden="true"
-        focusable="false"
-        viewBox={`0 0 100 ${H}`}
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 z-[11] size-full overflow-visible"
+    <span className="flex min-w-0 flex-col gap-0.5">
+      <strong
+        className={cn(
+          "line-clamp-2 leading-[1.12] font-bold break-words",
+          compact ? "text-[13px]" : "text-[14px]",
+        )}
       >
-        {placed.map((p) => {
-          if (!p.tag) return null;
-          const sx = Math.max(p.tag.left + 4, Math.min(p.tag.left + TAG_W - 4, p.x));
-          const sy = p.tag.top + TAG_H - 4;
-          return (
+        {room.name}
+        <span className="sr-only">, </span>
+      </strong>
+      <StateLine room={room} state={state} compact={compact} />
+    </span>
+  );
+}
+
+/** Empty fenced plot with the "For sale: Build a room" wooden sign when 0 public rooms exist. */
+export function EmptyVillagePlot({ href }: { href: string }) {
+  return (
+    <div data-no-scribble="" className="flex flex-col items-start gap-2">
+      <div className="flex items-end gap-3">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 120 44"
+          className="h-11 w-[120px] shrink-0 overflow-visible"
+        >
+          <path
+            d="M8 14h104M8 28h104"
+            className="stroke-pole"
+            strokeWidth="4.5"
+            strokeLinecap="round"
+          />
+          {[14, 38, 62, 86, 106].map((x) => (
             <path
-              key={p.room.code}
-              d={`M${sx} ${sy}Q${(sx + p.x) / 2 + 1} ${(sy + p.apex) / 2} ${p.x} ${p.apex + 2}`}
-              fill="none"
-              className="stroke-border"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
+              key={x}
+              d={`M${x} 8l4-5 4 5v33h-8z`}
+              className="fill-wood stroke-shadow"
+              strokeWidth="2.2"
+              strokeLinejoin="round"
             />
-          );
-        })}
-      </svg>
-      {placed.map((p) => (
-        <li key={p.room.code}>
-          <Link href={`/rooms/${p.room.code}`} className="group text-foreground outline-none">
+          ))}
+        </svg>
+        <Link
+          href={href}
+          className={cn(
+            "flex w-fit -rotate-3 flex-col items-start rounded-[4px_16px_18px_5px/5px_20px_20px_4px] border-[2.5px] border-shadow bg-wood px-3.5 pt-[5px] pb-[7px] font-heading text-[22px] leading-[1.05] text-wood-ink shadow-[2px_3px_0_var(--color-shadow)] transition-transform duration-100 hover:-translate-y-0.5 hover:-rotate-1 motion-reduce:transition-none motion-reduce:hover:translate-none",
+            focusOutline,
+          )}
+        >
+          For sale
+          <b className="text-[28px] font-normal underline decoration-house-red decoration-[3px] underline-offset-[3px]">
+            Build a room
+          </b>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The desktop village (1180 px and up): one doodle house and label for every public room up to
+ * PUBLIC_ROOMS_MAX (20), ordered by `sortRoomCards`.
+ */
+export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [widthPx, setWidthPx] = useState(DEFAULT_VILLAGE_WIDTH);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next > 0) setWidthPx(next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const ordered = sortRoomCards(rooms).slice(0, PUBLIC_ROOMS_MAX);
+  const columns = villageColumns(widthPx);
+  const layout = layoutVillage(ordered.length, columns, widthPx);
+  const isPlankMode = ordered.length > 6;
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <ul
+        aria-label="Public rooms"
+        className="relative m-0 w-full list-none p-0"
+        style={{ height: layout.height }}
+      >
+        {isPlankMode ? (
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            viewBox={`0 0 ${widthPx} ${layout.height}`}
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 z-[1] size-full overflow-visible"
+          >
+            {layout.rowLedges.map((ledgeY, rowIdx) => (
+              <path
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed back-to-front row indices
+                key={rowIdx}
+                d={`M0 ${ledgeY} Q ${widthPx * 0.5} ${ledgeY - 5} ${widthPx} ${ledgeY} L ${widthPx} ${ledgeY + 12} Q ${widthPx * 0.5} ${ledgeY + 7} 0 ${ledgeY + 12} Z`}
+                className={
+                  rowIdx === 0
+                    ? "fill-hill-front stroke-hill-front-hatch"
+                    : "fill-hill-back stroke-hill-back-hatch"
+                }
+                strokeWidth="2"
+              />
+            ))}
+          </svg>
+        ) : (
+          <svg
+            aria-hidden="true"
+            focusable="false"
+            viewBox={`0 0 ${widthPx} ${layout.height}`}
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 z-[11] size-full overflow-visible"
+          >
+            {layout.plots.map((p) => {
+              const room = ordered[p.index];
+              if (!room) return null;
+              const sx = Math.max(
+                p.label.left + 8,
+                Math.min(p.label.left + p.label.width - 8, p.x),
+              );
+              const sy = p.label.top + p.label.height - 2;
+              const apexY = p.y - p.houseHeight + p.houseHeight * 0.16;
+              return (
+                <path
+                  key={room.code}
+                  d={`M${sx} ${sy} Q ${(sx + p.x) / 2 + 4} ${(sy + apexY) / 2} ${p.x} ${apexY}`}
+                  fill="none"
+                  className="stroke-border"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              );
+            })}
+          </svg>
+        )}
+
+        {layout.plots.map((p) => {
+          const room = ordered[p.index];
+          if (!room) return null;
+          const state = roomCardState(room);
+          const full = state === "full";
+          const houseZ = 10 + (10 - p.row * 2);
+          const labelZ = p.style === "string-tag" ? 24 : houseZ + 1;
+
+          const houseNode = (
             <span
+              aria-hidden="true"
               className={cn(
-                "absolute block transition-transform duration-100 group-hover:-translate-y-[3px] motion-reduce:transition-none",
-                "group-focus-visible:rounded-md group-focus-visible:outline-3 group-focus-visible:outline-offset-3 group-focus-visible:outline-ring group-focus-visible:outline-dashed",
+                "pointer-events-none absolute block transition-transform duration-100 motion-reduce:transition-none",
+                !full && "group-hover:-translate-y-[3px] group-focus-within:-translate-y-[3px]",
               )}
               style={{
-                left: `calc(${p.x}% - ${p.w / 2}px)`,
-                bottom: p.bottom,
-                width: p.w,
-                zIndex: p.bottom > 10 ? 5 : 10,
+                left: p.x - p.houseWidth / 2,
+                top: p.y - p.houseHeight,
+                width: p.houseWidth,
+                zIndex: houseZ,
               }}
             >
-              <HouseArt index={p.k} players={p.room.players} />
+              <HouseArt index={p.index} players={room.playerCount} />
             </span>
-            {p.tag ? (
-              <span
+          );
+
+          const labelStyle: React.CSSProperties = {
+            left: p.label.left,
+            top: p.label.top,
+            width: p.label.width,
+            height: p.label.height,
+            zIndex: labelZ,
+            transform: `rotate(${p.tiltDeg}deg)`,
+          };
+
+          if (full) {
+            return (
+              <li key={room.code} data-no-scribble="" data-room-state="full">
+                {houseNode}
+                <div
+                  className={cn(
+                    p.style === "plank" ? plankClass : tagCardClass,
+                    "absolute bg-muted text-muted-foreground shadow-none",
+                  )}
+                  style={labelStyle}
+                >
+                  <RoomLabelBody room={room} state={state} compact={p.style === "plank"} />
+                </div>
+              </li>
+            );
+          }
+
+          return (
+            <li key={room.code} data-no-scribble="" data-room-state={state} className="group">
+              {houseNode}
+              <Link
+                href={`/rooms/${room.code}`}
                 className={cn(
-                  tagClass,
-                  "absolute z-[14] group-hover:-translate-y-[3px]",
-                  p.k % 2 ? "rotate-[1.2deg]" : "-rotate-[1.2deg]",
+                  p.style === "plank" ? plankClass : tagCardClass,
+                  "absolute text-foreground group-hover:-translate-y-[3px] focus-visible:-translate-y-[3px]",
+                  focusOutline,
                 )}
-                style={{
-                  left: `${p.tag.left}%`,
-                  top: p.tag.top,
-                  width: `${TAG_W}%`,
-                  minHeight: TAG_H,
-                }}
+                style={labelStyle}
               >
-                <TagText room={p.room} />
-              </span>
-            ) : (
-              <span
-                className="absolute z-[12] flex h-[22px] min-w-[30px] items-center rounded-[1px_9px_8px_1px/1px_11px_11px_1px] border-2 border-border bg-card px-1.5 text-xs leading-none font-bold text-foreground shadow-[1px_2px_0_var(--color-shadow)] before:absolute before:-top-[3px] before:-left-[4.5px] before:h-[30px] before:w-[3px] before:rounded-[2px] before:bg-border before:content-['']"
-                style={{ left: `calc(${p.x}% + 4px)`, top: p.apex - 24 }}
-              >
-                <span className="sr-only">{p.room.name}, </span>
-                {p.room.players}/{p.room.maxPlayers}
-                <span className="sr-only"> players. Join</span>
-              </span>
-            )}
-          </Link>
-        </li>
-      ))}
-    </ul>
+                <RoomLabelBody room={room} state={state} compact={p.style === "plank"} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
-/** The village below 1180 px: up to four room tags, a row of houses and a "See all" plank. */
-export function StackedVillage({ rooms }: { rooms: readonly HomeRoom[] }) {
-  const busiest = [...rooms].sort((a, b) => b.players - a.players).slice(0, 4);
-  const houses = rooms.slice(0, 6);
+/**
+ * The village below 1180 px: every public room listed as a tag in a grid (2 columns from 360 px,
+ * 1 column below), with no "See all" cap, over up to 6 decorative houses.
+ */
+export function StackedVillage({ rooms }: { rooms: readonly LobbyCard[] }) {
+  const ordered = sortRoomCards(rooms).slice(0, PUBLIC_ROOMS_MAX);
+  const houses = ordered.slice(0, 6);
+
   return (
     <div className="flex flex-col gap-3">
-      <ul aria-label="Public rooms" className="m-0 grid list-none grid-cols-2 gap-2.5 p-0">
-        {busiest.map((room, i) => (
-          <li key={room.code}>
-            <Link
-              href={`/rooms/${room.code}`}
-              className={cn(
-                tagClass,
-                "min-h-12 hover:-translate-y-[3px]",
-                i % 2 ? "rotate-[1.2deg]" : "-rotate-[1.2deg]",
-                focusOutline,
-              )}
-            >
-              <TagText room={room} />
-            </Link>
-          </li>
-        ))}
+      <ul
+        aria-label="Public rooms"
+        className="m-0 grid list-none grid-cols-1 gap-2.5 p-0 min-[360px]:grid-cols-2"
+      >
+        {ordered.map((room, i) => {
+          const state = roomCardState(room);
+          const full = state === "full";
+          const tilt = i % 2 ? "rotate-[0.8deg]" : "-rotate-[0.8deg]";
+
+          if (full) {
+            return (
+              <li key={room.code} data-no-scribble="" data-room-state="full">
+                <div
+                  className={cn(
+                    tagCardClass,
+                    "min-h-12 bg-muted text-muted-foreground shadow-none",
+                    tilt,
+                  )}
+                >
+                  <RoomLabelBody room={room} state={state} />
+                </div>
+              </li>
+            );
+          }
+
+          return (
+            <li key={room.code} data-no-scribble="" data-room-state={state}>
+              <Link
+                href={`/rooms/${room.code}`}
+                className={cn(
+                  tagCardClass,
+                  "min-h-12 hover:-translate-y-[3px]",
+                  tilt,
+                  focusOutline,
+                )}
+              >
+                <RoomLabelBody room={room} state={state} />
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       <div aria-hidden="true" className="flex items-end justify-around gap-1 px-2">
         {houses.map((room, k) => (
           <span key={room.code} className="block w-[min(64px,15vw)]">
-            <HouseArt index={k} players={room.players} />
+            <HouseArt index={k} players={room.playerCount} />
           </span>
         ))}
       </div>

@@ -1,22 +1,27 @@
-import { BillboardCard } from "~/shared/components/crayon/billboard-card";
+import { AdSlot } from "~/shared/components/ad-slot";
 import { CorkBoard } from "~/shared/components/crayon/cork-board";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import type { PinnedDrawing } from "../types";
 import { BillboardGrid } from "./billboard-grid";
 
-const SUPPORTER_HREF = "/shop";
-
 export interface PinnedWallProps {
   pinned: PinnedDrawing[];
   title?: string;
+  /** `/sponsor` while sponsor_page is on, else null. */
+  supportHref?: string | null;
   className?: string;
 }
 
 /**
  * The secondary wall on `/board` (and pinned Request pages): a cork notice board holding the
- * winning drawings of closed Requests, or one wide house card box when nothing is pinned yet.
+ * winning drawings of closed Requests, or one wide `AdSlot` when nothing is pinned yet.
  */
-export function PinnedWall({ pinned, title = "Pinned on the wall", className }: PinnedWallProps) {
+export function PinnedWall({
+  pinned,
+  title = "Pinned on the wall",
+  supportHref = null,
+  className,
+}: PinnedWallProps) {
   return (
     <section aria-labelledby="pinned-wall" className={className}>
       <CorkBoard title={title} titleId="pinned-wall" panelClassName="flex flex-col gap-4 p-4">
@@ -28,7 +33,7 @@ export function PinnedWall({ pinned, title = "Pinned on the wall", className }: 
 
         {pinned.length === 0 ? (
           <div data-empty-wall-slot="" className="w-full">
-            <BillboardCard href={SUPPORTER_HREF} className="max-w-xl" />
+            <AdSlot slot="board-wall" drawing={null} supportHref={supportHref} />
           </div>
         ) : (
           <BillboardGrid ads={pinned} />

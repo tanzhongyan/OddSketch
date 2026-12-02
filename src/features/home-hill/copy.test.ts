@@ -2,9 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { HomeModes } from "./components/home-modes";
-import { layoutVillage } from "./components/village";
 import { BANNED_WORDS, dailyCopy, dailyStage, HOME_COPY, roomsLine } from "./copy";
-import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, FRESH_DAILY } from "./demo";
+import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, DEMO_VOTING_REQUEST, FRESH_DAILY } from "./demo";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("~/shared/config/env", () => ({ env: { NODE_ENV: "test" } }));
@@ -15,16 +14,38 @@ const text = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 
-const demoHtml = () =>
+const drawingHtml = () =>
   renderToStaticMarkup(
-    createElement(HomeModes, { daily: DEMO_DAILY, rooms: DEMO_ROOMS, request: DEMO_REQUEST }),
+    createElement(HomeModes, {
+      daily: DEMO_DAILY,
+      rooms: DEMO_ROOMS,
+      request: DEMO_REQUEST,
+      supportHref: "/sponsor",
+    }),
+  );
+const votingHtml = () =>
+  renderToStaticMarkup(
+    createElement(HomeModes, {
+      daily: DEMO_DAILY,
+      rooms: DEMO_ROOMS,
+      request: DEMO_VOTING_REQUEST,
+      supportHref: "/sponsor",
+    }),
   );
 const emptyHtml = () =>
-  renderToStaticMarkup(createElement(HomeModes, { daily: FRESH_DAILY, rooms: [], request: null }));
+  renderToStaticMarkup(
+    createElement(HomeModes, {
+      daily: FRESH_DAILY,
+      rooms: [],
+      request: null,
+      supportHref: "/sponsor",
+    }),
+  );
 
 describe("home copy", () => {
-  it("never uses the banned words (S58)", () => {
-    expect(text(demoHtml())).not.toMatch(BANNED_WORDS);
+  it("never uses the banned words across drawing, voting and empty board states (S58)", () => {
+    expect(text(drawingHtml())).not.toMatch(BANNED_WORDS);
+    expect(text(votingHtml())).not.toMatch(BANNED_WORDS);
     expect(text(emptyHtml())).not.toMatch(BANNED_WORDS);
     expect(JSON.stringify(HOME_COPY)).not.toMatch(BANNED_WORDS);
   });
@@ -52,7 +73,7 @@ describe("home copy", () => {
   });
 
   it("counts live rooms and players", () => {
-    expect(roomsLine(DEMO_ROOMS)).toEqual({ lead: "9 rooms live", rest: "37 players" });
+    expect(roomsLine(DEMO_ROOMS)).toEqual({ lead: "9 rooms live", rest: "38 players" });
     expect(roomsLine(DEMO_ROOMS.slice(0, 1))).toEqual({
       lead: "1 room live",
       rest: "5 players",
@@ -62,58 +83,44 @@ describe("home copy", () => {
 });
 
 describe("home hill", () => {
-  it("links each place into its mode and every house to its room", () => {
-    const html = demoHtml();
+  it("renders NoticeBoard in drawing phase with reference picture, prize line, Draw it, See all Requests and home-billboard", () => {
+    const html = drawingHtml();
     const hrefs = new Set([...html.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]));
     expect(hrefs).toContain("/daily");
     expect(hrefs).toContain("/board");
+    expect(hrefs).toContain(DEMO_REQUEST.drawHref);
     expect(hrefs).toContain("/rooms");
-    for (const room of DEMO_ROOMS) expect(hrefs).toContain(`/rooms/${room.code}`);
+    for (const room of DEMO_ROOMS) {
+      if (room.playerCount >= room.maxPlayers) {
+        expect(hrefs).not.toContain(`/rooms/${room.code}`);
+      } else {
+        expect(hrefs).toContain(`/rooms/${room.code}`);
+      }
+    }
     for (const path of ["/privacy", "/terms", "/refund"]) expect(hrefs).toContain(path);
-    expect(text(html)).toContain("Wheels of Doom 5 of 8 · Join");
-    expect(text(html)).toContain("Broom Closet, 2/8 players. Join");
-    expect(html).toContain("Continue round 3");
+    expect(html).toContain(`alt="${DEMO_REQUEST.referenceImage?.alt}"`);
+    expect(html).toContain("Everyone who takes part earns 50 points.");
+    expect(html).toContain("Drawing closes in");
+    expect(html).toContain("See all Requests");
+    expect(html).toContain('data-board-slot="home-billboard"');
+    expect(html).not.toContain("Up on the board");
+    expect(html).not.toContain("Looks only, never score.");
   });
 
-  it("shows the empty plot and the fresh dig with no live data", () => {
+  it("renders Vote on drawings as the primary action when Featured_Request is in voting phase", () => {
+    const html = votingHtml();
+    expect(html).toContain(`href="${DEMO_VOTING_REQUEST.voteHref}"`);
+    expect(html).toContain("Vote on drawings");
+    expect(html).toContain("Voting closes in");
+    expect(html).toContain("See all Requests");
+  });
+
+  it("shows the empty plot, empty board prompt and fresh dig with no live data", () => {
     const html = emptyHtml();
     expect(html).toContain("No rooms live yet");
     expect(html).toContain("Build a room");
     expect(html).toContain("Start today&#x27;s dig");
+    expect(html).toContain(HOME_COPY.draw.emptyBoard);
     expect(html).not.toContain("Reference picture");
-  });
-});
-
-describe("layoutVillage", () => {
-  const rooms = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({
-      code: `R${String(i).padStart(3, "0")}`,
-      name: `Room ${i}`,
-      players: (i * 5) % 8 || 1,
-      maxPlayers: 8,
-    }));
-
-  it.each([1, 3, 6, 9, 12])("gives %i rooms the same layout every time", (n) => {
-    expect(layoutVillage(rooms(n))).toEqual(layoutVillage(rooms(n)));
-  });
-
-  it("tags every house up to six rooms and the five busiest above that", () => {
-    expect(layoutVillage(rooms(6)).filter((p) => p.tag).length).toBe(6);
-    const nine = layoutVillage(rooms(9));
-    const tagged = nine.filter((p) => p.tag);
-    expect(tagged.length).toBe(5);
-    const minTagged = Math.min(...tagged.map((p) => p.room.players));
-    const maxUntagged = Math.max(...nine.filter((p) => !p.tag).map((p) => p.room.players));
-    expect(minTagged).toBeGreaterThanOrEqual(maxUntagged);
-  });
-
-  it.each([2, 5, 6, 9, 12])("never overlaps two tags on one level for %i rooms", (n) => {
-    const tags = layoutVillage(rooms(n)).flatMap((p) => (p.tag ? [p.tag] : []));
-    for (const a of tags) {
-      for (const b of tags) {
-        if (a === b || a.top !== b.top) continue;
-        expect(Math.abs(a.left - b.left)).toBeGreaterThanOrEqual(32);
-      }
-    }
   });
 });

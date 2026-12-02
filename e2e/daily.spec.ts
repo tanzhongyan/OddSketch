@@ -538,3 +538,79 @@ test("guest, none-left-today, and practice extra-time power-up states", async ({
     { powerUpId: "extra_time", context: { mode: "practice" } },
   ]);
 });
+
+for (const scheme of SCHEMES) {
+  for (const size of SIZES) {
+    test(`daily ad slots at ${size.name} (${scheme}): placement, no layout shift, blocked fallback and axe`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.route("**/api/analytics", (route) => route.abort());
+      await page.goto("/daily", { waitUntil: "networkidle" });
+
+      const sideSlot = page.locator('[data-board-slot="daily-side"]');
+      const bottomSlot = page.locator('[data-board-slot="daily-bottom"]');
+
+      await expect(bottomSlot).toBeVisible();
+      if (size.width >= 1180) {
+        await expect(sideSlot).toBeVisible();
+        await expect(sideSlot.getByRole("link", { name: "See supporter gifts" })).toBeVisible();
+        await expect(
+          bottomSlot.getByText("Open Requests: draw what someone asked for."),
+        ).toBeVisible();
+
+        const todayBox = await page.getByRole("region", { name: "Today's dig" }).boundingBox();
+        const sideBox = await sideSlot.boundingBox();
+        expect(todayBox && sideBox).toBeTruthy();
+        if (todayBox && sideBox) {
+          expect(sideBox.y).toBeGreaterThanOrEqual(todayBox.y + todayBox.height - 2);
+        }
+      } else {
+        await expect(sideSlot).toHaveCount(0);
+        await expect(bottomSlot.getByRole("link", { name: "See supporter gifts" })).toBeVisible();
+      }
+
+      await expectNoAxeViolations(page);
+
+      // Play into drawing phase and check daily-bottom sits below canvas and submit button without shifting them.
+      await startRound(page);
+      const docTop = (locator: ReturnType<Page["locator"]>) =>
+        locator.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return {
+            top: rect.top + window.scrollY,
+            bottom: rect.bottom + window.scrollY,
+            height: rect.height,
+          };
+        });
+      const canvasBefore = await docTop(page.locator("canvas").first());
+      const submitBefore = await docTop(
+        page.getByRole("button", { name: /Draw something|Bury it/ }),
+      );
+      const bottomBefore = await docTop(bottomSlot);
+      expect(bottomBefore.top).toBeGreaterThanOrEqual(submitBefore.bottom - 2);
+      expect(bottomBefore.top).toBeGreaterThanOrEqual(canvasBefore.bottom - 2);
+
+      // Hiding the House_Card switches to Board_Card with zero document layout shift.
+      const activeHouse = size.width >= 1180 ? sideSlot : bottomSlot;
+      const slotBefore = await docTop(activeHouse);
+      await activeHouse.getByRole("button", { name: "Hide for a week" }).click();
+      await expect(
+        activeHouse.getByText("Open Requests: draw what someone asked for."),
+      ).toBeVisible();
+
+      const canvasAfter = await docTop(page.locator("canvas").first());
+      const submitAfter = await docTop(
+        page.getByRole("button", { name: /Draw something|Bury it/ }),
+      );
+      const slotAfter = await docTop(activeHouse);
+      expect(Math.abs(canvasAfter.top - canvasBefore.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(submitAfter.top - submitBefore.top)).toBeLessThanOrEqual(1);
+      expect(Math.abs(slotAfter.height - slotBefore.height)).toBeLessThanOrEqual(1);
+
+      await expectNoAxeViolations(page);
+    });
+  }
+}

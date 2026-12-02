@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { BillboardView, RequestScreen } from "~/features/ad-bounties";
+import { currentFlags } from "~/features/shop/server";
 
 export const metadata: Metadata = {
   title: "Draw",
@@ -7,7 +9,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/board" },
 };
 
-export default function Board() {
+export default async function Board() {
+  await connection();
+  const supportHref = currentFlags().sponsor_page ? "/sponsor" : null;
   return (
     <RequestScreen
       title="Doodle Requests"
@@ -20,7 +24,7 @@ export default function Board() {
       backHref="/"
       backLabel="All modes"
     >
-      <BillboardView />
+      <BillboardView supportHref={supportHref} />
     </RequestScreen>
   );
 }

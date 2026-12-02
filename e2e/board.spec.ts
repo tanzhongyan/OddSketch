@@ -169,7 +169,11 @@ test("the home notice board renders on CorkBoard and links to /board", async ({ 
   await page.goto("/");
   const drawZone = page.getByRole("region", { name: "Doodle Requests" });
   await expect(drawZone.locator("[data-cork-board]")).toBeVisible();
-  await drawZone.getByRole("link", { name: "Draw it" }).click();
+  await expect(drawZone.getByRole("link", { name: "Draw it" })).toHaveAttribute(
+    "href",
+    /\/board\/[^/]+\/draw$/,
+  );
+  await drawZone.getByRole("link", { name: "See all Requests" }).click();
   await expect(page).toHaveURL(/\/board$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Doodle Requests");
 });

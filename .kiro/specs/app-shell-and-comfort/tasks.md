@@ -114,7 +114,7 @@
   - Check: at 375 and 1440, in Light and Dark: on `/`, `/rooms`, `/shop`, `/profile` and `/terms` tap the dock, pick Bug, type a note, send it, read the toast and see focus back on the dock; start a Daily round and see the dock gone until the round ends; on `/shop` at 375 pick an item and see the dock above the buy bar; run axe with the dialog open
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9_
 
-- [ ] 9. (FE, Opus 5.5) Rating ask after a session
+- [x] 9. (FE, Opus 5.5) Rating ask after a session
   - Files: create the planned `ask-rules.ts` in `src/features/feedback/` and its test, `src/features/feedback/components/rating-ask.tsx` with a story and a static markup test; modify `src/features/feedback/index.ts`
   - Files, one render call each: `src/features/daily-dig/components/daily-summary.tsx` (after the share button, ranked run only), `src/features/ghost-rooms/components/match-end.tsx` (after the standings), `src/features/ad-bounties/components/vote-duel-view.tsx` (a vote end state after `VOTE_SESSION_SIZE` votes or when no duel is left after one vote)
   - Produces: `RatingAsk`, `askDue`, `utcDay`, `VOTE_SESSION_SIZE`; property P7; the polite announcement; the "Thanks. That helps." state
@@ -122,14 +122,14 @@
   - Check: at 375 and 1440, in Light and Dark: finish a 7-round fixture run and see the card after the share button; pick "Loved it", type a note, press Send and read the thanks; finish a practice run the same day and see no card; clear the storage key, play the scripted mock room match to the end with `make mock-rooms` running, see the card after the standings and press "Not now"; cast 10 votes and see the end state with the card; listen for the announcement with a screen reader; run axe on each end screen
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9_
 
-- [ ] 10. (FE, Opus 5.5) Shared billboard slot
+- [x] 10. (FE, Opus 5.5) Shared billboard slot
   - Files: create the planned `ad-slot.tsx`, `ad-slot-rules.ts`, `ad-slot-rules.test.ts`, `ad-slot.test.tsx` and `ad-slot.stories.tsx` in `src/shared/components/`; modify `src/shared/components/crayon/billboard-card.tsx` (shape and the hide button), `packages/shared/analytics.ts` (`impression`, `house_card_shown`), `src/features/daily-dig/components/daily-round.tsx` (render `AdSlot`, delete `SUPPORTER_HREF`), `src/features/daily-dig/components/daily-summary.tsx` (render `AdSlot slot="daily-summary"` after the share button), `src/features/ad-bounties/components/pinned-wall.tsx` (the empty wall renders `AdSlot slot="board-wall"`), `src/app/daily/page.tsx` and `src/app/board/page.tsx` (read `sponsor_page`, pass `supportHref`)
   - Produces: `AdSlot`, `AD_SLOTS`, `SlotName`, `nextSlotView`; the House_Card and Board_Card views; one House_Card per page; the 7-day hide; property P5; a markup test that the server frame has the registry size and no class, id or data attribute with the banned words
   - Proof: `bun run test:unit src/shared/components/ad-slot-rules.test.ts`
   - Check: at 375 and 1440, in Light and Dark: open `/daily` and see the House_Card in the side slot at 1440; press "Hide for a week" and see the Board_Card in the same box with no jump; reload and see the Board_Card again; clear storage, turn `sponsor_page` off in `FEATURE_FLAGS_OVERRIDE` and see the plain-text line; open `/board` with an empty pinned wall and see the House_Card in the wall's box; open each AdSlot story; run axe on each view
   - _Requirements: 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.8, 7.10, 7.11; ad-bounties 12.6_
 
-- [ ] 11. (FE, Opus 5.5) Pinned drawing in a slot
+- [x] 11. (FE, Opus 5.5) Pinned drawing in a slot
   - Files: create `PinnedDrawingSlot` in `src/features/ad-bounties/components/` with a story and a static markup test; modify `src/features/ad-bounties/index.ts`
   - Produces: `PinnedDrawingSlot` renders `AdSlot` with a `ReplayCanvas`, the artist line and the requester line, and reports impressions through the impression route; the wide and tall shapes both fit the drawing at 4:3
   - Proof: `bun run test:unit src/features/ad-bounties/components`
@@ -143,14 +143,14 @@
   - Check: at 1440, in Light and Dark, drag a loop on the sky and watch it hold for 12 seconds and fade out by 14; start a drag on the Daily button and see no stroke and the link still work; at 375 with touch emulation swipe up on the grass and see the page scroll, then drag sideways and see a stroke; turn on reduced motion and see a stroke vanish at once at 14 seconds; draw, go to `/daily` and back, and see clean paper; switch the theme and see the next stroke use the other palette; run axe on home
   - _Requirements: 8.7, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 15.3_
 
-- [ ] 13. (FE, Opus 5.5) Village for every public room
+- [x] 13. (FE, Opus 5.5) Village for every public room
   - Files: rewrite `src/features/home-hill/components/village.tsx`; create the planned `village-layout.ts` and `village-layout.test.ts` in `src/features/home-hill/`; modify `src/features/home-hill/components/home-modes.tsx`, `src/features/home-hill/components/home-modes.stories.tsx` (0, 1, 6, 7, 12, 15 and 20 rooms), `src/features/home-hill/copy.ts` (the Room_Card type from ghost-rooms replaces `HomeRoom`), `docs/design/DESIGN.md` (the Home world row's village text)
   - Produces: `layoutVillage`, `villageColumns`; the string-tag and plank layouts; `StackedVillage` lists every room; the accessible names of the design; properties P1 and P2; `MAX_HOUSES` and the tag caps gone
   - Proof: `bun run test:unit src/features/home-hill/village-layout.test.ts`
   - Check: at 375 and 1440, in Light and Dark, open the village stories at 0, 1, 6, 7, 12, 15 and 20 rooms and read every name; tab through every house; join an open room; open a mid-match room and arrive as a spectator; see a full room skipped by Tab and read as "full"; at 1440 by 900 see no vertical scroll with 15 rooms and at most 80 px with 20; run axe on each story
   - _Requirements: 8.3, 8.4, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11_
 
-- [ ] 14. (FE, Opus 5.5) Request board and home billboard slot
+- [x] 14. (FE, Opus 5.5) Request board and home billboard slot
   - Files: create the planned `notice-board.tsx` in `src/features/home-hill/components/`, and the planned `featured-request.ts` and its test in `src/features/home-hill/`; modify `src/features/home-hill/components/home-modes.tsx` (the Doodle Requests place of the design, the reward tag removed, the `home-billboard` slot added), `src/features/home-hill/copy.ts`, `src/features/home-hill/copy.test.ts`, `src/features/home-hill/demo.ts`
   - Produces: `NoticeBoard`, `featuredRequest`, the new `HomeRequest`; the prize line; the phase-based primary action; the empty board line; the copy test covers every board string
   - Proof: `bun run test:unit src/features/home-hill`
