@@ -167,7 +167,7 @@
   - Proof: `bun run test:unit packages/shared/contract`
   - _Requirements: 5.4, 6.1, 6.2_
 
-- [ ] 13.2 (FE) C2 frontend on fakes
+- [x] 13.2 (FE) C2 frontend on fakes
   - Files: `.kiro/log.md`, `.kiro/specs/TRACKER.md`
   - Produces: the spec's screens run on the Fake_Backend in Storybook and e2e, with `make mock-rooms` running in another terminal; run by the Room_Owner
   - Proof: `make stories-build e2e`

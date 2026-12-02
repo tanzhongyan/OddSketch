@@ -158,7 +158,7 @@
   - Proof: `bun run test --project=db scripts/seed-campaign.db.test.ts`
   - _Requirements: 1.15, 1.16, 1.17_
 
-- [ ] 21. Final gates
+- [x] 21. Final gates
   - Files: none; fix only what a gate reports, inside this plan's files
   - Produces: green gates; `git grep -nw -e elo -e brief src/features/ad-bounties scripts/seed-campaign.ts` prints nothing
   - Proof: `make check`

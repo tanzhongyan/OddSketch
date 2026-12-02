@@ -36,7 +36,9 @@ export async function isLocalSupabaseAvailable(
     const res = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/health`, {
       signal: AbortSignal.timeout(1500),
     });
-    return res.ok;
+    // Reachable is not enough: the specs sign in with these keys, so skip when they are not exported.
+    const { env } = await import("../../src/shared/config/env");
+    return res.ok && Boolean(env.NEXT_PUBLIC_SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY);
   } catch {
     return false;
   }

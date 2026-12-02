@@ -91,7 +91,7 @@ The screens import only these. They never import `~/server/**` and never send a 
   - Proof: `node scripts/playwright-run.mjs board`
   - _Requirements: 4.14, 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11, 12.14_
 
-- [ ] F6. (FE, Opus 5.5) Frontend gates
+- [x] F6. (FE, Opus 5.5) Frontend gates
   - Files: none; fix only what a gate reports, inside this plan's files
   - Produces: green gates; `git grep -n "CampaignStrip\|RequestsWorkspace\|CampaignPanel" src` prints nothing
   - Click-through: at 375 px and 1440 px, in Light and Dark, walk the whole flow once. Open `/board`, pick an open Request, see its picture, then draw and submit. Read the note, vote ten duels, then view the pinned wall. Run the full axe loop of `e2e/board.spec.ts`.
