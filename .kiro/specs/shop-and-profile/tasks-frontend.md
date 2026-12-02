@@ -40,14 +40,14 @@
   - Proof: `bun run test:unit src/features/shop`
   - _Requirements: 1.2, 1.3, 1.6, 2.2, 7.2, 7.3, 9.1_
 
-- [ ] F2. (FE, Opus 5.5) Cards with their own action
+- [x] F2. (FE, Opus 5.5) Cards with their own action
   - Files: `components/item-card.tsx`, `item-card.stories.tsx`, create `components/offer-card.tsx`, `offer-card.stories.tsx`, `components/shop-filters.tsx`, `shop-filters.stories.tsx`; `packages/shared/tokens.ts` and `docs/design/DESIGN.md` "Rarity tags" (`rarity-legendary` becomes `rarity-limited`, add `rarity-unobtainable`, both checked by `make contrast`), then `make tokens`
   - Produces: one rarity tag token per rarity of sponsor-and-cosmetics; `ItemCard` with a Try on control and the action button for every state, the limited and power-up perk notes; `OfferCard` with price, held and free-today notes; `ShopFilters` with Kind_Filter chips and Rarity_Filter toggles
   - Check: in Storybook at 375 px and 1440 px, Light and Dark: Tab through a redeemable card and reach Try on then "Redeem for N pts"; read every state story's button or text; toggle Limited and Epic in the filters story; axe shows no violations
   - Proof: `make stories-build`
   - _Requirements: 2.1 to 2.8, 8.1, 8.4, 8.5, 8.6, 9.2_
 
-- [ ] F3. (FE, Opus 5.5) Shop page on All with filters
+- [x] F3. (FE, Opus 5.5) Shop page on All with filters
   - Needs: F5 (`RedeemDialog`)
   - Files: `components/shop-client.tsx`, `components/try-it-on.tsx`, `shop-client.stories.tsx`; delete `components/sponsor-card.tsx`, `components/buy-dialog.tsx`, `buy-dialog.stories.tsx` and the `BuyBar`; `e2e/shop-profile.spec.ts`
   - Produces: the All grid of cosmetics and Offers, filters in the URL, the empty-filter state, the compact Try it on on phones, the `RedeemDialog` for cosmetics and Offers with the toasts of the design and "Redeemed <name>" in the status region, the link dialog for guests
@@ -55,7 +55,7 @@
   - Proof: `bunx playwright test e2e/shop-profile.spec.ts`
   - _Requirements: 1.1 to 1.7, 2.6, 2.7, 3.1 to 3.8, 4.1 to 4.5, 7.1, 8.2, 8.3, 10.2_
 
-- [ ] F4. (FE, Opus 5.5) Profile inventory, power-ups and assisted mark
+- [x] F4. (FE, Opus 5.5) Profile inventory, power-ups and assisted mark
   - Files: `src/features/profile/view-model.ts`, `view-model.test.ts`, create `components/inventory-grid.tsx`, `inventory-grid.stories.tsx`, `components/power-up-stock.tsx`, `power-up-stock.stories.tsx`; `components/profile-client.tsx`; `e2e/shop-profile.spec.ts`
   - Produces: owned cosmetics grouped by kind with Equip, Equipped, Refunded and On hold; held power-ups and free uses; the Assisted tag on history rows
   - Check: at 375 px and 1440 px, Light and Dark: open `/profile`, equip Washi Tape from the inventory, reload and see it equipped on the profile card; see the Peek count; see an Assisted day in history; as a guest see the link card; axe passes

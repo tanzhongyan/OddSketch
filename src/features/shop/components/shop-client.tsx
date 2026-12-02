@@ -1,32 +1,40 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Chip } from "~/shared/components/crayon/chip";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import type { Cosmetic, CosmeticKind } from "../ports";
+import {
+  DEFAULT_FILTERS,
+  type ShopFilters as Filters,
+  filterItems,
+  filtersToSearch,
+  parseFilters,
+} from "../filters";
 import { appCodeOf } from "../ports";
 import { redeemErrorMessage, useMe, useShop } from "../use-shop";
 import {
+  cosmeticEntry,
   equippedOf,
   type ItemAction,
   itemAction,
   itemState,
-  KIND_LABEL,
   lookOf,
+  offerEntry,
   pointsShort,
+  type ShopEntry,
+  sortItems,
 } from "../view-model";
 import { sceneOf } from "./cosmetic-scene";
 import { ItemCard } from "./item-card";
 import { LinkDialog } from "./link-dialog";
-import { SponsorCard } from "./sponsor-card";
+import { OfferCard } from "./offer-card";
+import { ShopFilters } from "./shop-filters";
 import { useStatusRegion } from "./status-region";
-import { BuyBar, TryItOn } from "./try-it-on";
-
-const KINDS: readonly CosmeticKind[] = ["tool", "character", "pen", "frame"];
+import { TryItOn } from "./try-it-on";
 
 const SKELETON_IDS = ["a", "b", "c", "d", "e", "f"];
 
@@ -44,131 +52,229 @@ export function ShopSkeleton() {
   );
 }
 
-/** The /shop screen: the Try it on preview, one kind of item at a time, the sponsor gifts and the phone buy bar. */
-export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string | null }) {
+function mergeFilterSearch(current: string, next: Filters): string {
+  const merged = new URLSearchParams(current);
+  merged.delete("kind");
+  merged.delete("rarity");
+  const filterPart = filtersToSearch(next);
+  if (filterPart) {
+    for (const [key, value] of new URLSearchParams(filterPart.slice(1))) {
+      merged.set(key, value);
+    }
+  }
+  const serialized = merged.toString();
+  return serialized ? `?${serialized}` : "";
+}
+
+function entryName(entry: ShopEntry): string {
+  return entry.type === "cosmetic" ? entry.item.name : entry.offer.name;
+}
+
+function entryDetail(entry: ShopEntry): string {
+  return entry.type === "cosmetic" ? entry.item.description : entry.offer.effect;
+}
+
+function entryPrice(entry: ShopEntry): number | null {
+  return entry.type === "cosmetic" ? entry.item.pricePoints : entry.offer.pricePoints;
+}
+
+/** The /shop screen: All cosmetics and power-up Offers with URL-synced filters and Try it on. */
+export function ShopClient({
+  resumeRedeemId = null,
+  initialFilters,
+}: {
+  resumeRedeemId?: string | null;
+  /** Used by stories to open with preset filters without mutating browser history. */
+  initialFilters?: Filters;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchString = searchParams?.toString() ?? "";
+
   const { announce, region } = useStatusRegion();
-  const { list, buy, equip } = useShop({ onAnnounce: announce });
+  const { list, powerUps, buy, redeemPowerUp, equip } = useShop({ onAnnounce: announce });
   const me = useMe();
-  const [confirming, setConfirming] = useState<Cosmetic | null>(null);
-  const [linking, setLinking] = useState<Cosmetic | null>(null);
+
+  const [filters, setFilters] = useState<Filters>(
+    () => initialFilters ?? parseFilters(new URLSearchParams(searchString)),
+  );
+  const [confirming, setConfirming] = useState<ShopEntry | null>(null);
+  const [linking, setLinking] = useState<ShopEntry | null>(null);
   const [redeemError, setRedeemError] = useState<string | null>(null);
   const redeemKey = useRef<string>("");
-  const [tab, setTab] = useState<CosmeticKind>("tool");
-  const [picked, setPicked] = useState<Partial<Record<CosmeticKind, string>>>({});
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialFilters) return;
+    setFilters(parseFilters(new URLSearchParams(searchString)));
+  }, [initialFilters, searchString]);
+
+  const updateFilters = (next: Filters) => {
+    setFilters(next);
+    if (!initialFilters && pathname) {
+      const nextSearch = mergeFilterSearch(searchString, next);
+      router.replace(`${pathname}${nextSearch}`, { scroll: false });
+    }
+  };
 
   const data = list.data;
+  const offersData = powerUps.data;
   const isLinked = me.data?.linked ?? false;
+  const balance = data?.balance ?? offersData?.balance ?? 0;
+
+  const catalogue = data?.catalogue ?? [];
+  const inventory = data?.inventory ?? [];
+  const offers = offersData?.powerUps ?? [];
+
+  const allEntries = useMemo(
+    () => sortItems([...catalogue.map(cosmeticEntry), ...offers.map(offerEntry)]),
+    [catalogue, offers],
+  );
 
   // Back from the link redirect: reopen the confirm dialog for the item the guest chose.
   const resumed = useRef(false);
   useEffect(() => {
     if (resumed.current || !resumeRedeemId || !data || !isLinked) return;
-    const item = data.catalogue.find((entry) => entry.id === resumeRedeemId);
+    const match = allEntries.find((entry) => entry.id === resumeRedeemId);
+    if (!match) return;
     resumed.current = true;
-    if (item && !data.inventory.some((entry) => entry.cosmeticId === item.id)) {
+    const alreadyOwned =
+      match.type === "cosmetic" && inventory.some((entry) => entry.cosmeticId === match.id);
+    if (!alreadyOwned) {
       redeemKey.current = crypto.randomUUID();
-      setConfirming(item);
+      setConfirming(match);
     }
-  }, [resumeRedeemId, data, isLinked]);
+  }, [resumeRedeemId, data, isLinked, allEntries, inventory]);
 
-  // One idempotency key per open dialog: a retry reuses it, a reopen makes a new one.
-  const openRedeem = (item: Cosmetic) => {
+  const openRedeem = (entry: ShopEntry) => {
     redeemKey.current = crypto.randomUUID();
     setRedeemError(null);
-    setConfirming(item);
+    setConfirming(entry);
   };
 
-  const onRedeem = (item: Cosmetic) => {
-    if (!data || item.pricePoints === null) return;
+  const handleRedeem = (entry: ShopEntry) => {
+    const price = entryPrice(entry);
+    if (price === null) return;
     if (!isLinked) {
-      setLinking(item);
+      setLinking(entry);
       return;
     }
-    const short = pointsShort(item.pricePoints, data.balance);
+    const short = pointsShort(price, balance);
     if (short > 0) {
       announce(`Need ${short} more points`);
       return;
     }
-    openRedeem(item);
+    openRedeem(entry);
   };
 
-  const onConfirm = (item: Cosmetic) => {
+  const handleRedeemError = (entry: ShopEntry, error: unknown) => {
+    const code = appCodeOf(error);
+    if (code === "link_required") {
+      setConfirming(null);
+      setLinking(entry);
+      return;
+    }
+    const message = redeemErrorMessage(error);
+    if (code) {
+      toast.error(message);
+      setConfirming(null);
+    } else {
+      setRedeemError(message);
+    }
+    announce(message);
+  };
+
+  const handleConfirm = (entry: ShopEntry) => {
     setRedeemError(null);
-    buy.mutate(
-      { cosmeticId: item.id, idempotencyKey: redeemKey.current, name: item.name },
+    if (entry.type === "cosmetic") {
+      buy.mutate(
+        { cosmeticId: entry.item.id, idempotencyKey: redeemKey.current, name: entry.item.name },
+        {
+          onSuccess: () => setConfirming(null),
+          onError: (error) => handleRedeemError(entry, error),
+        },
+      );
+      return;
+    }
+    redeemPowerUp.mutate(
+      { powerUpId: entry.offer.id, idempotencyKey: redeemKey.current, name: entry.offer.name },
       {
         onSuccess: () => setConfirming(null),
-        onError: (error) => {
-          const code = appCodeOf(error);
-          if (code === "link_required") {
-            setConfirming(null);
-            setLinking(item);
-            return;
-          }
-          const message = redeemErrorMessage(error);
-          if (code) {
-            toast.error(message);
-            setConfirming(null);
-          } else {
-            setRedeemError(message);
-          }
-          announce(message);
-        },
+        onError: (error) => handleRedeemError(entry, error),
       },
     );
   };
 
-  const catalogue = data?.catalogue ?? [];
-  const inventory = data?.inventory ?? [];
   const equipped = equippedOf(inventory, catalogue);
   const context = {
     inventory,
     equipped,
-    balance: data?.balance ?? 0,
+    balance,
     isLinked,
     today: new Date().toISOString().slice(0, 10),
   };
-  const shown = catalogue.filter((item) => item.kind === tab && item.sponsorTier === null);
-  const selected =
-    shown.find((item) => item.id === picked[tab]) ??
-    shown.find((item) => item.id === equipped[tab]) ??
+
+  const shown = useMemo(() => filterItems(allEntries, filters), [allEntries, filters]);
+  const keyOf = (entry: ShopEntry) => `${entry.type}:${entry.id}`;
+  const selectedEntry =
+    shown.find((entry) => keyOf(entry) === pickedKey) ??
+    allEntries.find((entry) => keyOf(entry) === pickedKey) ??
     shown[0] ??
     null;
-  const selectedState = selected ? itemState(selected, context) : null;
+
+  const selectedState = selectedEntry
+    ? itemState(
+        selectedEntry.type === "cosmetic" ? selectedEntry.item : selectedEntry.offer,
+        context,
+      )
+    : null;
   const selectedAction =
-    selected && selectedState ? itemAction(selected, selectedState, context.balance) : null;
-  const scene = sceneOf(lookOf(catalogue, equipped, selected));
+    selectedEntry && selectedState
+      ? itemAction(
+          selectedEntry.type === "cosmetic" ? selectedEntry.item : selectedEntry.offer,
+          selectedState,
+          context.balance,
+        )
+      : null;
+
+  const scene =
+    selectedEntry?.type === "cosmetic"
+      ? sceneOf(lookOf(catalogue, equipped, selectedEntry.item))
+      : null;
+
   const starters = new Set(
     inventory.filter((entry) => entry.source === "starter").map((entry) => entry.cosmeticId),
   );
 
-  const onSponsor = (item: Cosmetic) => {
-    const message = isLinked
-      ? `Sponsor checkout for ${item.name} is not open yet.`
-      : "Link an account first. Sponsor gifts stay with your account.";
-    toast(message);
-    announce(message);
+  const onActEntry = (entry: ShopEntry, action: ItemAction) => {
+    if (action.kind === "redeem" || action.kind === "short") handleRedeem(entry);
+    else if (action.kind === "equip" && entry.type === "cosmetic") {
+      equip.mutate({ cosmeticId: entry.item.id, name: entry.item.name });
+    }
   };
 
-  const onAct = (item: Cosmetic, action: ItemAction) => {
-    if (action.kind === "redeem" || action.kind === "short") onRedeem(item);
-    else if (action.kind === "equip") equip.mutate({ cosmeticId: item.id, name: item.name });
-    else if (action.kind === "sponsor") onSponsor(item);
-  };
-  const equipPending = equip.isPending && equip.variables?.cosmeticId === selected?.id;
+  const equipPendingSelected =
+    selectedEntry?.type === "cosmetic" &&
+    equip.isPending &&
+    equip.variables?.cosmeticId === selectedEntry.item.id;
+  const redeemPending = buy.isPending || redeemPowerUp.isPending;
+  const hasAnything = allEntries.length > 0;
+  const isEmptyCatalogue = !list.isPending && !list.isError && !hasAnything;
+  const isEmptyFilter = !list.isPending && hasAnything && shown.length === 0;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pt-2 pb-32 min-[700px]:px-6 min-[700px]:pb-8">
+    <main className="mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pt-2 pb-24 min-[700px]:px-6 min-[700px]:pb-8">
       {region}
       <div className="flex flex-col gap-3 min-[700px]:grid min-[700px]:grid-cols-[280px_minmax(0,1fr)] min-[700px]:items-start min-[700px]:gap-5 min-[1100px]:grid-cols-[340px_minmax(0,1fr)]">
-        {selected && selectedAction ? (
+        {selectedEntry && selectedAction ? (
           <TryItOn
-            item={selected}
+            entry={selectedEntry}
             action={selectedAction}
-            pending={equipPending}
-            onAct={onAct}
-            look={scene.look}
-            lookLabel={scene.label}
+            pending={equipPendingSelected}
+            onAct={onActEntry}
+            look={scene?.look}
+            lookLabel={scene?.label}
           />
         ) : (
           <span className="hidden min-[700px]:block" />
@@ -177,22 +283,22 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
           <div className="mb-3.5 flex flex-wrap items-center gap-3">
             <h1 className="m-0 font-heading text-5xl leading-none">Shop</h1>
             <span className="grow" />
-            <p className="m-0 font-pixel text-xl">
-              You have{" "}
-              <b data-testid="balance">{data ? data.balance.toLocaleString("en") : "..."}</b> pts
-            </p>
+            {list.isError && powerUps.isError ? null : (
+              <p className="m-0 font-pixel text-xl">
+                You have{" "}
+                <b data-testid="balance">
+                  {data || offersData ? balance.toLocaleString("en") : "..."}
+                </b>{" "}
+                pts
+              </p>
+            )}
           </div>
-          <fieldset className="m-0 mb-3.5 flex min-w-0 flex-wrap gap-2.5 border-0 p-0">
-            <legend className="sr-only">Category</legend>
-            {KINDS.map((kind) => (
-              <Chip key={kind} selected={tab === kind} onSelectedChange={() => setTab(kind)}>
-                {KIND_LABEL[kind]}
-              </Chip>
-            ))}
-          </fieldset>
+          <div className="mb-4">
+            <ShopFilters filters={filters} onChange={updateFilters} />
+          </div>
           {list.isPending ? <ShopSkeleton /> : null}
           {list.isError ? (
-            <StickerCard role="alert" className="max-w-md gap-3 py-4">
+            <StickerCard role="alert" className="mb-4 max-w-md gap-3 py-4">
               <h2 className="m-0 font-heading text-3xl">The shop did not load</h2>
               <p className="m-0">Check your connection, then try again.</p>
               <CrayonButton tone="daily" onClick={() => void list.refetch()} className="self-start">
@@ -200,56 +306,89 @@ export function ShopClient({ resumeRedeemId = null }: { resumeRedeemId?: string 
               </CrayonButton>
             </StickerCard>
           ) : null}
-          {data && data.catalogue.length === 0 ? (
+          {powerUps.isError && !list.isError ? (
+            <StickerCard role="alert" className="mb-4 max-w-md gap-2 py-3">
+              <p className="m-0 font-bold">Power-ups did not load.</p>
+              <CrayonButton
+                tone="secondary"
+                onClick={() => void powerUps.refetch()}
+                className="min-h-11 self-start text-xl"
+              >
+                Retry
+              </CrayonButton>
+            </StickerCard>
+          ) : null}
+          {isEmptyCatalogue ? (
             <StickerCard className="max-w-md gap-2 py-4">
               <h2 className="m-0 font-heading text-3xl">Nothing for sale yet</h2>
               <p className="m-0">New cosmetics are on the way.</p>
             </StickerCard>
           ) : null}
-          <h2 id="shop-kind" className="sr-only">
-            {KIND_LABEL[tab]}
+          {isEmptyFilter ? (
+            <StickerCard className="max-w-md gap-3 py-4">
+              <h2 className="m-0 font-heading text-3xl">Nothing here. Try another filter.</h2>
+              <CrayonButton
+                tone="daily"
+                onClick={() => updateFilters(DEFAULT_FILTERS)}
+                className="self-start"
+              >
+                Clear filters
+              </CrayonButton>
+            </StickerCard>
+          ) : null}
+          <h2 id="shop-grid-heading" className="sr-only">
+            Shop items
           </h2>
           {shown.length > 0 ? (
             <ul
-              aria-labelledby="shop-kind"
+              aria-labelledby="shop-grid-heading"
               className="m-0 grid list-none grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] min-[700px]:gap-4"
             >
-              {shown.map((item) => (
-                <li key={item.id} className="min-w-0">
-                  <ItemCard
-                    item={item}
-                    state={itemState(item, context)}
-                    balance={context.balance}
-                    starter={starters.has(item.id)}
-                    selected={item.id === selected?.id}
-                    pending={equip.isPending && equip.variables?.cosmeticId === item.id}
-                    onTryOn={(next) => setPicked((prev) => ({ ...prev, [tab]: next.id }))}
-                    onAct={onAct}
-                  />
-                </li>
-              ))}
+              {shown.map((entry) => {
+                const entryKey = keyOf(entry);
+                const selected = selectedEntry ? keyOf(selectedEntry) === entryKey : false;
+                if (entry.type === "offer") {
+                  return (
+                    <li key={entryKey} className="min-w-0">
+                      <OfferCard
+                        offer={entry.offer}
+                        state={itemState(entry.offer, context)}
+                        balance={context.balance}
+                        selected={selected}
+                        onTryOn={() => setPickedKey(entryKey)}
+                        onAct={(_offer, action) => onActEntry(entry, action)}
+                      />
+                    </li>
+                  );
+                }
+                return (
+                  <li key={entryKey} className="min-w-0">
+                    <ItemCard
+                      item={entry.item}
+                      state={itemState(entry.item, context)}
+                      balance={context.balance}
+                      starter={starters.has(entry.item.id)}
+                      selected={selected}
+                      pending={equip.isPending && equip.variables?.cosmeticId === entry.item.id}
+                      onTryOn={() => setPickedKey(entryKey)}
+                      onAct={(_item, action) => onActEntry(entry, action)}
+                    />
+                  </li>
+                );
+              })}
             </ul>
-          ) : null}
-          {data ? (
-            <SponsorCard
-              gifts={data.catalogue.filter((item) => item.sponsorTier !== null)}
-              onSponsor={onSponsor}
-            />
           ) : null}
         </div>
       </div>
-      {selected && selectedAction ? (
-        <BuyBar item={selected} action={selectedAction} pending={equipPending} onAct={onAct} />
-      ) : null}
       <RedeemDialog
         open={confirming !== null}
-        reward={confirming?.name ?? ""}
-        detail={confirming?.description ?? ""}
-        cost={{ kind: "points", price: confirming?.pricePoints ?? 0 }}
-        balance={data?.balance ?? 0}
-        status={buy.isPending ? "pending" : redeemError ? "error" : "idle"}
+        reward={confirming ? entryName(confirming) : ""}
+        detail={confirming ? entryDetail(confirming) : ""}
+        cost={{ kind: "points", price: confirming ? (entryPrice(confirming) ?? 0) : 0 }}
+        balance={balance}
+        status={redeemPending ? "pending" : redeemError ? "error" : "idle"}
         error={redeemError ?? undefined}
-        onRedeem={() => (confirming ? onConfirm(confirming) : undefined)}
+        onRedeem={() => (confirming ? handleConfirm(confirming) : undefined)}
         onCancel={() => setConfirming(null)}
       />
       <LinkDialog

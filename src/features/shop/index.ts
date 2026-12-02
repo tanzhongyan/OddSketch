@@ -3,6 +3,7 @@
 // UI exports
 export { ProfilePortrait, sceneOf } from "./components/cosmetic-scene";
 export { ItemThumb } from "./components/item-art";
+export { ItemCard } from "./components/item-card";
 export { PointsPill } from "./components/points-pill";
 export { ShopSkeleton } from "./components/shop-client";
 export { ShopClosed } from "./components/shop-closed";
@@ -22,6 +23,7 @@ export type {
   Equipped,
   InventoryItem,
   Ports,
+  PowerUpOffer,
   Profile,
   ProfilePort,
   ShopPort,
@@ -35,4 +37,13 @@ export {
   useMe,
   useShop,
 } from "./use-shop";
-export { lookOf } from "./view-model";
+export {
+  cosmeticEntry,
+  equippedOf,
+  type ItemAction,
+  type ItemState,
+  itemState,
+  KIND_LABEL,
+  lookOf,
+  sortItems,
+} from "./view-model";

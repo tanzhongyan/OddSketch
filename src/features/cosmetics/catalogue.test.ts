@@ -7,23 +7,6 @@ import { catalogueRowSchema, STARTER_SET } from "./rules";
 
 const publicDir = path.resolve(import.meta.dirname, "../../../public");
 
-/** Seed items whose art the shop frontend has not drawn yet. Each art drop removes its ids. */
-const ART_PENDING = new Set([
-  "duck-scoop",
-  "map-trowel",
-  "moon-rock-pick",
-  "sock-puppet",
-  "peekaboo-owl",
-  "lantern-lou",
-  "rainbow-smear",
-  "hourglass-pencil",
-  "comet-crayon",
-  "crust-frame",
-  "keyhole-frame",
-  "party-streamers",
-  "playtester-ribbon",
-]);
-
 describe("catalogue seed", () => {
   it("holds the 46 items with unique ids", () => {
     expect(CATALOGUE_SEED).toHaveLength(46);
@@ -59,10 +42,10 @@ describe("catalogue seed", () => {
     ]);
   });
 
-  it("every seed image exists under public/cosmetics/, except the art still pending", () => {
+  it("every seed image exists under public/cosmetics/", () => {
     for (const item of CATALOGUE_SEED) {
       const exists = existsSync(path.join(publicDir, item.image));
-      expect(exists, item.image).toBe(!ART_PENDING.has(item.id));
+      expect(exists, item.image).toBe(true);
     }
   });
 });

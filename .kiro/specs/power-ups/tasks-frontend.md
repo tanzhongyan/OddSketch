@@ -35,7 +35,7 @@
   - Proof: `bun run test:unit src/features/power-ups`
   - _Requirements: 4.9, 5.3, 8.1, 8.2, 8.3, 9.1, 9.2, 9.3_
 
-- [ ] F2. (FE, Opus 5.5) Power-up button with the RedeemDialog
+- [x] F2. (FE, Opus 5.5) Power-up button with the RedeemDialog
   - Needs: shop-and-profile F5 (`RedeemDialog`)
   - Files: create `components/power-up-button.tsx`, `power-up-button.stories.tsx`
   - Produces: `PowerUpButton` with ready, used, guest, "No power-ups left today" and loading states and a menu of the offers allowed in the mode; stories that open the `RedeemDialog` for a points, a free-today and a held offer, too poor, pending and error
@@ -43,7 +43,7 @@
   - Proof: `make stories-build`
   - _Requirements: 5.1, 5.5, 5.6, 5.7, 5.8, 5.9, 6.1, 6.8, 6.9, 6.10_
 
-- [ ] F3. (FE, Opus 5.5) Peek panel and depth hint list
+- [x] F3. (FE, Opus 5.5) Peek panel and depth hint list
   - Files: create `components/peek-panel.tsx`, `peek-panel.stories.tsx`, `depth-hint-list.tsx`, `depth-hint-list.stories.tsx`
   - Produces: `PeekPanel` that draws six doodles at 96 px with the class name and the CC BY 4.0 credit links, beside the canvas from 700 px and as a sideways strip on phones; loading and error with Retry; `DepthHintList` deepest first with tombstones marked "Used"
   - Check: in Storybook at 375 px and 1440 px, Light and Dark: open the peek, scroll the phone strip sideways, follow both credit links, press Retry on the error story, close the panel; open the depth hint and read every tier; axe shows no violations

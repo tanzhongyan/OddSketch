@@ -1,84 +1,116 @@
-import { useEffect, useRef, useState } from "react";
-import { StickerCard } from "~/shared/components/crayon/sticker-card";
-import { useDockRaise } from "~/shared/hooks/use-floating-dock";
-import type { Cosmetic } from "../ports";
-import type { ItemAction } from "../view-model";
-import { type Look, TryOnScene } from "./cosmetic-scene";
-import { ItemThumb } from "./item-art";
-import { ActionButton } from "./item-card";
+"use client";
 
-export interface SelectedItemProps {
-  item: Cosmetic;
+import type { PowerUpId } from "@repo/shared/contract";
+import { ChevronDown, ChevronUp, Eye, Hourglass, type LucideIcon, Ruler } from "lucide-react";
+import { useState } from "react";
+import { focusOutline } from "~/shared/components/crayon/focus";
+import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { Button } from "~/shared/components/ui/button";
+import { cn } from "~/shared/lib/utils";
+import type { ItemAction, ShopEntry } from "../view-model";
+import { type Look, TryOnScene } from "./cosmetic-scene";
+import { ActionButton, ItemNotes } from "./item-card";
+
+const OFFER_ICONS: Record<PowerUpId, LucideIcon> = {
+  peek: Eye,
+  hint: Ruler,
+  extra_time: Hourglass,
+};
+
+export interface TryItOnProps {
+  entry: ShopEntry;
   action: ItemAction;
   pending?: boolean;
-  onAct: (item: Cosmetic, action: ItemAction) => void;
+  onAct: (entry: ShopEntry, action: ItemAction) => void;
+  look?: Look;
+  lookLabel?: string;
+  /** Starts the phone panel collapsed when true; desktop always shows the full preview. */
+  defaultCollapsed?: boolean;
 }
 
-/** The "Try it on" sticker: the selected item on the player, its copy and the one action. */
+/**
+ * The "Try it on" sticker: shows a cosmetic on the player's doodler or a power-up's effect line,
+ * with the same action button as its card. Compact and collapsible above the grid on phones.
+ */
 export function TryItOn({
+  entry,
+  action,
+  pending = false,
+  onAct,
   look,
   lookLabel,
-  ...props
-}: SelectedItemProps & { look: Look; lookLabel: string }) {
-  const { item } = props;
+  defaultCollapsed = false,
+}: TryItOnProps) {
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  const name = entry.type === "cosmetic" ? entry.item.name : entry.offer.name;
+  const detail = entry.type === "cosmetic" ? entry.item.description : entry.offer.effect;
+  const item = entry.type === "cosmetic" ? entry.item : entry.offer;
+  const OfferIcon = entry.type === "offer" ? OFFER_ICONS[entry.offer.id] : null;
+
   return (
     <StickerCard
       role="region"
       aria-label="Preview"
-      className="gap-2.5 p-2.5 max-[699px]:grid max-[699px]:grid-cols-[132px_minmax(0,1fr)] max-[699px]:items-center max-[699px]:gap-x-3 max-[699px]:gap-y-1 min-[700px]:sticky min-[700px]:top-2 min-[700px]:p-3.5"
+      className="gap-2.5 p-3 min-[700px]:sticky min-[700px]:top-2 min-[700px]:p-3.5"
     >
-      <h2 className="m-0 font-heading text-3xl max-[699px]:hidden">Try it on</h2>
-      <TryOnScene look={look} label={lookLabel} />
-      <div className="min-w-0">
-        <p className="m-0 font-heading text-2xl leading-tight">{item.name}</p>
-        <p className="m-0 text-sm text-pretty text-muted-foreground">{item.description}</p>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="m-0 font-heading text-2xl leading-none min-[700px]:text-3xl">Try it on</h2>
+        <Button
+          variant="ghost"
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls="try-it-on-body"
+          onClick={() => setCollapsed((prev) => !prev)}
+          className={cn(
+            "min-h-11 gap-1 rounded-md border-2 border-border px-3 text-sm font-bold text-card-foreground min-[700px]:hidden",
+            focusOutline,
+          )}
+        >
+          {collapsed ? (
+            <>
+              Show
+              <ChevronDown aria-hidden="true" className="size-4" />
+            </>
+          ) : (
+            <>
+              Hide
+              <ChevronUp aria-hidden="true" className="size-4" />
+            </>
+          )}
+        </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3 max-[699px]:hidden">
-        <ActionButton {...props} className="min-h-12 text-2xl" />
-      </div>
-      <p className="m-0 text-sm text-muted-foreground max-[699px]:col-span-2">
-        Cosmetics change looks and sound only. They never change score.
-      </p>
-    </StickerCard>
-  );
-}
 
-/** The phone bar above the tabs: the selected item and its action, always in reach. */
-/** The height of an element while it shows, 0 while it is hidden. */
-function useShownHeight<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const measure = () => setHeight(node.offsetHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, height] as const;
-}
-
-export function BuyBar(props: SelectedItemProps) {
-  const { item } = props;
-  const [ref, height] = useShownHeight<HTMLDivElement>();
-  useDockRaise(height > 0 ? height + 8 : 0);
-  return (
-    <StickerCard
-      ref={ref}
-      role="region"
-      aria-label="Selected item"
-      className="fixed inset-x-2 bottom-[76px] z-30 flex-row items-center gap-2.5 py-2 pr-2 pl-2.5 min-[700px]:hidden"
-    >
-      <span className="grid size-12 shrink-0 place-items-center rounded-md border-2 border-border bg-chip">
-        <ItemThumb item={item} alt="" className="size-10" />
-      </span>
-      <div className="min-w-0 flex-1" aria-live="polite">
-        <p className="m-0 truncate font-heading text-xl leading-tight">{item.name}</p>
-        <p className="m-0 truncate text-sm">{item.description}</p>
+      <div
+        id="try-it-on-body"
+        className={cn("flex flex-col gap-2.5", collapsed && "max-[699px]:hidden")}
+      >
+        {entry.type === "cosmetic" && look && lookLabel ? (
+          <TryOnScene look={look} label={lookLabel} />
+        ) : OfferIcon ? (
+          <div className="grid aspect-[4/3] w-full place-items-center rounded-md border-2 border-border bg-chip p-4">
+            <OfferIcon aria-hidden="true" strokeWidth={2.4} className="size-16 text-brand-purple" />
+          </div>
+        ) : null}
+        <div className="min-w-0">
+          <p className="m-0 font-heading text-2xl leading-tight">{name}</p>
+          <p className="m-0 text-base text-pretty text-muted-foreground min-[700px]:text-sm">
+            {detail}
+          </p>
+        </div>
+        <ItemNotes item={item} />
+        <ActionButton
+          item={item}
+          action={action}
+          pending={pending}
+          onAct={(_target, nextAction) => onAct(entry, nextAction)}
+          className="min-h-12 w-full text-2xl"
+        />
+        {entry.type === "cosmetic" ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            Cosmetics change looks and sound only. They never change score.
+          </p>
+        ) : null}
       </div>
-      <ActionButton {...props} className="min-h-12 shrink-0" />
     </StickerCard>
   );
 }
