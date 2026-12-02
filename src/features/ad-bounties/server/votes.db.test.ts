@@ -861,3 +861,26 @@ describe("issued pairs and the vote cap", () => {
     expect(stored.length).toBeLessThanOrEqual(VOTE_CAP_PER_REQUEST);
   });
 });
+
+describe("a vote's ads belong to its campaign", () => {
+  it("rejects a vote whose ad belongs to another campaign", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const other = await rows.campaign({ status: "voting" });
+    const inCampaign = await rows.ad(campaign.id);
+    const otherAd = await rows.ad(other.id);
+    const voter = await rows.player();
+    await expect(rows.vote(campaign.id, voter, inCampaign.id, otherAd.id)).rejects.toMatchObject({
+      cause: { code: "23503" },
+    });
+  });
+
+  it("accepts a vote between two ads of its campaign", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const a = await rows.ad(campaign.id);
+    const b = await rows.ad(campaign.id);
+    const voter = await rows.player();
+    await expect(rows.vote(campaign.id, voter, a.id, b.id)).resolves.toMatchObject({
+      campaignId: campaign.id,
+    });
+  });
+});

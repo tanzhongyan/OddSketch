@@ -134,6 +134,20 @@
       "when": 1796203756374,
       "tag": "0018_orders_refunded_minor",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796221118737,
+      "tag": "0019_append_only_no_truncate",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796221248564,
+      "tag": "0020_wet_goblin_queen",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   customType,
+  foreignKey,
   index,
   pgTable,
   primaryKey,
@@ -264,6 +265,7 @@ export const adEntries = pgTable(
   }),
   (t) => [
     unique("ad_entries_campaign_player_uniq").on(t.campaignId, t.playerId),
+    unique("ad_entries_id_campaign_uniq").on(t.id, t.campaignId),
     check("ad_entries_place_range", sql`${t.place} is null or ${t.place} between 1 and 3`),
     check(
       "ad_entries_moderation_values",
@@ -317,6 +319,16 @@ export const votes = pgTable(
   }),
   (t) => [
     unique("votes_voter_pair_uniq").on(t.voterId, t.adLowId, t.adHighId),
+    foreignKey({
+      name: "votes_ad_low_campaign_fk",
+      columns: [t.adLowId, t.campaignId],
+      foreignColumns: [adEntries.id, adEntries.campaignId],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "votes_ad_high_campaign_fk",
+      columns: [t.adHighId, t.campaignId],
+      foreignColumns: [adEntries.id, adEntries.campaignId],
+    }).onDelete("cascade"),
     check("votes_winner_side_values", sql`${t.winnerSide} in ('left', 'right')`),
     check("votes_pair_ordered", sql`${t.adLowId} < ${t.adHighId}`),
     check(
