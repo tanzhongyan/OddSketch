@@ -10,7 +10,6 @@ import { type WorkerClient, WorkerUnavailableError, workerClient } from "~/serve
 import { pickFreeCode } from "./code";
 
 const CODE_TRIES = 5;
-const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
 
 export function createRoomsRouter(deps?: { random?: () => number; worker?: WorkerClient }) {
   const worker = deps?.worker ?? workerClient;
@@ -74,21 +73,22 @@ export function createRoomsRouter(deps?: { random?: () => number; worker?: Worke
       }),
 
     lookup: protectedProcedure
-      .use(limits.read)
+      .use(limits.roomJoin)
       .input(routeContract["rooms.lookup"].input)
       .output(routeContract["rooms.lookup"].output)
       .query(async ({ ctx, input }) => {
         const [room] = await ctx.db.select().from(rooms).where(eq(rooms.code, input.code));
+        if (!room) throw appError("room_not_found", "Room not found or expired");
 
-        const now = new Date();
-        if (!room || room.lastActivityAt.getTime() < now.getTime() - ROOM_TTL_MS) {
-          throw appError("room_not_found", "Room not found or expired");
-        }
-
+        // The Worker is the source of truth for a live room; a live lookup extends the row's life.
         const view = await viewOnWorker(worker, input.code);
         if (!view) {
           throw appError("room_not_found", "Room not found or expired");
         }
+        await ctx.db
+          .update(rooms)
+          .set({ lastActivityAt: new Date() })
+          .where(eq(rooms.code, input.code));
 
         return {
           code: view.code,

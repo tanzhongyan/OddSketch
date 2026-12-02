@@ -1,9 +1,9 @@
 import { type MatchResultBody, ROOM_POINTS_RATE, ROOM_WIN_BONUS } from "@repo/shared/contract";
-import { asc, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { earnPlayPoints } from "~/features/points";
 import { generateHandle } from "~/server/auth/players";
 import type { Db } from "~/server/db";
-import { matchResults, players } from "~/server/db/schema";
+import { matchResults, players, rooms } from "~/server/db/schema";
 
 const MIN_PLAYERS_FOR_CREDIT = 3;
 
@@ -72,6 +72,9 @@ export async function recordMatchResult(
     if (inserted.length === 0) {
       return { recorded: false, credited: [] };
     }
+
+    // A finished match shows the room is in use, so its row must not expire under it.
+    await tx.update(rooms).set({ lastActivityAt: new Date() }).where(eq(rooms.code, body.roomCode));
 
     const distinctStandingIds = new Set(body.standings.map((s) => s.playerId));
     if (distinctStandingIds.size < MIN_PLAYERS_FOR_CREDIT) {

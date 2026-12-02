@@ -272,7 +272,7 @@ describe("rooms router db tests", () => {
     });
   });
 
-  it("lookup is NOT_FOUND with room_not_found for an absent code, expired DB row, or closed Worker room", async () => {
+  it("lookup is NOT_FOUND with room_not_found for an absent code or closed Worker room", async () => {
     const { worker, views } = fakeWorker();
     const caller = callerAs(guest(randomUUID()), createRoomsRouter({ worker }));
 
@@ -280,29 +280,38 @@ describe("rooms router db tests", () => {
     expect(absentErr).toMatchObject({ code: "NOT_FOUND" });
     expect(appCodeOf(absentErr)).toBe("room_not_found");
 
-    const hostId = randomUUID();
-    await db.insert(players).values({ id: hostId, handle: "OldHost" });
-
-    const expiredDate = new Date(Date.now() - 25 * 60 * 60 * 1000);
-    await db.insert(rooms).values({
-      code: "EXPD",
-      hostId,
-      settings: defaultSettings(FIXTURE_THEME_POOL),
-      visibility: "public",
-      lastActivityAt: expiredDate,
-    });
-    trackedRooms.push("EXPD");
-
-    const expiredErr = await caller.lookup({ code: "EXPD" }).catch((e: unknown) => e);
-    expect(expiredErr).toMatchObject({ code: "NOT_FOUND" });
-    expect(appCodeOf(expiredErr)).toBe("room_not_found");
-
     const created = await caller.create({ settings: defaultSettings(FIXTURE_THEME_POOL) });
     trackedRooms.push(created.code);
     views.set(created.code, null);
     const closedErr = await caller.lookup({ code: created.code }).catch((e: unknown) => e);
     expect(closedErr).toMatchObject({ code: "NOT_FOUND" });
     expect(appCodeOf(closedErr)).toBe("room_not_found");
+  });
+
+  it("lookup finds a live room whose row is over 24 h old and extends it", async () => {
+    const { worker, views } = fakeWorker();
+    const hostId = randomUUID();
+    await db.insert(players).values({ id: hostId, handle: "OldHost" });
+    const settings = defaultSettings(FIXTURE_THEME_POOL);
+    await db.insert(rooms).values({
+      code: "EXPD",
+      hostId,
+      settings,
+      visibility: "private",
+      lastActivityAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+    });
+    views.set("EXPD", {
+      code: "EXPD",
+      name: null,
+      hostId,
+      settings,
+      phase: "playing",
+      players: [],
+    });
+    const caller = callerAs(guest(randomUUID()), createRoomsRouter({ worker }));
+    await expect(caller.lookup({ code: "EXPD" })).resolves.toMatchObject({ phase: "playing" });
+    const [row] = await db.select().from(rooms).where(eq(rooms.code, "EXPD"));
+    expect(row?.lastActivityAt.getTime()).toBeGreaterThan(Date.now() - 5000);
   });
 
   it("lookup fails with INTERNAL_SERVER_ERROR when the Worker is down", async () => {
