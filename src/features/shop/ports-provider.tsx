@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState } from "react";
+import { FIXTURE_PORTS } from "~/shared/lib/fixture-ports";
 import { useTRPCClient } from "~/trpc/react";
 import { createFixturePorts, type Scenario } from "./fixtures";
 import type { Ports, ProfilePort, ShopPort } from "./ports";
@@ -24,7 +25,9 @@ export function PortsProvider({
 }) {
   const client = useTRPCClient();
   const [own] = useState(
-    () => ports ?? (scenario ? createFixturePorts({ scenario }) : createTrpcPorts(client)),
+    () =>
+      ports ??
+      (scenario || FIXTURE_PORTS ? createFixturePorts({ scenario }) : createTrpcPorts(client)),
   );
   return <PortsContext.Provider value={own}>{children}</PortsContext.Provider>;
 }

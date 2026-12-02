@@ -35,9 +35,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider>
           <TRPCReactProvider>
             <AnalyticsProvider>
-              {/* The balance reads fixture ports until the real shop port lands, so production hides it. */}
+              {/* The balance reads the real shop port; only the account menu keeps local fixtures. */}
               <SiteHeader
-                points={env.NODE_ENV === "production" ? null : <PointsPill />}
+                points={<PointsPill />}
                 account={<AccountMenu fixtures={env.NODE_ENV !== "production"} />}
               />
               <div className="flex flex-1 flex-col">{children}</div>

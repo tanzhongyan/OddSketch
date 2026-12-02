@@ -111,6 +111,8 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_REPLAY: z.stringbool().default(false),
     /** Enables PostHog click heatmaps when NEXT_PUBLIC_POSTHOG_KEY is set. */
     NEXT_PUBLIC_POSTHOG_HEATMAPS: z.stringbool().default(false),
+    /** Reads the in-memory fixture ports for e2e runs on fakes; ignored in production. */
+    NEXT_PUBLIC_FIXTURE_PORTS: z.stringbool().default(false),
     /** Supabase API URL (local CLI default: http://127.0.0.1:54321). */
     NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
     /** Supabase anon (publishable) key; safe in the browser because RLS guards the data. */
@@ -158,6 +160,7 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     NEXT_PUBLIC_POSTHOG_REPLAY: process.env.NEXT_PUBLIC_POSTHOG_REPLAY,
     NEXT_PUBLIC_POSTHOG_HEATMAPS: process.env.NEXT_PUBLIC_POSTHOG_HEATMAPS,
+    NEXT_PUBLIC_FIXTURE_PORTS: process.env.NEXT_PUBLIC_FIXTURE_PORTS,
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     NEXT_PUBLIC_ROOMS_URL: process.env.NEXT_PUBLIC_ROOMS_URL,

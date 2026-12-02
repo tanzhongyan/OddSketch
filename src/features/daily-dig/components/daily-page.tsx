@@ -1,14 +1,17 @@
 "use client";
 
 import { CREDIT_LINE } from "@repo/shared/contract";
-import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useRef, useSyncExternalStore } from "react";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
 import { AdSlot } from "~/shared/components/ad-slot";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
+import { FIXTURE_PORTS } from "~/shared/lib/fixture-ports";
+import { useTRPCClient } from "~/trpc/react";
 import { createFixtureRunPort } from "../run/fixture-port";
 import type { RunToday } from "../run/model";
 import { browserStore } from "../run/pending-queue";
+import { createTrpcRunPort } from "../run/trpc-port";
 import { DailyRound } from "./daily-round";
 import { DailySummary } from "./daily-summary";
 import { NextDigCountdown } from "./next-dig-countdown";
@@ -31,7 +34,7 @@ const getNotHydrated = () => false;
 
 /**
  * The /daily screen: the seven-round run, then the end-of-day summary. The server page passes
- * today's rounds; the port is the only link to a backend.
+ * the day's themes; the port reads the player's stored rounds once after mount.
  */
 export function DailyPage({
   initialToday,
@@ -45,7 +48,12 @@ export function DailyPage({
   bottomSlot?: ReactNode;
 }) {
   const hydrated = useSyncExternalStore(subscribeNoop, getHydrated, getNotHydrated);
-  const [port] = useState(() => createFixtureRunPort({ store: browserStore() }));
+  const client = useTRPCClient();
+  const port = useMemo(
+    () =>
+      FIXTURE_PORTS ? createFixtureRunPort({ store: browserStore() }) : createTrpcRunPort(client),
+    [client],
+  );
   const view = useDailyRound({ today: initialToday, port, syncOnMount: true });
   const powerUp = useDailyPowerUp(view, initialToday.date);
   const powerUpButtonRef = useRef<HTMLButtonElement>(null);

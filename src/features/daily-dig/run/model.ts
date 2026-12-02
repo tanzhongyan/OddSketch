@@ -1,6 +1,7 @@
 import { TIER_METRES as FIXED_TIER_METRES, type PowerUpId } from "@repo/shared/contract";
 import type { Drawing } from "~/features/canvas-engine";
 import type { LayerId } from "../layers";
+import type { Outcome } from "../validity";
 
 // The seven-round run as the frontend reads it (spec daily-dig, design "Data flow of one run").
 // The backend `daily` router still serves the earlier single-round shape, so these types are the
@@ -34,6 +35,8 @@ export interface RunResult {
   dayNumber: number;
   round: number;
   valid: boolean;
+  /** How the round ended, as the server judged it. */
+  outcome: Outcome;
   label: string | null;
   tier: Tier | null;
   metres: number;

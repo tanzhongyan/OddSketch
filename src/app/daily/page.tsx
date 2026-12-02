@@ -8,6 +8,8 @@ import { site } from "~/shared/config/site";
 const loadToday = cache(async () => {
   // Today depends on the request time, so this page renders per request.
   await connection();
+  // The day's themes come from the shared rotation, the same one the server uses. The player's
+  // stored rounds are read by the page's port after mount.
   return fixtureToday(utcDate(new Date()));
 });
 

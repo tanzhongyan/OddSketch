@@ -10,6 +10,7 @@ import { layerOf, MAX_TOTAL_METRES } from "../layers";
 import type { KeyValueStore } from "../pending";
 import { scheduleForDate } from "../rotation";
 import { dayNumber, nextPromptAt, utcDate } from "../schedule";
+import { outcomeOf } from "../validity";
 import {
   ROUNDS_PER_RUN,
   type RunDistribution,
@@ -128,6 +129,7 @@ export function createFixtureRunPort(
         dayNumber: today.dayNumber,
         round: input.round,
         valid: tier !== null,
+        outcome: outcomeOf(input.label, theme?.classes ?? []),
         label: input.label,
         tier,
         metres,

@@ -18,6 +18,7 @@ import {
 } from "~/shared/components/ui/dialog";
 import { Label } from "~/shared/components/ui/label";
 import { Skeleton } from "~/shared/components/ui/skeleton";
+import { FIXTURE_PORTS } from "~/shared/lib/fixture-ports";
 import { useTRPCClient } from "~/trpc/react";
 import { checkoutBanner, nextPollMs } from "../checkout-status";
 import { createFixtureSponsorPort, type SponsorPort, type SponsorScenario } from "../fixtures";
@@ -108,7 +109,9 @@ export function SponsorPage({
   const port = useMemo(
     () =>
       injectedPort ??
-      (scenario ? createFixtureSponsorPort(scenario) : createTrpcSponsorPort(client)),
+      (scenario || FIXTURE_PORTS
+        ? createFixtureSponsorPort(scenario)
+        : createTrpcSponsorPort(client)),
     [injectedPort, scenario, client],
   );
   const [ageConfirmed, setAgeConfirmed] = useState(false);

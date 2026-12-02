@@ -26,6 +26,7 @@ export function sampleResult(
     dayNumber: 7,
     round,
     valid: tier !== null,
+    outcome: tier === null ? "timed_out" : "confirmed",
     label: tier === null ? null : "cat",
     tier,
     metres,
