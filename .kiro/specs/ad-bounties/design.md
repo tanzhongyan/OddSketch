@@ -122,7 +122,9 @@ sequenceDiagram
 
 `duelSides` hashes `${voterId}:${low}:${high}` with `fnv1a32` from the contract. The top bit decides whether `low` sits on the left. The same voter and pair always get the same sides, in either argument order.
 
-`oneSidedVoters` groups the Request's votes by voter. A voter with at least `ONE_SIDED_MIN_VOTES` votes and one distinct `winner_side` is dropped. `countedDuels` counts each entry's votes from the remaining voters. Pools are small (dozens to a few hundred entries), so the router loads the Request's votes and runs both in memory.
+`oneSidedVoters` groups the Request's votes by voter. A voter with at least `ONE_SIDED_MIN_VOTES` votes and one distinct `winner_side` is dropped. `countedDuels` counts each entry's votes from the remaining voters. Pools are small (dozens to a few hundred entries), but `getDuel` still reads only the vote columns it needs and fetches strokes for the two chosen drawings alone.
+
+Votes are capped at 15 per voter per Request (5.12) and only on pairs the server issued (5.13 to 5.15). `getDuel` stores each issued pair with `issued_at` in the vote issue table, and `castVote` checks the cap and the issue inside its transaction. An issue older than 1 hour is ignored. This replaces approach D's "no table" property for the cast check only; sides still come from `duelSides`.
 
 ## Ranking and close
 

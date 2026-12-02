@@ -140,6 +140,10 @@ _As a linked voter, I want my pick counted once, so that nobody can stuff the ba
 5.9 THE SYSTEM SHALL lock the two drawing rows in id order, so overlapping votes neither deadlock nor lose an update.
 5.10 THE SYSTEM SHALL return `{ ok: true }` and no ratings.
 5.11 WHEN a vote is stored THE SYSTEM SHALL record one `vote` analytics event with the Request id and no drawing id. A failed capture SHALL NOT fail the vote.
+5.12 THE SYSTEM SHALL accept at most `VOTE_CAP_PER_REQUEST` (15) votes per voter per Request, and only on pairs the server issued to that voter. Votes are no longer unlimited.
+5.13 WHEN `votes.duel` returns a pair THE SYSTEM SHALL record it as issued to that voter with an `issued_at` time. An issue SHALL expire 1 hour after `issued_at`.
+5.14 IF the pair is not issued to the voter, or its issue has expired, THEN `votes.cast` SHALL reject with error code `PAIR_NOT_ISSUED` and change nothing.
+5.15 IF the voter already has `VOTE_CAP_PER_REQUEST` votes in the Request THEN `votes.cast` SHALL reject with error code `VOTE_CAP_REACHED` and change nothing. WHEN the voter has reached the cap THE SYSTEM SHALL answer `votes.duel` with `{ done: true }`.
 
 ### 6. Ratings and ranking
 

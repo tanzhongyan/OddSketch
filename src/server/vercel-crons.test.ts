@@ -18,8 +18,20 @@ describe("vercel.json crons", () => {
     expect([dayOfMonth, month, dayOfWeek]).toEqual(["*", "*", "*"]);
   });
 
+  it("vercel.json schedules the campaigns cron route once a day (Hobby-plan safe)", () => {
+    const entry = config.crons?.find((cron) => cron.path === "/api/cron/campaigns");
+    expect(entry).toBeDefined();
+    const [minute, hour, dayOfMonth, month, dayOfWeek] = entry?.schedule.split(" ") ?? [];
+    expect(minute).toMatch(/^\d+$/);
+    expect(hour).toMatch(/^\d+$/);
+    expect([dayOfMonth, month, dayOfWeek]).toEqual(["*", "*", "*"]);
+  });
+
   it("vercel.json lists no other cron path", () => {
-    expect(config.crons?.map((cron) => cron.path)).toEqual(["/api/cron/retention"]);
+    expect(config.crons?.map((cron) => cron.path).sort()).toEqual([
+      "/api/cron/campaigns",
+      "/api/cron/retention",
+    ]);
   });
 
   it("keeps the region", () => {

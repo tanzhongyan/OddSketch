@@ -6,5 +6,8 @@
       "main": false
     }
   },
-  "crons": [{ "path": "/api/cron/retention", "schedule": "0 19 * * *" }]
+  "crons": [
+    { "path": "/api/cron/retention", "schedule": "0 19 * * *" },
+    { "path": "/api/cron/campaigns", "schedule": "0 18 * * *" }
+  ]
 }

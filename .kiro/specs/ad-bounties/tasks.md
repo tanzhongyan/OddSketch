@@ -129,7 +129,7 @@
 
 - [x] 16. Duel and cast on the new rules
   - Files: modify `ABD/server/votes.ts`, `ABD/server/votes.db.test.ts`
-  - Produces: `getDuel` loads entries with cached mu and σ and the Request's votes, runs `oneSidedVoters`, `countedDuels` and `pickDuel`, and returns the contract duel. `castVote` stores `winner_side` from `duelSides`, locks both entries in id order and applies `rateDuel` to the cache. Property P12.
+  - Produces: `getDuel` loads entries with cached mu and σ and the Request's votes, runs `oneSidedVoters`, `countedDuels` and `pickDuel`, and returns the contract duel. `castVote` stores `winner_side` from `duelSides`, locks both entries in id order and applies `rateDuel` to the cache. Property P12. Round 1 adds: at most 15 votes per voter per Request, only on pairs the server issued to that voter (5.12 to 5.15).
   - Proof: `bun run test --project=db src/features/ad-bounties/server/votes.db.test.ts`
   - _Requirements: 4.1, 4.2, 4.13, 4.14, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 7.3_
 
