@@ -5,6 +5,7 @@ import {
   defaultRequestFormValues,
   mapServerRequestError,
   nextStepLabel,
+  rejectConfirmCopy,
   validateReferenceImageFile,
 } from "./request-helpers";
 
@@ -55,5 +56,12 @@ describe("admin requests view-models", () => {
     if (!result.ok) {
       expect(result.errors.imageAlt).toContain("Alt text is required");
     }
+  });
+
+  it("words the reject confirm with the short drawing id", () => {
+    const copy = rejectConfirmCopy("0123456789abcdef");
+    expect(copy.title).toBe("Reject drawing?");
+    expect(copy.targetName).toBe("Drawing 01234567");
+    expect(copy.confirmLabel).toBe("Reject drawing");
   });
 });

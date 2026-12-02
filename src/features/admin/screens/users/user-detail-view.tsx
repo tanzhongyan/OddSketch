@@ -16,7 +16,12 @@ import { ConfirmDialog } from "../../components/confirm-dialog";
 import { DataTable, type DataTableColumn } from "../../components/data-table";
 import { isValidReason, ReasonField } from "../../components/reason-field";
 import { type ErrorInfo, formatMoney, formatPoints, formatUtcTimestamp } from "../../lib/format";
-import { newIdempotencyKey, userActionRestriction, validatePointsDelta } from "./users-helpers";
+import {
+  adjustPointsConfirmCopy,
+  newIdempotencyKey,
+  userActionRestriction,
+  validatePointsDelta,
+} from "./users-helpers";
 
 export interface UserDetailViewProps {
   viewerUserId: string;
@@ -79,6 +84,9 @@ export function UserDetailView({
   const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey());
   const [localAdjustError, setLocalAdjustError] = useState<string | null>(null);
   const [banDialogOpen, setBanDialogOpen] = useState(false);
+  const [pendingAdjust, setPendingAdjust] = useState<{ delta: number; reason: string } | null>(
+    null,
+  );
 
   if (error) {
     return (
@@ -132,11 +140,14 @@ export function UserDetailView({
       return;
     }
     setLocalAdjustError(null);
-    void onAdjustPoints({
-      delta: parsed.delta,
-      reason: adjustReason.trim(),
-      idempotencyKey,
-    }).then((succeeded) => {
+    setPendingAdjust({ delta: parsed.delta, reason: adjustReason.trim() });
+  };
+
+  const confirmAdjust = () => {
+    if (!pendingAdjust) return;
+    const { delta, reason } = pendingAdjust;
+    setPendingAdjust(null);
+    void onAdjustPoints({ delta, reason, idempotencyKey }).then((succeeded) => {
       if (succeeded) {
         setDeltaRaw("");
         setAdjustReason("");
@@ -701,6 +712,16 @@ export function UserDetailView({
           </Tabs>
         </section>
       </div>
+
+      <ConfirmDialog
+        open={pendingAdjust !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingAdjust(null);
+        }}
+        {...adjustPointsConfirmCopy(user.handle, pendingAdjust?.delta ?? 0)}
+        pending={adjusting}
+        onConfirm={confirmAdjust}
+      />
 
       <ConfirmDialog
         open={banDialogOpen}

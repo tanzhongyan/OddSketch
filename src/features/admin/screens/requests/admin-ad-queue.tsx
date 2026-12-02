@@ -6,6 +6,7 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { AdminAdCard } from "./admin-ad-card";
+import { rejectConfirmCopy } from "./request-helpers";
 
 export interface AdminAdQueueProps {
   reports: readonly QueueItem[];
@@ -37,6 +38,7 @@ export function AdminAdQueue({
 }: AdminAdQueueProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [pendingHideAd, setPendingHideAd] = useState<QueueItem | null>(null);
+  const [pendingRejectAd, setPendingRejectAd] = useState<QueueItem | null>(null);
   const cardRefs = useRef<Map<string, HTMLElement>>(new Map());
   const emptyRef = useRef<HTMLDivElement | null>(null);
   const prevIdsRef = useRef<string[]>(reports.map((r) => r.adId));
@@ -68,9 +70,13 @@ export function AdminAdQueue({
     setPendingHideAd(item);
   }, []);
 
+  const requestReject = useCallback((item: QueueItem) => {
+    setPendingRejectAd(item);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (disabled || pendingHideAd || !activeAd) return;
+      if (disabled || pendingHideAd || pendingRejectAd || !activeAd) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (
@@ -89,7 +95,7 @@ export function AdminAdQueue({
         onApprove(activeAd.adId);
       } else if (key === "r" && activeAd.state === "pending") {
         event.preventDefault();
-        onReject(activeAd.adId);
+        requestReject(activeAd);
       } else if (key === "s" && activeAd.state === "hidden") {
         event.preventDefault();
         onRestore(activeAd.adId);
@@ -101,7 +107,16 @@ export function AdminAdQueue({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeAd, disabled, pendingHideAd, onApprove, onReject, onRestore, requestHide]);
+  }, [
+    activeAd,
+    disabled,
+    pendingHideAd,
+    pendingRejectAd,
+    onApprove,
+    onRestore,
+    requestHide,
+    requestReject,
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -160,7 +175,7 @@ export function AdminAdQueue({
                   disabled={disabled}
                   onFocusCard={() => setActiveIndex(index)}
                   onApprove={() => onApprove(ad.adId)}
-                  onReject={() => onReject(ad.adId)}
+                  onReject={() => requestReject(ad)}
                   onRestore={() => onRestore(ad.adId)}
                   onHide={() => requestHide(ad)}
                 />
@@ -199,6 +214,21 @@ export function AdminAdQueue({
           const id = pendingHideAd.adId;
           setPendingHideAd(null);
           onHide(id);
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingRejectAd !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingRejectAd(null);
+        }}
+        {...rejectConfirmCopy(pendingRejectAd?.adId ?? "")}
+        pending={disabled}
+        onConfirm={() => {
+          if (!pendingRejectAd) return;
+          const id = pendingRejectAd.adId;
+          setPendingRejectAd(null);
+          onReject(id);
         }}
       />
     </div>

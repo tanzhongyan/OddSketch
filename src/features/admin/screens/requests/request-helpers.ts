@@ -254,3 +254,14 @@ export function validateReferenceImageDimensions(width: number, height: number):
   }
   return null;
 }
+
+/** Pure: the wording of the "are you sure?" dialog shown before a drawing is rejected. */
+export function rejectConfirmCopy(adId: string) {
+  return {
+    title: "Reject drawing?",
+    confirmLabel: "Reject drawing",
+    targetName: `Drawing ${adId.slice(0, 8)}`,
+    description:
+      "Removes this drawing from the queue and from voting. It cannot be restored from the queue.",
+  };
+}

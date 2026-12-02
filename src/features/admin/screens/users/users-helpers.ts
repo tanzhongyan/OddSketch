@@ -43,3 +43,16 @@ export function newIdempotencyKey(): string {
   }
   return "00000000-0000-4000-8000-000000000000";
 }
+
+/** Pure: the wording of the "are you sure?" dialog shown before a points adjustment is sent. */
+export function adjustPointsConfirmCopy(handle: string, delta: number) {
+  const amount = `${Math.abs(delta).toLocaleString("en-US")} points`;
+  const verb = delta > 0 ? "Add" : "Remove";
+  return {
+    title: `${verb} ${amount}?`,
+    confirmLabel: `${verb} ${amount}`,
+    targetName: handle,
+    description: `${delta > 0 ? "Adds" : "Removes"} ${amount} ${delta > 0 ? "to" : "from"} this player's balance and writes an audit row. It cannot be undone except by another adjustment.`,
+    destructive: delta < 0,
+  };
+}

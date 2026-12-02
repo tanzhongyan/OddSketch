@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { userActionRestriction, validatePointsDelta } from "./users-helpers";
+import {
+  adjustPointsConfirmCopy,
+  userActionRestriction,
+  validatePointsDelta,
+} from "./users-helpers";
 
 describe("admin users helpers", () => {
   it("explains self and admin target restrictions", () => {
@@ -19,5 +23,17 @@ describe("admin users helpers", () => {
     expect(validatePointsDelta("12.5").ok).toBe(false);
     expect(validatePointsDelta("50")).toEqual({ ok: true, delta: 50 });
     expect(validatePointsDelta("-200")).toEqual({ ok: true, delta: -200 });
+  });
+
+  it("words the points confirm with the signed amount and the player", () => {
+    const grant = adjustPointsConfirmCopy("Moody Teapot 4821", 50);
+    expect(grant.title).toBe("Add 50 points?");
+    expect(grant.confirmLabel).toBe("Add 50 points");
+    expect(grant.targetName).toBe("Moody Teapot 4821");
+    expect(grant.destructive).toBe(false);
+    const take = adjustPointsConfirmCopy("Moody Teapot 4821", -1200);
+    expect(take.title).toBe("Remove 1,200 points?");
+    expect(take.confirmLabel).toBe("Remove 1,200 points");
+    expect(take.destructive).toBe(true);
   });
 });
