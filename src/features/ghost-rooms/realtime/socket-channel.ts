@@ -1,5 +1,6 @@
 import {
   type ChannelLike,
+  CLOSE_CODES,
   createChannelListeners,
   PROTOCOL_VERSION,
   parseMessage,
@@ -8,11 +9,17 @@ import type { z } from "zod";
 import type { Clock } from "./clock";
 import { backoffMs } from "./reconnect";
 
+const FINAL_CLOSE_CODES = new Set<number>([
+  CLOSE_CODES.kicked,
+  CLOSE_CODES.room_closed,
+  CLOSE_CODES.unauthorized,
+]);
+
 /** The slice of the browser WebSocket the transport uses, so tests can pass a fake. */
 export interface SocketLike {
   onopen: (() => void) | null;
   onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((event?: { code?: number }) => void) | null;
   onerror: (() => void) | null;
   send(data: string): void;
   close(): void;
@@ -79,9 +86,15 @@ export function createSocketChannel<S, R extends { type: string }>(
       }
       listeners.emit(message);
     };
-    current.onclose = () => {
+    current.onclose = (event) => {
       if (socket !== current || stopped) return;
       socket = null;
+      // Kicked, room closed or refused for good: a retry would only loop.
+      if (event?.code !== undefined && FINAL_CLOSE_CODES.has(event.code)) {
+        stopped = true;
+        setStatus("closed");
+        return;
+      }
       void afterClose(opened);
     };
     current.onerror = () => {};
