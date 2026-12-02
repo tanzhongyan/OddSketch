@@ -21,6 +21,7 @@ await tx
 ```
 
 Why this is safe:
+
 - The unique key is `(player_id, date, round)`. Whole Shared_Dates are excluded, so no moved row can collide.
 - Both `players` rows are already locked `for update`. `submitDaily` locks the player row before inserting (`service.ts` around line 404), so a daily submit by either account waits for the merge.
 - The streak, history, days played and best depth are all read from `daily_submissions` by player, so they follow the rows with no other change.
