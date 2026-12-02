@@ -96,3 +96,10 @@ export {
   type RevenueViewProps,
   summarizeRevenueByCurrency,
 } from "./screens/revenue/revenue-view";
+export { RoomsScreen } from "./screens/rooms/rooms-screen";
+export {
+  normalizeRoomCode,
+  RoomsView,
+  type RoomsViewProps,
+  roomCardState,
+} from "./screens/rooms/rooms-view";

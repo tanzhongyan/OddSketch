@@ -44,6 +44,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
       { label: "Overview", href: "/admin", exact: true },
       { label: "Daily schedule", href: "/admin/daily", exact: true },
       { label: "Themes", href: "/admin/daily/themes" },
+      { label: "Rooms", href: "/admin/rooms" },
     ],
   },
   {
