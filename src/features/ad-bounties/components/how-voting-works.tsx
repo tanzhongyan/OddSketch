@@ -7,7 +7,7 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
 
-export const HOW_VOTING_WORKS_STORAGE_KEY = "oddsketch.howVotingWorks.seen";
+const HOW_VOTING_WORKS_STORAGE_KEY = "oddsketch.howVotingWorks.seen";
 
 /**
  * Tracks whether this page load was the player's first visit, so React Strict Mode's effect
