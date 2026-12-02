@@ -14,5 +14,7 @@ describe("power-ups feature barrel", () => {
     expect(powerUps.usePowerUp).toBeTypeOf("function");
     expect(powerUps.powerUpErrorMessage).toBeTypeOf("function");
     expect(powerUps.PowerUpButton).toBeTypeOf("function");
+    expect(powerUps.PeekPanel).toBeTypeOf("function");
+    expect(powerUps.DepthHintList).toBeTypeOf("function");
   });
 });

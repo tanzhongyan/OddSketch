@@ -19,6 +19,8 @@ export {
 } from "./peek-file";
 
 // UI exports
+import { DepthHintList, type DepthHintListProps } from "./components/depth-hint-list";
+import { PeekPanel, type PeekPanelProps } from "./components/peek-panel";
 import { PowerUpButton, type PowerUpButtonProps } from "./components/power-up-button";
 import {
   createRedeemCallbacks,
@@ -31,6 +33,10 @@ import {
 /** @public */
 export {
   createRedeemCallbacks,
+  DepthHintList,
+  type DepthHintListProps,
+  PeekPanel,
+  type PeekPanelProps,
   type PowerUpAppliedEvent,
   PowerUpButton,
   type PowerUpButtonProps,
