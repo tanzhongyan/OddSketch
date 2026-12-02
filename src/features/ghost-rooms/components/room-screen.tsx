@@ -1,6 +1,5 @@
 "use client";
 
-import type { RoomErrorCode } from "@repo/shared/contract";
 import { useEffect, useRef, useState } from "react";
 import { linkProvider } from "~/features/auth";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
@@ -13,6 +12,7 @@ import { useGhostRoom } from "../hooks/use-ghost-room";
 import { useNow } from "../hooks/use-now";
 import { useRoomPowerUp } from "../hooks/use-room-power-up";
 import { roomCategories } from "../lib/categories";
+import { roomErrorText } from "../lib/room-error-text";
 import { powerUpNoticeText } from "../realtime/room-state";
 import { HolderBoard } from "./holder-board";
 import { Lobby } from "./lobby";
@@ -174,7 +174,7 @@ export function RoomScreen({ code }: { code: string }) {
         state.error !== "room_full" &&
         !(state.error === "public_rooms_full" && state.phase === "lobby") ? (
           <p role="alert" className="m-0 text-destructive">
-            {errorText[state.error]}
+            {roomErrorText(state.error)}
           </p>
         ) : null}
         {body}
@@ -182,12 +182,3 @@ export function RoomScreen({ code }: { code: string }) {
     </main>
   );
 }
-
-const errorText: Record<Exclude<RoomErrorCode, "room_closed" | "room_full">, string> = {
-  settings_locked: "Settings are locked while a match runs.",
-  not_host: "Only the host can do that.",
-  cannot_start: "The match cannot start yet.",
-  invalid_settings: "Those settings are not allowed.",
-  pool_too_small: "The categories are too small for this many players. Add bigger ones.",
-  public_rooms_full: "All public rooms are in use, so this room stays private.",
-};
