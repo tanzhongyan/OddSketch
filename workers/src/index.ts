@@ -22,6 +22,29 @@ const json = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
+/** A user may miss this many room codes per window before probes answer 429. */
+const MISSES_MAX = 10;
+const MISS_WINDOW_MS = 60_000;
+/**
+ * Misses per user id. shortcut: this lives in one isolate, so a scanner spread over many isolates
+ * gets more tries; move the count into a Durable Object when probing shows up in the logs.
+ */
+const misses = new Map<string, { count: number; since: number }>();
+
+function tooManyMisses(userId: string, now: number): boolean {
+  const entry = misses.get(userId);
+  return entry !== undefined && now - entry.since < MISS_WINDOW_MS && entry.count >= MISSES_MAX;
+}
+
+function recordMiss(userId: string, now: number) {
+  const entry = misses.get(userId);
+  if (!entry || now - entry.since >= MISS_WINDOW_MS) {
+    // Drop stale entries so the map cannot grow without bound.
+    for (const [id, e] of misses) if (now - e.since >= MISS_WINDOW_MS) misses.delete(id);
+    misses.set(userId, { count: 1, since: now });
+  } else entry.count++;
+}
+
 const unauthorized = () => new Response(null, { status: 401 });
 
 /** A display handle from the query, cleaned and clamped; the identity never comes from here. */
@@ -94,10 +117,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (match && request.method === "GET") {
     const user = await verifyAccessToken(url.searchParams.get("token"), env);
     if (!user) return unauthorized();
+    const now = Date.now();
+    if (tooManyMisses(user.id, now)) return json({ error: "too_many_attempts" }, 429);
     const code = roomCodeSchema.safeParse(match[1]);
     if (!code.success) return json({ error: "not_found" }, 404);
     const room = env.ROOM.getByName(code.data);
-    if (!(await room.isLive())) return json({ error: "not_found" }, 404);
+    if (!(await room.isLive())) {
+      recordMiss(user.id, now);
+      return json({ error: "not_found" }, 404);
+    }
     if (!upgrading) return json({ code: code.data });
     return room.fetch(withUser(request, user, handleFrom(url, user.id)));
   }

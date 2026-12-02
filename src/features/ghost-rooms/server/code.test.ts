@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { generateRoomCode, pickFreeCode } from "./code";
 
 describe("code generation", () => {
@@ -7,6 +7,15 @@ describe("code generation", () => {
     expect(code).toBeDefined();
     expect(code).toMatch(/^[A-Z]{4}$/);
     expect(generateRoomCode()).toMatch(/^[A-Z]{4}$/);
+  });
+
+  it("draws from crypto, never Math.random", () => {
+    const math = vi.spyOn(Math, "random");
+    const crypto = vi.spyOn(globalThis.crypto, "getRandomValues");
+    generateRoomCode();
+    expect(math).not.toHaveBeenCalled();
+    expect(crypto).toHaveBeenCalled();
+    vi.restoreAllMocks();
   });
 
   it("retries up to 5 times then returns null", async () => {
