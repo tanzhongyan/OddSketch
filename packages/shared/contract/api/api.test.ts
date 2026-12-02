@@ -242,8 +242,10 @@ describe("routeContract", () => {
 });
 
 describe("timestamps on the wire", () => {
-  it("parse an ISO string and reject a Date", () => {
+  it("parse an ISO string (including microsecond UTC strings) and reject Dates or malformed values", () => {
     expect(timestampSchema.safeParse("2026-12-02T00:00:00.000Z").success).toBe(true);
+    expect(timestampSchema.safeParse("2026-12-02T00:00:00.123456Z").success).toBe(true);
+    expect(timestampSchema.safeParse("not-a-timestamp").success).toBe(false);
     expect(timestampSchema.safeParse(new Date("2026-12-02T00:00:00Z")).success).toBe(false);
     const input = routeContract["admin.seedCampaign"].input;
     expect(input.safeParse(seed).success).toBe(true);
@@ -269,6 +271,24 @@ describe("cosmetic rules", () => {
 
   it("accepts a limited points item with stock and an end date", () => {
     expect(cosmeticSchema.safeParse(limited).success).toBe(true);
+    expect(
+      cosmeticSchema.safeParse({
+        ...limited,
+        image: "/api/item-art/00000000-0000-4000-8000-000000000001",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects unsafe or oversized image paths", () => {
+    for (const bad of [
+      "javascript:alert(1)",
+      "https://example.com/a.png",
+      "/cosmetics/../secret.svg",
+      "/cosmetics/with space.svg",
+      `/cosmetics/${"a".repeat(195)}.svg`,
+    ]) {
+      expect(cosmeticSchema.safeParse({ ...limited, image: bad }).success).toBe(false);
+    }
   });
 
   it.each([

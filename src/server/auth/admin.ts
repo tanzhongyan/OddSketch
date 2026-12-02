@@ -20,12 +20,32 @@ export function adminStep(session: SessionUser, now: number): "verify" | "ready"
 }
 
 /**
- * The admin role a caller would have at AAL2, read fresh from env and the allowlist.
- * Null for no session, a guest, or anyone not listed.
+ * Resolves the caller's admin role and current gate step, read fresh from env and the allowlist.
+ * Returns null for no session, a guest, or anyone not listed. Staff whose factor was reset at
+ * or after their TOTP verification drop back to `verify`.
  */
-export async function listedRole(db: Db, session: SessionUser | null): Promise<AdminRole | null> {
+export async function resolveAdminAccess(
+  db: Db,
+  session: SessionUser | null,
+  now = Date.now(),
+): Promise<{ role: AdminRole; step: "verify" | "ready" } | null> {
   if (!session?.linked) return null;
-  return roleOfUser(db, session.id);
+  const baseStep = adminStep(session, now);
+  if (superAdminIds().includes(session.id)) {
+    return { role: "super_admin", step: baseStep };
+  }
+  const [row] = await db
+    .select({ factorResetAt: adminAllowlist.factorResetAt })
+    .from(adminAllowlist)
+    .where(eq(adminAllowlist.userId, session.id))
+    .limit(1);
+  if (!row) return null;
+  const resetAfterTotp =
+    baseStep === "ready" &&
+    session.totpAt !== null &&
+    row.factorResetAt !== null &&
+    row.factorResetAt.getTime() >= session.totpAt;
+  return { role: "staff", step: resetAfterTotp ? "verify" : baseStep };
 }
 
 /**

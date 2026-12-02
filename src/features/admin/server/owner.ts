@@ -8,6 +8,7 @@ import {
   routeContract,
   SPONSOR_TIER_IDS,
   type SponsorTierId,
+  timestampSchema,
   uuidSchema,
 } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
@@ -32,8 +33,11 @@ import { PRODUCTS } from "~/server/payments/products";
 import { decodeCursor, encodeCursor } from "./cursor";
 
 const ownerRoute = superAdminProcedure.use(limits.admin);
-const auditCursorSchema = z.strictObject({ at: z.string().min(1), id: z.number().int() });
-const offsetCursorSchema = z.strictObject({ offset: z.number().int().min(0) });
+const auditCursorSchema = z.strictObject({ at: timestampSchema, id: z.number().int() });
+const orderCursorSchema = z.strictObject({
+  at: timestampSchema,
+  orderId: z.string().min(1).max(128),
+});
 
 const STUCK_PENDING_MS = 60 * 60 * 1000;
 
@@ -50,13 +54,14 @@ function eventExpectedStatus(
   eventType: string,
   paymentStatus: string | null,
   objectStatus: string | null,
+  objectRefunded: string | null,
 ): OrderStatus | null {
   switch (eventType) {
     case "checkout.session.completed":
     case "checkout.session.async_payment_succeeded":
       return paymentStatus === "paid" ? "paid" : null;
     case "charge.refunded":
-      return "refunded";
+      return objectRefunded === "false" ? "partially_refunded" : "refunded";
     case "charge.dispute.created":
       return "disputed";
     case "charge.dispute.closed":
@@ -66,6 +71,12 @@ function eventExpectedStatus(
     default:
       return null;
   }
+}
+
+function isStatusConsistent(stored: OrderStatus, latest: OrderStatus | null): boolean {
+  return (
+    latest === null || latest === stored || (latest === "partially_refunded" && stored === "paid")
+  );
 }
 
 type OrderMeta = {
@@ -110,6 +121,7 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
     tier: string | null;
     payment_status: string | null;
     object_status: string | null;
+    object_refunded: string | null;
     currency: string | null;
     amount_minor: number | null;
   }>(sql`
@@ -124,6 +136,7 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
       ${tierExpr} as tier,
       payload->'data'->'object'->>'payment_status' as payment_status,
       payload->'data'->'object'->>'status' as object_status,
+      payload->'data'->'object'->>'refunded' as object_refunded,
       upper(payload->'data'->'object'->>'currency') as currency,
       coalesce(
         (payload->'data'->'object'->>'amount_total')::int,
@@ -227,7 +240,12 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
       meta.playerId = ev.player_id;
     }
     if (ev.amount_minor !== null && meta.amountMinor === 0) meta.amountMinor = ev.amount_minor;
-    const expected = eventExpectedStatus(ev.type, ev.payment_status, ev.object_status);
+    const expected = eventExpectedStatus(
+      ev.type,
+      ev.payment_status,
+      ev.object_status,
+      ev.object_refunded,
+    );
     if (expected) meta.latestEventStatus = expected;
     if (ev.status === "received") {
       meta.stuckEventIds.push(ev.id);
@@ -320,8 +338,8 @@ export const paymentRoutes = {
     .input(routeContract["admin.payments.issues"].input)
     .output(routeContract["admin.payments.issues"].output)
     .query(async ({ ctx, input }) => {
-      const after = input?.cursor ? decodeCursor(input.cursor, offsetCursorSchema) : null;
-      const offset = after?.offset ?? 0;
+      const after = input?.cursor ? decodeCursor(input.cursor, orderCursorSchema) : null;
+      const afterAt = after ? new Date(after.at).toISOString() : null;
       const orders = await loadOrderSnapshot(ctx.db);
 
       const issues: OrderIssue[] = [];
@@ -339,10 +357,7 @@ export const paymentRoutes = {
             issue: "stuck_pending",
             createdAt: order.createdAt.toISOString(),
           });
-        } else if (
-          order.latestEventStatus !== null &&
-          order.latestEventStatus !== order.storedStatus
-        ) {
+        } else if (!isStatusConsistent(order.storedStatus, order.latestEventStatus)) {
           issues.push({
             orderId: order.orderId,
             provider: order.provider,
@@ -363,14 +378,28 @@ export const paymentRoutes = {
           ? 1
           : a.createdAt > b.createdAt
             ? -1
-            : a.orderId.localeCompare(b.orderId),
+            : a.orderId < b.orderId
+              ? -1
+              : a.orderId > b.orderId
+                ? 1
+                : 0,
       );
-      const slice = issues.slice(offset, offset + ADMIN_PAGE_SIZE + 1);
+      const filtered =
+        after && afterAt
+          ? issues.filter(
+              (item) =>
+                item.createdAt < afterAt ||
+                (item.createdAt === afterAt && item.orderId > after.orderId),
+            )
+          : issues;
+      const slice = filtered.slice(0, ADMIN_PAGE_SIZE + 1);
       const hasMore = slice.length > ADMIN_PAGE_SIZE;
       const page = hasMore ? slice.slice(0, ADMIN_PAGE_SIZE) : slice;
+      const last = page.at(-1);
       return {
         items: page,
-        nextCursor: hasMore ? encodeCursor({ offset: offset + ADMIN_PAGE_SIZE }) : null,
+        nextCursor:
+          hasMore && last ? encodeCursor({ at: last.createdAt, orderId: last.orderId }) : null,
       };
     }),
 
@@ -434,15 +463,36 @@ export const paymentRoutes = {
                 : null;
 
       const after = await ctx.db.transaction(async (tx) => {
-        let nextStatus: OrderStatus = before;
         if (sponsorEvent && targetStatus !== before && order.playerId && order.tier) {
           await applySponsorEvent(tx, sponsorEvent, {
             orderId: order.orderId,
             playerId: order.playerId,
             tier: order.tier,
           });
-          nextStatus = targetStatus;
         }
+        const [[invRow], [revRow]] = await Promise.all([
+          tx
+            .select({
+              revokedAt: inventory.revokedAt,
+              suspendedAt: inventory.suspendedAt,
+            })
+            .from(inventory)
+            .where(and(eq(inventory.source, "sponsor"), eq(inventory.orderId, order.orderId)))
+            .limit(1),
+          tx
+            .select({ orderId: sponsorRevocations.orderId })
+            .from(sponsorRevocations)
+            .where(eq(sponsorRevocations.orderId, order.orderId))
+            .limit(1),
+        ]);
+        const nextStatus: OrderStatus =
+          revRow || invRow?.revokedAt
+            ? "refunded"
+            : invRow?.suspendedAt
+              ? "disputed"
+              : invRow
+                ? "paid"
+                : "pending";
         if (order.stuckEventIds.length > 0 && nextStatus !== "pending") {
           await tx
             .update(webhookEvents)

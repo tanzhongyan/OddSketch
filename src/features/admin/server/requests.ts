@@ -64,6 +64,7 @@ export const requestRoutes = {
         input.campaignId,
         input.expectedStatus,
         actorOf(ctx),
+        { conflictOnMismatch: true },
       );
       return { campaignId: input.campaignId, status };
     }),

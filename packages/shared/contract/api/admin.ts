@@ -332,7 +332,7 @@ export const adminItemSchema = z.strictObject({
   kind: cosmeticKindSchema,
   name: z.string().min(1).max(40),
   description: z.string().max(80),
-  image: z.string().min(1),
+  image: cosmeticSchema.shape.image,
   rarity: cosmeticRaritySchema,
   obtain: cosmeticSchema.shape.obtain,
   pricePoints: z.number().int().min(1).nullable(),

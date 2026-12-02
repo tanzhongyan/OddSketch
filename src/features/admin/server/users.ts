@@ -1,8 +1,10 @@
 import {
   ADMIN_PAGE_SIZE,
   type AdminRole,
+  dateSchema,
   type OrderStatus,
   routeContract,
+  timestampSchema,
   type UserRow,
   type UserSectionName,
   type UserSectionRow,
@@ -12,7 +14,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { balanceOf } from "~/features/points";
+import { balanceOf, type Tx } from "~/features/points";
 import { limits } from "~/server/api/rate-limit";
 import { adminProcedure } from "~/server/api/trpc";
 import { superAdminIds } from "~/server/auth/admin";
@@ -42,9 +44,12 @@ import { decodeCursor, encodeCursor } from "./cursor";
 const consoleRoute = adminProcedure.use(limits.admin);
 
 const numCursorSchema = z.strictObject({ id: z.number().int() });
-const dateCursorSchema = z.strictObject({ date: z.string().min(1) });
-const timeUuidCursorSchema = z.strictObject({ at: z.string().min(1), id: z.uuid() });
-const offsetCursorSchema = z.strictObject({ offset: z.number().int().min(0) });
+const dateCursorSchema = z.strictObject({ date: dateSchema });
+const timeUuidCursorSchema = z.strictObject({ at: timestampSchema, id: z.uuid() });
+const orderCursorSchema = z.strictObject({
+  at: timestampSchema,
+  orderId: z.string().min(1).max(128),
+});
 
 const TIER_TO_PRODUCT = {
   "sgd-5": PRODUCTS.sponsor_sgd_5,
@@ -52,7 +57,7 @@ const TIER_TO_PRODUCT = {
   "sgd-50": PRODUCTS.sponsor_sgd_50,
 } as const;
 
-async function targetAdminRole(db: Db, userId: string): Promise<AdminRole | null> {
+async function targetAdminRole(db: Db | Tx, userId: string): Promise<AdminRole | null> {
   if (superAdminIds().includes(userId)) return "super_admin";
   const [staff] = await db
     .select({ userId: adminAllowlist.userId })
@@ -61,7 +66,7 @@ async function targetAdminRole(db: Db, userId: string): Promise<AdminRole | null
   return staff ? "staff" : null;
 }
 
-async function assertNotSelfOrAdmin(db: Db, actorId: string, targetId: string): Promise<void> {
+async function assertNotSelfOrAdmin(db: Db | Tx, actorId: string, targetId: string): Promise<void> {
   if (actorId === targetId) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot target your own account" });
   }
@@ -69,6 +74,25 @@ async function assertNotSelfOrAdmin(db: Db, actorId: string, targetId: string): 
   if (role !== null) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot target another admin" });
   }
+}
+
+async function hasUnresolvedSupabaseFailure(
+  tx: Db | Tx,
+  action: "user.ban" | "user.unban",
+  userId: string,
+): Promise<boolean> {
+  const [latest] = await tx
+    .select({ result: adminAudit.result, detail: adminAudit.detail })
+    .from(adminAudit)
+    .where(and(eq(adminAudit.action, action), eq(adminAudit.targetId, userId)))
+    .orderBy(desc(adminAudit.id))
+    .limit(1);
+  if (latest?.result !== "error") return false;
+  const detail =
+    latest.detail && typeof latest.detail === "object" && !Array.isArray(latest.detail)
+      ? (latest.detail as Record<string, unknown>)
+      : null;
+  return detail?.phase === "supabase";
 }
 
 async function openBannedSet(db: Db, ids: readonly string[]): Promise<Set<string>> {
@@ -262,8 +286,8 @@ async function loadInventorySection(db: Db, userId: string, cursor?: string) {
 }
 
 async function loadOrdersSection(db: Db, userId: string, cursor?: string) {
-  const after = cursor ? decodeCursor(cursor, offsetCursorSchema) : null;
-  const offset = after?.offset ?? 0;
+  const after = cursor ? decodeCursor(cursor, orderCursorSchema) : null;
+  const afterAt = after ? new Date(after.at).toISOString() : null;
 
   const [invRows, revRows] = await Promise.all([
     db
@@ -325,13 +349,33 @@ async function loadOrdersSection(db: Db, userId: string, cursor?: string) {
     });
   }
 
-  all.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
-  const slice = all.slice(offset, offset + ADMIN_PAGE_SIZE + 1);
+  all.sort((a, b) =>
+    a.createdAt < b.createdAt
+      ? 1
+      : a.createdAt > b.createdAt
+        ? -1
+        : a.orderId < b.orderId
+          ? -1
+          : a.orderId > b.orderId
+            ? 1
+            : 0,
+  );
+  const filtered =
+    after && afterAt
+      ? all.filter(
+          (item) =>
+            item.createdAt < afterAt ||
+            (item.createdAt === afterAt && item.orderId > after.orderId),
+        )
+      : all;
+  const slice = filtered.slice(0, ADMIN_PAGE_SIZE + 1);
   const hasMore = slice.length > ADMIN_PAGE_SIZE;
   const page = hasMore ? slice.slice(0, ADMIN_PAGE_SIZE) : slice;
+  const last = page.at(-1);
   return {
     items: page,
-    nextCursor: hasMore ? encodeCursor({ offset: offset + ADMIN_PAGE_SIZE }) : null,
+    nextCursor:
+      hasMore && last ? encodeCursor({ at: last.createdAt, orderId: last.orderId }) : null,
   };
 }
 
@@ -521,6 +565,16 @@ export const userRoutes = {
         if (!player) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Player not found" });
         }
+        await recordAudit(ctx.db, {
+          actorId: ctx.ownerId,
+          actorRole: ctx.adminRole,
+          action: "user.view",
+          targetType: "user",
+          targetId: input.userId,
+          detail: { section: input.section, cursor: input.cursor ?? null },
+          result: "ok",
+          requestId: ctx.requestId,
+        });
         const loaders: Record<
           UserSectionName,
           () => Promise<{ items: UserSectionRow[]; nextCursor: string | null }>
@@ -542,12 +596,11 @@ export const userRoutes = {
     .input(routeContract["admin.users.adjustPoints"].input)
     .output(routeContract["admin.users.adjustPoints"].output)
     .mutation(async ({ ctx, input }) => {
-      await assertNotSelfOrAdmin(ctx.db, ctx.ownerId, input.userId);
-
       return ctx.db.transaction(async (tx) => {
         await tx.execute(
           sql`select pg_advisory_xact_lock(hashtext(${`points_adjust:${input.userId}`}))`,
         );
+        await assertNotSelfOrAdmin(tx, ctx.ownerId, input.userId);
         const [player] = await tx
           .select({ id: players.id })
           .from(players)
@@ -558,7 +611,7 @@ export const userRoutes = {
         }
 
         const [existingLedger] = await tx
-          .select({ id: pointsLedger.id })
+          .select({ id: pointsLedger.id, delta: pointsLedger.delta })
           .from(pointsLedger)
           .where(
             and(
@@ -569,6 +622,12 @@ export const userRoutes = {
           );
 
         if (existingLedger) {
+          if (existingLedger.delta !== input.delta) {
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: "Idempotency key already used with a different delta",
+            });
+          }
           const [existingAudit] = await tx
             .select({ id: adminAudit.id })
             .from(adminAudit)
@@ -635,9 +694,8 @@ export const userRoutes = {
     .input(routeContract["admin.users.ban"].input)
     .output(routeContract["admin.users.ban"].output)
     .mutation(async ({ ctx, input }) => {
-      await assertNotSelfOrAdmin(ctx.db, ctx.ownerId, input.userId);
-
       await ctx.db.transaction(async (tx) => {
+        await assertNotSelfOrAdmin(tx, ctx.ownerId, input.userId);
         const [player] = await tx
           .select({ id: players.id })
           .from(players)
@@ -655,6 +713,9 @@ export const userRoutes = {
           });
         } catch (error) {
           if (isUniqueViolation(error)) {
+            if (await hasUnresolvedSupabaseFailure(tx, "user.ban", input.userId)) {
+              return;
+            }
             throw new TRPCError({ code: "CONFLICT", message: "Player is already banned" });
           }
           throw error;
@@ -710,9 +771,8 @@ export const userRoutes = {
     .input(routeContract["admin.users.unban"].input)
     .output(routeContract["admin.users.unban"].output)
     .mutation(async ({ ctx, input }) => {
-      await assertNotSelfOrAdmin(ctx.db, ctx.ownerId, input.userId);
-
       await ctx.db.transaction(async (tx) => {
+        await assertNotSelfOrAdmin(tx, ctx.ownerId, input.userId);
         const [player] = await tx
           .select({ id: players.id })
           .from(players)
@@ -728,6 +788,9 @@ export const userRoutes = {
           .where(and(eq(playerBans.playerId, input.userId), isNull(playerBans.liftedAt)))
           .returning({ id: playerBans.id });
         if (lifted.length === 0) {
+          if (await hasUnresolvedSupabaseFailure(tx, "user.unban", input.userId)) {
+            return;
+          }
           throw new TRPCError({ code: "CONFLICT", message: "Player is not banned" });
         }
 

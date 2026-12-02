@@ -247,4 +247,28 @@ describe("admin daily schedule and fail-rate routes", () => {
       classes: [{ label: validLabel, confirmed: 1 }],
     });
   });
+
+  it("refuses a pre-epoch date before writing daily_prompts or admin_audit", async () => {
+    const { staffId, caller } = await staffCaller();
+    const preEpoch = "2025-12-31";
+    const sampleDay = await caller.admin.daily.schedule({
+      from: "2028-04-10",
+      to: "2028-04-10",
+    });
+    const themeIds = sampleDay[0]?.themeIds ?? [];
+
+    await expect(caller.admin.daily.override({ date: preEpoch, themeIds })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+
+    expect(
+      await db.select().from(dailyPrompts).where(eq(dailyPrompts.date, preEpoch)),
+    ).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(adminAudit)
+        .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.targetId, preEpoch))),
+    ).toHaveLength(0);
+  });
 });

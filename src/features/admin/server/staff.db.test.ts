@@ -130,8 +130,19 @@ describe("admin.staff", () => {
     await superAdmin().admin.staff.resetFactor({ userId: target });
 
     await expect(requireAdmin(before)).rejects.toThrow();
+    await expect(callerAs(aal2Session(target, 60_000)).admin.whoami()).resolves.toEqual({
+      step: "verify",
+    });
+    await expect(
+      callerAs(aal2Session(target, 60_000)).admin.requests.list({}),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
     const after = cookieAt(Date.now() + 1000);
     await expect(requireAdmin(after)).resolves.toEqual({ userId: target, role: "staff" });
+    await expect(callerAs(aal2Session(target, -1000)).admin.whoami()).resolves.toEqual({
+      step: "ready",
+      role: "staff",
+    });
   });
 
   it("a failed factor reset is audited as error", async () => {

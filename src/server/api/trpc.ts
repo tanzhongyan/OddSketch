@@ -3,7 +3,7 @@ import { initTRPC, type TRPCDefaultErrorShape, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError, z } from "zod";
 import { getServerSession, type SessionUser } from "~/server/auth";
-import { adminStep, listedRole } from "~/server/auth/admin";
+import { resolveAdminAccess } from "~/server/auth/admin";
 import { recordAudit } from "~/server/auth/audit";
 import { isPlayerBanned } from "~/server/auth/bans";
 import { ensurePlayer } from "~/server/auth/players";
@@ -157,19 +157,18 @@ const adminGate = (level: AdminLevel) =>
     if (ctx.session && !adminProbes.check(ctx.session.id).allowed) {
       return refuseAdmin(ctx, path, "rate_limited");
     }
-    const role = await listedRole(ctx.db, ctx.session);
-    if (!ctx.session || !role) return refuseAdmin(ctx, path, "not_listed");
-    const step = adminStep(ctx.session, Date.now());
-    if (level !== "gate" && step !== "ready") return refuseAdmin(ctx, path, "step_up");
-    if (level === "superAdmin" && role !== "super_admin") {
+    const access = await resolveAdminAccess(ctx.db, ctx.session, Date.now());
+    if (!ctx.session || !access) return refuseAdmin(ctx, path, "not_listed");
+    if (level !== "gate" && access.step !== "ready") return refuseAdmin(ctx, path, "step_up");
+    if (level === "superAdmin" && access.role !== "super_admin") {
       return refuseAdmin(ctx, path, "not_super_admin");
     }
     return next({
       ctx: {
         session: ctx.session,
         ownerId: ctx.session.id,
-        adminRole: role satisfies AdminRole,
-        adminStep: step,
+        adminRole: access.role satisfies AdminRole,
+        adminStep: access.step,
       },
     });
   });

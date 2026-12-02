@@ -53,6 +53,30 @@ describe("checkItemChange", () => {
     }
   });
 
+  it("7.5 + metadata edits: allows metadata edits on sold-out and low-stock limited items without changing stock", () => {
+    const soldOut: ExistingItem = { ...baseLimited, stock: 0 };
+    expect(
+      checkItemChange(
+        soldOut,
+        { ...soldOut, name: "Chonk Digger (Archive)", description: "Sold out edition" },
+        5,
+        now,
+        "staff",
+      ),
+    ).toEqual({ ok: true });
+
+    const lowStock: ExistingItem = { ...baseLimited, stock: 2 };
+    expect(
+      checkItemChange(
+        lowStock,
+        { ...lowStock, name: "Chonk Digger v2", pricePoints: 3200 },
+        8,
+        now,
+        "staff",
+      ),
+    ).toEqual({ ok: true });
+  });
+
   it("7.6: rejects higher stock or later end date once a limited item is sold out", () => {
     const soldOut: ExistingItem = { ...baseLimited, stock: 0 };
     const restock = checkItemChange(soldOut, { ...soldOut, stock: 5 }, 0, now, "super_admin");

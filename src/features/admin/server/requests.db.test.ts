@@ -70,6 +70,16 @@ describe("admin requests and moderation routes", () => {
 
     await caller.admin.advanceCampaign({ campaignId, expectedStatus: "draft" });
 
+    // Calling advanceCampaign with a stale expectedStatus must return CONFLICT and write no second audit
+    await expect(
+      caller.admin.advanceCampaign({ campaignId, expectedStatus: "draft" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    const advanceAudits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.action, "request.advance"), eq(adminAudit.targetId, campaignId)));
+    expect(advanceAudits).toHaveLength(1);
+
     await expect(
       caller.admin.requests.updateDraft({
         ...baseInput({ description: "Should fail because live" }),

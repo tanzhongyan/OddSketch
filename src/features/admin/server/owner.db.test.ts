@@ -372,4 +372,130 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
       await db.select().from(inventory).where(eq(inventory.orderId, unpaidOrderId)),
     ).toHaveLength(0);
   });
+
+  it("does not misclassify or revoke partial refunds and reports truthful post-mutation reconcile state", async () => {
+    const playerId = randomUUID();
+    const partialOrderId = randomUUID();
+    const incompleteOrderId = randomUUID();
+    const evPartialPaid = `evt_${randomUUID()}`;
+    const evPartialRefund = `evt_${randomUUID()}`;
+    const evIncomplete = `evt_${randomUUID()}`;
+
+    cleanup.players.push(playerId);
+    cleanup.orders.push(partialOrderId, incompleteOrderId);
+    cleanup.webhooks.push(evPartialPaid, evPartialRefund, evIncomplete);
+
+    await db
+      .insert(players)
+      .values({ id: playerId, handle: "Partial Refund Payer", linkedProvider: "google" });
+
+    const twoHoursAgo = Date.now() - 2 * 60 * 60 * 1000;
+    await db.insert(webhookEvents).values([
+      {
+        provider: "stripe",
+        eventId: evPartialPaid,
+        type: "checkout.session.completed",
+        status: "processed",
+        createdAt: new Date(twoHoursAgo),
+        payload: {
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: {
+                orderId: partialOrderId,
+                playerId,
+                tier: "sgd-15",
+                productKey: "sponsor_sgd_15",
+              },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evPartialRefund,
+        type: "charge.refunded",
+        status: "processed",
+        createdAt: new Date(twoHoursAgo + 5000),
+        payload: {
+          _resolvedMetadata: {
+            orderId: partialOrderId,
+            playerId,
+            tier: "sgd-15",
+            productKey: "sponsor_sgd_15",
+          },
+          data: {
+            object: { refunded: false, amount_refunded: 500, currency: "sgd", metadata: {} },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evIncomplete,
+        type: "checkout.session.completed",
+        status: "received",
+        createdAt: new Date(twoHoursAgo),
+        payload: {
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: { orderId: incompleteOrderId },
+            },
+          },
+        },
+      },
+    ]);
+
+    await db.insert(inventory).values({
+      playerId,
+      cosmeticId: "gold-sticker-pack",
+      source: "sponsor",
+      orderId: partialOrderId,
+    });
+
+    const issues = await superCaller().admin.payments.issues();
+    expect(issues.items.find((item) => item.orderId === partialOrderId)).toBeUndefined();
+    expect(issues.items.find((item) => item.orderId === incompleteOrderId)).toMatchObject({
+      issue: "stuck_pending",
+      storedStatus: "pending",
+    });
+
+    const partialReconcile = await superCaller().admin.payments.reconcile({
+      orderId: partialOrderId,
+    });
+    expect(partialReconcile).toEqual({ before: "paid", after: "paid" });
+    expect(
+      await db
+        .select()
+        .from(sponsorRevocations)
+        .where(eq(sponsorRevocations.orderId, partialOrderId)),
+    ).toHaveLength(0);
+
+    // Order lacking playerId/tier cannot apply grant, so reconcile reports honest after: "pending"
+    // and leaves the stuck webhook queued instead of marking it processed.
+    const incompleteReconcile = await superCaller().admin.payments.reconcile({
+      orderId: incompleteOrderId,
+    });
+    expect(incompleteReconcile).toEqual({ before: "pending", after: "pending" });
+    const [incompleteWebhook] = await db
+      .select({ status: webhookEvents.status })
+      .from(webhookEvents)
+      .where(eq(webhookEvents.eventId, evIncomplete));
+    expect(incompleteWebhook?.status).toBe("received");
+
+    const badCursor = Buffer.from(JSON.stringify({ at: "not-a-timestamp", id: 1 })).toString(
+      "base64url",
+    );
+    await expect(
+      superCaller().admin.audit.list({
+        from: "2028-01-01",
+        to: "2028-01-02",
+        cursor: badCursor,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
 });

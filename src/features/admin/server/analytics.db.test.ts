@@ -292,4 +292,84 @@ describe("admin analytics and revenue routes", () => {
       netMinor: 1500,
     });
   });
+
+  it("deduplicates cumulative amount_refunded events on the same Stripe charge", async () => {
+    const caller = await staffCaller();
+    const day = "2028-09-10";
+    const chargeId = `ch_${randomUUID().slice(0, 8)}`;
+    const evPaid = `evt_${randomUUID()}`;
+    const evRef1 = `evt_${randomUUID()}`;
+    const evRef2 = `evt_${randomUUID()}`;
+    cleanup.webhooks.push(evPaid, evRef1, evRef2);
+
+    await db.insert(webhookEvents).values([
+      {
+        provider: "stripe",
+        eventId: evPaid,
+        type: "checkout.session.completed",
+        status: "processed",
+        createdAt: new Date(`${day}T10:00:00.000Z`),
+        payload: {
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 5000,
+              currency: "sgd",
+              metadata: { tier: "sgd-50" },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evRef1,
+        type: "charge.refunded",
+        status: "processed",
+        createdAt: new Date(`${day}T10:05:00.000Z`),
+        payload: {
+          data: {
+            object: {
+              id: chargeId,
+              refunded: false,
+              amount_refunded: 500,
+              currency: "sgd",
+              metadata: { tier: "sgd-50" },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evRef2,
+        type: "charge.refunded",
+        status: "processed",
+        createdAt: new Date(`${day}T10:10:00.000Z`),
+        payload: {
+          data: {
+            object: {
+              id: chargeId,
+              refunded: true,
+              amount_refunded: 1500,
+              currency: "sgd",
+              metadata: { tier: "sgd-50" },
+            },
+          },
+        },
+      },
+    ]);
+
+    const rev = await caller.admin.analytics.revenue({ from: "2028-09-01", to: "2028-09-30" });
+    expect(rev).toContainEqual({
+      month: "2028-09",
+      tier: "sgd-50",
+      currency: "SGD",
+      paidCount: 1,
+      paidMinor: 5000,
+      refundedCount: 1,
+      refundedMinor: 1500,
+      disputedCount: 0,
+      disputedMinor: 0,
+      netMinor: 3500,
+    });
+  });
 });

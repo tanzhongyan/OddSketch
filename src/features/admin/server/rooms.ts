@@ -10,6 +10,65 @@ const consoleRoute = adminProcedure.use(limits.admin);
 
 const unavailable = (message: string) => new TRPCError({ code: "INTERNAL_SERVER_ERROR", message });
 
+interface RoomActionSpec {
+  action: "room.close" | "room.kick";
+  code: string;
+  baseDetail: Record<string, unknown>;
+  failEvent: string;
+  failPrefix: string;
+  call: () => Promise<{ ok: boolean; status: number; body: unknown }>;
+}
+
+async function runRoomAction(
+  ctx: {
+    db: Parameters<typeof recordAudit>[0];
+    ownerId: string;
+    adminRole: Parameters<typeof recordAudit>[1]["actorRole"];
+    requestId: string;
+  },
+  spec: RoomActionSpec,
+): Promise<{ ok: true }> {
+  let answer: { ok: boolean; status: number; body: unknown };
+  try {
+    answer = await spec.call();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await recordAudit(ctx.db, {
+      actorId: ctx.ownerId,
+      actorRole: ctx.adminRole,
+      action: spec.action,
+      targetType: "room",
+      targetId: spec.code,
+      detail: { ...spec.baseDetail, error: message },
+      result: "error",
+      requestId: ctx.requestId,
+    });
+    logError({ requestId: ctx.requestId, event: spec.failEvent, error: message });
+    throw unavailable("The rooms Worker did not answer in time");
+  }
+  await recordAudit(ctx.db, {
+    actorId: ctx.ownerId,
+    actorRole: ctx.adminRole,
+    action: spec.action,
+    targetType: "room",
+    targetId: spec.code,
+    detail: {
+      ...spec.baseDetail,
+      workerStatus: answer.status,
+      workerAnswer: answer.body,
+    },
+    result: answer.ok ? "ok" : "error",
+    requestId: ctx.requestId,
+  });
+  if (answer.status === 404) {
+    throw new TRPCError({ code: "NOT_FOUND", message: `Room ${spec.code} is already gone` });
+  }
+  if (!answer.ok) {
+    throw unavailable(`${spec.failPrefix} failed with status ${answer.status}`);
+  }
+  return { ok: true as const };
+}
+
 /** Builds the admin room routes over the shared Worker client (injectable for tests). */
 export function createRoomRoutes(client: WorkerClient = workerClient) {
   return {
@@ -45,99 +104,30 @@ export function createRoomRoutes(client: WorkerClient = workerClient) {
     close: consoleRoute
       .input(routeContract["admin.rooms.close"].input)
       .output(routeContract["admin.rooms.close"].output)
-      .mutation(async ({ ctx, input }) => {
-        try {
-          const answer = await client.closeRoom(input.code);
-          await recordAudit(ctx.db, {
-            actorId: ctx.ownerId,
-            actorRole: ctx.adminRole,
-            action: "room.close",
-            targetType: "room",
-            targetId: input.code,
-            detail: {
-              reason: input.reason,
-              workerStatus: answer.status,
-              workerAnswer: answer.body,
-            },
-            result: answer.ok ? "ok" : "error",
-            requestId: ctx.requestId,
-          });
-          if (answer.status === 404) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: `Room ${input.code} is already gone`,
-            });
-          }
-          if (!answer.ok) {
-            throw unavailable(`Room close failed with status ${answer.status}`);
-          }
-          return { ok: true as const };
-        } catch (error) {
-          if (error instanceof TRPCError) throw error;
-          const message = error instanceof Error ? error.message : String(error);
-          await recordAudit(ctx.db, {
-            actorId: ctx.ownerId,
-            actorRole: ctx.adminRole,
-            action: "room.close",
-            targetType: "room",
-            targetId: input.code,
-            detail: { reason: input.reason, error: message },
-            result: "error",
-            requestId: ctx.requestId,
-          });
-          logError({ requestId: ctx.requestId, event: "admin.room_close_failed", error: message });
-          throw unavailable("The rooms Worker did not answer in time");
-        }
-      }),
+      .mutation(({ ctx, input }) =>
+        runRoomAction(ctx, {
+          action: "room.close",
+          code: input.code,
+          baseDetail: { reason: input.reason },
+          failEvent: "admin.room_close_failed",
+          failPrefix: "Room close",
+          call: () => client.closeRoom(input.code),
+        }),
+      ),
 
     kick: consoleRoute
       .input(routeContract["admin.rooms.kick"].input)
       .output(routeContract["admin.rooms.kick"].output)
-      .mutation(async ({ ctx, input }) => {
-        try {
-          const answer = await client.kickPlayer(input.code, input.userId);
-          await recordAudit(ctx.db, {
-            actorId: ctx.ownerId,
-            actorRole: ctx.adminRole,
-            action: "room.kick",
-            targetType: "room",
-            targetId: input.code,
-            detail: {
-              userId: input.userId,
-              reason: input.reason,
-              workerStatus: answer.status,
-              workerAnswer: answer.body,
-            },
-            result: answer.ok ? "ok" : "error",
-            requestId: ctx.requestId,
-          });
-          if (answer.status === 404) {
-            throw new TRPCError({
-              code: "NOT_FOUND",
-              message: `Room ${input.code} is already gone`,
-            });
-          }
-          if (!answer.ok) {
-            throw unavailable(`Player kick failed with status ${answer.status}`);
-          }
-          return { ok: true as const };
-        } catch (error) {
-          if (error instanceof TRPCError) throw error;
-          const message = error instanceof Error ? error.message : String(error);
-          await recordAudit(ctx.db, {
-            actorId: ctx.ownerId,
-            actorRole: ctx.adminRole,
-            action: "room.kick",
-            targetType: "room",
-            targetId: input.code,
-            detail: { userId: input.userId, reason: input.reason, error: message },
-            result: "error",
-            requestId: ctx.requestId,
-          });
-          logError({ requestId: ctx.requestId, event: "admin.room_kick_failed", error: message });
-          throw unavailable("The rooms Worker did not answer in time");
-        }
-      }),
+      .mutation(({ ctx, input }) =>
+        runRoomAction(ctx, {
+          action: "room.kick",
+          code: input.code,
+          baseDetail: { userId: input.userId, reason: input.reason },
+          failEvent: "admin.room_kick_failed",
+          failPrefix: "Player kick",
+          call: () => client.kickPlayer(input.code, input.userId),
+        }),
+      ),
   };
 }
 

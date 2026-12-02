@@ -6,6 +6,7 @@ import {
   type RequestDetail,
   type RequestPrizes,
   type RequestRow,
+  timestampSchema,
 } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -32,12 +33,12 @@ export type StaffActor = {
 
 const queueCursorSchema = z.strictObject({
   reports: z.number().int().min(0),
-  oldestAt: z.string().min(1),
+  oldestAt: timestampSchema,
   adId: z.uuid(),
 });
 
 const requestCursorSchema = z.strictObject({
-  startsAt: z.string().min(1),
+  startsAt: timestampSchema,
   id: z.uuid(),
 });
 

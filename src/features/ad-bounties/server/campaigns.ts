@@ -169,6 +169,11 @@ export async function updateDraft(
       .insert(campaignPlaces)
       .values(input.prizes.places.map((place) => ({ campaignId: input.campaignId, ...place })));
 
+    const [existingImage] = await tx
+      .select({ campaignId: campaignImages.campaignId })
+      .from(campaignImages)
+      .where(eq(campaignImages.campaignId, input.campaignId));
+
     await tx.delete(campaignImages).where(eq(campaignImages.campaignId, input.campaignId));
     if (picture) {
       await tx.insert(campaignImages).values({ campaignId: input.campaignId, ...picture });
@@ -182,8 +187,28 @@ export async function updateDraft(
         targetType: "campaign",
         targetId: input.campaignId,
         detail: {
-          before: { description: existing.description, slots: existing.slots },
-          after: { description: input.description, slots: input.slots },
+          before: {
+            description: existing.description,
+            requesterName: existing.requesterName,
+            link: existing.link,
+            entryPoints: existing.entryPoints,
+            slots: existing.slots,
+            startsAt: existing.startsAt.toISOString(),
+            endsAt: existing.endsAt.toISOString(),
+            votingEndsAt: existing.votingEndsAt.toISOString(),
+            hasReferenceImage: Boolean(existingImage),
+          },
+          after: {
+            description: input.description,
+            requesterName: input.requesterName,
+            link: input.link,
+            entryPoints: input.prizes.entryPoints,
+            slots: input.slots,
+            startsAt: input.startsAt,
+            endsAt: input.endsAt,
+            votingEndsAt: input.votingEndsAt,
+            hasReferenceImage: Boolean(picture),
+          },
         },
         result: "ok",
         requestId: deps.actor.requestId,
@@ -381,6 +406,7 @@ export async function advanceCampaign(
   campaignId: string,
   expectedStatus?: CampaignStatus,
   actor?: StaffActor,
+  options?: { conflictOnMismatch?: boolean },
 ): Promise<CampaignStatus> {
   return await db.transaction(async (tx) => {
     const [c] = await tx.select().from(campaigns).where(eq(campaigns.id, campaignId)).for("update");
@@ -395,6 +421,12 @@ export async function advanceCampaign(
     const currentStatus = c.status as CampaignStatus;
 
     if (expectedStatus !== undefined && currentStatus !== expectedStatus) {
+      if (options?.conflictOnMismatch) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: `Request is already ${currentStatus} (expected ${expectedStatus})`,
+        });
+      }
       return currentStatus;
     }
 

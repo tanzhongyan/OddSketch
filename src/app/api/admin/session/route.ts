@@ -1,6 +1,6 @@
 import { notFoundResponse } from "~/server/api/not-found";
 import { getServerSession } from "~/server/auth";
-import { ADMIN_SESSION_MS, adminStep, listedRole } from "~/server/auth/admin";
+import { ADMIN_SESSION_MS, resolveAdminAccess } from "~/server/auth/admin";
 import { adminCookieHeader, clearAdminCookieHeader } from "~/server/auth/admin-cookie";
 import { db } from "~/server/db";
 import { logError, requestIdFrom } from "~/server/log";
@@ -9,13 +9,13 @@ import { logError, requestIdFrom } from "~/server/log";
 export async function POST(request: Request) {
   const session = await getServerSession(request.headers);
   const now = Date.now();
-  const role = await listedRole(db, session);
-  if (!session || !role || session.totpAt === null || adminStep(session, now) !== "ready") {
+  const access = await resolveAdminAccess(db, session, now);
+  if (!session || !access || session.totpAt === null || access.step !== "ready") {
     logError({
       requestId: requestIdFrom(request.headers),
       event: "admin.session_denied",
       userId: session?.id ?? null,
-      error: role ? "step_up" : "not_listed",
+      error: access ? "step_up" : "not_listed",
     });
     return notFoundResponse();
   }

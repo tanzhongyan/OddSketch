@@ -133,6 +133,25 @@ describe("admin shop catalog, art and power-up routes", () => {
     const sponsorCreated = await superCaller.admin.catalog.create(sponsorInput);
     expect(sponsorCreated.sponsorTier).toBe("sgd-15");
 
+    // Simulate natural sell-out (stock decremented to 0 via shop purchase) and confirm
+    // non-stock metadata edits still succeed while raising stock remains blocked.
+    await db.update(cosmetics).set({ stock: 0 }).where(eq(cosmetics.id, itemId));
+    const renamed = await caller.admin.catalog.update({
+      id: itemId,
+      kind: "frame",
+      name: "Test Limited Frame (Sold Out)",
+      description: "Edited metadata after sell-out",
+      image: "/cosmetics/doodle-box.svg",
+      rarity: "limited",
+      obtain: "points",
+      pricePoints: 500,
+      sponsorTier: null,
+      stock: 0,
+      endsAt: "2028-12-31",
+      grantsPowerUp: null,
+    });
+    expect(renamed).toMatchObject({ name: "Test Limited Frame (Sold Out)", state: "sold_out" });
+
     // Retire item
     const retired = await caller.admin.catalog.retire({
       id: itemId,
@@ -145,7 +164,7 @@ describe("admin shop catalog, art and power-up routes", () => {
       .select({ action: adminAudit.action })
       .from(adminAudit)
       .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.targetId, itemId)));
-    expect(audits.map((a) => a.action)).toEqual(["item.create", "item.retire"]);
+    expect(audits.map((a) => a.action)).toEqual(["item.create", "item.update", "item.retire"]);
   });
 
   it("uploads valid PNG art, serves it with immutable cache, and rejects JPEG/oversized files", async () => {

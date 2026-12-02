@@ -106,8 +106,13 @@ export function checkItemChange(
     }
   }
 
-  // Requirement 7.5: reject stock below units sold, naming that count.
-  if (after.stock !== null && after.stock < unitsSold) {
+  // Requirement 7.5: reject lowering stock below units sold, while still allowing metadata edits
+  // when stock is unchanged (for example on a sold-out or nearly sold-out limited item).
+  if (
+    after.stock !== null &&
+    (before === null || after.stock !== before.stock) &&
+    after.stock < unitsSold
+  ) {
     issues.push({
       path: "stock",
       message: `Stock cannot be below ${unitsSold} sold`,

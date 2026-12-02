@@ -63,8 +63,18 @@ export const cosmeticSchema = z
     name: z.string().min(1).max(40),
     /** One line for the shop card. */
     description: z.string().max(80),
-    /** Path under `public/cosmetics/`. */
-    image: z.string().min(1),
+    /** Path under `public/cosmetics/` or `/api/item-art/`. */
+    image: z
+      .string()
+      .min(1)
+      .max(200)
+      .refine(
+        (v) =>
+          (v.startsWith("/cosmetics/") || v.startsWith("/api/item-art/")) &&
+          !v.includes("..") &&
+          !/[\s\\]/.test(v),
+        { message: "Image must be a path under /cosmetics/ or /api/item-art/" },
+      ),
     rarity: cosmeticRaritySchema,
     obtain: cosmeticObtainSchema,
     /** Set exactly when `obtain` is `points`. */

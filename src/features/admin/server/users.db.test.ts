@@ -92,6 +92,19 @@ describe("admin user routes, points adjustment and bans", () => {
 
     const ledgerPage = await caller.admin.users.section({ userId: playerId, section: "ledger" });
     expect(ledgerPage).toEqual({ items: [], nextCursor: null });
+
+    const viewsAfterSection = await db
+      .select()
+      .from(adminAudit)
+      .where(
+        and(
+          eq(adminAudit.actorId, staffId),
+          eq(adminAudit.action, "user.view"),
+          eq(adminAudit.targetId, playerId),
+        ),
+      );
+    expect(viewsAfterSection).toHaveLength(2);
+    expect(viewsAfterSection[1]?.detail).toMatchObject({ section: "ledger", cursor: null });
   });
 
   it("adjustPoints is atomic with audit, idempotent on idempotencyKey, and refuses negative balance", async () => {
@@ -117,6 +130,16 @@ describe("admin user routes, points adjustment and bans", () => {
       idempotencyKey: key,
     });
     expect(second).toEqual(first);
+
+    // Reusing the same idempotencyKey with a different delta is rejected with CONFLICT
+    await expect(
+      caller.admin.users.adjustPoints({
+        userId: playerId,
+        delta: 100,
+        reason: "Changed delta with same key",
+        idempotencyKey: key,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
 
     const ledgerRows = await db
       .select()
@@ -218,5 +241,42 @@ describe("admin user routes, points adjustment and bans", () => {
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
+  });
+
+  it("recovers cleanly when Supabase ban/unban fails transiently, while rejecting clean duplicates with CONFLICT", async () => {
+    const { caller } = await staffCaller();
+    const playerId = await createPlayer(`Split-${randomUUID().slice(0, 6)}`);
+
+    // First ban succeeds in DB then fails in Supabase
+    supabaseMock.setUserBan.mockRejectedValueOnce(new Error("supabase unavailable"));
+    await expect(
+      caller.admin.users.ban({ userId: playerId, reason: "Transient Supabase failure test" }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+
+    // Retrying ban recovers Supabase state without CONFLICT
+    await expect(
+      caller.admin.users.ban({ userId: playerId, reason: "Transient Supabase failure test" }),
+    ).resolves.toEqual({ banned: true });
+
+    // Clean duplicate ban returns CONFLICT
+    await expect(
+      caller.admin.users.ban({ userId: playerId, reason: "Already cleanly banned" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    // First unban succeeds in DB then fails in Supabase
+    supabaseMock.setUserBan.mockRejectedValueOnce(new Error("supabase unavailable"));
+    await expect(
+      caller.admin.users.unban({ userId: playerId, reason: "Transient Supabase unban test" }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+
+    // Retrying unban completes Supabase sync
+    await expect(
+      caller.admin.users.unban({ userId: playerId, reason: "Transient Supabase unban test" }),
+    ).resolves.toEqual({ banned: false });
+
+    // Clean duplicate unban returns CONFLICT
+    await expect(
+      caller.admin.users.unban({ userId: playerId, reason: "Not banned anymore" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });

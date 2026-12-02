@@ -100,6 +100,14 @@ export async function overridePrompt(
   if (!isValidDateString(input.date)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Invalid date: ${input.date}` });
   }
+  try {
+    scheduleForDate(input.date);
+  } catch (error) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: error instanceof Error ? error.message : `Invalid date: ${input.date}`,
+    });
+  }
   const check = validDay(input.themeIds);
   if (!check.ok) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Invalid day: ${check.reason}` });

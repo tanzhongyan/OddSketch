@@ -173,6 +173,7 @@ export const analyticsRoutes = {
         month: string;
         event_type: string;
         payment_status: string | null;
+        charge_key: string;
         tier: string | null;
         currency: string | null;
         amount_minor: number | null;
@@ -181,6 +182,13 @@ export const analyticsRoutes = {
           to_char(created_at at time zone 'UTC', 'YYYY-MM') as month,
           type as event_type,
           payload->'data'->'object'->>'payment_status' as payment_status,
+          coalesce(
+            nullif(payload->'data'->'object'->>'id', ''),
+            nullif(payload->'data'->'object'->'metadata'->>'orderId', ''),
+            nullif(payload->'data'->'object'->'charge'->'metadata'->>'orderId', ''),
+            nullif(payload->'_resolvedMetadata'->>'orderId', ''),
+            id::text
+          ) as charge_key,
           coalesce(
             nullif(payload->'data'->'object'->'metadata'->>'tier', ''),
             nullif(payload->'data'->'object'->'charge'->'metadata'->>'tier', ''),
@@ -202,6 +210,7 @@ export const analyticsRoutes = {
           )
           and created_at >= ((${input.from})::date)::timestamp at time zone 'UTC'
           and created_at < (((${input.to})::date + 1))::timestamp at time zone 'UTC'
+        order by created_at asc, id asc
       `);
 
       type Bucket = {
@@ -216,6 +225,7 @@ export const analyticsRoutes = {
         disputedMinor: number;
       };
       const buckets = new Map<string, Bucket>();
+      const seenRefundByCharge = new Map<string, number>();
 
       for (const row of rows) {
         if (!row.tier || !(SPONSOR_TIER_IDS as readonly string[]).includes(row.tier)) continue;
@@ -248,8 +258,16 @@ export const analyticsRoutes = {
           bucket.paidCount += 1;
           bucket.paidMinor += amount;
         } else if (row.event_type === "charge.refunded") {
-          bucket.refundedCount += 1;
-          bucket.refundedMinor += amount;
+          const chargeKey = `${tier}:${currency}:${row.charge_key}`;
+          const prev = seenRefundByCharge.get(chargeKey);
+          if (prev === undefined) {
+            bucket.refundedCount += 1;
+            bucket.refundedMinor += amount;
+            seenRefundByCharge.set(chargeKey, amount);
+          } else {
+            bucket.refundedMinor += Math.max(0, amount - prev);
+            seenRefundByCharge.set(chargeKey, Math.max(prev, amount));
+          }
         } else if (row.event_type === "charge.dispute.created") {
           bucket.disputedCount += 1;
           bucket.disputedMinor += amount;
@@ -257,7 +275,12 @@ export const analyticsRoutes = {
       }
 
       return [...buckets.values()]
-        .sort((a, b) => a.month.localeCompare(b.month) || a.tier.localeCompare(b.tier))
+        .sort(
+          (a, b) =>
+            a.month.localeCompare(b.month) ||
+            a.tier.localeCompare(b.tier) ||
+            a.currency.localeCompare(b.currency),
+        )
         .map((b) => ({
           ...b,
           netMinor: b.paidMinor - b.refundedMinor,
