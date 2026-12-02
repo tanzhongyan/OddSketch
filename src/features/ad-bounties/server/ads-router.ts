@@ -31,8 +31,10 @@ export const adsRouter = createTRPCRouter({
     .input(routeContract["ads.view"].input)
     .output(routeContract["ads.view"].output)
     .mutation(({ ctx, input }) => {
-      // Signed-in viewers count by player id, everyone else by client address.
-      const viewerKey = ctx.ownerId ? `p:${ctx.ownerId}` : `ip:${clientIpFrom(ctx.headers)}`;
+      // Signed-in viewers count by player id, everyone else by client address (capped so the key fits its column).
+      const viewerKey = ctx.ownerId
+        ? `p:${ctx.ownerId}`
+        : `ip:${clientIpFrom(ctx.headers).slice(0, 64)}`;
       return recordAdView(ctx.db, input, viewerKey, new Date());
     }),
 });

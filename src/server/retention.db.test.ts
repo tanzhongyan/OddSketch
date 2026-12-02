@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "~/server/db";
 import {
   adEntries,
+  adImpressions,
   adminAudit,
   adReports,
   campaigns,
@@ -17,11 +18,13 @@ import {
   pointsLedger,
   productEvents,
   rooms,
+  voteIssuances,
   votes,
 } from "~/server/db/schema";
 import {
   ADMIN_AUDIT_RETENTION_MS,
   ADS_RETENTION_MS,
+  IMPRESSIONS_RETENTION_MS,
   MATCH_RESULTS_RETENTION_MS,
   PRODUCT_EVENTS_RETENTION_MS,
   type RetentionReport,
@@ -29,6 +32,7 @@ import {
   releaseExpiredRoomCode,
   runRetention,
   STROKES_RETENTION_MS,
+  VOTE_ISSUANCES_RETENTION_MS,
   VOTES_RETENTION_MS,
 } from "./retention";
 
@@ -760,6 +764,8 @@ describe("runRetention", () => {
       matchResultsDeleted: 1,
       adsDeleted: 1,
       votesDeleted: 0,
+      issuancesDeleted: 0,
+      impressionsDeleted: 0,
       auditDeleted: 0,
       productEventsDeleted: 0,
       errors: {},
@@ -810,6 +816,8 @@ describe("runRetention", () => {
       matchResultsDeleted: 0,
       adsDeleted: 0,
       votesDeleted: 0,
+      issuancesDeleted: 0,
+      impressionsDeleted: 0,
       auditDeleted: 0,
       productEventsDeleted: 0,
       errors: {},
@@ -983,6 +991,69 @@ describe("product events retention", () => {
     const left = await db.select().from(productEvents).where(eq(productEvents.playerId, playerId));
     expect(left.map((row) => row.createdAt.getTime())).toEqual([cutoff + 60_000]);
     await db.delete(productEvents).where(eq(productEvents.playerId, playerId));
+  });
+});
+
+describe("vote issuance and ad impression retention", () => {
+  const fixedNow = new Date("2026-11-26T12:00:00.000Z");
+
+  it("deletes vote_issuances older than 1 day and ad_impressions older than 90 days, keeping newer rows", async () => {
+    const campaignId = await createCampaign(new Date(fixedNow.getTime() + 86_400_000));
+    const owner = await createPlayer();
+    const voter = await createPlayer();
+    const mkAd = async (playerId: string) => {
+      const ad = one(
+        await db
+          .insert(adEntries)
+          .values({ campaignId, playerId, strokes: [], pinned: true, createdAt: fixedNow })
+          .returning(),
+      );
+      trackedAds.push(ad.id);
+      return ad.id;
+    };
+    const left = await mkAd(owner);
+    const right = await mkAd(voter);
+    const issuedAt = (ageMs: number) => new Date(fixedNow.getTime() - ageMs);
+    const oldIssue = VOTE_ISSUANCES_RETENTION_MS + 1;
+    await db.insert(voteIssuances).values([
+      {
+        voterId: voter,
+        campaignId,
+        leftAdId: left,
+        rightAdId: right,
+        issuedAt: issuedAt(oldIssue),
+      },
+      {
+        voterId: voter,
+        campaignId,
+        leftAdId: left,
+        rightAdId: right,
+        issuedAt: issuedAt(oldIssue - 2),
+      },
+    ]);
+    const imp = (slotId: string, ageMs: number) => ({
+      slotId,
+      adEntryId: left,
+      viewerKey: "v",
+      hourBucket: fixedNow,
+      createdAt: issuedAt(ageMs),
+    });
+    await db
+      .insert(adImpressions)
+      .values([
+        imp("old", IMPRESSIONS_RETENTION_MS + 1),
+        imp("recent", IMPRESSIONS_RETENTION_MS - 1000),
+      ]);
+
+    const report = await runRetention(db, fixedNow);
+    expect(report.errors).toEqual({});
+    expect(report.issuancesDeleted).toBe(1);
+    expect(report.impressionsDeleted).toBe(1);
+
+    const issues = await db.select().from(voteIssuances).where(eq(voteIssuances.voterId, voter));
+    expect(issues).toHaveLength(1);
+    const imps = await db.select().from(adImpressions).where(eq(adImpressions.adEntryId, left));
+    expect(imps.map((r) => r.slotId)).toEqual(["recent"]);
   });
 });
 
@@ -1307,6 +1378,8 @@ describe("Property P6: retention touches exactly the expired rows", { timeout: 3
               matchResultsDeleted: 0,
               adsDeleted: 0,
               votesDeleted: 0,
+              issuancesDeleted: 0,
+              impressionsDeleted: 0,
               auditDeleted: 0,
               productEventsDeleted: 0,
               errors: {},

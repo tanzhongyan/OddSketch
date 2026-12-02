@@ -2,12 +2,14 @@ import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import type { Db } from "~/server/db";
 import {
   adEntries,
+  adImpressions,
   adminAudit,
   campaigns,
   dailySubmissions,
   matchResults,
   productEvents,
   rooms,
+  voteIssuances,
   votes,
 } from "~/server/db/schema";
 
@@ -18,6 +20,8 @@ export const STROKES_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const MATCH_RESULTS_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const ADS_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const VOTES_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+export const VOTE_ISSUANCES_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const IMPRESSIONS_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const ADMIN_AUDIT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 export const PRODUCT_EVENTS_RETENTION_MS = 400 * 24 * 60 * 60 * 1000;
 
@@ -27,6 +31,8 @@ export interface RetentionReport {
   matchResultsDeleted: number;
   adsDeleted: number;
   votesDeleted: number;
+  issuancesDeleted: number;
+  impressionsDeleted: number;
   auditDeleted: number;
   productEventsDeleted: number;
   errors: Record<string, string>;
@@ -57,6 +63,7 @@ export async function releaseExpiredRoomCode(
  * 4. Deletes unpinned `ad_entries` older than 90 days (cascading to reports and votes).
  * 5. Deletes `votes` whose campaign voting ended more than 30 days ago.
  * 6. Deletes `admin_audit` rows older than 365 days.
+ * 7. Deletes `vote_issuances` older than 1 day and `ad_impressions` older than 90 days.
  *
  * Each rule executes independently in its own try/catch. A failing rule reports
  * its error in `errors` without halting subsequent rules.
@@ -68,6 +75,8 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     matchResultsDeleted: 0,
     adsDeleted: 0,
     votesDeleted: 0,
+    issuancesDeleted: 0,
+    impressionsDeleted: 0,
     auditDeleted: 0,
     productEventsDeleted: 0,
     errors: {},
@@ -131,6 +140,28 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     report.votesDeleted = deleted.length;
   } catch (error) {
     report.errors.votes = error instanceof Error ? error.message : String(error);
+  }
+
+  try {
+    const cutoff = new Date(now.getTime() - VOTE_ISSUANCES_RETENTION_MS);
+    const deleted = await db
+      .delete(voteIssuances)
+      .where(lt(voteIssuances.issuedAt, cutoff))
+      .returning({ id: voteIssuances.id });
+    report.issuancesDeleted = deleted.length;
+  } catch (error) {
+    report.errors.voteIssuances = error instanceof Error ? error.message : String(error);
+  }
+
+  try {
+    const cutoff = new Date(now.getTime() - IMPRESSIONS_RETENTION_MS);
+    const deleted = await db
+      .delete(adImpressions)
+      .where(lt(adImpressions.createdAt, cutoff))
+      .returning({ id: adImpressions.id });
+    report.impressionsDeleted = deleted.length;
+  } catch (error) {
+    report.errors.adImpressions = error instanceof Error ? error.message : String(error);
   }
 
   try {

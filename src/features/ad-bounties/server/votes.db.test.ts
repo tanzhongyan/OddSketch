@@ -687,6 +687,25 @@ describe("issued pairs and the vote cap", () => {
     expect(issued[0]?.rightAdId).toBe(duel.right.adId);
   });
 
+  it("getDuel does not add a second issuance while an unexpired one exists for the same pair", async () => {
+    const { campaign, voter } = await setup();
+    await getDuel(db, voter, { campaignId: campaign.id });
+    await getDuel(db, voter, { campaignId: campaign.id });
+    const issued = await db.select().from(voteIssuances).where(eq(voteIssuances.voterId, voter));
+    expect(issued).toHaveLength(1);
+  });
+
+  it("getDuel issues the pair again when the earlier issuance has expired", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    await rows.issue(campaign.id, voter, a.id, b.id, VOTE_ISSUE_TTL_MS + 60_000);
+    await getDuel(db, voter, { campaignId: campaign.id });
+    const issued = await db.select().from(voteIssuances).where(eq(voteIssuances.voterId, voter));
+    expect(issued).toHaveLength(1);
+    expect(issued[0]?.issuedAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
   it("getDuel issues nothing when it answers done", async () => {
     const { campaign, voter } = await setup(1);
     await getDuel(db, voter, { campaignId: campaign.id });

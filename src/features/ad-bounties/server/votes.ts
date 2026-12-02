@@ -145,12 +145,29 @@ export async function getDuel(
         lt(voteIssuances.issuedAt, new Date(Date.now() - VOTE_ISSUE_TTL_MS)),
       ),
     );
-  await db.insert(voteIssuances).values({
-    voterId,
-    campaignId: campaign.id,
-    leftAdId: leftAd.id,
-    rightAdId: rightAd.id,
-  });
+  // Showing the same pair again must not add rows: one unexpired issuance is enough.
+  const [alreadyIssued] = await db
+    .select({ id: voteIssuances.id })
+    .from(voteIssuances)
+    .where(
+      and(
+        eq(voteIssuances.voterId, voterId),
+        eq(voteIssuances.campaignId, campaign.id),
+        or(
+          and(eq(voteIssuances.leftAdId, leftAd.id), eq(voteIssuances.rightAdId, rightAd.id)),
+          and(eq(voteIssuances.leftAdId, rightAd.id), eq(voteIssuances.rightAdId, leftAd.id)),
+        ),
+      ),
+    )
+    .limit(1);
+  if (!alreadyIssued) {
+    await db.insert(voteIssuances).values({
+      voterId,
+      campaignId: campaign.id,
+      leftAdId: leftAd.id,
+      rightAdId: rightAd.id,
+    });
+  }
 
   type DuelStrokes = Extract<Duel, { done: false }>["left"]["strokes"];
   return {

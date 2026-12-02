@@ -7,6 +7,7 @@ import { makeFakeDrawing } from "~/features/canvas-engine";
 import { appCodeOf } from "~/server/api/app-error";
 import { appRouter } from "~/server/api/root";
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
+import { createCallerFactory } from "~/server/api/trpc";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import {
@@ -76,6 +77,27 @@ describe("ad-bounties routers db tests", () => {
     });
     const stored = await db.select().from(adImpressions).where(eq(adImpressions.adEntryId, ad.id));
     expect(stored).toHaveLength(2);
+  });
+
+  it("ads.view caps a long x-forwarded-for address to 64 characters in the viewer key", async () => {
+    const campaign = await rows.campaign({ status: "pinned" });
+    const ad = await rows.ad(campaign.id, undefined, { pinned: true, pinRank: 1 });
+    const headers = new Headers({ "x-forwarded-for": "9".repeat(300) });
+    const caller = createCallerFactory(adsRouter)({
+      db,
+      session: null,
+      ownerId: null,
+      requestId: "test",
+      headers,
+    });
+    await expect(caller.view({ slotId: "home-billboard", adEntryId: ad.id })).resolves.toEqual({
+      counted: true,
+    });
+    const [stored] = await db
+      .select()
+      .from(adImpressions)
+      .where(eq(adImpressions.adEntryId, ad.id));
+    expect(stored?.viewerKey).toBe(`ip:${"9".repeat(64)}`);
   });
 
   it("ads.list works with a null session and returns the contract shape", async () => {
