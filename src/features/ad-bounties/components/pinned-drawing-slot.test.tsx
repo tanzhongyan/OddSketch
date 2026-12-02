@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createFixtureRequestsPort } from "../lib/fixture-port";
 import { fixturePinned } from "../testing/story-data";
 import { PinnedDrawingSlot } from "./pinned-drawing-slot";
+
+vi.mock("../hooks/use-requests-port", () => ({
+  useRequestsPort: () => createFixtureRequestsPort(),
+}));
 
 const BANNED_ATTR_WORDS = /\b(ads?|banner|sponsors?)\b/i;
 

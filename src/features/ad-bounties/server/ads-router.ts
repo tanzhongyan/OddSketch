@@ -1,7 +1,8 @@
 import { routeContract } from "@repo/shared/contract";
-import { limits } from "~/server/api/rate-limit";
+import { clientIpFrom, limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure, publicProcedure } from "~/server/api/trpc";
 import { listBillboard, reportAd, submitAd } from "./ads";
+import { recordAdView } from "./views";
 
 export const adsRouter = createTRPCRouter({
   list: publicProcedure
@@ -23,5 +24,15 @@ export const adsRouter = createTRPCRouter({
     .mutation(async ({ ctx, input }) => {
       await reportAd(ctx.db, ctx.session.id, input.adId);
       return { ok: true as const };
+    }),
+
+  view: publicProcedure
+    .use(limits.adView)
+    .input(routeContract["ads.view"].input)
+    .output(routeContract["ads.view"].output)
+    .mutation(({ ctx, input }) => {
+      // Signed-in viewers count by player id, everyone else by client address.
+      const viewerKey = ctx.ownerId ? `p:${ctx.ownerId}` : `ip:${clientIpFrom(ctx.headers)}`;
+      return recordAdView(ctx.db, input, viewerKey, new Date());
     }),
 });

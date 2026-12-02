@@ -1,6 +1,5 @@
 "use client";
 
-import { track } from "@repo/shared/analytics";
 import { useCallback, useState } from "react";
 import { ReplayCanvas } from "~/features/canvas-engine";
 import { AdSlot } from "~/shared/components/ad-slot";
@@ -8,6 +7,8 @@ import { AD_SLOTS, type SlotName, type SlotShape } from "~/shared/components/ad-
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
+import { useRequestsPort } from "../hooks/use-requests-port";
+import { reportView } from "../lib/report-view";
 import type { PinnedDrawing } from "../types";
 import { RequesterLine } from "./requester-line";
 
@@ -18,7 +19,7 @@ export interface PinnedDrawingSlotProps {
   supportHref: string | null;
   /** True while the pinned drawing query is still loading. */
   loading?: boolean;
-  /** Override impression reporting for stories or tests; defaults to `/api/analytics`. */
+  /** Override impression reporting for stories or tests; defaults to the `ads.view` route. */
   onImpression?: (drawing: PinnedDrawing, slot: SlotName) => Promise<boolean>;
   className?: string;
 }
@@ -129,7 +130,7 @@ function PinnedDrawingContent({ drawing, shape }: { drawing: PinnedDrawing; shap
 
 /**
  * Renders a pinned Request drawing inside the shared fixed-size `AdSlot`, with hover/focus replay
- * and first-party impression reporting. Falls back to `House_Card` (or `Board_Card`) when empty
+ * and impression reporting through `ads.view`. Falls back to `House_Card` (or `Board_Card`) when empty
  * or when no impression is accepted within 10 seconds.
  */
 export function PinnedDrawingSlot({
@@ -141,16 +142,13 @@ export function PinnedDrawingSlot({
   className,
 }: PinnedDrawingSlotProps) {
   const shape = AD_SLOTS[slot].shape;
+  const port = useRequestsPort();
 
   const reportImpression = useCallback(async () => {
     if (!drawing) return false;
     if (onImpression) return onImpression(drawing, slot);
-    const result = await track({
-      event: "impression",
-      properties: { slot, drawingId: drawing.id },
-    });
-    return result.tracked;
-  }, [drawing, onImpression, slot]);
+    return reportView(port, slot, drawing.id);
+  }, [drawing, onImpression, port, slot]);
 
   if (!drawing) {
     return (

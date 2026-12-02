@@ -261,6 +261,10 @@ export function createFixtureRequestsPort(
       return { ok: true };
     },
 
+    async viewAd() {
+      return { counted: true };
+    },
+
     async report({ adId }) {
       await wait();
       if (!DUEL_POOL.some((ad) => ad.adId === adId)) {

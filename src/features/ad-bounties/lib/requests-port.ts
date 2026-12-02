@@ -15,6 +15,8 @@ export interface RequestsPort {
   duel(input: { campaignId: string; skip: string[] }): Promise<Duel>;
   cast(input: { campaignId: string; winnerId: string; loserId: string }): Promise<{ ok: true }>;
   report(input: { adId: string }): Promise<{ ok: true }>;
+  /** One view of a pinned drawing in a billboard slot; the server counts it once per viewer per hour. */
+  viewAd(input: { slotId: string; adEntryId: string }): Promise<{ counted: boolean }>;
   reviewReports(): Promise<ReportedAd[]>;
   approve(input: { adId: string }): Promise<{ ok: true }>;
   reject(input: { adId: string }): Promise<{ ok: true }>;

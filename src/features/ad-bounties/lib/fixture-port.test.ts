@@ -120,3 +120,13 @@ describe("fixture requests port", () => {
     await p.hide({ adId: pending?.adId ?? "" });
   });
 });
+
+describe("fixture requests port ads.view", () => {
+  it("answers a counted view on the contract shape", async () => {
+    await expect(
+      port().viewAd({ slotId: "home-billboard", adEntryId: "fixture-ad" }),
+    ).resolves.toEqual({
+      counted: true,
+    });
+  });
+});

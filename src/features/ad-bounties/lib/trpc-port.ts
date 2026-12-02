@@ -11,6 +11,7 @@ export interface RequestsClient {
     list: Query<"ads.list">;
     submit: Mutation<"ads.submit">;
     report: Mutation<"ads.report">;
+    view: Mutation<"ads.view">;
   };
   votes: { duel: Query<"votes.duel">; cast: Mutation<"votes.cast"> };
   admin: {
@@ -41,6 +42,7 @@ export function createTrpcRequestsPort(client: RequestsClient): RequestsPort {
     duel: ({ campaignId, skip }) => client.votes.duel.query({ campaignId, skip }),
     cast: (input) => client.votes.cast.mutate(input),
     report: (input) => client.ads.report.mutate(input),
+    viewAd: (input) => client.ads.view.mutate(input),
     // shortcut: the first page of the queue only; the admin console pages it with its own hook.
     reviewReports: async (): Promise<ReportedAd[]> => {
       const page = await client.admin.reviewReports.query(undefined);

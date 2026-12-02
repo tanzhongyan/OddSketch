@@ -9,8 +9,16 @@ import { appRouter } from "~/server/api/root";
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
-import { adEntries, adminAudit, adReports, campaigns, votes } from "~/server/db/schema";
+import {
+  adEntries,
+  adImpressions,
+  adminAudit,
+  adReports,
+  campaigns,
+  votes,
+} from "~/server/db/schema";
 import { requestRows } from "../testing/db-fixtures";
+import { adsRouter } from "./ads-router";
 
 const rows = requestRows();
 type SubmitStrokes = RouteInput<"ads.submit">["strokes"];
@@ -56,6 +64,20 @@ const validSeedInput = (extra: Partial<SeedCampaignInput> = {}): SeedCampaignInp
 });
 
 describe("ad-bounties routers db tests", () => {
+  it("ads.view is public, counts a viewer once per hour and stores the drawing id", async () => {
+    const campaign = await rows.campaign({ status: "pinned" });
+    const ad = await rows.ad(campaign.id, undefined, { pinned: true, pinRank: 1 });
+    const input = { slotId: "home-billboard", adEntryId: ad.id };
+
+    await expect(callerAs(null, adsRouter).view(input)).resolves.toEqual({ counted: true });
+    await expect(callerAs(null, adsRouter).view(input)).resolves.toEqual({ counted: false });
+    await expect(callerAs(guest(await rows.player()), adsRouter).view(input)).resolves.toEqual({
+      counted: true,
+    });
+    const stored = await db.select().from(adImpressions).where(eq(adImpressions.adEntryId, ad.id));
+    expect(stored).toHaveLength(2);
+  });
+
   it("ads.list works with a null session and returns the contract shape", async () => {
     const campaign = await rows.campaign({ status: "live" });
     const caller = callerAs(null);

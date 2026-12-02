@@ -13,6 +13,7 @@ function fakeClient() {
       list: procedure(routeFixtures["ads.list"]),
       submit: procedure(routeFixtures["ads.submit"]),
       report: procedure(routeFixtures["ads.report"]),
+      view: procedure(routeFixtures["ads.view"]),
     },
     votes: {
       duel: procedure(routeFixtures["votes.duel"]),
@@ -47,6 +48,14 @@ describe("createTrpcRequestsPort", () => {
       ok: true,
     });
     expect(await port.report({ adId: ids.left })).toEqual({ ok: true });
+  });
+
+  it("reports a view of a pinned drawing through ads.view", async () => {
+    const client = fakeClient();
+    const port = createTrpcRequestsPort(client as unknown as RequestsClient);
+    const input = { slotId: "home-billboard", adEntryId: ids.left };
+    expect(await port.viewAd(input)).toEqual(routeFixtures["ads.view"]);
+    expect(client.ads.view.mutate.mock.calls).toEqual([[input]]);
   });
 
   it("sends no input for the whole board and the id for one Request", async () => {
