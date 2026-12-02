@@ -252,7 +252,6 @@ export function AdSlot(props: AdSlotProps) {
                   { houseFree: false, dismissed: false },
                 ),
               );
-              void track({ event: "impression", properties: { slot } });
             }
           })
           .catch(() => {
@@ -299,7 +298,7 @@ export function AdSlot(props: AdSlotProps) {
       observer.disconnect();
       clearTimers();
     };
-  }, [drawing, onImpression, slot, transitionToFallback]);
+  }, [drawing, onImpression, transitionToFallback]);
 
   const handleHideHouse = useCallback(() => {
     writeDismissed();

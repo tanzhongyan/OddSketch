@@ -129,7 +129,7 @@
   - Check: at 375 and 1440, in Light and Dark: open `/daily` and see the House_Card in the side slot at 1440; press "Hide for a week" and see the Board_Card in the same box with no jump; reload and see the Board_Card again; clear storage, turn `sponsor_page` off in `FEATURE_FLAGS_OVERRIDE` and see the plain-text line; open `/board` with an empty pinned wall and see the House_Card in the wall's box; open each AdSlot story; run axe on each view
   - _Requirements: 7.1, 7.2, 7.4, 7.5, 7.6, 7.7, 7.8, 7.10, 7.11; ad-bounties 12.6_
 
-- [ ] 11. (FE, Opus 5.5) Pinned drawing in a slot
+- [x] 11. (FE, Opus 5.5) Pinned drawing in a slot
   - Files: create `PinnedDrawingSlot` in `src/features/ad-bounties/components/` with a story and a static markup test; modify `src/features/ad-bounties/index.ts`
   - Produces: `PinnedDrawingSlot` renders `AdSlot` with a `ReplayCanvas`, the artist line and the requester line, and reports impressions through the impression route; the wide and tall shapes both fit the drawing at 4:3
   - Proof: `bun run test:unit src/features/ad-bounties/components`
