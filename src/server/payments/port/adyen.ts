@@ -53,6 +53,28 @@ interface NotificationItem {
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Every signed field must be a string and the amount value a number before the HMAC reads them. */
+function hasSignedShape(item: Record<string, unknown>): boolean {
+  const keys = [
+    "pspReference",
+    "originalReference",
+    "merchantAccountCode",
+    "merchantReference",
+    "eventCode",
+    "success",
+  ];
+  if (!keys.every((key) => item[key] === undefined || typeof item[key] === "string")) return false;
+  const amount = item.amount;
+  if (amount === undefined) return true;
+  return (
+    isObject(amount) &&
+    (amount.value === undefined || typeof amount.value === "number") &&
+    (amount.currency === undefined || typeof amount.currency === "string")
+  );
+}
+
 /** Adyen signs `psp:original:account:reference:value:currency:eventCode:success`, each field escaped. */
 function expectedSignature(item: NotificationItem, hmacKey: string): string {
   const fields = [
@@ -82,7 +104,9 @@ function toEvent(item: NotificationItem): PortEvent {
   let outcome: PortEvent["outcome"];
   switch (item.eventCode) {
     case "AUTHORISATION":
-      type = success ? "checkout.completed" : "payment.failed";
+      // A failed attempt is not final: the shopper can retry on the same payment link. The link
+      // ends as `expired`, or the retry arrives as a paid event, so a failure changes nothing.
+      if (success) type = "checkout.completed";
       break;
     case "EXPIRE":
       type = "checkout.expired";
@@ -112,8 +136,12 @@ function toEvent(item: NotificationItem): PortEvent {
     eventId: `${item.pspReference}:${item.eventCode}:${item.success}`,
     type,
     providerRef: null,
-    orderId: item.merchantReference ?? null,
+    // A reference that is not a uuid cannot be one of our orders, and Postgres throws on it.
+    orderId: UUID.test(item.merchantReference ?? "") ? (item.merchantReference ?? null) : null,
     ...(type === "payment.refunded" ? { refundedMinor: item.amount?.value ?? 0 } : {}),
+    ...(type === "checkout.completed"
+      ? { amountMinor: item.amount?.value, currency: item.amount?.currency }
+      : {}),
     ...(outcome ? { outcome } : {}),
   };
 }
@@ -200,13 +228,20 @@ export function createAdyenProvider(config: AdyenConfig): OrderPaymentProvider {
       }
       const events: PortEvent[] = [];
       for (const entry of list) {
-        const item = isObject(entry) ? (entry.NotificationRequestItem as NotificationItem) : null;
-        const given = item?.additionalData?.hmacSignature;
-        if (!item || typeof given !== "string") {
+        const raw = isObject(entry) ? entry.NotificationRequestItem : null;
+        if (!isObject(raw) || !hasSignedShape(raw)) {
+          return { ok: false, status: 400, reason: "Malformed notification item" };
+        }
+        const item = raw as NotificationItem;
+        const given = item.additionalData?.hmacSignature;
+        if (typeof given !== "string") {
           return { ok: false, status: 400, reason: "Missing signature" };
         }
         if (!signatureMatches(given, expectedSignature(item, config.hmacKey))) {
           return { ok: false, status: 400, reason: "Invalid signature" };
+        }
+        if (item.merchantAccountCode !== config.merchantAccount) {
+          return { ok: false, status: 400, reason: "Wrong merchant account" };
         }
         events.push(toEvent(item));
       }

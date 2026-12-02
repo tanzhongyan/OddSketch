@@ -100,4 +100,53 @@ describe("createDbOrderStore.transition", () => {
         .values({ orderId, eventId: "evt-4", fromStatus: "pending", toStatus: "paid" }),
     ).rejects.toThrow();
   });
+
+  it("adds a refund to refunded_minor on a same-status move and refuses the same event twice", async () => {
+    const orderId = await pendingOrder();
+    const at = new Date();
+    await store.transition({ orderId, from: "pending", to: "paid", eventId: "p", at });
+    const first = {
+      orderId,
+      from: "paid" as const,
+      to: "partially_refunded" as const,
+      eventId: "r1",
+      at,
+      refund: { expected: 0, add: 500 },
+    };
+    expect(await store.transition(first)).toBe(true);
+    expect(await store.transition(first)).toBe(false);
+    expect(
+      await store.transition({
+        ...first,
+        from: "partially_refunded",
+        eventId: "r2",
+        refund: { expected: 500, add: 400 },
+      }),
+    ).toBe(true);
+    // A move that read an older total loses the compare-and-set.
+    expect(
+      await store.transition({
+        ...first,
+        from: "partially_refunded",
+        eventId: "r3",
+        refund: { expected: 500, add: 100 },
+      }),
+    ).toBe(false);
+    const [row] = await db.select().from(orders).where(eq(orders.id, orderId));
+    expect(row).toMatchObject({ status: "partially_refunded", refundedMinor: 900 });
+    expect(await audit(orderId)).toHaveLength(3);
+  });
+
+  it("lists pending orders oldest first, at most `limit`", async () => {
+    const a = await pendingOrder();
+    const b = await pendingOrder();
+    await db
+      .update(orders)
+      .set({ createdAt: new Date("2020-01-01") })
+      .where(eq(orders.id, b));
+    const rows = await store.listPendingBefore("adyen", new Date(), 1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.id).toBe(b);
+    expect(a).not.toBe(b);
+  });
 });

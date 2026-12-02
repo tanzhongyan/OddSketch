@@ -5,6 +5,7 @@ import type {
   OrderRecord,
   OrderStatus,
   OrderStore,
+  OrderTx,
   PortEvent,
   TransitionInput,
   VerifyResult,
@@ -20,6 +21,7 @@ export function makeOrder(overrides: Partial<OrderRecord> = {}): OrderRecord {
     amountMinor: 500,
     currency: "SGD",
     status: "pending",
+    refundedMinor: 0,
     createdAt: new Date("2026-12-01T00:00:00Z"),
     updatedAt: new Date("2026-12-01T00:00:00Z"),
     ...overrides,
@@ -48,19 +50,28 @@ export function createFakeOrderStore(initial: OrderRecord[] = []): FakeOrderStor
       }
       return null;
     },
-    async listPendingBefore(provider, cutoff) {
+    async listPendingBefore(provider, cutoff, limit) {
       return [...orders.values()]
         .filter((o) => o.provider === provider && o.status === "pending" && o.createdAt < cutoff)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .slice(0, limit)
         .map((o) => ({ ...o }));
     },
     async transition(input, afterChange) {
       const order = orders.get(input.orderId);
       if (!order || order.status !== input.from) return false;
+      if (input.refund && order.refundedMinor !== input.refund.expected) return false;
+      const seen = audit.some(
+        (a) => a.orderId === input.orderId && a.eventId === input.eventId && a.to === input.to,
+      );
+      if (seen) return false;
       const before = { ...order };
       order.status = input.to;
       order.updatedAt = input.at;
+      if (input.refund) order.refundedMinor += input.refund.add;
       try {
-        await afterChange?.();
+        // The fake has no database; hooks under test only need a value to pass along.
+        await afterChange?.({} as OrderTx);
       } catch (error) {
         orders.set(order.id, before);
         throw error;

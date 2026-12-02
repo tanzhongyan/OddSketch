@@ -8,7 +8,7 @@ export interface ReconcileHandlerOptions {
   provider: () => OrderPaymentProvider | null;
 }
 
-/** The hourly `payments.reconcile` route (GET, guarded by the cron secret). */
+/** The daily `payments.reconcile` route (GET, guarded by the cron secret). */
 export function createReconcileHandler(options: ReconcileHandlerOptions) {
   return async (request: Request): Promise<Response> => {
     if (!options.authorized(request)) {

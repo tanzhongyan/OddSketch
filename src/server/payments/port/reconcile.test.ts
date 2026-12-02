@@ -88,4 +88,19 @@ describe("reconcileOrders", () => {
     await expect(s.run()).resolves.toMatchObject({ checked: 2, applied: 1, errors: 1 });
     expect(s.store.get("o2")?.status).toBe("paid");
   });
+
+  it("checks the oldest pending orders first, up to the limit, and reports the rest", async () => {
+    const s = setup([
+      makeOrder({ id: "new", providerRef: "ref-new", createdAt: hoursAgo(3) }),
+      makeOrder({ id: "old", providerRef: "ref-old", createdAt: hoursAgo(30) }),
+      makeOrder({ id: "mid", providerRef: "ref-mid", createdAt: hoursAgo(10) }),
+    ]);
+    const report = await reconcileOrders(
+      { store: s.store, hooks: s.hooks, now: () => NOW, log: s.log },
+      s.provider,
+      2,
+    );
+    expect(s.provider.statusCalls).toEqual(["ref-old", "ref-mid"]);
+    expect(report).toMatchObject({ checked: 2, hasMore: true });
+  });
 });

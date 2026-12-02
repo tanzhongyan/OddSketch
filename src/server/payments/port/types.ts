@@ -1,3 +1,8 @@
+import type { db } from "~/server/db";
+
+/** The database transaction a status change runs in; hooks write through it. */
+export type OrderTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export type OrderStatus =
   | "pending"
   | "paid"
@@ -27,6 +32,9 @@ export interface PortEvent {
   orderId?: string | null;
   /** On `payment.refunded`: the amount refunded by this event, integer minor units. */
   refundedMinor?: number;
+  /** On `checkout.completed`: what the provider says was paid. A mismatch with the order refuses the event. */
+  amountMinor?: number;
+  currency?: string;
   /** On `dispute.closed`. */
   outcome?: "won" | "lost";
 }
@@ -71,6 +79,8 @@ export interface OrderRecord {
   amountMinor: number;
   currency: string;
   status: OrderStatus;
+  /** Sum of partial refunds applied so far, integer minor units. */
+  refundedMinor: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -81,25 +91,35 @@ export interface TransitionInput {
   to: OrderStatus;
   eventId: string;
   at: Date;
+  /** A refund to add to `refundedMinor`; `expected` is the total the caller read, checked in the compare-and-set. */
+  refund?: { expected: number; add: number };
 }
 
 /** Orders storage. `transition` is an atomic compare-and-set plus an audit row. */
 export interface OrderStore {
   findByRef(provider: string, providerRef: string): Promise<OrderRecord | null>;
   findById(id: string): Promise<OrderRecord | null>;
-  listPendingBefore(provider: string, cutoff: Date): Promise<OrderRecord[]>;
+  /** Oldest first, at most `limit` rows. */
+  listPendingBefore(provider: string, cutoff: Date, limit: number): Promise<OrderRecord[]>;
   /**
    * Moves the order from `from` to `to` only if it is still in `from`, writes the audit row, and
-   * runs `afterChange` in the same transaction; a throw there rolls the whole change back.
-   * Returns false when the order was no longer in `from`.
+   * runs `afterChange(tx)` in the same transaction; a throw there rolls the whole change back.
+   * `from` may equal `to` for a partial refund. Returns false when the order was no longer in
+   * `from` (or its refund total moved), or when this event id already made this change.
    */
-  transition(input: TransitionInput, afterChange?: () => Promise<void>): Promise<boolean>;
+  transition(
+    input: TransitionInput,
+    afterChange?: (tx: OrderTx) => Promise<void>,
+  ): Promise<boolean>;
 }
 
-/** What the sponsor-and-cosmetics spec registers to grant or revoke what an order bought. */
+/**
+ * What the sponsor-and-cosmetics spec registers to grant or revoke what an order bought. Hooks
+ * write through the `tx` they are given, so a failed commit leaves no entitlement.
+ */
 export interface EntitlementHook {
-  grant(order: OrderRecord): Promise<void>;
-  revoke(order: OrderRecord): Promise<void>;
-  suspend(order: OrderRecord): Promise<void>;
-  restore(order: OrderRecord): Promise<void>;
+  grant(order: OrderRecord, tx: OrderTx): Promise<void>;
+  revoke(order: OrderRecord, tx: OrderTx): Promise<void>;
+  suspend(order: OrderRecord, tx: OrderTx): Promise<void>;
+  restore(order: OrderRecord, tx: OrderTx): Promise<void>;
 }

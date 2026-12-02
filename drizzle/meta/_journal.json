@@ -127,6 +127,13 @@
       "when": 1796202995667,
       "tag": "0017_order_status_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796203756374,
+      "tag": "0018_orders_refunded_minor",
+      "breakpoints": true
     }
   ]
 }

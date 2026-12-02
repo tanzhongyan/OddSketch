@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type AdyenConfig, createAdyenProvider } from "./adyen";
 
 // Every call here goes to an injected fake `fetch`. No test reaches Adyen.
+const ORDER_ID = "7d1c2f0e-3a4b-4c5d-8e6f-0123456789ab";
 const HMAC_KEY = "44782DEF547AAA06C910C43932B1EB0C71FC68D9D0C057550C48EC2ACF6BA056";
 
 const config = (overrides: Partial<AdyenConfig> = {}): AdyenConfig => ({
@@ -37,7 +38,7 @@ const item = (overrides: Record<string, unknown> = {}) => {
   const base: Record<string, unknown> = {
     pspReference: "PSP1",
     merchantAccountCode: "OddSketchTest",
-    merchantReference: "order-1",
+    merchantReference: ORDER_ID,
     amount: { value: 500, currency: "SGD" },
     eventCode: "AUTHORISATION",
     success: "true",
@@ -92,7 +93,7 @@ describe("adyen verifyWebhook", () => {
         expect.objectContaining({
           provider: "adyen",
           type: "checkout.completed",
-          orderId: "order-1",
+          orderId: ORDER_ID,
           eventId: "PSP1:AUTHORISATION:true",
         }),
         expect.objectContaining({
@@ -109,7 +110,7 @@ describe("adyen verifyWebhook", () => {
       const r = provider.verifyWebhook(body(item(overrides)), headers);
       return r.ok ? r.events[0]?.type : r.reason;
     };
-    expect(type({ success: "false" })).toBe("payment.failed");
+    expect(type({ success: "false" })).toBe("unhandled");
     expect(type({ eventCode: "EXPIRE" })).toBe("checkout.expired");
     expect(type({ eventCode: "CHARGEBACK" })).toBe("payment.disputed");
     expect(type({ eventCode: "CHARGEBACK_REVERSED" })).toBe("dispute.closed");
@@ -167,7 +168,7 @@ describe("adyen createCheckout", () => {
     );
     const provider = createAdyenProvider(config({ fetch: fetchFake as unknown as typeof fetch }));
     const result = await provider.createCheckout({
-      orderId: "order-1",
+      orderId: ORDER_ID,
       productName: "OddSketch sponsor: SGD 5",
       amountMinor: 500,
       currency: "SGD",
@@ -182,7 +183,7 @@ describe("adyen createCheckout", () => {
     expect(headersSent["X-API-Key"]).toBe("test-key");
     expect(headersSent["Idempotency-Key"]).toBe("idem-1");
     expect(JSON.parse(String(init.body))).toMatchObject({
-      reference: "order-1",
+      reference: ORDER_ID,
       merchantAccount: "OddSketchTest",
       amount: { value: 500, currency: "SGD" },
       returnUrl: "https://oddsketch.test/sponsor",
@@ -259,5 +260,44 @@ describe("adyen getOrderStatus", () => {
 
   it("throws on a server error so the reconcile job logs it", async () => {
     await expect(statusFor(null, 500)).rejects.toMatchObject({ code: "provider_error" });
+  });
+});
+
+describe("adyen verifyWebhook hardening", () => {
+  const provider = createAdyenProvider(config());
+  const sendRaw = (fields: Record<string, unknown>) => {
+    const base = {
+      pspReference: "PSP1",
+      merchantAccountCode: "OddSketchTest",
+      merchantReference: ORDER_ID,
+      amount: { value: 500, currency: "SGD" },
+      eventCode: "AUTHORISATION",
+      success: "true",
+      ...fields,
+    };
+    return body({ NotificationRequestItem: { ...base, additionalData: { hmacSignature: "x" } } });
+  };
+
+  it("answers 400, not a throw, when a signed field is not a string", () => {
+    const result = provider.verifyWebhook(sendRaw({ pspReference: 1 }), headers);
+    expect(result).toMatchObject({ ok: false, status: 400 });
+    expect(
+      provider.verifyWebhook(sendRaw({ amount: { value: "5", currency: "SGD" } }), headers),
+    ).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("rejects a notification for another merchant account", () => {
+    const result = provider.verifyWebhook(
+      body(item({ merchantAccountCode: "SomeoneElse" })),
+      headers,
+    );
+    expect(result).toMatchObject({ ok: false, status: 400 });
+  });
+
+  it("carries amount and currency, and drops a merchantReference that is not a uuid", () => {
+    const ok = provider.verifyWebhook(body(item()), headers);
+    expect(ok.ok && ok.events[0]).toMatchObject({ amountMinor: 500, currency: "SGD" });
+    const bad = provider.verifyWebhook(body(item({ merchantReference: "not-a-uuid" })), headers);
+    expect(bad.ok && bad.events[0]?.orderId).toBeNull();
   });
 });

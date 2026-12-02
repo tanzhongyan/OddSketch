@@ -10,8 +10,13 @@ export interface ReconcileDeps extends ApplyDeps {
   log: (line: Record<string, unknown>) => void;
 }
 
+/** Orders checked per run, oldest first. After an outage the rest wait for the next run. */
+const BATCH_LIMIT = 200;
+
 export interface ReconcileReport {
   checked: number;
+  /** True when more pending orders were left for the next run. */
+  hasMore: boolean;
   applied: number;
   expired: number;
   errors: number;
@@ -20,21 +25,25 @@ export interface ReconcileReport {
 }
 
 /**
- * The hourly `payments.reconcile` job (requirement 5). Checks every order pending for over an hour,
+ * The daily `payments.reconcile` job (requirement 5). Checks every order pending for over an hour,
  * applies a final provider status through the same path as a webhook, and expires orders pending
  * over 48 hours. A second run on the same data changes nothing.
  */
 export async function reconcileOrders(
   deps: ReconcileDeps,
   provider: OrderPaymentProvider,
+  limit = BATCH_LIMIT,
 ): Promise<ReconcileReport> {
   const now = deps.now();
-  const pending = await deps.store.listPendingBefore(
+  const found = await deps.store.listPendingBefore(
     provider.name,
     new Date(now.getTime() - HOUR_MS),
+    limit + 1,
   );
+  const pending = found.slice(0, limit);
   const report: ReconcileReport = {
     checked: pending.length,
+    hasMore: found.length > limit,
     applied: 0,
     expired: 0,
     errors: 0,

@@ -1,4 +1,11 @@
-import type { EntitlementHook, OrderRecord, OrderStatus, OrderStore, PortEvent } from "./types";
+import type {
+  EntitlementHook,
+  OrderRecord,
+  OrderStatus,
+  OrderStore,
+  OrderTx,
+  PortEvent,
+} from "./types";
 
 // The forward-only Order_Status transition table (requirement 3.6).
 const NEXT: Record<OrderStatus, readonly OrderStatus[]> = {
@@ -19,7 +26,12 @@ export interface ApplyDeps {
   store: OrderStore;
   hooks: EntitlementHook;
   now: () => Date;
+  /** Error-level JSON lines. Defaults to `console.error`. */
+  log?: (line: Record<string, unknown>) => void;
 }
+
+const logLine = (deps: ApplyDeps, line: Record<string, unknown>) =>
+  (deps.log ?? ((l) => console.error(JSON.stringify(l))))(line);
 
 export type ApplyResult = "applied" | "stale" | "ignored" | "unknown_order";
 
@@ -33,7 +45,9 @@ function targetStatus(event: PortEvent, order: OrderRecord): OrderStatus | null 
     case "payment.failed":
       return "failed";
     case "payment.refunded":
-      return (event.refundedMinor ?? 0) >= order.amountMinor ? "refunded" : "partially_refunded";
+      return order.refundedMinor + (event.refundedMinor ?? 0) >= order.amountMinor
+        ? "refunded"
+        : "partially_refunded";
     case "payment.disputed":
       return "disputed";
     case "dispute.closed":
@@ -43,28 +57,59 @@ function targetStatus(event: PortEvent, order: OrderRecord): OrderStatus | null 
   }
 }
 
-async function runHook(hooks: EntitlementHook, order: OrderRecord, to: OrderStatus): Promise<void> {
+async function runHook(
+  hooks: EntitlementHook,
+  order: OrderRecord,
+  to: OrderStatus,
+  tx: OrderTx,
+): Promise<void> {
   if (to === "paid") {
-    if (order.status === "disputed") await hooks.restore(order);
-    else await hooks.grant(order);
-  } else if (to === "refunded") await hooks.revoke(order);
-  else if (to === "disputed") await hooks.suspend(order);
+    if (order.status === "disputed") await hooks.restore(order, tx);
+    else await hooks.grant(order, tx);
+  } else if (to === "refunded") await hooks.revoke(order, tx);
+  else if (to === "disputed") await hooks.suspend(order, tx);
 }
 
 /**
  * Moves one order to `to` when the transition table allows it, calling the entitlement hook in the
  * same transaction. A change the table forbids is ignored as stale and calls no hook.
+ * `refundedMinor` is what a refund event adds to the order's refunded total; a partial refund on a
+ * partially refunded order keeps the status and only moves the total.
  */
 export async function applyStatusChange(
   deps: ApplyDeps,
   order: OrderRecord,
   to: OrderStatus,
   eventId: string,
+  refundedMinor = 0,
 ): Promise<"applied" | "stale"> {
-  if (!canTransition(order.status, to)) return "stale";
+  const sameStatusRefund =
+    refundedMinor > 0 && order.status === "partially_refunded" && to === "partially_refunded";
+  if (!sameStatusRefund && !canTransition(order.status, to)) {
+    if (to === "paid" && (order.status === "failed" || order.status === "expired")) {
+      // Money was taken for an order that can no longer be paid. Nothing repairs it, so say so.
+      logLine(deps, {
+        level: "error",
+        event: "payments.paid_after_closed",
+        orderId: order.id,
+        eventId,
+        orderStatus: order.status,
+      });
+    }
+    return "stale";
+  }
   const changed = await deps.store.transition(
-    { orderId: order.id, from: order.status, to, eventId, at: deps.now() },
-    () => runHook(deps.hooks, order, to),
+    {
+      orderId: order.id,
+      from: order.status,
+      to,
+      eventId,
+      at: deps.now(),
+      ...(refundedMinor > 0
+        ? { refund: { expected: order.refundedMinor, add: refundedMinor } }
+        : {}),
+    },
+    (tx) => runHook(deps.hooks, order, to, tx),
   );
   return changed ? "applied" : "stale";
 }
@@ -82,5 +127,19 @@ export async function applyPortEvent(deps: ApplyDeps, event: PortEvent): Promise
   if (!to) return "ignored";
   // A dispute can only close while the order is disputed; `pending -> paid` must not slip through.
   if (event.type === "dispute.closed" && order.status !== "disputed") return "stale";
-  return applyStatusChange(deps, order, to, event.eventId);
+  if (
+    event.type === "checkout.completed" &&
+    ((event.amountMinor !== undefined && event.amountMinor !== order.amountMinor) ||
+      (event.currency !== undefined && event.currency !== order.currency))
+  ) {
+    logLine(deps, {
+      level: "error",
+      event: "payments.amount_mismatch",
+      orderId: order.id,
+      eventId: event.eventId,
+    });
+    return "ignored";
+  }
+  const refunded = event.type === "payment.refunded" ? (event.refundedMinor ?? 0) : 0;
+  return applyStatusChange(deps, order, to, event.eventId, refunded);
 }

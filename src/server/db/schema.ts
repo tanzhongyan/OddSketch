@@ -711,6 +711,8 @@ export const orders = pgTable(
     amountMinor: d.integer("amount_minor").notNull(),
     currency: d.char("currency", { length: 3 }).notNull(),
     status: d.varchar("status", { length: 24 }).notNull().default("pending"),
+    /** Sum of the partial refunds applied so far, integer minor units. */
+    refundedMinor: d.bigint("refunded_minor", { mode: "number" }).notNull().default(0),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: d.timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   }),

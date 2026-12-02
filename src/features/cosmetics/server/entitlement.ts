@@ -2,7 +2,6 @@ import { sponsorTierIdSchema } from "@repo/shared/contract";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { balanceOf, earnPoints, spendPoints, type Tx } from "~/features/points";
-import { db } from "~/server/db";
 import { inventory, orders, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
 import type { EntitlementHook, OrderRecord } from "~/server/payments/port/types";
 import type { NormalizedPaymentEvent } from "~/server/payments/types";
@@ -236,24 +235,20 @@ export async function sponsorPaymentHook(tx: Tx, event: NormalizedPaymentEvent):
 }
 
 /**
- * The payment port's hook for sponsor orders. The port passes no transaction, so each call opens
- * its own; every branch is idempotent per order. An order for a product that is not a sponsor
- * tier changes nothing.
- * shortcut: not in the status change's transaction; if the status commit fails after a grant,
- * the retry grants again with no effect. Upgrade when the port hands the hook its `tx`.
+ * The payment port's hook for sponsor orders. It writes through the transaction the port passes,
+ * the same one that changes the order status, so a failed commit leaves no grant. Every branch is
+ * idempotent per order. An order for a product that is not a sponsor tier changes nothing.
  */
 const portHook =
   (event: SponsorEvent) =>
-  async (order: OrderRecord): Promise<void> => {
+  async (order: OrderRecord, tx: Tx): Promise<void> => {
     const tier = SPONSOR_TIERS.find((entry) => entry.productKey === order.productKey);
     if (!tier) return;
-    await db.transaction((tx) =>
-      applySponsorEvent(tx, event, {
-        orderId: order.id,
-        playerId: order.playerId,
-        tier: tier.tier,
-      }),
-    );
+    await applySponsorEvent(tx, event, {
+      orderId: order.id,
+      playerId: order.playerId,
+      tier: tier.tier,
+    });
   };
 
 export const sponsorEntitlementHook: EntitlementHook = {

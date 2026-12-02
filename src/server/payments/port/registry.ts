@@ -44,13 +44,17 @@ export const getOrderProvider = (): OrderPaymentProvider | null => provider;
 
 /** Until a hook is registered every call throws, so a reconcile run changes no order. */
 export const entitlementHook: EntitlementHook = {
-  grant: (order) => delegate("grant", order),
-  revoke: (order) => delegate("revoke", order),
-  suspend: (order) => delegate("suspend", order),
-  restore: (order) => delegate("restore", order),
+  grant: (order, tx) => delegate("grant", order, tx),
+  revoke: (order, tx) => delegate("revoke", order, tx),
+  suspend: (order, tx) => delegate("suspend", order, tx),
+  restore: (order, tx) => delegate("restore", order, tx),
 };
 
-function delegate(method: keyof EntitlementHook, order: Parameters<EntitlementHook["grant"]>[0]) {
+function delegate(
+  method: keyof EntitlementHook,
+  order: Parameters<EntitlementHook["grant"]>[0],
+  tx: Parameters<EntitlementHook["grant"]>[1],
+) {
   if (!hook) throw new Error("No entitlement hook registered");
-  return hook[method](order);
+  return hook[method](order, tx);
 }

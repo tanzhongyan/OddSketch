@@ -83,18 +83,42 @@ describe("sponsor entitlement hook registered with the payment port", () => {
 
   it("grants nothing for a product that is not a sponsor tier, and does not throw", async () => {
     await expect(
-      entitlementHook.grant({
-        id: randomUUID(),
-        provider: "fake",
-        providerRef: null,
-        playerId: randomUUID(),
-        productKey: "other",
-        amountMinor: 1,
-        currency: "SGD",
-        status: "pending",
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }),
+      db.transaction((tx) =>
+        entitlementHook.grant(
+          {
+            id: randomUUID(),
+            provider: "fake",
+            providerRef: null,
+            playerId: randomUUID(),
+            productKey: "other",
+            amountMinor: 1,
+            currency: "SGD",
+            status: "pending",
+            refundedMinor: 0,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+          tx,
+        ),
+      ),
     ).resolves.toBeUndefined();
+  });
+
+  it("leaves no grant when the transaction fails after the hook ran", async () => {
+    const order = await pendingSponsorOrder();
+    const record = await deps.store.findById(order.id);
+    if (!record) throw new Error("order missing");
+    await expect(
+      deps.store.transition(
+        { orderId: order.id, from: "pending", to: "paid", eventId: "evt-x", at: new Date() },
+        async (tx) => {
+          await entitlementHook.grant(record, tx);
+          throw new Error("commit failed");
+        },
+      ),
+    ).rejects.toThrow("commit failed");
+    expect(await held(order.playerId)).toHaveLength(0);
+    const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
+    expect(row?.status).toBe("pending");
   });
 });

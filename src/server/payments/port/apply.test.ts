@@ -44,9 +44,10 @@ const ev = (type: PortEvent["type"], extra: Partial<PortEvent> = {}): PortEvent 
 const setup = (status: OrderStatus = "pending", amountMinor = 1500) => {
   const store = createFakeOrderStore([makeOrder({ providerRef: "ref-1", status, amountMinor })]);
   const h = hooks();
+  const log = vi.fn();
   const run = (event: PortEvent) =>
-    applyPortEvent({ store, hooks: h, now: () => new Date() }, event);
-  return { store, h, run, order: () => store.get("order-1") };
+    applyPortEvent({ store, hooks: h, now: () => new Date(), log }, event);
+  return { store, h, log, run, order: () => store.get("order-1") };
 };
 
 describe("transition table", () => {
@@ -145,5 +146,65 @@ describe("applyPortEvent", () => {
     await expect(s.run(ev("checkout.completed"))).rejects.toThrow("boom");
     expect(s.order()?.status).toBe("pending");
     expect(s.store.audit).toHaveLength(0);
+  });
+
+  it("two partial refunds that add up to the price end refunded and revoke once", async () => {
+    const s = setup("paid", 1500);
+    await expect(s.run(ev("payment.refunded", { refundedMinor: 500 }))).resolves.toBe("applied");
+    expect(s.order()).toMatchObject({ status: "partially_refunded", refundedMinor: 500 });
+    await expect(s.run(ev("payment.refunded", { refundedMinor: 400 }))).resolves.toBe("applied");
+    expect(s.order()).toMatchObject({ status: "partially_refunded", refundedMinor: 900 });
+    expect(s.h.revoke).not.toHaveBeenCalled();
+    await expect(s.run(ev("payment.refunded", { refundedMinor: 600 }))).resolves.toBe("applied");
+    expect(s.order()).toMatchObject({ status: "refunded", refundedMinor: 1500 });
+    expect(s.h.revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count a redelivered refund event twice", async () => {
+    const s = setup("paid", 1500);
+    const refund = ev("payment.refunded", { refundedMinor: 500 });
+    await s.run(refund);
+    await expect(s.run(refund)).resolves.toBe("stale");
+    expect(s.order()?.refundedMinor).toBe(500);
+  });
+
+  it("a paid event on a failed or expired order is stale, grants nothing and logs an error", async () => {
+    for (const status of ["failed", "expired"] as const) {
+      const s = setup(status);
+      const paid = ev("checkout.completed", { eventId: "evt-late" });
+      await expect(s.run(paid)).resolves.toBe("stale");
+      expect(s.order()?.status).toBe(status);
+      expect(s.h.grant).not.toHaveBeenCalled();
+      expect(s.log).toHaveBeenCalledTimes(1);
+      expect(s.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          level: "error",
+          orderId: "order-1",
+          eventId: "evt-late",
+        }),
+      );
+    }
+  });
+
+  it("refuses a paid event whose amount or currency differs from the order", async () => {
+    const s = setup("pending", 1500);
+    await expect(
+      s.run(ev("checkout.completed", { amountMinor: 1, currency: "SGD" })),
+    ).resolves.toBe("ignored");
+    await expect(
+      s.run(ev("checkout.completed", { amountMinor: 1500, currency: "USD" })),
+    ).resolves.toBe("ignored");
+    expect(s.order()?.status).toBe("pending");
+    expect(s.log).toHaveBeenCalledTimes(2);
+    await expect(
+      s.run(ev("checkout.completed", { amountMinor: 1500, currency: "SGD" })),
+    ).resolves.toBe("applied");
+  });
+
+  it("hands the store's transaction to the hook", async () => {
+    const s = setup();
+    await s.run(ev("checkout.completed"));
+    const [, tx] = s.h.grant.mock.calls[0] as unknown as [unknown, unknown];
+    expect(tx).toBeDefined();
   });
 });
