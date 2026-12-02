@@ -808,7 +808,7 @@ export async function themeFailRates(
       inner join daily_prompts p on p.date = s.date
       where s.date >= ${from} and s.date <= ${to} and s.label is not null
       group by p.theme_ids[s.round], s.label
-      order by p.theme_ids[s.round] asc, s.label asc
+      order by p.theme_ids[s.round] asc, s.label collate "C" asc
     `),
   ]);
 

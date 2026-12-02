@@ -1662,10 +1662,11 @@ describe("per-theme fail rates", { timeout: 30_000 }, () => {
       rounds: 3,
       failRounds: 2,
       nullLabelRounds: 1,
+      // Byte order, as the query's `collate "C"`: uppercase labels sort before lowercase ones.
       classes: [
         { label: validLabel, rounds: 1, confirmedRounds: 1 },
         { label: "off_theme_label", rounds: 1, confirmedRounds: 0 },
-      ].sort((a, b) => a.label.localeCompare(b.label)),
+      ].sort((a, b) => (a.label < b.label ? -1 : 1)),
     });
   });
 
