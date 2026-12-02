@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const loadEnv = async (overrides: Record<string, string | undefined>) => {
   vi.resetModules();
+  // Unit runs may have no DATABASE_URL exported; the env schema only needs a well-formed one.
+  vi.stubEnv("DATABASE_URL", "postgresql://postgres:password@localhost:5432/unit_test_unused");
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) {
       vi.stubEnv(key, "");

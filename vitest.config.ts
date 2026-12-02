@@ -27,8 +27,6 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
-          // Unit tests never connect; this only satisfies env validation when no DATABASE_URL is exported.
-          env: { DATABASE_URL: "postgresql://postgres:password@localhost:5432/unit_test_unused" },
           include: ["**/*.test.ts", "**/*.test.tsx"],
           exclude: [
             "**/*.db.test.*",

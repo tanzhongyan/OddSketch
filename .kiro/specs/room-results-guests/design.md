@@ -6,11 +6,11 @@ Requirements: `.kiro/specs/room-results-guests/requirements.md`. Numbers like 1.
 
 ### Where Guests are removed
 
-| Approach                                                      | Trade-off                                                                                        |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| A. The Room_DO sends only Linked_Players                      | Needs a Worker change, and a bad or old client of the route could still send Guests              |
-| B. A database trigger strips Guests from the column           | Hidden logic, and a second place that must know the `linked` rule                                |
-| C. `recordMatchResult` filters on `linked` before the insert  | One place, covered by the DB test, holds whatever the Room_DO sends (1.1). **Chosen**            |
+| Approach                                                     | Trade-off                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| A. The Room_DO sends only Linked_Players                     | Needs a Worker change, and a bad or old client of the route could still send Guests   |
+| B. A database trigger strips Guests from the column          | Hidden logic, and a second place that must know the `linked` rule                     |
+| C. `recordMatchResult` filters on `linked` before the insert | One place, covered by the DB test, holds whatever the Room_DO sends (1.1). **Chosen** |
 
 ### Guests and the 3-player rule
 
