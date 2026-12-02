@@ -3,9 +3,10 @@ const GENERIC = "Something went wrong starting the room. Try again.";
 const TEXT: Record<string, string> = {
   settings_locked: "Settings are locked while a match runs.",
   not_host: "Only the host can do that.",
+  // A refused start carries only its code, so both refusals show the generic message (R2.7).
   cannot_start: GENERIC,
   invalid_settings: "Those settings are not allowed.",
-  pool_too_small: "Not enough players to start yet.",
+  pool_too_small: GENERIC,
   public_rooms_full: "All public rooms are in use, so this room stays private.",
 };
 

@@ -62,7 +62,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 4. IF a settings change arrives while the match is running or from a non-host, THEN THE Room_DO SHALL ignore it and answer with an `error` message with the code `settings_locked` or `not_host`.
 5. WHEN the match ends and the room returns to the lobby, THE Room_DO SHALL unlock the Room_Settings and keep the last values.
 6. WHEN `maxPlayers` is set below the number of players present, THE Room_DO SHALL reject the change.
-7. WHILE no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, or the Category_Pool holds only categories with fewer than 8 classes and 3 or more players are present, THE Room_DO SHALL refuse to start and name the reason in the error message.
+7. WHILE no category in the Category_Pool has at least `ROOM_CATEGORY_MIN_UNUSED` unused classes, or the Category_Pool holds only categories with fewer than 8 classes and 3 or more players are present, THE Room_DO SHALL refuse to start with the error code `pool_too_small`, and the client SHALL show the generic start error (decided 2026-12-03: no reason text for now, so no contract change).
 8. IF the host sets `visibility` to `public` while the Lobby_DO lists `PUBLIC_ROOMS_MAX` rooms, THEN THE Room_DO SHALL keep the room private and answer with an `error` message with the code `public_rooms_full` (decisions A30).
 9. WHEN the host sets `visibility` to `private`, THE Room_DO SHALL remove the room's card from the Lobby_DO list.
 
