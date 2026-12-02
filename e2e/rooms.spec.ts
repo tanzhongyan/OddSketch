@@ -3,14 +3,14 @@ import { expect, test } from "@playwright/test";
 import { PUBLIC_ROOMS_MAX } from "../packages/shared/contract";
 import { env } from "../src/shared/config/env";
 
-const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8787")
+const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8788")
   .replace(/^ws/, "http")
   .replace(/\/$/, "");
 const CAP_MESSAGE = `All ${PUBLIC_ROOMS_MAX} public rooms are in use. Make a private room and share its code instead.`;
 
 /**
- * Smoke for Ghost Rooms against `make mock-rooms` (port 8787) with the app started with
- * NEXT_PUBLIC_ROOMS_URL=ws://localhost:8787. No Worker and no model are involved.
+ * Smoke for Ghost Rooms against `make mock-rooms` (port 8788) with the app started with
+ * NEXT_PUBLIC_ROOMS_URL=ws://localhost:8788. No Worker and no model are involved.
  */
 test("the room list shows an open room and a full one", async ({ page }) => {
   await page.goto("/rooms");

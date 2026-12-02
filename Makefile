@@ -100,7 +100,7 @@ stories:
 stories-build:
 	bun run build-storybook
 
-# Local stand-in for the realtime Worker on ws://localhost:8787 (see DEVELOPMENT.md).
+# Local stand-in for the realtime Worker on ws://localhost:8788 (see DEVELOPMENT.md).
 mock-rooms:
 	bun scripts/mock-room-server.ts
 

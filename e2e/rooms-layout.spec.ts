@@ -5,7 +5,7 @@ import { PUBLIC_ROOMS_MAX } from "../packages/shared/contract";
 import { roomCardState, sortRoomCards } from "../src/features/ghost-rooms/lib/room-list";
 import { env } from "../src/shared/config/env";
 
-const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8787")
+const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8788")
   .replace(/^ws/, "http")
   .replace(/\/$/, "");
 

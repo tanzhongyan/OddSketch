@@ -5,7 +5,7 @@
  * `POST /rooms/<CODE>/init`, the admin endpoints and `GET /lobby/cards`) and runs each room on the
  * contract's room machine through `src/features/ghost-rooms/testing/mock-room.ts`. `POST /rooms`
  * creates a room for the browser's room directory. It verifies no token: the user id is the
- * token's unverified `sub`, or a fresh id. Start with `make mock-rooms` (port MOCK_ROOMS_PORT, 8787).
+ * token's unverified `sub`, or a fresh id. Start with `make mock-rooms` (port MOCK_ROOMS_PORT, 8788).
  */
 import {
   createProofKey,
@@ -64,7 +64,7 @@ declare const Bun: {
   }): { port: number };
 };
 
-const PORT = Number(Bun.env.MOCK_ROOMS_PORT ?? 8787);
+const PORT = Number(Bun.env.MOCK_ROOMS_PORT ?? 8788);
 const SECRET = Bun.env.WORKER_SECRET ?? "mock-worker-secret";
 const CREATE_LIMIT = 20;
 const CREATE_WINDOW_MS = 60_000;

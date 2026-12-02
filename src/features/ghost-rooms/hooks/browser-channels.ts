@@ -60,7 +60,7 @@ export async function roomExists(code: string): Promise<boolean> {
 }
 
 /** The mock room server's port (`make mock-rooms`); it has no tRPC route behind it. */
-const MOCK_ROOMS_PORT = "8787";
+const MOCK_ROOMS_PORT = "8788";
 
 /**
  * Rooms are created through `rooms.create`. The HTTP adapter stays only for e2e runs against the
