@@ -3,6 +3,7 @@ import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import {
   dayLayout,
+  ROTATION_HORIZON,
   ROTATION_MIN_GAP_DAYS,
   SCHEDULE_EPOCH,
   scheduleForDate,
@@ -10,7 +11,7 @@ import {
 } from "./rotation";
 import { addDays, dayNumber } from "./schedule";
 
-const LAST_DATE = "2040-12-31";
+const LAST_DATE = ROTATION_HORIZON;
 const SPAN = dayNumber(LAST_DATE, SCHEDULE_EPOCH);
 const dateArb = fc.integer({ min: 0, max: SPAN - 1 }).map((i) => addDays(SCHEDULE_EPOCH, i));
 
@@ -29,6 +30,26 @@ describe("Property 2: the rotation is deterministic", { timeout: 30_000 }, () =>
     vi.resetModules();
     const fresh = await import("./rotation");
     expect(dates.map(fresh.scheduleForDate)).toEqual(warm);
+  });
+
+  it("gives a date the same themes whichever dates the process asked for before", async () => {
+    // Asking day by day, then for the last date, once rewound and rewrote early days (2026-01-15 first).
+    vi.resetModules();
+    const ordered = await import("./rotation");
+    const early = Array.from({ length: 120 }, (_, i) => addDays(SCHEDULE_EPOCH, i));
+    const asked = early.map(ordered.scheduleForDate).map((day) => structuredClone(day));
+    ordered.scheduleForDate(LAST_DATE);
+    expect(early.map(ordered.scheduleForDate)).toEqual(asked);
+
+    vi.resetModules();
+    const lastFirst = await import("./rotation");
+    lastFirst.scheduleForDate(LAST_DATE);
+    expect(early.map(lastFirst.scheduleForDate)).toEqual(asked);
+  });
+
+  it("has no rotation past ROTATION_HORIZON", () => {
+    expect(scheduleForDate(ROTATION_HORIZON).slots).toHaveLength(7);
+    expect(() => scheduleForDate(addDays(ROTATION_HORIZON, 1))).toThrow(RangeError);
   });
 });
 

@@ -209,12 +209,18 @@ function extendTo(target: number): void {
   snapshots[day] = copyStreams(streams);
 }
 
+/**
+ * The last date with a rotation. A stuck day rewinds to the start of its cycle, which can rewrite
+ * days already computed, so a day's themes depend on how far the schedule has been computed. Every
+ * process therefore computes to this one fixed date before answering, and nothing past it.
+ */
+export const ROTATION_HORIZON = "2040-12-31";
+
 /** The seven themes of a UTC date: pure, the same everywhere, memoised. */
 export function scheduleForDate(date: string): ScheduledDay {
-  if (!isValidDateString(date) || date < SCHEDULE_EPOCH) {
+  if (!isValidDateString(date) || date < SCHEDULE_EPOCH || date > ROTATION_HORIZON) {
     throw new RangeError(`No rotation for ${date}`);
   }
-  const index = dayNumber(date, SCHEDULE_EPOCH) - 1;
-  if (index >= days.length) extendTo(index);
-  return days[index] as ScheduledDay;
+  if (days.length === 0) extendTo(dayNumber(ROTATION_HORIZON, SCHEDULE_EPOCH) - 1);
+  return days[dayNumber(date, SCHEDULE_EPOCH) - 1] as ScheduledDay;
 }
