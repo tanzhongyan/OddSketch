@@ -17,7 +17,7 @@
 
 ## Tasks
 
-- [ ] F1. (FE, Opus 5.5) Sponsor page
+- [x] F1. (FE, Opus 5.5) Sponsor page
   - Files: create `src/features/sponsor/components/tier-card.tsx`, `tier-card.stories.tsx`, `sponsor-page.tsx`, `src/app/sponsor/page.tsx`, `loading.tsx`, `error.tsx`, `e2e/sponsor.spec.ts`
   - Produces: three tier cards with price, item name, kind, image, bonus points and Start; the age checkbox "I am 18 or older, or a parent or guardian agrees to this purchase" above the tiers, with every Start disabled until it is ticked; `ageConfirmed: true` sent with `sponsor.checkout`; "Owned" on a held tier; a link prompt for guests; the closed page when `sponsor_page` is off; the looks-only line; no `RedeemDialog` on the page
   - Check: at 375 px and 1440 px, Light and Dark: open `/sponsor`, press Start on SGD 5 as a guest and see the link prompt; as a linked player see Start disabled, tick the age checkbox with the keyboard, press Start and reach the fixture checkout URL; see "Owned" on a tier you hold, turn the flag off and see the closed page; axe passes on each
