@@ -15,7 +15,8 @@ Files you may change: `src/server/payments/**`, `src/app/api/webhooks/**`, `src/
 - [x] 9. Checkout: `startSponsorCheckout` inserts the pending Order first, then uses the Port; return URL carries the order id; `sponsorCheckoutStatus` matches id or providerRef. db tests first (R2).
 - [x] 10. Admin payments: `owner.ts` reads orders, audit and `webhook_events.order_id`; reconcile through the Port. Move the existing admin payments db tests off Stripe payloads first, red, then the code. Contract output unchanged (R7).
 - [x] 11. Remove the old path: `payments/types.ts` (old interface), `payments/webhook.ts`, `payments/index.ts`, `sponsorPaymentHook` and their tests, once `grep` shows no users. `make knip` clean.
-- [ ] 12. Docs: ADR 0004 dependency note (`docs/decisions/0004-adyen-api-library.md`); `DEVELOPMENT.md` and `.env.example` Adyen webhook URL.
-- [ ] 13. Verify in order: unit tests for touched code, then `make check` under the shared lock (`mkdir /Users/weishen/.kiro/crew/workspace/scratch/make-check.lock`, wait 60 s if it exists, `rmdir` after) on a fresh migrated `OddSketch_pay`. No per-task e2e; the final batch e2e covers the shop flow. Commit in a few batches with explicit paths.
+- [x] 12. Docs: ADR 0004 dependency note (`docs/decisions/0004-adyen-api-library.md`); `DEVELOPMENT.md` and `.env.example` Adyen webhook URL.
+- [x] 13. Verify in order: unit tests for touched code, then `make check` under the shared lock (`mkdir /Users/weishen/.kiro/crew/workspace/scratch/make-check.lock`, wait 60 s if it exists, `rmdir` after) on a fresh migrated `OddSketch_pay`. No per-task e2e; the final batch e2e covers the shop flow. Commit in a few batches with explicit paths.
+  - Done 2026-12-03: `make check` exits 0 on main with this work in place.
 
 After the build: a separate full code review (this touches working Stripe code).

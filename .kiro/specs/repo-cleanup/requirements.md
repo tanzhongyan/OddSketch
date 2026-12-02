@@ -59,7 +59,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rooms ru
 #### Acceptance Criteria
 
 1. THE `README.md` SHALL contain, in this order: the product pitch, the three pillars, image placeholders, a link to the live demo, the stack in one table, and links to `DEVELOPMENT.md`, `CONTRIBUTING.md` and `docs/`.
-2. THE `README.md` SHALL hold three image placeholders (daily result, room match, billboard) as Markdown images with alt text and a path under `docs/images/`, each marked `TODO(screenshot)`.
+2. THE `README.md` SHALL point to the Storybook story of each of three screens (daily result, room match, billboard) and SHALL say how to play locally while there is no public deployment (changed 2026-12-03 from screenshot placeholders; real screenshots and the demo link go in once the app is deployed).
 3. THE `README.md` SHALL be product-only and contain no setup steps, no `make` table and no environment table.
 4. THE `DEVELOPMENT.md` SHALL contain prerequisites, setup, the `make` command table, the environment variable table, troubleshooting, the database and migration workflow, the Worker local workflow, and pointers to `ARCHITECTURE.md`.
 5. THE `DEVELOPMENT.md` SHALL link to `AGENTS.md` for repo rules and restate none of them.

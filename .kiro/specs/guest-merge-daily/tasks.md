@@ -13,6 +13,7 @@ Copy this folder to `.kiro/specs/guest-merge-daily/` first. Allowed files: the t
 - [x] 3. Spec text
   - Apply every edit in requirements.md "Spec text changes".
 
-- [ ] 4. Check and commit
+- [x] 4. Check and commit
   - `make check` on `OddSketch_merge` under the shared lock. No e2e.
   - One commit with explicit paths. A separate chat then reviews it.
+  - Done 2026-12-03: `make check` exits 0 on main with this work in place.

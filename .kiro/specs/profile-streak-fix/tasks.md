@@ -16,6 +16,7 @@ Copy this folder to `.kiro/specs/profile-streak-fix/` first. Allowed files: the 
   - In `.kiro/specs/fe-be-contract/tasks.md` tick task 30 and add under it: " - Done 2026-12-02: `make knip` reports no unused file or export; every fixture is still used by stories, tests or the `NEXT_PUBLIC_FIXTURE_PORTS` e2e-on-fakes mode, so nothing was deleted."
   - Before ticking, run `make knip` yourself and confirm it prints no unused files or exports. If it does, do not tick; report it.
 
-- [ ] 4. Check and commit
+- [x] 4. Check and commit
   - `make check` on your own DB `OddSketch_streak`, under the shared lock (see seed). No e2e.
   - One commit with explicit paths.
+  - Done 2026-12-03: `make check` exits 0 on main with this work in place.

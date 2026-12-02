@@ -8,7 +8,7 @@ Doodle it. An AI names your drawing. The rarer the answer, the deeper you dig.
 
 OddSketch is a doodle game for the browser. You draw on a small pixel canvas, an AI that runs on your own device guesses what you drew, and the guess decides what happens next. There is nothing to install, and you can play as a guest.
 
-**Live demo:** TODO(demo-url): add the production link here once the launch domain is set.
+**Play it:** there is no public deployment yet. Run the game locally with the steps in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## How to play
 
@@ -40,11 +40,11 @@ Spend points in the shop on pen trails, tools for the dig, characters and profil
 
 ## Screenshots
 
-Screenshots are still to come. Each placeholder below names the file that will go in the images folder of the docs.
+Every screen has Storybook stories, so you can see them without a database. Run `bun run storybook` and open:
 
-- **Daily Dig result:** the shaft with seven drawings at their depths. TODO(screenshot): daily-result.png
-- **Ghost Rooms match:** a player drawing while the fuse burns. TODO(screenshot): room-match.png
-- **Billboard:** pinned drawings from a Doodle Request. TODO(screenshot): billboard.png
+- **Daily Dig result:** `Daily dig/DailySummary`, the shaft with seven drawings at their depths.
+- **Ghost Rooms match:** `Ghost rooms/MatchScreen`, a player drawing while the fuse burns.
+- **Billboard:** `Doodle Requests/BillboardGrid`, pinned drawings from a Doodle Request.
 
 ## Built with
 

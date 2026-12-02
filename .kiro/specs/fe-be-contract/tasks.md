@@ -211,7 +211,7 @@
   - Owner step: Weishen reads the file at C1 and confirms or amends K1 to K3 and K11 to K14
   - Done in the contract handoff commit; the owner confirms.
 
-- [ ] 17. (FE) Swap every fixture port to tRPC and the Worker
+- [x] 17. (FE) Swap every fixture port to tRPC and the Worker
   - Each sub-task follows `port-swap.md`: write `create<Name>TrpcPort(client)` next to the Fixture_Port, test it with `routeFixtures` through a fake client, switch the one factory call, and delete the Fixture_Port when no story or test imports it
   - _Requirements: 3.7, 8.1, 8.2, 8.3, 8.4_
 
