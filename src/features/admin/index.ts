@@ -2,10 +2,41 @@
 
 // UI exports
 export {
+  ADMIN_NAV_GROUPS,
+  type AdminNavGroup,
+  type AdminNavItem,
+  AdminNavMenu,
+  AdminNavRail,
+  isNavItemActive,
+  visibleNavGroups,
+} from "./components/admin-nav";
+export {
+  AdminShell,
+  type AdminShellProps,
+  type AdminViewerContextValue,
+  useAdminViewer,
+} from "./components/admin-shell";
+export {
   AdminStepUp,
   AdminStepUpView,
   type AdminStepUpViewProps,
 } from "./components/admin-step-up";
+export {
+  AuditToastCard,
+  type AuditToastOptions,
+  auditLinkHref,
+  showAuditToast,
+} from "./components/audit-toast";
+export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog";
+export { DataTable, type DataTableColumn, type DataTableProps } from "./components/data-table";
+export { DateRangeField, type DateRangeFieldProps } from "./components/date-range-field";
+export {
+  isValidReason,
+  REASON_MAX_CHARS,
+  REASON_MIN_CHARS,
+  ReasonField,
+  type ReasonFieldProps,
+} from "./components/reason-field";
 export type { AdminGateState } from "./hooks/use-admin-gate";
 export {
   isAdminPath,
@@ -14,3 +45,23 @@ export {
   STEP_UP_ERROR_MESSAGE,
   toQrDataUri,
 } from "./hooks/use-admin-gate";
+export {
+  defaultDateRange,
+  type ErrorInfo,
+  extractErrorInfo,
+  formatCountOrNoData,
+  formatMoney,
+  formatPercent,
+  formatPoints,
+  formatUtcTimestamp,
+  shiftUtcDate,
+  utcToday,
+  validateDateRange,
+} from "./lib/format";
+export { OverviewScreen } from "./screens/overview/overview-screen";
+export {
+  OVERVIEW_METRICS,
+  OverviewView,
+  type OverviewViewProps,
+  summarizeOverview,
+} from "./screens/overview/overview-view";

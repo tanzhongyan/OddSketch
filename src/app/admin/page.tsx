@@ -1,6 +1,5 @@
-import { notFound } from "next/navigation";
+import { OverviewScreen } from "~/features/admin";
 
-/** Hidden until the allowlist and TOTP gate (admin-access) exists on the server. */
-export default function Admin(): never {
-  notFound();
+export default function AdminOverviewPage() {
+  return <OverviewScreen />;
 }
