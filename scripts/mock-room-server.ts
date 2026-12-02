@@ -236,12 +236,12 @@ async function create(request: Request): Promise<Response> {
   if (creates.length >= CREATE_LIMIT) return json({}, 429, { "retry-after": "30" });
   const parsed = roomSettingsSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "invalid_settings" }, 400);
-  creates.push(now);
   const code = freshCode();
   const bearer = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? null;
   if (!addRoom(code, parsed.data, claimsOf(bearer)?.sub ?? null)) {
     return json({ code: "public_rooms_full" }, 409);
   }
+  creates.push(now);
   return json({ code });
 }
 
@@ -286,6 +286,7 @@ function clearAllRooms() {
 }
 
 function resetDefaultLobby() {
+  creates.length = 0;
   clearAllRooms();
   cards.clear();
   names.clear();

@@ -100,6 +100,7 @@ export function usePowerUp({ context, onOpen, onCancel, onApplied }: UsePowerUpO
   const useMut = useMutation(trpc.powerups.use.mutationOptions());
 
   const [selected, setSelected] = useState<PowerUpOffer | null>(null);
+  const [displayOffer, setDisplayOffer] = useState<PowerUpOffer | null>(null);
   const [error, setError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
 
@@ -118,6 +119,7 @@ export function usePowerUp({ context, onOpen, onCancel, onApplied }: UsePowerUpO
       idempotencyKeyRef.current = crypto.randomUUID();
       setError(null);
       setSelected(offer);
+      setDisplayOffer(offer);
       onOpen?.(offer);
     },
     [offers, onOpen],
@@ -163,11 +165,12 @@ export function usePowerUp({ context, onOpen, onCancel, onApplied }: UsePowerUpO
     );
   }, [selected, useMut, context, dismiss, queryClient, trpc.powerups.list, onApplied]);
 
+  const shownOffer = selected ?? displayOffer;
   const dialogProps: RedeemDialogProps = {
     open: selected !== null,
-    reward: selected?.name ?? "",
-    detail: selected?.effect ?? "",
-    cost: selected ? costOf(selected) : { kind: "points", price: 0 },
+    reward: shownOffer?.name ?? "",
+    detail: shownOffer?.effect ?? "",
+    cost: shownOffer ? costOf(shownOffer) : { kind: "points", price: 0 },
     balance,
     status: useMut.isPending ? "pending" : error ? "error" : "idle",
     error: error ?? undefined,

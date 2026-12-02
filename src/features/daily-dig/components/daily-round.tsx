@@ -386,7 +386,7 @@ export function DailyRound({
         <>
           <div className="flex min-h-0 flex-col gap-3 min-[700px]:flex-1 min-[700px]:flex-row min-[700px]:items-stretch">
             {powerUpPanel ? (
-              <div className="shrink-0 min-[700px]:order-2 min-[700px]:w-72 min-[700px]:overflow-y-auto">
+              <div className="shrink-0 min-[700px]:order-2 min-[700px]:w-72 min-[700px]:overflow-y-auto min-[700px]:pb-1.5">
                 {powerUpPanel}
               </div>
             ) : null}
@@ -395,15 +395,6 @@ export function DailyRound({
               className="min-w-0 min-[700px]:order-1 min-[700px]:aspect-auto min-[700px]:min-h-0 min-[700px]:flex-1"
             />
           </div>
-          {powerUpStatus ? (
-            <p
-              role="status"
-              aria-live="polite"
-              className="m-0 self-center rounded-lg border-2 border-border bg-secondary px-3 py-1 text-center text-sm font-bold text-brand-purple-ink"
-            >
-              {powerUpStatus}
-            </p>
-          ) : null}
           {phase === "submitting" ? (
             <p role="status" className="m-0 min-h-15 text-center font-heading text-2xl">
               Burying your dig...
@@ -425,6 +416,15 @@ export function DailyRound({
                   onSubmit={() => view.submit()}
                 />
                 {powerUpSlot}
+                {powerUpStatus ? (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="m-0 rounded-lg border-2 border-border bg-secondary px-3 py-1 text-center text-sm font-bold text-brand-purple-ink"
+                  >
+                    {powerUpStatus}
+                  </p>
+                ) : null}
               </div>
             </div>
           )}

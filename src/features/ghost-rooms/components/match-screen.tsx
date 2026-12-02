@@ -35,6 +35,8 @@ export interface MatchScreenProps {
   powerUpNotice?: string | null;
   /** Shown when the turn ends while the Holder's power-up dialog was open. */
   burntNotice?: string | null;
+  /** Shown when a power-up proof is rejected (including late arrivals right after turn end). */
+  powerUpAlert?: string | null;
   onChat: (text: string) => boolean;
   className?: string;
 }
@@ -68,6 +70,7 @@ export function MatchScreen({
   hostNotice,
   powerUpNotice,
   burntNotice,
+  powerUpAlert,
   onChat,
   className,
 }: MatchScreenProps) {
@@ -173,6 +176,14 @@ export function MatchScreen({
             className="m-0 w-fit rounded-lg border-2 border-dashed border-border bg-secondary px-3 py-1.5 text-sm font-bold text-destructive"
           >
             {burntNotice}
+          </p>
+        ) : null}
+        {powerUpAlert ? (
+          <p
+            role="alert"
+            className="m-0 w-fit rounded-lg border-2 border-dashed border-border bg-secondary px-3 py-1.5 text-sm font-bold text-destructive"
+          >
+            {powerUpAlert}
           </p>
         ) : null}
         {banner ? <TurnResult result={banner} /> : null}

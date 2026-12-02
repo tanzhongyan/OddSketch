@@ -97,6 +97,7 @@ export function RoomScreen({ code }: { code: string }) {
           hostNotice={hostNotice}
           powerUpNotice={powerUpNotice}
           burntNotice={powerUp.burntNotice}
+          powerUpAlert={powerUp.rejectedAlert}
           onChat={chat}
           holderBoard={
             state.turn ? (
@@ -121,7 +122,6 @@ export function RoomScreen({ code }: { code: string }) {
                   ) : null
                 }
                 powerUpPanel={powerUpPanel}
-                powerUpAlert={powerUp.rejectedAlert}
               />
             ) : null
           }

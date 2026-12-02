@@ -133,6 +133,9 @@ export function RedeemDialog({
       <DialogContent
         showCloseButton={false}
         finalFocus={finalFocus}
+        overlayClassName={
+          placement === "sheet" ? "supports-backdrop-filter:backdrop-blur-none" : undefined
+        }
         className={cn(
           "gap-3 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card p-5 text-base text-card-foreground shadow-[4px_5px_0_var(--color-shadow)] ring-0 sm:max-w-md",
           placement === "sheet" && sheetClasses,

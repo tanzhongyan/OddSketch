@@ -3,7 +3,6 @@
 import { type PowerUpContext, type PowerUpId, themeById } from "@repo/shared/contract";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { toast } from "sonner";
 import { type DrawingController, useDrawingCanvas } from "~/features/canvas-engine";
 import {
   fetchPeek,
@@ -178,7 +177,6 @@ export function useDailyPowerUp(
     (event: { powerUpId: PowerUpId; roundMs: number; message: string }) => {
       onApplied(event.powerUpId, event.roundMs);
       setStatusMessage(event.message);
-      toast.success(event.message);
       if (event.powerUpId === "peek" || event.powerUpId === "hint") {
         setPanel({ round: view.round, practice: view.practice, kind: event.powerUpId });
         if (event.powerUpId === "peek") {
@@ -196,6 +194,13 @@ export function useDailyPowerUp(
     onCancel,
     onApplied: handleApplied,
   });
+  const { dismiss } = powerUp;
+
+  useEffect(() => {
+    if (powerUp.selected !== null && view.phase !== "paused") {
+      dismiss();
+    }
+  }, [powerUp.selected, view.phase, dismiss]);
 
   const playing =
     view.phase === "drawing" || view.phase === "paused" || view.phase === "submitting";

@@ -302,6 +302,28 @@ test("shortfall, none-left, guest, rejected proof and burnt-while-open room powe
     }
   }
 
+  // 4b. Rejected non-refunded proof (malformed) shows non-refunded message.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    try {
+      await mockRoomPowerUps(page, {
+        balance: 400,
+        usesLeftToday: 3,
+        proofOverride: "malformed",
+      });
+      await createAndStartRoom(page, null, 20);
+      await page.getByRole("button", { name: "Power-ups" }).click();
+      await page.getByRole("menuitem", { name: /Peek/ }).click();
+      await page.getByRole("button", { name: "Redeem", exact: true }).click();
+      await expect(page.getByText("That power-up could not be used.")).toBeVisible({
+        timeout: 5_000,
+      });
+    } finally {
+      await ctx.close();
+    }
+  }
+
   // 5. Fuse burns while RedeemDialog is open: closes dialog, calls nothing, shows message.
   {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });

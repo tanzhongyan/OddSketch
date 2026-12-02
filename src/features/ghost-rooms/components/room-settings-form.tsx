@@ -21,6 +21,8 @@ export interface RoomSettingsFormProps {
   minPlayers?: number;
   /** Shown next to the visibility control when switching to public fails at the cap. */
   visibilityError?: string | null;
+  /** Bounds categories inside an inner scroll region when embedded in a modal dialog. */
+  compactCategories?: boolean;
   onChange: (settings: RoomSettings) => void;
   className?: string;
 }
@@ -115,6 +117,7 @@ export function RoomSettingsForm({
   categories,
   minPlayers = 2,
   visibilityError,
+  compactCategories = false,
   onChange,
   className,
 }: RoomSettingsFormProps) {
@@ -228,7 +231,14 @@ export function RoomSettingsForm({
       </div>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend className="font-heading text-xl">Categories</legend>
-        <div className="flex flex-wrap gap-2">
+        <div
+          className={cn(
+            "flex flex-wrap gap-2",
+            compactCategories &&
+              !disabled &&
+              "max-h-44 overflow-y-auto rounded-lg border-2 border-border/40 bg-secondary/40 p-2",
+          )}
+        >
           {categories.map((category) => {
             const on = settings.categoryPool.includes(category.id);
             return (

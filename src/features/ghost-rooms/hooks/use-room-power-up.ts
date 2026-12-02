@@ -72,6 +72,7 @@ export function useRoomPowerUp({
   );
 
   const powerUp = usePowerUp({ context, onOpen, onApplied });
+  const { dismiss } = powerUp;
 
   // Close the dialog with "The fuse burnt out first." if the turn ends while open (R18.14).
   const [burntNotice, setBurntNotice] = useState<string | null>(null);
@@ -89,12 +90,12 @@ export function useRoomPowerUp({
       setBurntNotice(null);
     }
     if ((turnEnded || state.phase !== "playing" || !role.isHolder) && dialogOpenRef.current) {
-      powerUp.dismiss();
+      dismiss();
       if (turnEnded || state.phase !== "playing") {
         setBurntNotice(BURNT_MESSAGE);
       }
     }
-  }, [turn?.endedAt, turn?.turnId, state.phase, role.isHolder, powerUp]);
+  }, [turn?.endedAt, turn?.turnId, state.phase, role.isHolder, dismiss]);
 
   // Effect panel for the Holder only, closed by the player or when the turn ends.
   const [closedTurnId, setClosedTurnId] = useState<string | null>(null);
@@ -144,7 +145,9 @@ export function useRoomPowerUp({
   const closePanel = useCallback(() => setClosedTurnId(turn?.turnId ?? null), [turn?.turnId]);
 
   const rejectedAlert =
-    role.isHolder && state.powerUpRejected && state.powerUpRejected.turnId === turn?.turnId
+    turn?.holderId === state.selfId &&
+    state.powerUpRejected &&
+    state.powerUpRejected.turnId === turn.turnId
       ? powerUpRejectedMessage(state.powerUpRejected.refunded)
       : null;
 
