@@ -35,7 +35,7 @@
   - Proof: `bun run test:unit src/features/power-ups`
   - _Requirements: 4.9, 5.3, 8.1, 8.2, 8.3, 9.1, 9.2, 9.3_
 
-- [ ] F2. (FE, Opus 5.5) Power-up button with the RedeemDialog
+- [x] F2. (FE, Opus 5.5) Power-up button with the RedeemDialog
   - Needs: shop-and-profile F5 (`RedeemDialog`)
   - Files: create `components/power-up-button.tsx`, `power-up-button.stories.tsx`
   - Produces: `PowerUpButton` with ready, used, guest, "No power-ups left today" and loading states and a menu of the offers allowed in the mode; stories that open the `RedeemDialog` for a points, a free-today and a held offer, too poor, pending and error

@@ -19,6 +19,7 @@ export {
 } from "./peek-file";
 
 // UI exports
+import { PowerUpButton, type PowerUpButtonProps } from "./components/power-up-button";
 import {
   createRedeemCallbacks,
   type PowerUpAppliedEvent,
@@ -31,6 +32,8 @@ import {
 export {
   createRedeemCallbacks,
   type PowerUpAppliedEvent,
+  PowerUpButton,
+  type PowerUpButtonProps,
   powerUpErrorMessage,
   type UsePowerUpOptions,
   usePowerUp,
