@@ -40,7 +40,11 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     key: "play",
     label: "Play",
-    items: [{ label: "Overview", href: "/admin", exact: true }],
+    items: [
+      { label: "Overview", href: "/admin", exact: true },
+      { label: "Daily schedule", href: "/admin/daily", exact: true },
+      { label: "Themes", href: "/admin/daily/themes" },
+    ],
   },
   {
     key: "content",
