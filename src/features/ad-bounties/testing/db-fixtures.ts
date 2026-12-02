@@ -9,6 +9,7 @@ import {
   campaignPlaces,
   campaigns,
   players,
+  voteIssuances,
   votes,
 } from "~/server/db/schema";
 import { canonicalPair, duelSides } from "../lib/pairing";
@@ -109,6 +110,23 @@ export function requestRows() {
     return row;
   };
 
+  /** A pair the server showed `voterId`, issued `ageMs` ago. */
+  const issue = async (
+    campaignId: string,
+    voterId: string,
+    leftAdId: string,
+    rightAdId: string,
+    ageMs = 0,
+  ) => {
+    await db.insert(voteIssuances).values({
+      campaignId,
+      voterId,
+      leftAdId,
+      rightAdId,
+      issuedAt: new Date(Date.now() - ageMs),
+    });
+  };
+
   const track = (campaignId: string) => made.campaigns.push(campaignId);
 
   const cleanup = async () => {
@@ -127,5 +145,5 @@ export function requestRows() {
     made.campaigns = [];
   };
 
-  return { player, campaign, ad, vote, track, cleanup };
+  return { player, campaign, ad, vote, issue, track, cleanup };
 }

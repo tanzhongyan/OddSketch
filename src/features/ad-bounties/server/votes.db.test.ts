@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { duelSchema, ONE_SIDED_MIN_VOTES, VOTE_MIN_DUELS } from "@repo/shared/contract";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import fc from "fast-check";
 import type postgres from "postgres";
@@ -10,12 +10,12 @@ import { __setAnalyticsAdapterForTests } from "~/server/analytics";
 import { appCodeOf } from "~/server/api/app-error";
 import { db } from "~/server/db";
 import * as schema from "~/server/db/schema";
-import { adEntries, votes } from "~/server/db/schema";
+import { adEntries, voteIssuances, votes } from "~/server/db/schema";
 import { canonicalPair, duelSides, pairKey } from "../lib/pairing";
 import { rateDuel, START_RATING } from "../lib/ratings";
 import { requestRows } from "../testing/db-fixtures";
 import { pngHeader } from "../testing/image-headers";
-import { castVote, getDuel } from "./votes";
+import { castVote, getDuel, VOTE_CAP_PER_REQUEST, VOTE_ISSUE_TTL_MS } from "./votes";
 
 const rows = requestRows();
 
@@ -304,6 +304,18 @@ describe("getDuel", () => {
   });
 });
 
+/** Issues the pair to the voter when both drawings exist, then casts. */
+async function castIssued(voter: string, input: Parameters<typeof castVote>[2]) {
+  const found = await db
+    .select({ id: adEntries.id })
+    .from(adEntries)
+    .where(inArray(adEntries.id, [input.winnerId, input.loserId]));
+  if (found.length === 2) {
+    await rows.issue(input.campaignId, voter, input.winnerId, input.loserId);
+  }
+  return castVote(db, voter, input);
+}
+
 describe("castVote", () => {
   it("stores canonical pair, winner, voter and duelSides winner_side, and updates mu and sigma by rateDuel", async () => {
     const campaign = await rows.campaign({ status: "voting" });
@@ -311,7 +323,7 @@ describe("castVote", () => {
     const ad1 = await rows.ad(campaign.id, undefined, { mu: 26, sigma: 7 });
     const ad2 = await rows.ad(campaign.id, undefined, { mu: 24, sigma: 8 });
 
-    await castVote(db, voter, {
+    await castIssued(voter, {
       campaignId: campaign.id,
       winnerId: ad2.id,
       loserId: ad1.id,
@@ -348,7 +360,7 @@ describe("castVote", () => {
     const otherAd = await rows.ad(campaign.id);
 
     await expect(
-      castVote(db, voter, { campaignId: campaign.id, winnerId: ownAd.id, loserId: otherAd.id }),
+      castIssued(voter, { campaignId: campaign.id, winnerId: ownAd.id, loserId: otherAd.id }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     const storedVotes = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
@@ -377,7 +389,7 @@ describe("castVote", () => {
       validAd.id,
     ]) {
       await expect(
-        castVote(db, voter, { campaignId: c1.id, winnerId: validAd.id, loserId: badId }),
+        castIssued(voter, { campaignId: c1.id, winnerId: validAd.id, loserId: badId }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
 
@@ -391,7 +403,7 @@ describe("castVote", () => {
       const c = await rows.campaign({ status });
       const ad1 = await rows.ad(c.id);
       const ad2 = await rows.ad(c.id);
-      const err = await castVote(db, voter, {
+      const err = await castIssued(voter, {
         campaignId: c.id,
         winnerId: ad1.id,
         loserId: ad2.id,
@@ -401,7 +413,7 @@ describe("castVote", () => {
     }
 
     await expect(
-      castVote(db, voter, {
+      castIssued(voter, {
         campaignId: randomUUID(),
         winnerId: randomUUID(),
         loserId: randomUUID(),
@@ -415,11 +427,11 @@ describe("castVote", () => {
     const ad1 = await rows.ad(campaign.id);
     const ad2 = await rows.ad(campaign.id);
 
-    await castVote(db, voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id });
+    await castIssued(voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id });
     const first = rateDuel(START_RATING, START_RATING);
 
     await expect(
-      castVote(db, voter, { campaignId: campaign.id, winnerId: ad2.id, loserId: ad1.id }),
+      castIssued(voter, { campaignId: campaign.id, winnerId: ad2.id, loserId: ad1.id }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
 
     const r1 = await ratingOf(ad1.id);
@@ -436,7 +448,7 @@ describe("castVote", () => {
     const ad1 = await rows.ad(campaign.id);
     const ad2 = await rows.ad(campaign.id);
 
-    const res = await castVote(db, voter, {
+    const res = await castIssued(voter, {
       campaignId: campaign.id,
       winnerId: ad1.id,
       loserId: ad2.id,
@@ -469,7 +481,7 @@ describe("castVote", () => {
     const ad1 = await rows.ad(campaign.id);
     const ad2 = await rows.ad(campaign.id);
 
-    await castVote(db, voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id });
+    await castIssued(voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id });
 
     expect(captured).toEqual([
       {
@@ -496,7 +508,7 @@ describe("castVote", () => {
     const ad2 = await rows.ad(campaign.id);
 
     await expect(
-      castVote(db, voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
+      castIssued(voter, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
     ).resolves.toEqual({ ok: true });
   });
 
@@ -509,8 +521,8 @@ describe("castVote", () => {
     const ad3 = await rows.ad(campaign.id);
 
     const [resA, resB] = await Promise.all([
-      castVote(db, voterA, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
-      castVote(db, voterB, { campaignId: campaign.id, winnerId: ad2.id, loserId: ad3.id }),
+      castIssued(voterA, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
+      castIssued(voterB, { campaignId: campaign.id, winnerId: ad2.id, loserId: ad3.id }),
     ]);
 
     expect(resA).toEqual({ ok: true });
@@ -556,7 +568,7 @@ describe("castVote", () => {
 
           const results = await Promise.allSettled(
             winnerIsFirstList.map((firstWins) =>
-              castVote(db, voter, {
+              castIssued(voter, {
                 campaignId: campaign.id,
                 winnerId: firstWins ? ad1.id : ad2.id,
                 loserId: firstWins ? ad2.id : ad1.id,
@@ -607,7 +619,7 @@ describe("castVote", () => {
 
     const outcomes = await Promise.all(
       voters.map((voter, idx) =>
-        castVote(db, voter, {
+        castIssued(voter, {
           campaignId: campaign.id,
           winnerId: idx % 2 === 0 ? adX.id : adY.id,
           loserId: idx % 3 === 0 ? adZ.id : idx % 2 === 0 ? adY.id : adX.id,
@@ -650,5 +662,183 @@ describe("getDuel query shape", () => {
         true,
       );
     }
+  });
+});
+
+describe("issued pairs and the vote cap", () => {
+  const setup = async (adCount = 2) => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const ads = await Promise.all(Array.from({ length: adCount }, () => rows.ad(campaign.id)));
+    return { campaign, voter, ads };
+  };
+
+  it("getDuel records the pair it returns as issued to the voter", async () => {
+    const { campaign, voter } = await setup();
+    const duel = await getDuel(db, voter, { campaignId: campaign.id });
+    expect(duel.done).toBe(false);
+    if (duel.done) return;
+    const issued = await db
+      .select()
+      .from(voteIssuances)
+      .where(and(eq(voteIssuances.campaignId, campaign.id), eq(voteIssuances.voterId, voter)));
+    expect(issued).toHaveLength(1);
+    expect(issued[0]?.leftAdId).toBe(duel.left.adId);
+    expect(issued[0]?.rightAdId).toBe(duel.right.adId);
+  });
+
+  it("getDuel issues nothing when it answers done", async () => {
+    const { campaign, voter } = await setup(1);
+    await getDuel(db, voter, { campaignId: campaign.id });
+    const issued = await db.select().from(voteIssuances).where(eq(voteIssuances.voterId, voter));
+    expect(issued).toHaveLength(0);
+  });
+
+  it("votes.cast refuses a pair never issued with pair_not_issued and stores nothing", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    const err = await castVote(db, voter, {
+      campaignId: campaign.id,
+      winnerId: a.id,
+      loserId: b.id,
+    }).catch((e: unknown) => e);
+    expect(appCodeOf(err)).toBe("pair_not_issued");
+    const stored = await db.select().from(votes).where(eq(votes.voterId, voter));
+    expect(stored).toHaveLength(0);
+  });
+
+  it("accepts an issued pair in either winner order", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    await rows.issue(campaign.id, voter, a.id, b.id);
+    await expect(
+      castVote(db, voter, { campaignId: campaign.id, winnerId: b.id, loserId: a.id }),
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it("refuses a pair issued to another voter", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    const other = await rows.player();
+    await rows.issue(campaign.id, other, a.id, b.id);
+    const err = await castVote(db, voter, {
+      campaignId: campaign.id,
+      winnerId: a.id,
+      loserId: b.id,
+    }).catch((e: unknown) => e);
+    expect(appCodeOf(err)).toBe("pair_not_issued");
+  });
+
+  it("refuses an issue older than the hour and accepts one just inside it", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    await rows.issue(campaign.id, voter, a.id, b.id, VOTE_ISSUE_TTL_MS + 60_000);
+    const err = await castVote(db, voter, {
+      campaignId: campaign.id,
+      winnerId: a.id,
+      loserId: b.id,
+    }).catch((e: unknown) => e);
+    expect(appCodeOf(err)).toBe("pair_not_issued");
+    await rows.issue(campaign.id, voter, a.id, b.id, VOTE_ISSUE_TTL_MS - 60_000);
+    await expect(
+      castVote(db, voter, { campaignId: campaign.id, winnerId: a.id, loserId: b.id }),
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it("getDuel deletes this voter's expired issues", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    await rows.issue(campaign.id, voter, a.id, b.id, VOTE_ISSUE_TTL_MS + 60_000);
+    await getDuel(db, voter, { campaignId: campaign.id });
+    const issued = await db.select().from(voteIssuances).where(eq(voteIssuances.voterId, voter));
+    expect(issued.every((row) => Date.now() - row.issuedAt.getTime() < VOTE_ISSUE_TTL_MS)).toBe(
+      true,
+    );
+  });
+
+  it("a repeat of a voted pair stays CONFLICT, not pair_not_issued", async () => {
+    const { campaign, voter, ads } = await setup();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    await rows.issue(campaign.id, voter, a.id, b.id);
+    await castVote(db, voter, { campaignId: campaign.id, winnerId: a.id, loserId: b.id });
+    await expect(
+      castVote(db, voter, { campaignId: campaign.id, winnerId: b.id, loserId: a.id }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("accepts exactly VOTE_CAP_PER_REQUEST votes, then vote_cap_reached, and getDuel answers done", async () => {
+    const { campaign, voter, ads } = await setup(7);
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < ads.length; i += 1) {
+      for (let j = i + 1; j < ads.length; j += 1) {
+        const x = ads[i];
+        const y = ads[j];
+        if (x && y) pairs.push([x.id, y.id]);
+      }
+    }
+    expect(pairs.length).toBeGreaterThan(VOTE_CAP_PER_REQUEST);
+    for (const [x, y] of pairs) await rows.issue(campaign.id, voter, x, y);
+    for (const [x, y] of pairs.slice(0, VOTE_CAP_PER_REQUEST)) {
+      await castVote(db, voter, { campaignId: campaign.id, winnerId: x, loserId: y });
+    }
+    const extra = pairs[VOTE_CAP_PER_REQUEST];
+    if (!extra) throw new Error("expected a 16th pair");
+    const err = await castVote(db, voter, {
+      campaignId: campaign.id,
+      winnerId: extra[0],
+      loserId: extra[1],
+    }).catch((e: unknown) => e);
+    expect(appCodeOf(err)).toBe("vote_cap_reached");
+    const stored = await db.select().from(votes).where(eq(votes.voterId, voter));
+    expect(stored).toHaveLength(VOTE_CAP_PER_REQUEST);
+    await expect(getDuel(db, voter, { campaignId: campaign.id })).resolves.toEqual({ done: true });
+  });
+
+  it("the cap counts per Request, so a second Request still takes votes", async () => {
+    const { campaign, voter, ads } = await setup(7);
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < ads.length; i += 1) {
+      for (let j = i + 1; j < ads.length; j += 1) {
+        const x = ads[i];
+        const y = ads[j];
+        if (x && y) pairs.push([x.id, y.id]);
+      }
+    }
+    for (const [x, y] of pairs.slice(0, VOTE_CAP_PER_REQUEST)) {
+      await rows.vote(campaign.id, voter, x, y);
+    }
+    const other = await rows.campaign({ status: "voting" });
+    const c = await rows.ad(other.id);
+    const d = await rows.ad(other.id);
+    await rows.issue(other.id, voter, c.id, d.id);
+    await expect(
+      castVote(db, voter, { campaignId: other.id, winnerId: c.id, loserId: d.id }),
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it("concurrent casts by one voter never pass the cap", async () => {
+    const { campaign, voter, ads } = await setup(8);
+    const pairs: [string, string][] = [];
+    for (let i = 0; i < ads.length; i += 1) {
+      for (let j = i + 1; j < ads.length; j += 1) {
+        const x = ads[i];
+        const y = ads[j];
+        if (x && y) pairs.push([x.id, y.id]);
+      }
+    }
+    for (const [x, y] of pairs) await rows.issue(campaign.id, voter, x, y);
+    await Promise.allSettled(
+      pairs
+        .slice(0, VOTE_CAP_PER_REQUEST + 5)
+        .map(([x, y]) => castVote(db, voter, { campaignId: campaign.id, winnerId: x, loserId: y })),
+    );
+    const stored = await db.select().from(votes).where(eq(votes.voterId, voter));
+    expect(stored.length).toBeLessThanOrEqual(VOTE_CAP_PER_REQUEST);
   });
 });

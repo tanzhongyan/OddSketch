@@ -1,14 +1,31 @@
 import { type Duel, ONE_SIDED_MIN_VOTES, VOTE_MIN_DUELS } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, countDistinct, eq, gte, inArray, notInArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  eq,
+  gte,
+  inArray,
+  lt,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { Tx } from "~/features/points";
 import { trackServer } from "~/server/analytics";
 import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
 import { isUniqueViolation } from "~/server/db/errors";
-import { adEntries, campaignImages, campaigns, votes } from "~/server/db/schema";
+import { adEntries, campaignImages, campaigns, voteIssuances, votes } from "~/server/db/schema";
 import { canonicalPair, duelSides, pairKey, pickDuel } from "../lib/pairing";
 import { rateDuel } from "../lib/ratings";
+
+/** Most votes one voter may cast in one Request (requirement 5.12). */
+export const VOTE_CAP_PER_REQUEST = 15;
+/** How long a pair shown by `votes.duel` stays castable (requirement 5.13). */
+export const VOTE_ISSUE_TTL_MS = 60 * 60 * 1000;
 
 function requireVotingCampaign<T extends { status: string }>(campaign: T | undefined): T {
   if (!campaign) {
@@ -89,6 +106,9 @@ export async function getDuel(
   for (const row of [...lowCounts, ...highCounts]) {
     duels.set(row.adId, (duels.get(row.adId) ?? 0) + row.duels);
   }
+  if (ownVotes.length >= VOTE_CAP_PER_REQUEST) {
+    return { done: true };
+  }
   const voted = new Set(ownVotes.map((row) => pairKey(row.adLowId, row.adHighId)));
   const skip = new Set(input.skip ?? []);
 
@@ -115,6 +135,22 @@ export async function getDuel(
   if (!leftAd || !rightAd) {
     return { done: true };
   }
+
+  await db
+    .delete(voteIssuances)
+    .where(
+      and(
+        eq(voteIssuances.voterId, voterId),
+        eq(voteIssuances.campaignId, campaign.id),
+        lt(voteIssuances.issuedAt, new Date(Date.now() - VOTE_ISSUE_TTL_MS)),
+      ),
+    );
+  await db.insert(voteIssuances).values({
+    voterId,
+    campaignId: campaign.id,
+    leftAdId: leftAd.id,
+    rightAdId: rightAd.id,
+  });
 
   type DuelStrokes = Extract<Duel, { done: false }>["left"]["strokes"];
   return {
@@ -186,6 +222,36 @@ export async function castVote(
         code: "BAD_REQUEST",
         message: "Invalid vote pair",
       });
+    }
+
+    // One voter's casts in a Request run one at a time, so a burst cannot pass the cap.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`${voterId}:${input.campaignId}`}))`,
+    );
+    const [cast] = await tx
+      .select({ total: count() })
+      .from(votes)
+      .where(and(eq(votes.campaignId, input.campaignId), eq(votes.voterId, voterId)));
+    if ((cast?.total ?? 0) >= VOTE_CAP_PER_REQUEST) {
+      throw appError("vote_cap_reached", "No votes left in this Request");
+    }
+    const [issued] = await tx
+      .select({ id: voteIssuances.id })
+      .from(voteIssuances)
+      .where(
+        and(
+          eq(voteIssuances.voterId, voterId),
+          eq(voteIssuances.campaignId, input.campaignId),
+          gte(voteIssuances.issuedAt, new Date(Date.now() - VOTE_ISSUE_TTL_MS)),
+          or(
+            and(eq(voteIssuances.leftAdId, low), eq(voteIssuances.rightAdId, high)),
+            and(eq(voteIssuances.leftAdId, high), eq(voteIssuances.rightAdId, low)),
+          ),
+        ),
+      )
+      .limit(1);
+    if (!issued) {
+      throw appError("pair_not_issued", "That pair was not shown to you");
     }
 
     try {

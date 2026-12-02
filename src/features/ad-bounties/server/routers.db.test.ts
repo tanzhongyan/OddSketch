@@ -217,16 +217,18 @@ describe("ad-bounties routers db tests", () => {
       }
     }
 
+    for (const [a, b] of pairs.slice(0, 31)) await rows.issue(votingCampaign.id, voterId, a, b);
+
+    // Only 15 votes fit in a Request, so later casts end in vote_cap_reached; each still uses the bucket.
     const caller = callerAs(linked(voterId));
     for (let i = 0; i < 30; i++) {
       const pair = pairs[i];
       if (!pair) throw new Error("Missing pair");
-      const res = await caller.votes.cast({
-        campaignId: votingCampaign.id,
-        winnerId: pair[0],
-        loserId: pair[1],
-      });
-      expect(res).toEqual({ ok: true });
+      const outcome = await caller.votes
+        .cast({ campaignId: votingCampaign.id, winnerId: pair[0], loserId: pair[1] })
+        .catch((e: unknown) => e);
+      if (i < 15) expect(outcome).toEqual({ ok: true });
+      else expect(appCodeOf(outcome)).toBe("vote_cap_reached");
     }
 
     const pair31 = pairs[30];
@@ -429,6 +431,7 @@ describe("ad-bounties routers db tests", () => {
       "ads.list",
       "ads.report",
       "ads.submit",
+      "ads.view",
       "votes.cast",
       "votes.duel",
     ]);
