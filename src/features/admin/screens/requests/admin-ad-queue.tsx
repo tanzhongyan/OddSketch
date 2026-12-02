@@ -70,6 +70,15 @@ export function AdminAdQueue({
     setPendingHideAd(item);
   }, []);
 
+  // Drop the reject dialog when the drawing is no longer pending (decided elsewhere, queue refreshed).
+  useEffect(() => {
+    if (!pendingRejectAd) return;
+    const stillPending = reports.some(
+      (r) => r.adId === pendingRejectAd.adId && r.state === "pending",
+    );
+    if (!stillPending) setPendingRejectAd(null);
+  }, [reports, pendingRejectAd]);
+
   const requestReject = useCallback((item: QueueItem) => {
     setPendingRejectAd(item);
   }, []);

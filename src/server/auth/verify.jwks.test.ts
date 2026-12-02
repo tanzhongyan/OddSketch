@@ -92,7 +92,13 @@ describe("verifyAccessToken with a real signature check", () => {
     await expect(verifyAccessToken(`${head}.${forged}.${sig}`)).resolves.toBeNull();
   });
 
-  it("returns null for alg none", async () => {
+  it("rejects alg none with a kid on the algorithm check, not via the /user fallback", async () => {
+    const token = `${b64url(JSON.stringify({ alg: "none", typ: "JWT", kid: "k1" }))}.${b64url(JSON.stringify(claims()))}.`;
+    // auth-js throws "Invalid alg claim" here; getServerSession catches it and answers null.
+    await expect(verifyAccessToken(token)).rejects.toThrow("Invalid alg claim");
+  });
+
+  it("returns null for a token without kid or alg", async () => {
     const token = `${b64url(JSON.stringify({ alg: "none", typ: "JWT" }))}.${b64url(JSON.stringify(claims()))}.`;
     await expect(verifyAccessToken(token)).resolves.toBeNull();
   });
