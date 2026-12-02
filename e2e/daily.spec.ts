@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { themeById } from "../packages/shared/contract";
+import SuperJSON from "superjson";
+import { POWER_UP_DEFS, POWER_UP_SEED_PRICES, themeById } from "../packages/shared/contract";
 import { scheduleForDate } from "../src/features/daily-dig/rotation";
 import { ROUND_MS } from "../src/features/daily-dig/round";
 import { utcDate } from "../src/features/daily-dig/schedule";
@@ -317,4 +318,223 @@ test("a tall view at 0 m shows ground down to its bottom", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
   await page.goto("/daily", { waitUntil: "networkidle" });
   await expectGroundAtViewBottom(page);
+});
+
+interface PowerUpMockState {
+  linked: boolean;
+  balance: number;
+  usesLeftToday: number;
+  usedCalls: Array<{ powerUpId: string; context: unknown }>;
+}
+
+async function mockPowerUpTrpc(page: Page, initial: Omit<PowerUpMockState, "usedCalls">) {
+  const state: PowerUpMockState = { ...initial, usedCalls: [] };
+  await page.route("**/api/trpc/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const procs = url.pathname.replace(/^\/api\/trpc\//, "").split(",");
+    const rawBody = req.method() === "POST" ? req.postDataJSON() : null;
+    const head: Record<string, unknown> = {};
+
+    for (let i = 0; i < procs.length; i++) {
+      const proc = procs[i];
+      if (proc === "profile.me") {
+        head[String(i)] = [
+          [
+            {
+              result: {
+                data: {
+                  id: "11111111-1111-4111-8111-111111111111",
+                  handle: "Ada",
+                  linked: state.linked,
+                  provider: state.linked ? "google" : null,
+                  equipped: {},
+                  wins: 0,
+                  matches: 0,
+                },
+              },
+            },
+          ],
+        ];
+      } else if (proc === "powerups.list") {
+        head[String(i)] = [
+          [
+            {
+              result: {
+                data: {
+                  balance: state.balance,
+                  usesLeftToday: state.usesLeftToday,
+                  powerUps: (["peek", "hint", "extra_time"] as const).map((id) => ({
+                    id,
+                    name: POWER_UP_DEFS[id].name,
+                    effect: POWER_UP_DEFS[id].effect,
+                    modes: [...POWER_UP_DEFS[id].modes],
+                    pricePoints: POWER_UP_SEED_PRICES[id],
+                    held: 0,
+                    freeToday: 0,
+                  })),
+                },
+              },
+            },
+          ],
+        ];
+      } else if (proc === "powerups.use") {
+        const entry = rawBody?.[String(i)];
+        const input = (entry ? SuperJSON.deserialize(entry) : {}) as {
+          powerUpId: "peek" | "hint" | "extra_time";
+          context: unknown;
+        };
+        state.usedCalls.push({ powerUpId: input.powerUpId, context: input.context });
+        const price = POWER_UP_SEED_PRICES[input.powerUpId];
+        state.balance = Math.max(0, state.balance - price);
+        state.usesLeftToday = Math.max(0, state.usesLeftToday - 1);
+        head[String(i)] = [
+          [
+            {
+              result: {
+                data: {
+                  balance: state.balance,
+                  held: 0,
+                  paidWith: "points",
+                  proof: null,
+                },
+              },
+            },
+          ],
+        ];
+      } else {
+        await route.continue();
+        return;
+      }
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/jsonl",
+      body: `${JSON.stringify(SuperJSON.serialize(head))}\n`,
+    });
+  });
+  return state;
+}
+
+for (const size of SIZES) {
+  for (const scheme of SCHEMES) {
+    test(`power-up pause, cancel, redeem peek and disabled states (${size.name} ${scheme})`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.emulateMedia({ colorScheme: scheme });
+
+      const mock = await mockPowerUpTrpc(page, {
+        linked: true,
+        balance: 400,
+        usesLeftToday: 3,
+      });
+
+      await page.goto("/daily", { waitUntil: "networkidle" });
+      await startRound(page);
+
+      const timer = page.locator('[role="progressbar"][aria-label="Time left"]');
+      await drawSquare(page);
+      await expect(timer).toHaveAttribute("aria-valuenow", String(SECONDS - 2), {
+        timeout: 5_000,
+      });
+
+      // Open RedeemDialog for Peek: round pauses and timer freezes.
+      const powerUpBtn = page.getByRole("button", { name: "Power-ups" });
+      await powerUpBtn.click();
+      await page.getByRole("menuitem", { name: /Peek/ }).click();
+      await expect(
+        page.getByRole("heading", { name: "Redeem 150 points for Peek?" }),
+      ).toBeVisible();
+      await expect(page.getByText("Paused. The clock waits while you pick.")).toBeVisible();
+      const pausedAt = Number(await timer.getAttribute("aria-valuenow"));
+      await expectNoAxeViolations(page);
+
+      await page.waitForTimeout(2_000);
+      expect(Number(await timer.getAttribute("aria-valuenow"))).toBe(pausedAt);
+
+      // Escape cancels with no charge, resumes at the paused second, and returns focus.
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { name: "Redeem 150 points for Peek?" })).toHaveCount(
+        0,
+      );
+      expect(mock.usedCalls).toHaveLength(0);
+      await expect(powerUpBtn).toBeFocused();
+
+      // Reopen and Redeem Peek: restarts at 30 s, shows "Redeemed Peek", opens PeekPanel, marks Used.
+      await powerUpBtn.click();
+      await page.getByRole("menuitem", { name: /Peek/ }).click();
+      await page.getByRole("button", { name: "Redeem", exact: true }).click();
+
+      await expect(page.getByText("Redeemed Peek").first()).toBeVisible();
+      await expect(timer).toHaveAttribute("aria-valuenow", String(SECONDS), { timeout: 3_000 });
+      await expect(page.getByRole("button", { name: "Used", exact: true })).toBeDisabled();
+      expect(mock.usedCalls).toEqual([
+        {
+          powerUpId: "peek",
+          context: { mode: "ranked", date: utcDate(new Date()), round: 1 },
+        },
+      ]);
+
+      const peekRegion = page.getByRole("region", { name: /^Reference peek:/ });
+      await expect(peekRegion).toBeVisible();
+      await expect(peekRegion.locator("canvas")).toHaveCount(6, { timeout: 10_000 });
+
+      // On phones, PeekPanel must never cover the drawing canvas.
+      if (size.width < 700) {
+        const panelBox = await peekRegion.boundingBox();
+        const canvasBox = await page.locator("canvas").last().boundingBox();
+        expect(panelBox && canvasBox).toBeTruthy();
+        if (panelBox && canvasBox) {
+          expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(canvasBox.y + 2);
+        }
+      }
+      await expectNoAxeViolations(page);
+    });
+  }
+}
+
+test("guest, none-left-today, and practice extra-time power-up states", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // Guest sees disabled button with link reason.
+  await mockPowerUpTrpc(page, { linked: false, balance: 0, usesLeftToday: 3 });
+  await page.goto("/daily", { waitUntil: "networkidle" });
+  await startRound(page);
+  await expect(
+    page.getByRole("button", { name: "Link your account to use power-ups" }),
+  ).toBeDisabled();
+
+  // Player with 0 uses left today sees "No power-ups left today".
+  await page.unroute("**/api/trpc/**");
+  await mockPowerUpTrpc(page, { linked: true, balance: 500, usesLeftToday: 0 });
+  await page.goto("/daily", { waitUntil: "networkidle" });
+  await startRound(page);
+  await expect(page.getByRole("button", { name: "No power-ups left today" })).toBeDisabled();
+
+  // Practice round sends practice context and Extra time restarts at 40 s.
+  await page.unroute("**/api/trpc/**");
+  const practiceMock = await mockPowerUpTrpc(page, {
+    linked: true,
+    balance: 500,
+    usesLeftToday: 3,
+  });
+  await seedFixture(page, moonstoneRounds(7));
+  await page.goto("/daily", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Practise, unranked" }).click();
+  await startRound(page);
+  await page.getByRole("button", { name: "Power-ups" }).click();
+  await page.getByRole("menuitem", { name: /Extra time/ }).click();
+  await page.getByRole("button", { name: "Redeem", exact: true }).click();
+  await expect(page.getByText("Redeemed Extra time").first()).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Time left" })).toHaveAttribute(
+    "aria-valuemax",
+    String(SECONDS + 10),
+  );
+  expect(practiceMock.usedCalls).toEqual([
+    { powerUpId: "extra_time", context: { mode: "practice" } },
+  ]);
 });

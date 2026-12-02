@@ -250,7 +250,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bun run test:unit packages/shared/tokens.test.ts`
   - _Requirements: 7.2, 7.3, 15.10, 15.11, 15.12, 15.13_
 
-- [ ] F16. (FE, Opus 5.5) Power-ups in the round
+- [x] F16. (FE, Opus 5.5) Power-ups in the round
   - Files: modify `src/features/daily-dig/components/use-daily-round.ts` (map `useDailyPowerUp` callbacks to `POWER_UP_OPEN`, `POWER_UP_CANCEL` and `POWER_UP_APPLIED` with `performance.now()`; lock the canvas and stop the recognition loop while `paused`), `daily-round.tsx` (the `PowerUpButton` beside the submit button and the shared `RedeemDialog`; the peek and hint panels of power-ups never cover the canvas on phones), `daily-round.stories.tsx` (drawing, paused, used, guest), `e2e/daily.spec.ts`
   - Needs: shop-and-profile F5 (`RedeemDialog`), power-ups F1 and F2
   - Consumes: `PowerUpButton`, `useDailyPowerUp` (power-ups plan), `RedeemDialog` (shop-and-profile); the reducer events of backend task 8
