@@ -68,7 +68,7 @@ export function DrawAdScreen({ campaignId }: { campaignId: string }) {
       />
     );
   }
-  const campaign = data?.campaigns.find((c) => c.id === campaignId);
+  const campaign = data?.requests.find((c) => c.id === campaignId);
   if (loadError || !campaign) {
     return (
       <RequestNotice
@@ -98,9 +98,10 @@ export function DrawAdScreen({ campaignId }: { campaignId: string }) {
   return (
     <DrawAdForm
       campaignId={campaignId}
-      description={campaign.brief}
-      requesterName={campaign.brand}
-      requesterLink={campaign.link}
+      description={campaign.description}
+      referenceImage={campaign.referenceImage}
+      requesterName={campaign.requesterName}
+      requesterLink={campaign.requesterLink}
       controller={controller}
       msLeft={msLeft}
       started={started}

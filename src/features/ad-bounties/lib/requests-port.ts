@@ -1,13 +1,15 @@
+import type { AppErrorCode } from "@repo/shared/contract";
 import type { Drawing } from "~/features/canvas-engine";
-import type { BillboardResult, Duel, ReportedAd, SubmitAdResult } from "../types";
+import type { AdsListOutput, Duel, ReportedAd, SubmitAdResult } from "../types";
 
 /**
  * Everything the Doodle Requests screens need from a server. The screens use the fixture port
  * today; a tRPC-backed port (`ads`, `votes`, `admin` routes) replaces it with no caller change.
- * A failed call rejects with an error that carries `data.code` (a tRPC error code) and a message.
+ * A failed call rejects with an error that carries `data.code` (a tRPC error code), optional
+ * `data.appCode` (an application error code) and a message.
  */
 export interface RequestsPort {
-  billboard(input: { campaignId?: string }): Promise<BillboardResult>;
+  billboard(input: { campaignId?: string }): Promise<AdsListOutput>;
   submit(input: { campaignId: string; strokes: Drawing }): Promise<SubmitAdResult>;
   duel(input: { campaignId: string; skip: string[] }): Promise<Duel>;
   cast(input: { campaignId: string; winnerId: string; loserId: string }): Promise<{ ok: true }>;
@@ -20,11 +22,11 @@ export interface RequestsPort {
 
 /** A port error shaped like a tRPC client error, so screens read one shape from either port. */
 export class PortError extends Error {
-  readonly data: { code: string };
-  constructor(code: string, message: string) {
+  readonly data: { code: string; appCode?: AppErrorCode };
+  constructor(code: string, message: string, appCode?: AppErrorCode) {
     super(message);
     this.name = "PortError";
-    this.data = { code };
+    this.data = appCode ? { code, appCode } : { code };
   }
 }
 
@@ -34,13 +36,25 @@ export function errorCode(error: unknown): string | undefined {
   return typeof data?.code === "string" ? data.code : undefined;
 }
 
+export function appErrorCode(error: unknown): AppErrorCode | undefined {
+  if (typeof error !== "object" || error === null || !("data" in error)) return undefined;
+  const { data } = error as { data?: { appCode?: unknown } };
+  return typeof data?.appCode === "string" ? (data.appCode as AppErrorCode) : undefined;
+}
+
 export const LINK_REQUIRED_MESSAGE = "Link your account to do this";
 
 /** True when the server refused a guest on a linked-only action. */
 export function isLinkRequired(error: unknown): boolean {
+  if (appErrorCode(error) === "link_required") return true;
   return (
     errorCode(error) === "FORBIDDEN" &&
     error instanceof Error &&
     error.message === LINK_REQUIRED_MESSAGE
   );
+}
+
+/** True when a Request is outside its draw or voting window. */
+export function isRequestNotOpen(error: unknown): boolean {
+  return appErrorCode(error) === "request_not_open";
 }

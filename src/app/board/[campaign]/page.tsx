@@ -22,7 +22,6 @@ export default async function Campaign({ params }: Props) {
       }
       backHref="/board"
       backLabel="All Requests"
-      selectedId={campaign}
     >
       <CampaignView campaignId={campaign} />
     </RequestScreen>

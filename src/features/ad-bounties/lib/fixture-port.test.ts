@@ -1,7 +1,8 @@
+import { adsListOutputSchema, duelSchema } from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { createFixtureRequestsPort } from "./fixture-port";
-import { errorCode } from "./requests-port";
+import { appErrorCode, errorCode } from "./requests-port";
 
 const port = () => createFixtureRequestsPort(() => new Date("2026-11-01T12:00:00Z"), 0);
 
@@ -14,14 +15,37 @@ async function codeOf(promise: Promise<unknown>) {
   return undefined;
 }
 
+async function appCodeOf(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    return appErrorCode(error);
+  }
+  return undefined;
+}
+
 describe("fixture requests port", () => {
-  it("lists a live, a voting and a pinned Request, with drawings only for the pinned one", async () => {
-    const { campaigns, ads } = await port().billboard({});
-    expect(campaigns.map((c) => c.status).sort()).toEqual(["live", "pinned", "voting"]);
-    expect(ads.length).toBeGreaterThan(0);
-    expect(
-      ads.every((ad) => ad.campaignId === campaigns.find((c) => c.status === "pinned")?.id),
-    ).toBe(true);
+  it("lists open Requests (with and without pictures) and pinned drawings on the contract shape", async () => {
+    const result = await port().billboard({});
+    expect(adsListOutputSchema.safeParse(result).success).toBe(true);
+    expect(result.requests.every((r) => r.status === "live" || r.status === "voting")).toBe(true);
+    expect(result.requests.some((r) => r.status === "live" && r.referenceImage !== null)).toBe(
+      true,
+    );
+    expect(result.requests.some((r) => r.status === "live" && r.referenceImage === null)).toBe(
+      true,
+    );
+    expect(result.requests.some((r) => r.status === "voting" && r.referenceImage !== null)).toBe(
+      true,
+    );
+    expect(result.pinned.length).toBeGreaterThan(0);
+    expect(result.pinned.map((p) => p.place)).toEqual([1, 2, 3, null]);
+
+    const pinnedId = result.pinned[0]?.campaignId ?? "";
+    const single = await port().billboard({ campaignId: pinnedId });
+    expect(adsListOutputSchema.safeParse(single).success).toBe(true);
+    expect(single.requests[0]?.status).toBe("pinned");
+    expect(single.pinned.length).toBe(result.pinned.length);
   });
 
   it("answers NOT_FOUND for an unknown Request", async () => {
@@ -30,7 +54,7 @@ describe("fixture requests port", () => {
 
   it("accepts one drawing per live Request and refuses a second", async () => {
     const p = port();
-    const live = (await p.billboard({})).campaigns.find((c) => c.status === "live");
+    const live = (await p.billboard({})).requests.find((r) => r.status === "live");
     const strokes = makeFakeDrawing(1);
     expect(await p.submit({ campaignId: live?.id ?? "", strokes })).toMatchObject({
       moderationState: "pending",
@@ -38,35 +62,47 @@ describe("fixture requests port", () => {
     expect(await codeOf(p.submit({ campaignId: live?.id ?? "", strokes }))).toBe("CONFLICT");
   });
 
-  it("refuses drawings and duels outside their phase", async () => {
+  it("raises request_not_open outside each phase", async () => {
     const p = port();
-    const all = (await p.billboard({})).campaigns;
-    const voting = all.find((c) => c.status === "voting");
-    const live = all.find((c) => c.status === "live");
+    const all = (await p.billboard({})).requests;
+    const voting = all.find((r) => r.status === "voting");
+    const live = all.find((r) => r.status === "live");
     expect(
-      await codeOf(p.submit({ campaignId: voting?.id ?? "", strokes: makeFakeDrawing(1) })),
-    ).toBe("FORBIDDEN");
-    expect(await codeOf(p.duel({ campaignId: live?.id ?? "", skip: [] }))).toBe("FORBIDDEN");
+      await appCodeOf(p.submit({ campaignId: voting?.id ?? "", strokes: makeFakeDrawing(1) })),
+    ).toBe("request_not_open");
+    expect(await appCodeOf(p.duel({ campaignId: live?.id ?? "", skip: [] }))).toBe(
+      "request_not_open",
+    );
+    expect(
+      await appCodeOf(
+        p.cast({
+          campaignId: live?.id ?? "",
+          winnerId: "0b6f1c1e-3c7e-4f0a-9d53-2a2a2a2a0001",
+          loserId: "0b6f1c1e-3c7e-4f0a-9d53-2a2a2a2a0002",
+        }),
+      ),
+    ).toBe("request_not_open");
   });
 
-  it("runs the duel pool dry, answering CONFLICT for a repeated pair", async () => {
+  it("runs the duel pool dry on the contract shape, answering CONFLICT for a repeated pair", async () => {
     const p = port();
-    const voting = (await p.billboard({})).campaigns.find((c) => c.status === "voting");
+    const voting = (await p.billboard({})).requests.find((r) => r.status === "voting");
     const campaignId = voting?.id ?? "";
     let casts = 0;
     for (;;) {
       const duel = await p.duel({ campaignId, skip: [] });
+      expect(duelSchema.safeParse(duel).success).toBe(true);
       if (duel.done) break;
       await p.cast({ campaignId, winnerId: duel.left.adId, loserId: duel.right.adId });
       casts += 1;
-      expect(casts).toBeLessThan(20);
+      expect(casts).toBeLessThan(30);
       if (casts === 1) {
         expect(
           await codeOf(p.cast({ campaignId, winnerId: duel.right.adId, loserId: duel.left.adId })),
         ).toBe("CONFLICT");
       }
     }
-    expect(casts).toBe(6);
+    expect(casts).toBe(15);
   });
 
   it("lets only pending drawings be approved or rejected, and hides repeatedly", async () => {

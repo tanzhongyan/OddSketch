@@ -19,7 +19,6 @@ export default function Board() {
       }
       backHref="/"
       backLabel="All modes"
-      aside="house"
     >
       <BillboardView />
     </RequestScreen>

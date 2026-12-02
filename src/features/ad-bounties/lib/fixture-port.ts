@@ -1,86 +1,155 @@
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import type {
-  BillboardAd,
-  BillboardCampaign,
-  BillboardResult,
+  AdsListOutput,
+  DoodleRequest,
   Duel,
   DuelAd,
+  PinnedDrawing,
   ReportedAd,
 } from "../types";
 import { pairKey } from "./pairing";
 import { PortError, type RequestsPort } from "./requests-port";
 
+function fakeStrokes(seed: number): PinnedDrawing["strokes"] {
+  return makeFakeDrawing(seed).map((stroke) => ({
+    color: stroke.color,
+    size: stroke.size,
+    points: stroke.points.map(([x, y, t]) => [x, y, t] as [number, number, number]),
+  }));
+}
+
 const FIXTURE_LIVE_ID = "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001";
 const FIXTURE_VOTING_ID = "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002";
 const FIXTURE_PINNED_ID = "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0003";
+const FIXTURE_NO_PIC_ID = "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0004";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 /** Fictional requesters only (decision S18). Dates are relative to `now`, so countdowns look live. */
-function fixtureCampaigns(now: Date): BillboardCampaign[] {
-  const at = (ms: number) => new Date(now.getTime() + ms);
+function fixtureRequests(now: Date): DoodleRequest[] {
+  const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
   return [
     {
       id: FIXTURE_LIVE_ID,
-      brand: "Pumpkin Peak Cafe",
-      brief: "Draw a ghost enjoying a very large cup of cocoa.",
-      link: "https://example.com/pumpkin-peak",
-      prize: "Cocoa Ghost pen",
+      description: "Draw a ghost enjoying a very large cup of cocoa.",
+      referenceImage: {
+        url: "/requests/cocoa-ghost.webp",
+        alt: "A smiling crayon ghost peeking out of a giant steaming cup of cocoa.",
+      },
+      requesterName: "Grave Grounds Coffee",
+      requesterLink: "https://example.com/grave-grounds",
+      prizes: {
+        entryPoints: 50,
+        places: [
+          { place: 1, cosmeticId: "espresso-auger", points: 300 },
+          { place: 2, cosmeticId: "espresso-auger", points: 150 },
+          { place: 3, cosmeticId: "espresso-auger", points: null },
+        ],
+      },
       status: "live",
-      endsAt: at(2 * DAY + 4 * HOUR),
-      votingEndsAt: at(4 * DAY),
+      drawEndsAt: at(18 * HOUR),
+      voteEndsAt: at(3 * DAY),
       slots: 5,
     },
     {
       id: FIXTURE_VOTING_ID,
-      brand: "Moonlit Bakery",
-      brief: "A haunted loaf of bread, mid-escape.",
-      link: "https://example.com/moonlit-bakery",
-      prize: "Crusty Crown frame",
+      description: "A haunted loaf of bread, mid-escape.",
+      referenceImage: {
+        url: "/requests/haunted-loaf.webp",
+        alt: "A wide-eyed loaf of bread running away on tiny legs with ghostly wisps.",
+      },
+      requesterName: "Bonebreak Bikes",
+      requesterLink: "https://example.com/bonebreak-bikes",
+      prizes: {
+        entryPoints: 50,
+        places: [
+          { place: 1, cosmeticId: "spoke-pick", points: 250 },
+          { place: 2, cosmeticId: "spoke-pick", points: 100 },
+          { place: 3, cosmeticId: "spoke-pick", points: null },
+        ],
+      },
       status: "voting",
-      endsAt: at(-DAY),
-      votingEndsAt: at(DAY + 3 * HOUR),
+      drawEndsAt: at(-DAY),
+      voteEndsAt: at(DAY + 3 * HOUR),
+      slots: 4,
+    },
+    {
+      id: FIXTURE_NO_PIC_ID,
+      description: "A sneaky sock escaping from a bubbling washing machine.",
+      referenceImage: null,
+      requesterName: "Mothball Laundromat",
+      requesterLink: null,
+      prizes: {
+        entryPoints: 50,
+        places: [
+          { place: 1, cosmeticId: "suds-scoop", points: 200 },
+          { place: 2, cosmeticId: "suds-scoop", points: null },
+          { place: 3, cosmeticId: "suds-scoop", points: null },
+        ],
+      },
+      status: "live",
+      drawEndsAt: at(2 * DAY + 6 * HOUR),
+      voteEndsAt: at(4 * DAY + 6 * HOUR),
       slots: 4,
     },
     {
       id: FIXTURE_PINNED_ID,
-      brand: "Lantern Lane Books",
-      brief: "A skeleton reading a very long book.",
-      link: "https://example.com/lantern-lane",
-      prize: "Bookworm tool skin",
+      description: "A grumpy bubble-gum monster blowing a giant pink bubble.",
+      referenceImage: {
+        url: "/requests/gloomy-gum.webp",
+        alt: "A grumpy purple monster blowing a huge shiny pink bubble-gum bubble.",
+      },
+      requesterName: "Mothball Laundromat",
+      requesterLink: "https://example.com/mothball-laundromat",
+      prizes: {
+        entryPoints: 50,
+        places: [
+          { place: 1, cosmeticId: "suds-scoop", points: 300 },
+          { place: 2, cosmeticId: "suds-scoop", points: 150 },
+          { place: 3, cosmeticId: "suds-scoop", points: null },
+        ],
+      },
       status: "pinned",
-      endsAt: at(-5 * DAY),
-      votingEndsAt: at(-2 * DAY),
+      drawEndsAt: at(-5 * DAY),
+      voteEndsAt: at(-2 * DAY),
       slots: 4,
     },
   ];
 }
 
 const HANDLES = [
-  ["Mossy Ghost", "ghost"],
-  ["Unknown ghost", "ghost"],
-  ["Sleepy Pumpkin", "pumpkin"],
-  ["Tiny Bat", "bat"],
+  ["Mossy Ghost", "blobby"],
+  ["Unknown ghost", "blobby"],
+  ["Sleepy Pumpkin", "jack-o-lil"],
+  ["Tiny Bat", "mewsper"],
 ] as const;
 
-function pinnedAds(campaign: BillboardCampaign): BillboardAd[] {
+const PINNED_IDS = [
+  "0b6f1c1e-3c7e-4f0a-9d53-3a3a3a3a0001",
+  "0b6f1c1e-3c7e-4f0a-9d53-3a3a3a3a0002",
+  "0b6f1c1e-3c7e-4f0a-9d53-3a3a3a3a0003",
+  "0b6f1c1e-3c7e-4f0a-9d53-3a3a3a3a0004",
+] as const;
+
+function pinnedDrawings(request: DoodleRequest): PinnedDrawing[] {
   return HANDLES.map(([artistHandle, artistCharacter], i) => ({
-    id: `fixture-ad-${i + 1}`,
-    campaignId: campaign.id,
+    id: PINNED_IDS[i] ?? `0b6f1c1e-3c7e-4f0a-9d53-3a3a3a3a000${i + 1}`,
+    campaignId: request.id,
     rank: i + 1,
-    strokes: makeFakeDrawing(100 + i),
-    brand: campaign.brand,
-    link: campaign.link,
-    prize: campaign.prize,
+    place: i < 3 ? i + 1 : null,
+    strokes: fakeStrokes(100 + i),
+    requesterName: request.requesterName,
+    requesterLink: request.requesterLink,
     artistHandle,
     artistCharacter,
   }));
 }
 
-const DUEL_POOL: DuelAd[] = [0, 1, 2, 3].map((i) => ({
-  adId: `fixture-duel-${i + 1}`,
-  strokes: makeFakeDrawing(200 + i),
+/** Six approved drawings yield 15 distinct pairs, matching the seed pool. */
+const DUEL_POOL: DuelAd[] = [0, 1, 2, 3, 4, 5].map((i) => ({
+  adId: `0b6f1c1e-3c7e-4f0a-9d53-2a2a2a2a000${i + 1}`,
+  strokes: fakeStrokes(200 + i),
 }));
 
 const REVIEW_SEED: ReportedAd[] = [
@@ -100,7 +169,7 @@ export function createFixtureRequestsPort(
   const reviews = new Map(REVIEW_SEED.map((ad) => [ad.adId, { ...ad }]));
 
   const find = (campaignId: string) =>
-    fixtureCampaigns(now()).find((c) => c.id === campaignId) ?? null;
+    fixtureRequests(now()).find((r) => r.id === campaignId) ?? null;
 
   const review = (adId: string) => {
     const ad = reviews.get(adId);
@@ -115,41 +184,51 @@ export function createFixtureRequestsPort(
   };
 
   return {
-    async billboard({ campaignId }): Promise<BillboardResult> {
+    async billboard({ campaignId }): Promise<AdsListOutput> {
       await wait();
-      const all = fixtureCampaigns(now());
+      const all = fixtureRequests(now());
       if (campaignId === undefined) {
-        const pinned = all.filter((c) => c.status === "pinned").flatMap(pinnedAds);
-        return { campaigns: all, ads: pinned };
+        const requests = all.filter((r) => r.status === "live" || r.status === "voting");
+        const pinned = all.filter((r) => r.status === "pinned").flatMap(pinnedDrawings);
+        return { requests, pinned };
       }
-      const campaign = all.find((c) => c.id === campaignId);
-      if (!campaign) throw new PortError("NOT_FOUND", "That Request does not exist");
+      const request = all.find((r) => r.id === campaignId);
+      if (!request) throw new PortError("NOT_FOUND", "That Request does not exist");
       return {
-        campaigns: [campaign],
-        ads: campaign.status === "pinned" ? pinnedAds(campaign) : [],
+        requests: [request],
+        pinned: request.status === "pinned" ? pinnedDrawings(request) : [],
       };
     },
 
     async submit({ campaignId, strokes }) {
       await wait();
-      const campaign = find(campaignId);
-      if (!campaign) throw new PortError("NOT_FOUND", "That Request does not exist");
-      if (campaign.status !== "live") {
-        throw new PortError("FORBIDDEN", "This Request is not accepting drawings");
+      const request = find(campaignId);
+      if (!request) throw new PortError("NOT_FOUND", "That Request does not exist");
+      if (request.status !== "live") {
+        throw new PortError(
+          "CONFLICT",
+          "This Request is not accepting drawings",
+          "request_not_open",
+        );
       }
       if (strokes.length === 0) throw new PortError("BAD_REQUEST", "Draw something first");
       if (entered.has(campaignId)) {
         throw new PortError("CONFLICT", "You already drew this Request");
       }
       entered.add(campaignId);
-      return { adId: `fixture-entry-${entered.size}`, moderationState: "pending" };
+      return {
+        adId: `0b6f1c1e-3c7e-4f0a-9d53-4a4a4a4a000${entered.size}`,
+        moderationState: "pending",
+      };
     },
 
     async duel({ campaignId, skip }): Promise<Duel> {
       await wait();
-      const campaign = find(campaignId);
-      if (!campaign) throw new PortError("NOT_FOUND", "That Request does not exist");
-      if (campaign.status !== "voting") throw new PortError("FORBIDDEN", "Voting is not open");
+      const request = find(campaignId);
+      if (!request) throw new PortError("NOT_FOUND", "That Request does not exist");
+      if (request.status !== "voting") {
+        throw new PortError("CONFLICT", "Voting is not open yet", "request_not_open");
+      }
       const pairs: [DuelAd, DuelAd][] = [];
       for (const [i, a] of DUEL_POOL.entries()) {
         for (const b of DUEL_POOL.slice(i + 1)) pairs.push([a, b]);
@@ -160,15 +239,22 @@ export function createFixtureRequestsPort(
       if (!next) return { done: true };
       return {
         done: false,
+        campaignId: request.id,
         left: next[0],
         right: next[1],
-        brand: campaign.brand,
-        brief: campaign.brief,
+        description: request.description,
+        referenceImage: request.referenceImage,
+        requesterName: request.requesterName,
       };
     },
 
-    async cast({ winnerId, loserId }) {
+    async cast({ campaignId, winnerId, loserId }) {
       await wait();
+      const request = find(campaignId);
+      if (!request) throw new PortError("NOT_FOUND", "That Request does not exist");
+      if (request.status !== "voting") {
+        throw new PortError("CONFLICT", "Voting is not open yet", "request_not_open");
+      }
       const key = pairKey(winnerId, loserId);
       if (voted.has(key)) throw new PortError("CONFLICT", "You already voted on that pair");
       voted.add(key);

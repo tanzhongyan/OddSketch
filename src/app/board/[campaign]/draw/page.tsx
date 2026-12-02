@@ -22,7 +22,6 @@ export default async function DrawCampaign({ params }: Props) {
       }
       backHref={`/board/${campaign}`}
       backLabel="Back"
-      selectedId={campaign}
     >
       <DrawAdScreen campaignId={campaign} />
     </RequestScreen>
