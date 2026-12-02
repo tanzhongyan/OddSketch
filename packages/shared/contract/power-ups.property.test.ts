@@ -63,9 +63,9 @@ describe("Purchase_Proof properties", () => {
         const changed = `${token.slice(0, index)}${swap}${token.slice(index + 1)}`;
         const [body, mac] = token.split(".");
         const [changedBody, changedMac] = changed.split(".");
-        const sameBytes = bytes(body) === bytes(changedBody) && bytes(mac) === bytes(changedMac);
+        const sameSigned = body === changedBody && bytes(mac) === bytes(changedMac);
         const result = await verifyProof(changed, { key, now: value.iat });
-        expect(result.ok).toBe(sameBytes && changed.split(".").length === 2);
+        expect(result.ok).toBe(sameSigned && changed.split(".").length === 2);
       }),
       { numRuns: 200 },
     );
