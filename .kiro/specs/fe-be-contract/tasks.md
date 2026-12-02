@@ -220,7 +220,7 @@
   - Needs: `tasks-backend.md` B4, task 19.6
   - Proof: `bun run test:unit src/features/daily-dig/run/trpc-port.test.ts`
 
-- [ ] 17.2 (FE) RoomDirectory
+- [x] 17.2 (FE) RoomDirectory
   - Files: create `src/features/ghost-rooms/realtime/trpc-room-directory.ts`, `trpc-room-directory.test.ts`; modify `src/features/ghost-rooms/hooks/browser-channels.ts`
   - Needs: ghost-rooms task 9
   - Produces: `create` maps `public_rooms_full` to its own error so the screen can offer a private room (ghost-rooms); `createHttpRoomDirectory` stays only for e2e against the mock room server

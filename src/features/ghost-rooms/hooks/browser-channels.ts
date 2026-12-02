@@ -10,6 +10,7 @@ import { realClock } from "../realtime/clock";
 import { roomsBaseUrl } from "../realtime/endpoint";
 import { createHttpRoomDirectory, type RoomDirectory } from "../realtime/room-directory";
 import { createSocketChannel, type SocketLike } from "../realtime/socket-channel";
+import { createTrpcRoomDirectory, type RoomsClient } from "../realtime/trpc-room-directory";
 
 async function token(): Promise<string | null> {
   await ensureGuestSession();
@@ -58,7 +59,18 @@ export async function roomExists(code: string): Promise<boolean> {
   }
 }
 
-export function browserRoomDirectory(): RoomDirectory | null {
+/** The mock room server's port (`make mock-rooms`); it has no tRPC route behind it. */
+const MOCK_ROOMS_PORT = "8787";
+
+/**
+ * Rooms are created through `rooms.create`. The HTTP adapter stays only for e2e runs against the
+ * mock room server, which is told apart by its port.
+ */
+export function browserRoomDirectory(client: RoomsClient): RoomDirectory | null {
   const base = roomsBaseUrl();
-  return base ? createHttpRoomDirectory(base, fetch.bind(globalThis), token) : null;
+  if (!base) return null;
+  if (new URL(base.replace(/^ws/, "http")).port === MOCK_ROOMS_PORT) {
+    return createHttpRoomDirectory(base, fetch.bind(globalThis), token);
+  }
+  return createTrpcRoomDirectory(client);
 }
