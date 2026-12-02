@@ -10,7 +10,7 @@ import {
 
 export type ThemeFailRateRow = RouteOutput<"admin.themeFailRates">[number];
 
-export const MIN_ROUNDS_FOR_RATE = 30;
+const MIN_ROUNDS_FOR_RATE = 30;
 const MAX_SHARED_CLASSES = 2;
 const MAX_HARD_THEMES = 3;
 

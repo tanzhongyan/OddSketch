@@ -36,7 +36,7 @@ export interface AdminNavGroup {
  * Navigation registry for the admin console.
  * Each console ticket appends its screens here; `Owner` is hidden from Staff.
  */
-export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
+const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     key: "play",
     label: "Play",
@@ -76,7 +76,12 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     key: "owner",
     label: "Owner",
     superAdminOnly: true,
-    items: [],
+    items: [
+      { label: "Staff", href: "/admin/staff" },
+      { label: "Audit log", href: "/admin/audit" },
+      { label: "Payments", href: "/admin/payments" },
+      { label: "Flags", href: "/admin/flags" },
+    ],
   },
 ];
 

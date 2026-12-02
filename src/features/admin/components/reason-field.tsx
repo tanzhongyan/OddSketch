@@ -4,8 +4,8 @@ import { useId } from "react";
 import { Label } from "~/shared/components/ui/label";
 import { Textarea } from "~/shared/components/ui/textarea";
 
-export const REASON_MIN_CHARS = 10;
-export const REASON_MAX_CHARS = 200;
+const REASON_MIN_CHARS = 10;
+const REASON_MAX_CHARS = 200;
 
 export function isValidReason(value: string): boolean {
   const len = value.trim().length;

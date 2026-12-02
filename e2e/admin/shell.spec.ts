@@ -51,9 +51,9 @@ test.describe("admin console shell and overview", () => {
       const menuBtn = page.getByRole("button", { name: "Menu" });
       await menuBtn.focus();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "Admin Console" })).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByRole("dialog", { name: "Admin Console" })).toHaveCount(0);
 
       // Leave console -> lands on /
       await page.getByRole("button", { name: "Leave console" }).click();

@@ -35,7 +35,7 @@ export interface MetricDefinition {
   barClass: string;
 }
 
-export const OVERVIEW_METRICS: readonly MetricDefinition[] = [
+const OVERVIEW_METRICS: readonly MetricDefinition[] = [
   {
     key: "dailyDiggers",
     label: "Daily diggers",

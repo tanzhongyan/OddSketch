@@ -11,7 +11,7 @@ export interface AuditToastOptions {
   auditId?: number | null;
 }
 
-export function auditLinkHref(auditId?: number | null): string {
+function auditLinkHref(auditId?: number | null): string {
   return auditId && auditId > 0 ? `/admin/audit?id=${auditId}` : "/admin/audit";
 }
 
