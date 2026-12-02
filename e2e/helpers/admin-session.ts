@@ -101,6 +101,12 @@ export async function signInAsAdmin(
         );
       }
       userId = existing.data.user.id;
+      // A run that died before cleanup leaves its verified factor behind. Every later sign-in is then
+      // AAL1 with a verified factor, and enrolling a new one fails with "AAL2 required".
+      const stale = await adminClient.auth.admin.mfa.listFactors({ userId });
+      for (const factor of stale.data?.factors ?? []) {
+        await adminClient.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+      }
       const updated = await adminClient.auth.admin.updateUserById(userId, {
         email,
         password,

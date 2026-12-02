@@ -3,6 +3,7 @@ import { defineConfig } from "@playwright/test";
 const previewURL = process.env.PREVIEW_URL;
 const LOCAL_PORT = 3100;
 const baseURL = previewURL ?? `http://localhost:${LOCAL_PORT}`;
+const ADMIN_SPECS = ["admin/**/*.spec.ts", "admin-gate.spec.ts"];
 const bypass = process.env.PREVIEW_BYPASS;
 const bypassHeader = process.env.BYPASS_HEADER_NAME ?? "x-vercel-protection-bypass";
 
@@ -43,6 +44,34 @@ export default defineConfig({
           timeout: 30_000,
         },
       ],
+  projects: [
+    {
+      // These specs run on fakes. With local Supabase keys exported the browser would sign in as a
+      // real anonymous user, and the mock rooms server treats that token as a guest (not linked),
+      // which disables every power-up button. Keep the browser away from Supabase for them.
+      name: "fakes",
+      testIgnore: ADMIN_SPECS,
+      // Against a preview there is no local Supabase to avoid, and the proxy would cut the browser off.
+      use: previewURL
+        ? {}
+        : {
+            launchOptions: {
+              args: [
+                "--proxy-server=http://127.0.0.1:9",
+                "--proxy-bypass-list=<-loopback>;localhost;*.localhost",
+              ],
+            },
+          },
+    },
+    {
+      // Each admin spec signs in, then loads several pages in four viewport and theme combinations
+      // with axe on each. The slowest take 21 to 33 s on the dev server, so the 30 s default made
+      // them flake.
+      name: "admin",
+      testMatch: ADMIN_SPECS,
+      timeout: 90_000,
+    },
+  ],
   use: {
     baseURL,
     extraHTTPHeaders: bypass ? { [bypassHeader]: bypass } : undefined,
