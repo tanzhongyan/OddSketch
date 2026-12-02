@@ -7,6 +7,9 @@
 
 BIN := node_modules/.bin
 
+# bun's installer puts it in ~/.bun/bin, which non-interactive shells (hooks, agents) often lack.
+export PATH := $(HOME)/.bun/bin:$(PATH)
+
 setup:
 	bun install --frozen-lockfile
 	$(BIN)/lefthook install
@@ -92,7 +95,7 @@ stories:
 	bun run storybook
 
 stories-build:
-	bun run build-storybook
+	NEXT_BUILDING=1 bun run build-storybook
 
 # Local stand-in for the realtime Worker on ws://localhost:8788 (see DEVELOPMENT.md).
 mock-rooms:
@@ -110,7 +113,7 @@ test-workers:
 
 # Preview checks, run against PREVIEW_URL (or a local server).
 e2e:
-	node scripts/playwright-run.mjs smoke theme
+	node scripts/playwright-run.mjs all
 
 crawl:
 	node scripts/playwright-run.mjs crawl

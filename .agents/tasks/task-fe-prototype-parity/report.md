@@ -4,7 +4,7 @@ The goal was to make the built UI follow `docs/design/prototypes/dir-2.html` (Cr
 
 - `proto/` holds the prototype, captured through its Demo controls.
 - `before/` holds the built app before FEAT-002 to FEAT-004.
-- `after/` holds the built app after FEAT-004. It was captured with `SHOTS_BUILT=after SHOTS_MOTION=1 node scripts/visual-capture.mjs built`, against `next dev` on 3000 and `make mock-rooms` on 8787.
+- `after/` holds the built app after FEAT-004. It was captured with `SHOTS_BUILT=after SHOTS_MOTION=1 node scripts/visual-capture.mjs built`, against `next dev` on 3000 and `make mock-rooms` on 8788.
 
 I reviewed every `after` shot at 375 in both themes and at 1440 in dark, plus 1440 light for Shop and Profile.
 

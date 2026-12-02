@@ -6,7 +6,10 @@ import { BANNED_WORDS, dailyCopy, dailyStage, HOME_COPY, roomsLine } from "./cop
 import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, DEMO_VOTING_REQUEST, FRESH_DAILY } from "./demo";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
-vi.mock("~/shared/config/env", () => ({ env: { NODE_ENV: "test" } }));
+vi.mock("~/shared/config/env", () => ({
+  env: { NODE_ENV: "test" },
+  isEnvTrue: (value: unknown) => value === true || value === "true",
+}));
 
 const text = (html: string) =>
   html

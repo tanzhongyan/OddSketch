@@ -1,7 +1,7 @@
 {
   "id": "FEAT-001",
   "type": "chore",
-  "description": "Baseline capture and diff list. Confirm dev server (3000) and mock-rooms (8787) are up, restart if not. Write a Playwright script (scripts or e2e-independent, e.g. scripts/visual-capture.mjs, not part of the app bundle) that screenshots the prototype and every built route.",
+  "description": "Baseline capture and diff list. Confirm dev server (3000) and mock-rooms (8788) are up, restart if not. Write a Playwright script (scripts or e2e-independent, e.g. scripts/visual-capture.mjs, not part of the app bundle) that screenshots the prototype and every built route.",
   "status": "completed",
   "steps": [
     "Open file docs/design/prototypes/dir-2.html in Playwright chromium; for each tab (Home, Daily draw+result, Draw/requests, Multiplayer holder+watcher, Shop, Profile) capture at 375x812 and 1440x900 in light and dark (see the theme switch in the prototype and the theme mechanism in src/styles). Save to .agents/tasks/task-fe-prototype-parity/shots/proto/<screen>-<w>-<theme>.png",

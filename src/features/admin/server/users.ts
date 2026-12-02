@@ -21,7 +21,6 @@ import { superAdminIds } from "~/server/auth/admin";
 import { recordAudit } from "~/server/auth/audit";
 import { setUserBan } from "~/server/auth/supabase-admin";
 import type { Db } from "~/server/db";
-import { isUniqueViolation } from "~/server/db/errors";
 import {
   adEntries,
   adminAllowlist,
@@ -705,20 +704,17 @@ export const userRoutes = {
           throw new TRPCError({ code: "NOT_FOUND", message: "Player not found" });
         }
 
-        try {
-          await tx.insert(playerBans).values({
-            playerId: input.userId,
-            reason: input.reason,
-            bannedBy: ctx.ownerId,
-          });
-        } catch (error) {
-          if (isUniqueViolation(error)) {
-            if (await hasUnresolvedSupabaseFailure(tx, "user.ban", input.userId)) {
-              return;
-            }
-            throw new TRPCError({ code: "CONFLICT", message: "Player is already banned" });
+        // A unique violation would abort the transaction (25P02), so conflict is read from the result.
+        const inserted = await tx
+          .insert(playerBans)
+          .values({ playerId: input.userId, reason: input.reason, bannedBy: ctx.ownerId })
+          .onConflictDoNothing()
+          .returning({ id: playerBans.id });
+        if (inserted.length === 0) {
+          if (await hasUnresolvedSupabaseFailure(tx, "user.ban", input.userId)) {
+            return;
           }
-          throw error;
+          throw new TRPCError({ code: "CONFLICT", message: "Player is already banned" });
         }
 
         await recordAudit(tx, {

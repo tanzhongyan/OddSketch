@@ -7,7 +7,7 @@
   "test_command": "make verify (while working), make check (before finishing)",
   "verification_instructions": "make verify per commit; make check at the end; Playwright e2e against next dev + make mock-rooms",
   "snapshot_or_generated_files": "make tokens regenerates tokens from packages/shared/tokens.ts and DESIGN.md",
-  "setup_instructions": "Dev server (next dev, port 3000, SKIP_ENV_VALIDATION=1, NEXT_PUBLIC_ROOMS_URL=ws://localhost:8787) and make mock-rooms (8787) were running; restart with bounded timeouts via `timeout 1500 ... &` (a hook rejects foreground dev servers). Playwright chromium_headless_shell-1255 is installed in ~/.cache/ms-playwright.",
+  "setup_instructions": "Dev server (next dev, port 3000, SKIP_ENV_VALIDATION=1, NEXT_PUBLIC_ROOMS_URL=ws://localhost:8788) and make mock-rooms (8788) were running; restart with bounded timeouts via `timeout 1500 ... &` (a hook rejects foreground dev servers). Playwright chromium_headless_shell-1255 is installed in ~/.cache/ms-playwright.",
   "environment_constraints": "Foreground dev servers rejected. AGENTS.md layer rules enforced by make anti-slop (tokens only, primitives from src/shared/components/ui, no raw hex, features import via index.ts).",
   "contribution_requirements": "Commit per screen/logical fix. No push by the coder. Never restate AGENTS.md in steering. No em dashes in prose.",
   "key_patterns": "Crayon components in src/shared/components/crayon (sticker-card, mode-header, mode-tape, mode-card, label-tag, guess-bubble, chip, crayon-button, link-cta). Screens take plain props; stories feed fixtures.",

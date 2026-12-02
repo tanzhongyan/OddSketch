@@ -56,8 +56,8 @@ No route's first-load chunks contain TF.js (checked for `registerBackend`, `load
 ## How to run
 
 ```bash
-make mock-rooms                                   # ws://localhost:8787
-NEXT_PUBLIC_ROOMS_URL=ws://localhost:8787 bun run dev
+make mock-rooms                                   # ws://localhost:8788
+NEXT_PUBLIC_ROOMS_URL=ws://localhost:8788 bun run dev
 PREVIEW_URL=http://localhost:3000 bunx playwright test --workers=1
 NODE_ENV=development make stories-build
 ```

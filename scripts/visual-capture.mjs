@@ -5,7 +5,7 @@
  *
  *   node scripts/visual-capture.mjs [proto|built|all] [outDir]
  *
- * Needs `next dev` on :3000 and `make mock-rooms` on :8787 for the built half.
+ * Needs `next dev` on :3000 and `make mock-rooms` on :8788 for the built half.
  * Output defaults to .agents/tasks/task-fe-prototype-parity/shots/{proto,before}; set SHOTS_BUILT=after
  * to write the built half to shots/after, SHOTS_ONLY=daily to capture only matching states, and
  * SHOTS_MOTION=1 to keep animations on in the built half.

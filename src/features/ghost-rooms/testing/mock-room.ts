@@ -194,12 +194,13 @@ export function createMockRoom(options: {
       connections.set(connection.id, connection);
       step({ kind: "join", conn: connection.id, user, now: now() });
       if (!state.conns[BOT_CONN] && state.phase === "lobby" && state.players.length === 1) {
-        step({ kind: "join", conn: BOT_CONN, user: BOT, now: now() });
+        // One ms after the host: the turn order sorts by joinedAt, then by id, so a tie let the bot draw first.
+        step({ kind: "join", conn: BOT_CONN, user: BOT, now: now() + 1 });
         step({
           kind: "message",
           conn: BOT_CONN,
           message: { type: "ready", ready: true },
-          now: now(),
+          now: now() + 1,
         });
       }
     },

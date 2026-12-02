@@ -362,50 +362,50 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 
 ## Commands
 
-| Command               | What it does                                                               |
-| --------------------- | -------------------------------------------------------------------------- |
-| `make setup`          | Install dependencies and git hooks                                         |
-| `make doctor`         | Check Node, Bun, `.env`, Postgres reachability, and migration status       |
-| `make dev`            | Start the dev server                                                       |
-| `make verify`         | Fast gate (no DB, no build): typecheck, lint, unit tests, policy, db-check |
-| `make check`          | Full CI gate suite; requires `DATABASE_URL` and migrated Postgres          |
-| `make test`           | Run all Vitest unit + `.db.test.ts` suites with coverage                   |
-| `make test-unit`      | Run fast unit tests only (no DB required)                                  |
-| `make lint`           | Biome and markdownlint                                                     |
-| `make fix`            | Apply Biome auto-fixes                                                     |
-| `make typecheck`      | Run `tsc --noEmit`                                                         |
-| `make build`          | Production Next.js build                                                   |
-| `make knip`           | Dead code check                                                            |
-| `make dupes`          | Duplicate code check                                                       |
-| `make anti-slop`      | ast-grep boundary rules and their tests                                    |
-| `make policy`         | Layout, docs, dependency ledger, and version drift checks                  |
-| `make audit`          | Dependency vulnerability audit                                             |
-| `make template-debt`  | List `TEMPLATE-TODO` markers                                               |
-| `make tokens`         | Generate CSS variables from `packages/shared/tokens.ts`                    |
-| `make contrast`       | Fail token pairs below WCAG 2.2 AA                                         |
-| `make brand-check`    | Verify brand wiring and list `TEMPLATE-BRAND` slots                        |
-| `make licenses`       | License gate; generates `NOTICE`                                           |
-| `make security`       | Audit, pin hygiene, and 14-day new-dependency age check                    |
-| `make restore-drill`  | Restore `BACKUP_FILE` into a scratch database                              |
-| `make seed`           | Seed deterministic demo data for two tenants                               |
-| `make stories`        | Start Storybook                                                            |
-| `make stories-build`  | Build static Storybook bundle                                              |
-| `make e2e`            | Playwright smoke tests against `PREVIEW_URL` or local server               |
-| `make crawl`          | Sitemap crawler checking for console/page errors                           |
-| `make a11y`           | Playwright axe accessibility checks at 375px and 1280px                    |
-| `make lighthouse`     | Lighthouse performance and a11y budgets                                    |
-| `make static-routes`  | Verify public marketing/legal routes prerender                             |
-| `make db-generate`    | Generate a SQL migration from `src/server/db/schema.ts`                    |
-| `make db-migrate`     | Apply SQL migrations in `drizzle/`                                         |
-| `make db-check`       | Verify `drizzle/` matches `src/server/db/schema.ts` with zero drift        |
-| `make db-push`        | Sync schema directly without a migration file (local scratch only)         |
+| Command              | What it does                                                               |
+| -------------------- | -------------------------------------------------------------------------- |
+| `make setup`         | Install dependencies and git hooks                                         |
+| `make doctor`        | Check Node, Bun, `.env`, Postgres reachability, and migration status       |
+| `make dev`           | Start the dev server                                                       |
+| `make verify`        | Fast gate (no DB, no build): typecheck, lint, unit tests, policy, db-check |
+| `make check`         | Full CI gate suite; requires `DATABASE_URL` and migrated Postgres          |
+| `make test`          | Run all Vitest unit + `.db.test.ts` suites with coverage                   |
+| `make test-unit`     | Run fast unit tests only (no DB required)                                  |
+| `make lint`          | Biome and markdownlint                                                     |
+| `make fix`           | Apply Biome auto-fixes                                                     |
+| `make typecheck`     | Run `tsc --noEmit`                                                         |
+| `make build`         | Production Next.js build                                                   |
+| `make knip`          | Dead code check                                                            |
+| `make dupes`         | Duplicate code check                                                       |
+| `make anti-slop`     | ast-grep boundary rules and their tests                                    |
+| `make policy`        | Layout, docs, dependency ledger, and version drift checks                  |
+| `make audit`         | Dependency vulnerability audit                                             |
+| `make template-debt` | List `TEMPLATE-TODO` markers                                               |
+| `make tokens`        | Generate CSS variables from `packages/shared/tokens.ts`                    |
+| `make contrast`      | Fail token pairs below WCAG 2.2 AA                                         |
+| `make brand-check`   | Verify brand wiring and list `TEMPLATE-BRAND` slots                        |
+| `make licenses`      | License gate; generates `NOTICE`                                           |
+| `make security`      | Audit, pin hygiene, and 14-day new-dependency age check                    |
+| `make restore-drill` | Restore `BACKUP_FILE` into a scratch database                              |
+| `make seed`          | Seed deterministic demo data for two tenants                               |
+| `make stories`       | Start Storybook                                                            |
+| `make stories-build` | Build static Storybook bundle                                              |
+| `make e2e`           | Playwright smoke tests against `PREVIEW_URL` or local server               |
+| `make crawl`         | Sitemap crawler checking for console/page errors                           |
+| `make a11y`          | Playwright axe accessibility checks at 375px and 1280px                    |
+| `make lighthouse`    | Lighthouse performance and a11y budgets                                    |
+| `make static-routes` | Verify public marketing/legal routes prerender                             |
+| `make db-generate`   | Generate a SQL migration from `src/server/db/schema.ts`                    |
+| `make db-migrate`    | Apply SQL migrations in `drizzle/`                                         |
+| `make db-check`      | Verify `drizzle/` matches `src/server/db/schema.ts` with zero drift        |
+| `make db-push`       | Sync schema directly without a migration file (local scratch only)         |
 
 ## Project layout
 
 | Path                     | Holds                                                       |
 | ------------------------ | ----------------------------------------------------------- |
 | `src/app/`               | Next.js App Router pages, layouts, and API route handlers   |
-| `src/features/`          | Feature slices (`feedback` and your domains)   |
+| `src/features/`          | Feature slices (`feedback` and your domains)                |
 | `src/server/`            | Auth, tRPC, Drizzle DB, payments, rate limit, logs, metrics |
 | `src/shared/`            | Env config, site brand, UI primitives, `AnalyticsProvider`  |
 | `src/instrumentation.ts` | Next.js server boot & `onRequestError` observability hook   |

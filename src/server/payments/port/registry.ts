@@ -27,13 +27,8 @@ export function orderProviderFromEnv(source: AdyenEnv): OrderPaymentProvider | n
   });
 }
 
-let provider: OrderPaymentProvider | null = orderProviderFromEnv(env);
+const provider: OrderPaymentProvider | null = orderProviderFromEnv(env);
 let hook: EntitlementHook | null = null;
-
-/** Replaces the provider built from `ADYEN_*` at load; tests and a custom adapter use it. */
-export function registerOrderProvider(next: OrderPaymentProvider | null): void {
-  provider = next;
-}
 
 /** Called by the sponsor-and-cosmetics spec to grant and revoke what an order bought. */
 export function registerEntitlementHook(next: EntitlementHook | null): void {
