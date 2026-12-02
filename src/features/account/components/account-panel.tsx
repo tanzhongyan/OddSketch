@@ -1,3 +1,4 @@
+import { Ghost } from "lucide-react";
 import type { SignInState } from "~/features/auth";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { CrayonLink } from "~/shared/components/crayon/crayon-link";
@@ -13,10 +14,12 @@ export function Avatar({
   handle,
   character,
   size,
+  iconFallback = false,
 }: {
   handle: string;
   character: string | null;
   size: 36 | 48;
+  iconFallback?: boolean;
 }) {
   return (
     <span
@@ -35,6 +38,8 @@ export function Avatar({
           height={size}
           className="size-[86%] object-contain"
         />
+      ) : iconFallback ? (
+        <Ghost aria-hidden="true" className="size-5" strokeWidth={2.4} />
       ) : (
         handle.trim().charAt(0).toUpperCase()
       )}

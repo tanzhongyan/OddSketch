@@ -20,13 +20,6 @@ import { cn } from "~/shared/lib/utils";
 import { type AccountView, useAccount, useSessionAccount } from "../use-account";
 import { AccountPanelView, Avatar } from "./account-panel";
 
-const HANDLE_CHARS = 14;
-
-/** Shortens a handle to the header's 14 characters. */
-function shortHandle(handle: string): string {
-  return handle.length > HANDLE_CHARS ? `${handle.slice(0, HANDLE_CHARS - 1).trimEnd()}…` : handle;
-}
-
 /** The fixture merge for local runs: `?merge=failed` makes the guest's points stay behind. */
 const fixtureMerge: MergeGuest = async () => {
   if (new URLSearchParams(window.location.search).get("merge") === "failed") {
@@ -62,9 +55,9 @@ function AccountButton({ view }: { view: Exclude<AccountView, { status: "loading
   }
   return (
     <>
-      <Avatar handle={view.handle} character={view.character} size={36} />
+      <Avatar handle={view.handle} character={view.character} size={36} iconFallback />
       <span className="hidden max-w-[14ch] truncate text-[15px] font-bold min-[1440px]:inline">
-        {shortHandle(view.handle)}
+        {view.handle}
       </span>
       <ChevronDown
         aria-hidden="true"
