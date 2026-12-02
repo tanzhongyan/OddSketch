@@ -2,6 +2,7 @@ import type { RoomSettings } from "@repo/shared/contract";
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { roomCategories } from "../lib/categories";
+import { PUBLIC_CAP_MESSAGE } from "../lib/lobby-rules";
 import { makeSettings } from "../testing/room-fixtures";
 import { RoomSettingsForm } from "./room-settings-form";
 
@@ -33,4 +34,10 @@ export const Editable: Story = {};
 export const ReadOnly: Story = { args: { editable: false } };
 export const PointsCapOn: Story = {
   args: { settings: makeSettings({ ...settings, maxPoints: 1000, healPoints: null }) },
+};
+export const CapReached: Story = {
+  args: {
+    settings: makeSettings({ ...settings, visibility: "private" }),
+    visibilityError: PUBLIC_CAP_MESSAGE,
+  },
 };

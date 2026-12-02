@@ -198,7 +198,7 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
     case "presence":
       return applyPresence(state, message.players, message.hostId);
     case "settings":
-      return { ...state, settings: message.settings };
+      return { ...state, settings: message.settings, error: null };
     case "turn_start":
       return {
         ...state,

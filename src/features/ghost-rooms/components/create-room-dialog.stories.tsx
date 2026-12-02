@@ -27,3 +27,9 @@ export const RateLimited: Story = {
     },
   },
 };
+export const CapReached: Story = {
+  args: {
+    state: { status: "cap_reached" },
+    onDismissCap: () => {},
+  },
+};

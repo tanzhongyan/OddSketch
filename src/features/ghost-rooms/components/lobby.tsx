@@ -4,7 +4,7 @@ import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import type { RoomCategory } from "../lib/categories";
-import { startBlockerText } from "../lib/lobby-rules";
+import { PUBLIC_CAP_MESSAGE, startBlockerText } from "../lib/lobby-rules";
 import type { RoomState, selectRole } from "../realtime/room-state";
 import { ChatPanel } from "./chat-panel";
 import { InviteLink } from "./invite-link";
@@ -122,6 +122,7 @@ export function Lobby({
             editable={role.isHost}
             categories={categories}
             minPlayers={players.length}
+            visibilityError={state.error === "public_rooms_full" ? PUBLIC_CAP_MESSAGE : null}
             onChange={onSettings}
           />
         </StickerCard>

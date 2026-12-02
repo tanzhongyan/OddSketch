@@ -1,5 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { PUBLIC_ROOMS_MAX } from "../packages/shared/contract";
+import { env } from "../src/shared/config/env";
+
+const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8787")
+  .replace(/^ws/, "http")
+  .replace(/\/$/, "");
+const CAP_MESSAGE = `All ${PUBLIC_ROOMS_MAX} public rooms are in use. Make a private room and share its code instead.`;
 
 /**
  * Smoke for Ghost Rooms against `make mock-rooms` (port 8787) with the app started with
@@ -50,3 +57,66 @@ test("two players join a room, the host starts, and the watcher sees the match",
   await host.context().close();
   await guest.context().close();
 });
+
+for (const size of [
+  { name: "phone", width: 375, height: 812 },
+  { name: "desktop", width: 1440, height: 900 },
+] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`public cap offers Make it private and Cancel, and blocks lobby switch (${size.name} ${scheme})`, async ({
+      page,
+      request,
+    }) => {
+      const seedRes = await request.post(`${MOCK_HTTP}/__lobby`, {
+        data: { count: PUBLIC_ROOMS_MAX, states: ["open"] },
+      });
+      expect(seedRes.ok()).toBe(true);
+
+      try {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.goto("/rooms", { waitUntil: "networkidle" });
+        await expect(
+          page.getByText(`${PUBLIC_ROOMS_MAX} of ${PUBLIC_ROOMS_MAX} public rooms in use`),
+        ).toBeVisible();
+
+        await page.getByRole("button", { name: "Create a room" }).click();
+        const fuseInput = page.getByLabel("Fuse seconds");
+        await fuseInput.fill("20");
+        await page.getByRole("button", { name: "Create room", exact: true }).click();
+
+        await expect(page.getByText(CAP_MESSAGE)).toBeVisible();
+        await expect(page.getByRole("button", { name: "Make it private" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+        // Cancel keeps the dialog open with entered settings preserved.
+        await page.getByRole("button", { name: "Cancel" }).click();
+        await expect(page.getByText(CAP_MESSAGE)).toHaveCount(0);
+        await expect(fuseInput).toHaveValue("20");
+
+        // Retrying and clicking "Make it private" creates a private room with the same settings.
+        await page.getByRole("button", { name: "Create room", exact: true }).click();
+        await expect(page.getByText(CAP_MESSAGE)).toBeVisible();
+        await page.getByRole("button", { name: "Make it private" }).click();
+
+        await expect(page).toHaveURL(/\/rooms\/[A-Z]{4}$/);
+        const code = page.url().split("/").pop() ?? "";
+        await expect(page.getByRole("heading", { name: `Room ${code}` })).toBeVisible();
+        await expect(page.getByText("Private", { exact: true })).toBeVisible();
+        await expect(page.getByLabel("Fuse seconds")).toHaveValue("20");
+
+        // Trying to switch to public at the cap shows the message next to visibility and keeps Private.
+        await page.getByRole("button", { name: "Public room" }).click();
+        await expect(page.getByText(CAP_MESSAGE)).toBeVisible();
+        await expect(page.getByRole("button", { name: "Private room" })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      } finally {
+        await request.post(`${MOCK_HTTP}/__lobby`, { data: { reset: true } });
+      }
+    });
+  }
+}

@@ -160,4 +160,60 @@ describe("mock room server", () => {
     const restored = resetFrames.find((m) => m.type === "lobby_cards")?.cards as { code: string }[];
     expect(restored.map((c) => c.code)).toContain("ABCD");
   });
+
+  it("rejects public create and switch-to-public at the 20-room cap", async () => {
+    const seeded = await fetch(`http://${BASE}/__lobby`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ count: 20, states: ["open"] }),
+    });
+    expect(seeded.status).toBe(200);
+
+    try {
+      const publicCreate = await fetch(`http://${BASE}/rooms`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...defaultSettings(FIXTURE_THEME_POOL), visibility: "public" }),
+      });
+      expect(publicCreate.status).toBe(409);
+      expect(await publicCreate.json()).toEqual({ code: "public_rooms_full" });
+
+      const privateCreate = await fetch(`http://${BASE}/rooms`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...defaultSettings(FIXTURE_THEME_POOL), visibility: "private" }),
+      });
+      expect(privateCreate.status).toBe(200);
+      const { code } = (await privateCreate.json()) as { code: string };
+
+      const errorFrame = await new Promise<{ type: string; code?: string }>((resolve, reject) => {
+        const ws = new WebSocket(`ws://${BASE}/rooms/${code}`);
+        const timer = setTimeout(() => reject(new Error("timeout waiting for cap error")), 5000);
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(String(event.data)) as { type: string; code?: string };
+          if (msg.type === "snapshot") {
+            ws.send(
+              JSON.stringify({
+                type: "settings",
+                settings: { ...defaultSettings(FIXTURE_THEME_POOL), visibility: "public" },
+              }),
+            );
+          }
+          if (msg.type === "error") {
+            clearTimeout(timer);
+            ws.close();
+            resolve(msg);
+          }
+        };
+        ws.onerror = () => reject(new Error("socket error"));
+      });
+      expect(errorFrame).toEqual({ type: "error", code: "public_rooms_full" });
+    } finally {
+      await fetch(`http://${BASE}/__lobby`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reset: true }),
+      });
+    }
+  });
 });

@@ -1,4 +1,7 @@
-import type { Player } from "@repo/shared/contract";
+import { type Player, PUBLIC_ROOMS_MAX } from "@repo/shared/contract";
+
+/** Fixed R1.8 message shown when all public room slots are taken. */
+export const PUBLIC_CAP_MESSAGE = `All ${PUBLIC_ROOMS_MAX} public rooms are in use. Make a private room and share its code instead.`;
 
 /** Why the host cannot start yet, or null when the match can start. The server decides in the end. */
 export function startBlockerText(players: readonly Player[], hostId: string | null): string | null {

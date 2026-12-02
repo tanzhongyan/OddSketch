@@ -123,7 +123,10 @@ export function RoomScreen({ code }: { code: string }) {
       />
       <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
-        {state.error && state.error !== "room_closed" && state.error !== "room_full" ? (
+        {state.error &&
+        state.error !== "room_closed" &&
+        state.error !== "room_full" &&
+        !(state.error === "public_rooms_full" && state.phase === "lobby") ? (
           <p role="alert" className="m-0 text-destructive">
             {errorText[state.error]}
           </p>

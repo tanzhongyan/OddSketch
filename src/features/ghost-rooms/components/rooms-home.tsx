@@ -16,7 +16,7 @@ const categories = roomCategories();
 export function RoomsHome() {
   const router = useRouter();
   const list = useRoomList();
-  const { state, create } = useCreateRoom();
+  const { state, create, reset } = useCreateRoom();
 
   const listStatus = !list.available
     ? "unavailable"
@@ -42,6 +42,7 @@ export function RoomsHome() {
               <CreateRoomDialog
                 categories={categories}
                 state={state}
+                onDismissCap={reset}
                 onCreate={async (settings) => {
                   const code = await create(settings);
                   if (code) router.push(`/rooms/${code}`);

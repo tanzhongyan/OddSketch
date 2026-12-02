@@ -105,7 +105,6 @@ interface Entry {
   name: string | null;
   room: MockRoom | null;
   initialPhase?: "lobby" | "playing";
-  seeded?: boolean;
 }
 
 const SEED_HOSTS = ["Ada", "Bix", "Cy", "Dot", "Eli", "Fay", "Gus", "Hal"];
@@ -274,27 +273,20 @@ async function admin(request: Request, code: string, action: string): Promise<Re
   return json({ error: "not_found" }, 404);
 }
 
-function clearSeededRooms() {
+function clearAllRooms() {
   for (const [code, entry] of rooms) {
-    if (entry.seeded) {
-      entry.room?.dispose();
-      rooms.delete(code);
-    }
+    entry.room?.dispose();
+    rooms.delete(code);
   }
 }
 
 function resetDefaultLobby() {
-  clearSeededRooms();
+  clearAllRooms();
   cards.clear();
   names.clear();
   for (const card of STATIC_CARDS) {
     cards.set(card.code, card);
     names.set(card.code, card.name);
-  }
-  const existingAbcd = rooms.get("ABCD");
-  if (existingAbcd) {
-    existingAbcd.room?.dispose();
-    rooms.delete("ABCD");
   }
   addRoom("ABCD", makeSettings({ visibility: "public" }), null);
   toViewers({ type: "lobby_cards", cards: [...cards.values()] });
@@ -329,7 +321,7 @@ async function seedLobby(request: Request): Promise<Response> {
       : ["open", "mid_match", "full"];
   if (states.length === 0) return json({ error: "bad_states" }, 400);
 
-  clearSeededRooms();
+  clearAllRooms();
   cards.clear();
   names.clear();
 
@@ -367,7 +359,6 @@ async function seedLobby(request: Request): Promise<Response> {
         name,
         room: null,
         initialPhase: state === "mid_match" ? "playing" : "lobby",
-        seeded: true,
       });
     }
   }
