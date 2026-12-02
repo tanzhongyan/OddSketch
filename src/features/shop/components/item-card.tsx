@@ -113,7 +113,9 @@ export function TryOnTitle({
         )}
       >
         {well}
-        {title}
+        <span aria-hidden="true" className="font-heading text-2xl leading-tight text-balance">
+          {name}
+        </span>
       </Button>
     </h3>
   );

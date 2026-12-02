@@ -40,9 +40,7 @@ export function OfferCard({
         name={offer.name}
         selected={selected}
         onTryOn={onTryOn ? () => onTryOn(offer) : undefined}
-        art={
-          <Icon aria-hidden="true" strokeWidth={2.4} className="size-14 text-brand-purple-ink" />
-        }
+        art={<Icon aria-hidden="true" strokeWidth={2.4} className="size-14 text-brand-purple" />}
       />
       <span className="flex flex-wrap gap-1">
         <EventTag>Power-up</EventTag>

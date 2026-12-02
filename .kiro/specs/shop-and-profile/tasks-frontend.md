@@ -40,7 +40,7 @@
   - Proof: `bun run test:unit src/features/shop`
   - _Requirements: 1.2, 1.3, 1.6, 2.2, 7.2, 7.3, 9.1_
 
-- [ ] F2. (FE, Opus 5.5) Cards with their own action
+- [x] F2. (FE, Opus 5.5) Cards with their own action
   - Files: `components/item-card.tsx`, `item-card.stories.tsx`, create `components/offer-card.tsx`, `offer-card.stories.tsx`, `components/shop-filters.tsx`, `shop-filters.stories.tsx`; `packages/shared/tokens.ts` and `docs/design/DESIGN.md` "Rarity tags" (`rarity-legendary` becomes `rarity-limited`, add `rarity-unobtainable`, both checked by `make contrast`), then `make tokens`
   - Produces: one rarity tag token per rarity of sponsor-and-cosmetics; `ItemCard` with a Try on control and the action button for every state, the limited and power-up perk notes; `OfferCard` with price, held and free-today notes; `ShopFilters` with Kind_Filter chips and Rarity_Filter toggles
   - Check: in Storybook at 375 px and 1440 px, Light and Dark: Tab through a redeemable card and reach Try on then "Redeem for N pts"; read every state story's button or text; toggle Limited and Epic in the filters story; axe shows no violations
