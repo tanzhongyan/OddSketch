@@ -30,7 +30,7 @@ function BoardSkeleton() {
  * The `/board` screen body: open Requests first (soonest closing first) in 1, 2 or 3 columns,
  * followed by the cork-board pinned wall full width.
  */
-export function BillboardView() {
+export function BillboardView({ supportHref = null }: { supportHref?: string | null }) {
   const { data, isLoading, error, refetch } = useBillboard();
 
   if (isLoading) return <BoardSkeleton />;
@@ -80,7 +80,7 @@ export function BillboardView() {
         )}
       </section>
 
-      <PinnedWall pinned={data.pinned} />
+      <PinnedWall pinned={data.pinned} supportHref={supportHref} />
     </div>
   );
 }

@@ -122,7 +122,7 @@
   - Check: at 375 and 1440, in Light and Dark: finish a 7-round fixture run and see the card after the share button; pick "Loved it", type a note, press Send and read the thanks; finish a practice run the same day and see no card; clear the storage key, play the scripted mock room match to the end with `make mock-rooms` running, see the card after the standings and press "Not now"; cast 10 votes and see the end state with the card; listen for the announcement with a screen reader; run axe on each end screen
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9_
 
-- [ ] 10. (FE, Opus 5.5) Shared billboard slot
+- [x] 10. (FE, Opus 5.5) Shared billboard slot
   - Files: create the planned `ad-slot.tsx`, `ad-slot-rules.ts`, `ad-slot-rules.test.ts`, `ad-slot.test.tsx` and `ad-slot.stories.tsx` in `src/shared/components/`; modify `src/shared/components/crayon/billboard-card.tsx` (shape and the hide button), `packages/shared/analytics.ts` (`impression`, `house_card_shown`), `src/features/daily-dig/components/daily-round.tsx` (render `AdSlot`, delete `SUPPORTER_HREF`), `src/features/daily-dig/components/daily-summary.tsx` (render `AdSlot slot="daily-summary"` after the share button), `src/features/ad-bounties/components/pinned-wall.tsx` (the empty wall renders `AdSlot slot="board-wall"`), `src/app/daily/page.tsx` and `src/app/board/page.tsx` (read `sponsor_page`, pass `supportHref`)
   - Produces: `AdSlot`, `AD_SLOTS`, `SlotName`, `nextSlotView`; the House_Card and Board_Card views; one House_Card per page; the 7-day hide; property P5; a markup test that the server frame has the registry size and no class, id or data attribute with the banned words
   - Proof: `bun run test:unit src/shared/components/ad-slot-rules.test.ts`

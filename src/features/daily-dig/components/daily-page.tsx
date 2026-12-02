@@ -30,9 +30,12 @@ const STARTER_TOOL = {
  */
 export function DailyPage({
   initialToday,
+  supportHref = null,
   bottomSlot,
 }: {
   initialToday: RunToday;
+  /** `/sponsor` while sponsor_page is on, else null. */
+  supportHref?: string | null;
   /** Below the whole board at every width, never between the canvas and the submit button. */
   bottomSlot?: ReactNode;
 }) {
@@ -83,12 +86,14 @@ export function DailyPage({
             onRetry={view.refetchToday}
             onPractise={view.practise}
             drawHref={DRAW_HREF}
+            supportHref={supportHref}
           />
         ) : (
           <DailyRound
             view={view}
             today={initialToday}
             tool={STARTER_TOOL}
+            supportHref={supportHref}
             powerUpSlot={
               <PowerUpButton
                 offers={powerUp.offers}

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
 import { RatingAsk } from "~/features/feedback";
+import { AdSlot } from "~/shared/components/ad-slot";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -44,6 +45,8 @@ export interface DailySummaryProps {
   practice?: boolean;
   /** Forces the reduced-motion version; by default the visitor's setting decides. */
   reduceMotion?: boolean;
+  /** `/sponsor` while sponsor_page is on, else null. */
+  supportHref?: string | null;
   className?: string;
 }
 
@@ -110,6 +113,7 @@ function SummaryBody({
   accountName,
   practice = false,
   reduceMotion,
+  supportHref = null,
   className,
 }: DailySummaryProps & { summary: RunSummary }) {
   const system = usePrefersReducedMotion();
@@ -236,6 +240,7 @@ function SummaryBody({
           inert={!buttonsShown}
         >
           {practice ? null : <ShareButton summary={summary} accountName={accountName} />}
+          <AdSlot slot="daily-summary" drawing={null} supportHref={supportHref} />
           <CrayonButton tone="primary" onClick={onPractise}>
             Practise, unranked
           </CrayonButton>

@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { DrawingCanvas, ToolDock } from "~/features/canvas-engine";
 import { RecognitionControls } from "~/features/doodle-recognition";
-import { BillboardCard } from "~/shared/components/crayon/billboard-card";
+import { AdSlot } from "~/shared/components/ad-slot";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -37,6 +37,8 @@ export interface DailyRoundProps {
   powerUpStatus?: string | null;
   /** Shared RedeemDialog rendered over the round while picking a power-up. */
   powerUpDialog?: ReactNode;
+  /** `/sponsor` while sponsor_page is on, else null. */
+  supportHref?: string | null;
   className?: string;
 }
 
@@ -205,8 +207,13 @@ function Notice({
   );
 }
 
-/** Shop page with the supporter gifts. */
-const SUPPORTER_HREF = "/shop";
+const subscribeDesktop = (onStoreChange: () => void) => {
+  const mql = window.matchMedia("(min-width: 1180px)");
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+};
+const getDesktopSnapshot = () => window.matchMedia("(min-width: 1180px)").matches;
+const getDesktopServerSnapshot = () => false;
 
 /**
  * The daily board, one view per phase of the run: the shaft on the left, the round header and
@@ -220,8 +227,14 @@ export function DailyRound({
   powerUpPanel,
   powerUpStatus,
   powerUpDialog,
+  supportHref = null,
   className,
 }: DailyRoundProps) {
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktop,
+    getDesktopSnapshot,
+    getDesktopServerSnapshot,
+  );
   const { phase, round, theme, practice } = view;
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
@@ -266,7 +279,9 @@ export function DailyRound({
       {hintsShown ? (
         <ThingsThatCount classes={classes} guessLabel={guessLabel} collapsible={false} />
       ) : null}
-      <BillboardCard href={SUPPORTER_HREF} className="shrink-0" />
+      {isDesktop ? (
+        <AdSlot slot="daily-side" drawing={null} supportHref={supportHref} className="shrink-0" />
+      ) : null}
     </aside>
   );
 
