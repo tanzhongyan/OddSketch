@@ -158,6 +158,12 @@ export async function signInAsAdmin(
 
   const sql = postgres(databaseUrl, { max: 1 });
   try {
+    // The e2e server runs on fixture ports, so nothing else creates this admin's player row.
+    await sql`
+      insert into players (id, handle)
+      values (${userId}::uuid, ${`Admin ${userId.slice(0, 8)}`})
+      on conflict (id) do nothing
+    `;
     if (options.role === "staff") {
       const grantor = options.superAdminUserId ?? env.SUPER_ADMIN_USER_IDS[0] ?? userId;
       await sql`

@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { analyzeSettled } from "./helpers/settle";
 
 /** The header account menu on the shop fixture scenarios: guest and linked. */
 const panel = (page: Page) => page.locator('[data-slot="popover-content"]');
@@ -66,7 +66,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/shop?scenario=guest");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       await expect(panel(page)).toBeVisible();
-      const results = await new AxeBuilder({ page }).analyze();
+      const results = await analyzeSettled(page);
       expect(results.violations).toEqual([]);
     });
   }

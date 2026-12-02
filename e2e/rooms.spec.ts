@@ -1,7 +1,7 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { PUBLIC_ROOMS_MAX } from "../packages/shared/contract";
 import { env } from "../src/shared/config/env";
+import { analyzeSettled } from "./helpers/settle";
 
 const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8788")
   .replace(/^ws/, "http")
@@ -42,7 +42,7 @@ test("two players join a room, the host starts, and the watcher sees the match",
 
   await guest.goto(`/rooms/${code}`);
   await expect(guest.getByRole("heading", { name: `Room ${code}` })).toBeVisible();
-  expect((await new AxeBuilder({ page: guest }).analyze()).violations).toEqual([]);
+  expect((await analyzeSettled(guest)).violations).toEqual([]);
   await expect(host.getByRole("heading", { name: /Players 3 of 8/ })).toBeVisible();
 
   await guest.getByRole("button", { name: "Ready", exact: true }).click();
@@ -88,7 +88,7 @@ for (const size of [
         await expect(page.getByText(CAP_MESSAGE)).toBeVisible();
         await expect(page.getByRole("button", { name: "Make it private" })).toBeVisible();
         await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect((await analyzeSettled(page)).violations).toEqual([]);
 
         // Cancel keeps the dialog open with entered settings preserved.
         await page.getByRole("button", { name: "Cancel" }).click();
@@ -113,7 +113,7 @@ for (const size of [
           "aria-pressed",
           "true",
         );
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect((await analyzeSettled(page)).violations).toEqual([]);
       } finally {
         await request.post(`${MOCK_HTTP}/__lobby`, { data: { reset: true } });
       }

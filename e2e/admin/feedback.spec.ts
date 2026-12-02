@@ -22,7 +22,7 @@ test.describe("admin feedback screen", () => {
         for (const colorScheme of SCHEMES) {
           await page.emulateMedia({ colorScheme });
           await page.goto("/admin/feedback", { waitUntil: "networkidle" });
-          await expect(page.getByRole("heading", { name: "Feedback" })).toBeVisible();
+          await expect(page.getByRole("heading", { name: "Feedback", exact: true })).toBeVisible();
           await expect(page.getByRole("heading", { name: "Counts per day" })).toBeVisible();
           await expect(page.getByRole("heading", { name: "Counts per page" })).toBeVisible();
           const axe = await new AxeBuilder({ page }).analyze();

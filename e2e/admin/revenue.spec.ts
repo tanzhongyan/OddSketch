@@ -34,7 +34,7 @@ test.describe("admin revenue screen", () => {
       // Change range to a past window with no orders -> "No data"
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.getByLabel("From").fill("2020-01-01");
-      await page.getByLabel("To").fill("2020-01-31");
+      await page.getByLabel("To", { exact: true }).fill("2020-01-31");
       await expect(page.getByText("No data")).toBeVisible();
     } finally {
       await session.cleanup();

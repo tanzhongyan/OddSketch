@@ -33,7 +33,7 @@ test.describe("admin daily schedule and themes", () => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/admin/daily/themes", { waitUntil: "networkidle" });
       await expect(page.getByRole("heading", { name: /Themes/i })).toBeVisible();
-      const firstExpand = page.getByRole("button", { expanded: false }).first();
+      const firstExpand = page.getByRole("main").getByRole("button", { expanded: false }).first();
       await firstExpand.click();
       await expect(page.getByRole("button", { name: "Close details" })).toBeVisible();
     } finally {

@@ -14,7 +14,10 @@ test("landing links to the three modes", async ({ page }) => {
   const rooms = page.getByRole("region", { name: "Ghost Rooms" });
   await expect(rooms.getByRole("link", { name: "Quick join" })).toHaveAttribute("href", "/rooms");
   const requests = page.getByRole("region", { name: "Doodle Requests" });
-  await expect(requests.getByRole("link", { name: "Draw it" })).toHaveAttribute("href", "/board");
+  await expect(requests.getByRole("link", { name: "Draw it" })).toHaveAttribute(
+    "href",
+    /^\/board(\/|$)/,
+  );
   const daily = page.getByRole("region", { name: "Daily Dig" });
   await daily.getByRole("link", { name: /dig|round/i }).click();
   await expect(page).toHaveURL(/\/daily/);

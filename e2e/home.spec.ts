@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { analyzeSettled } from "./helpers/settle";
 
 /** The home scribble layer and live home hub: crayon on paper, live rooms, daily status, board, billboard and axe. */
 const inkCount = (page: Page) =>
@@ -189,7 +189,7 @@ for (const theme of ["light", "dark"] as const) {
       );
       expect(fits).toBe(true);
 
-      const results = await new AxeBuilder({ page }).analyze();
+      const results = await analyzeSettled(page);
       expect(results.violations).toEqual([]);
     });
   }

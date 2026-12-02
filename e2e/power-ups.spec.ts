@@ -1,8 +1,8 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import SuperJSON from "superjson";
 import { POWER_UP_DEFS, POWER_UP_SEED_PRICES } from "../packages/shared/contract";
 import { ROUND_MS } from "../src/features/daily-dig/round";
+import { analyzeSettled } from "./helpers/settle";
 
 const SECONDS = ROUND_MS / 1000;
 const SIZES = [
@@ -169,7 +169,7 @@ for (const size of SIZES) {
       const peekRegion = page.getByRole("region", { name: /^Reference peek:/ });
       await expect(peekRegion).toBeVisible();
       await expect(peekRegion.locator("canvas")).toHaveCount(6, { timeout: 10_000 });
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      expect((await analyzeSettled(page)).violations).toEqual([]);
 
       // 2. Room Holder redeems Depth hint (use 2 of 3) and watches fuse reset.
       await startPrivateRoom(page, 25);
@@ -187,7 +187,7 @@ for (const size of SIZES) {
       await expect(page.getByRole("region", { name: "Depth hint" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Used this turn" })).toBeDisabled();
       expect(Number(await balloon.getAttribute("data-fuse-seq"))).toBeGreaterThan(seqBefore);
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      expect((await analyzeSettled(page)).violations).toEqual([]);
 
       // 3. Room Holder redeems Peek in another room (use 3 of 3) -> daily limit reached.
       await startPrivateRoom(page, 25);
@@ -201,7 +201,7 @@ for (const size of SIZES) {
       await page.goto("/daily", { waitUntil: "networkidle" });
       await startDailyRound(page);
       await expect(page.getByRole("button", { name: "No power-ups left today" })).toBeDisabled();
-      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      expect((await analyzeSettled(page)).violations).toEqual([]);
     });
   }
 }

@@ -1,9 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import type { LobbyCard } from "../packages/shared/contract";
 import { PUBLIC_ROOMS_MAX } from "../packages/shared/contract";
 import { roomCardState, sortRoomCards } from "../src/features/ghost-rooms/lib/room-list";
 import { env } from "../src/shared/config/env";
+import { analyzeSettled } from "./helpers/settle";
 
 const MOCK_HTTP = (env.NEXT_PUBLIC_ROOMS_URL ?? "http://localhost:8788")
   .replace(/^ws/, "http")
@@ -143,7 +143,7 @@ for (const count of COUNTS) {
           await expectCardsClean(page, sorted, size.width);
         }
 
-        const results = await new AxeBuilder({ page }).analyze();
+        const results = await analyzeSettled(page);
         expect(
           results.violations,
           `axe violations for count=${count} ${size.name} ${scheme}`,
@@ -206,7 +206,7 @@ test("lobby socket failure shows error with Try again and reconnects", async ({ 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/rooms");
   await expect(page.getByText("The room list did not load")).toBeVisible();
-  const axeError = await new AxeBuilder({ page }).analyze();
+  const axeError = await analyzeSettled(page);
   expect(axeError.violations).toEqual([]);
 
   failLobby = false;

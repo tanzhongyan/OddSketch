@@ -94,7 +94,8 @@ test.describe("admin TOTP step-up", () => {
       const storageKey = `sb-${host.split(".")[0] ?? "localhost"}-auth-token`;
       await page.addInitScript(
         ({ key, serialized }: { key: string; serialized: string }) => {
-          window.localStorage.setItem(key, serialized);
+          // Only when absent: later navigations must keep the AAL2 session the page stored.
+          if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, serialized);
         },
         { key: storageKey, serialized: JSON.stringify(signedIn.data.session) },
       );
@@ -117,7 +118,8 @@ test.describe("admin TOTP step-up", () => {
       const input = page.getByLabel("6-digit code");
       await input.fill("000000");
       await page.getByRole("button", { name: "Confirm and open console" }).click();
-      await expect(page.getByRole("alert")).toContainText(
+      // Next's route announcer is also role=alert, so skip it.
+      await expect(page.locator('[role="alert"]:not(#__next-route-announcer__)')).toContainText(
         "That code did not work. Try the newest one.",
       );
       await expect(input).toBeFocused();

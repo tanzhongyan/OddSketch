@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { analyzeSettled } from "./helpers/settle";
 
 /** Smoke for Doodle Requests against the in-memory fixture port: no backend is involved. */
 test("the board leads with open Requests, prize lists, and the cork pinned wall", async ({
@@ -188,7 +188,7 @@ for (const path of ["/", "/board", request(1), `${request(1)}/draw`, `${request(
         await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
         await page.goto(path, { waitUntil: "networkidle" });
         await expect(page.getByRole("main")).toBeVisible();
-        const results = await new AxeBuilder({ page }).analyze();
+        const results = await analyzeSettled(page);
         expect(results.violations).toEqual([]);
       });
     }

@@ -1,10 +1,10 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import SuperJSON from "superjson";
 import { POWER_UP_DEFS, POWER_UP_SEED_PRICES, themeById } from "../packages/shared/contract";
 import { scheduleForDate } from "../src/features/daily-dig/rotation";
 import { ROUND_MS } from "../src/features/daily-dig/round";
 import { utcDate } from "../src/features/daily-dig/schedule";
+import { analyzeSettled } from "./helpers/settle";
 
 const FIXTURE_KEY = "oddsketch.daily.fixture";
 const TIER_NAMES = ["crumb", "pebble", "nugget", "crystal", "relic", "moonstone"] as const;
@@ -67,7 +67,7 @@ const SIZES = [
 const SCHEMES = ["light", "dark"] as const;
 
 async function expectNoAxeViolations(page: Page) {
-  const results = await new AxeBuilder({ page }).analyze();
+  const results = await analyzeSettled(page);
   expect(results.violations).toEqual([]);
 }
 
@@ -208,12 +208,16 @@ for (const size of SIZES) {
 
         if (size.width >= 700) {
           const list = page.getByRole("region", { name: "Things that count" });
-          const text = (await bury.textContent()) ?? "";
-          const guess = (text.split(":")[1] ?? "").replace("off prompt", "");
-          const counts = !text.includes("off prompt");
           const current = list.locator('[aria-current="true"]');
-          if (counts) await expect(current).toHaveText(guess.trim());
-          else await expect(current).toHaveCount(0);
+          // The live guess can change between reading the button and the list, so compare them together.
+          await expect
+            .poll(async () => {
+              const text = (await bury.textContent()) ?? "";
+              const guess = (text.split(":")[1] ?? "").replace("off prompt", "").trim();
+              const ticked = await current.allInnerTexts();
+              return text.includes("off prompt") ? ticked.length === 0 : ticked.join() === guess;
+            })
+            .toBe(true);
         }
         await expectNoAxeViolations(page);
       });

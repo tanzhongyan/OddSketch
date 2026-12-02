@@ -103,7 +103,7 @@ export function DataTable<T>({
   if (rows.length === 0) {
     return (
       <StickerCard variant="dashed" role="status" className="gap-1.5 py-6 text-center">
-        <h3 className="m-0 font-heading text-2xl">{emptyTitle}</h3>
+        <h2 className="m-0 font-heading text-2xl">{emptyTitle}</h2>
         <p className="m-0 text-base text-muted-foreground">{emptyDescription}</p>
       </StickerCard>
     );

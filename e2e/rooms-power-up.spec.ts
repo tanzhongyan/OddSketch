@@ -1,4 +1,3 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import SuperJSON from "superjson";
 import {
@@ -6,6 +5,7 @@ import {
   POWER_UP_SEED_PRICES,
   purchaseProofFixture,
 } from "../packages/shared/contract";
+import { analyzeSettled } from "./helpers/settle";
 
 const SIZES = [
   { name: "phone", width: 375, height: 812 },
@@ -179,7 +179,7 @@ for (const size of SIZES) {
         const shareAfter = Number(await balloon.getAttribute("data-fuse-share"));
         expect(shareAfter).toBeGreaterThan(shareBefore);
 
-        expect((await new AxeBuilder({ page: host }).analyze()).violations).toEqual([]);
+        expect((await analyzeSettled(host)).violations).toEqual([]);
 
         // Escape cancels with no charge and returns focus to Power-ups button.
         await host.keyboard.press("Escape");
@@ -211,7 +211,7 @@ for (const size of SIZES) {
           context: { mode: "room", roomCode: code },
         });
 
-        expect((await new AxeBuilder({ page: host }).analyze()).violations).toEqual([]);
+        expect((await analyzeSettled(host)).violations).toEqual([]);
       } finally {
         await hostCtx.close();
         await watcherCtx.close();

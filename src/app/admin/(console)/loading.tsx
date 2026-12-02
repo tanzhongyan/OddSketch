@@ -1,3 +1,4 @@
+// Owner routes sit outside this group: a loading boundary flushes a 200 before their notFound() can answer 404.
 import { Skeleton } from "~/shared/components/ui/skeleton";
 
 export default function AdminLoading() {

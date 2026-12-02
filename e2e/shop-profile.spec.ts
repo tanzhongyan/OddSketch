@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { analyzeSettled } from "./helpers/settle";
 
 type Page = import("@playwright/test").Page;
 
@@ -210,7 +210,7 @@ for (const path of [
         await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
         await page.goto(path, { waitUntil: "networkidle" });
         await page.getByRole("heading", { level: 1 }).first().waitFor();
-        const results = await new AxeBuilder({ page }).analyze();
+        const results = await analyzeSettled(page);
         expect(results.violations).toEqual([]);
       });
     }

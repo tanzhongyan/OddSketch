@@ -1,20 +1,48 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = process.env.PREVIEW_URL ?? "http://localhost:3000";
+const previewURL = process.env.PREVIEW_URL;
+const LOCAL_PORT = 3100;
+const baseURL = previewURL ?? `http://localhost:${LOCAL_PORT}`;
 const bypass = process.env.PREVIEW_BYPASS;
 const bypassHeader = process.env.BYPASS_HEADER_NAME ?? "x-vercel-protection-bypass";
 
 /**
  * Preview and local E2E. Against a branch preview, PREVIEW_URL and
  * PREVIEW_BYPASS come from the preview-checks workflow; locally, start
- * make dev and run make e2e. Start `make dev` with FEATURE_FLAGS_OVERRIDE set (see .env.example):
- * the shop and sponsor flags are off when it is unset.
+ * make e2e. With no PREVIEW_URL, Playwright starts `next dev` on 3100 with the fixture ports
+ * and the shop and sponsor flags on (the run on fakes), plus the mock rooms server on 8788
+ * (8787 always means the real Worker). The admin specs skip unless local Supabase is running.
  */
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: previewURL ? undefined : "./e2e/global-setup.ts",
   fullyParallel: false,
   retries: 1,
+  // The local dev server compiles each route on first hit; parallel workers time out on it.
+  workers: previewURL ? undefined : 1,
   reporter: [["list"], ["html", { outputFolder: "preview-checks/playwright", open: "never" }]],
+  webServer: previewURL
+    ? undefined
+    : [
+        {
+          command: `bun x next dev -p ${LOCAL_PORT}`,
+          url: `http://localhost:${LOCAL_PORT}/api/health`,
+          reuseExistingServer: true,
+          timeout: 180_000,
+          env: {
+            // "true", not "1": isEnvTrue reads the raw string when SKIP_ENV_VALIDATION is set.
+            NEXT_PUBLIC_FIXTURE_PORTS: "true",
+            FEATURE_FLAGS_OVERRIDE: '{"cosmetics_shop":true,"sponsor_page":true}',
+            NEXT_PUBLIC_ROOMS_URL: "ws://localhost:8788",
+          },
+        },
+        {
+          command: "bun scripts/mock-room-server.ts",
+          url: "http://localhost:8788/health",
+          reuseExistingServer: true,
+          timeout: 30_000,
+        },
+      ],
   use: {
     baseURL,
     extraHTTPHeaders: bypass ? { [bypassHeader]: bypass } : undefined,
