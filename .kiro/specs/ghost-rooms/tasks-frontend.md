@@ -151,7 +151,7 @@ Frontend code imports message types, constants and settings from `packages/share
   - Click-through: at 375 px and 1440 px in Light and Dark, seed 20 rooms, create a public room, read the message, press "Make it private" and land in the new room's lobby while the list still shows 20; repeat and press "Cancel"; in a private lobby switch to public and see the message; axe shows zero violations with the message open
   - _Requirements: 1.7, 1.8, 1.9, 1.10; room-settings-and-rules 2.8_
 
-- [ ] F13. (FE, Opus 5.5) Power-up during a turn
+- [x] F13. (FE, Opus 5.5) Power-up during a turn
   - Needs: shop-and-profile F5 (`RedeemDialog`); power-ups frontend F1 to F3 (button, effect views, `usePowerUp`) and `powerups.use` with a room context (power-ups backend B4); room-realtime-do task 7; `make dev-all` from fe-be-contract
   - Files: modify `components/holder-board.tsx`, `match-screen.tsx`, `fuse-balloon.tsx` and their stories; modify `realtime/room-state.ts`, `realtime/room-store.ts` and their tests; modify `scripts/mock-room-server.ts` (answer a `power_up` with a non-empty proof by `power_up_applied`, and a second one in the turn by `power_up_rejected` with reason `power_up_limit`); create `e2e/rooms-power-up.spec.ts`
   - Produces: the power-ups button for the Holder of an undecided turn only, never for watchers or Spectators; the shared `RedeemDialog` over the match with the Fuse_Balloon still running and in view, in the `sheet` placement below the balloon on phones; Redeem sends `power_up` with the returned proof; `power_up_applied` restarts the balloon at 100% and keeps the canvas; the 3-second "<handle> used <name>" notice for everyone; the effect view for the Holder only; the "Used this turn", "Link your account to use power-ups", "No power-ups left today" and "Need N more points" states; Escape and Cancel redeem nothing and return focus; "The fuse burnt out first." when the turn ends with the dialog open; on `power_up_rejected`, "That power-up was not used. You get it back." for a refunded reason and "That power-up could not be used." for `malformed`, `bad_signature` or `replayed`; `powerUpUsed` restored from a snapshot; stories `HolderWithPowerUp`, `DialogOpen`, `NotEnoughPoints`, `Guest`, `NoneLeftToday`, `UsedThisTurn`, `PowerUpApplied`, `Rejected`, `BurntWhileOpen`
@@ -159,7 +159,7 @@ Frontend code imports message types, constants and settings from `packages/share
   - Click-through: at 375 px and 1440 px in Light and Dark, as a linked Holder pick Peek, read "Redeem 150 points for Peek?", watch the balloon keep inflating, press Redeem, see the balloon refill and the peek show, then see "Used this turn"; in a second browser as a watcher see the notice and the refilled balloon and no power-up button; as a Guest Holder see the disabled reason; with too few points see "Need N more points"; with a player who used three power-ups today see "No power-ups left today"; open the dialog and let the fuse burn; axe shows zero violations with the dialog open and closed
   - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.7, 18.8, 18.9, 18.10, 18.11, 18.12, 18.13, 18.14, 18.16, 18.17, 18.18, 18.19; room-settings-and-rules 8.8_
 
-- [ ] F14. (FE) Gates after F10 to F13
+- [x] F14. (FE) Gates after F10 to F13
   - Files: frontend files only; a failure in a backend file goes to the backend plan
   - Produces: green gates, with `make knip` showing no unused export from F10 to F13
   - Proof: `make check`
