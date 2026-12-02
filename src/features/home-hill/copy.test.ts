@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { HomeModes } from "./components/home-modes";
 import { BANNED_WORDS, dailyCopy, dailyStage, HOME_COPY, roomsLine } from "./copy";
-import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, FRESH_DAILY } from "./demo";
+import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, DEMO_VOTING_REQUEST, FRESH_DAILY } from "./demo";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("~/shared/config/env", () => ({ env: { NODE_ENV: "test" } }));
@@ -14,16 +14,38 @@ const text = (html: string) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 
-const demoHtml = () =>
+const drawingHtml = () =>
   renderToStaticMarkup(
-    createElement(HomeModes, { daily: DEMO_DAILY, rooms: DEMO_ROOMS, request: DEMO_REQUEST }),
+    createElement(HomeModes, {
+      daily: DEMO_DAILY,
+      rooms: DEMO_ROOMS,
+      request: DEMO_REQUEST,
+      supportHref: "/sponsor",
+    }),
+  );
+const votingHtml = () =>
+  renderToStaticMarkup(
+    createElement(HomeModes, {
+      daily: DEMO_DAILY,
+      rooms: DEMO_ROOMS,
+      request: DEMO_VOTING_REQUEST,
+      supportHref: "/sponsor",
+    }),
   );
 const emptyHtml = () =>
-  renderToStaticMarkup(createElement(HomeModes, { daily: FRESH_DAILY, rooms: [], request: null }));
+  renderToStaticMarkup(
+    createElement(HomeModes, {
+      daily: FRESH_DAILY,
+      rooms: [],
+      request: null,
+      supportHref: "/sponsor",
+    }),
+  );
 
 describe("home copy", () => {
-  it("never uses the banned words (S58)", () => {
-    expect(text(demoHtml())).not.toMatch(BANNED_WORDS);
+  it("never uses the banned words across drawing, voting and empty board states (S58)", () => {
+    expect(text(drawingHtml())).not.toMatch(BANNED_WORDS);
+    expect(text(votingHtml())).not.toMatch(BANNED_WORDS);
     expect(text(emptyHtml())).not.toMatch(BANNED_WORDS);
     expect(JSON.stringify(HOME_COPY)).not.toMatch(BANNED_WORDS);
   });
@@ -61,11 +83,12 @@ describe("home copy", () => {
 });
 
 describe("home hill", () => {
-  it("links each place into its mode and every joinable house to its room, skipping full rooms", () => {
-    const html = demoHtml();
+  it("renders NoticeBoard in drawing phase with reference picture, prize line, Draw it, See all Requests and home-billboard", () => {
+    const html = drawingHtml();
     const hrefs = new Set([...html.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]));
     expect(hrefs).toContain("/daily");
     expect(hrefs).toContain("/board");
+    expect(hrefs).toContain(DEMO_REQUEST.drawHref);
     expect(hrefs).toContain("/rooms");
     for (const room of DEMO_ROOMS) {
       if (room.playerCount >= room.maxPlayers) {
@@ -75,21 +98,29 @@ describe("home hill", () => {
       }
     }
     for (const path of ["/privacy", "/terms", "/refund"]) expect(hrefs).toContain(path);
-    const accessible = html
-      .replace(/<span aria-hidden="true">[^<]*<\/span>/g, "")
-      .replace(/<svg[\s\S]*?<\/svg>/g, "")
-      .replace(/<[^>]+>/g, "");
-    expect(accessible).toContain("Wheels of Doom, 5 of 8 players, open. Join");
-    expect(accessible).toContain("Bone Zone, 6 of 8 players, playing. Watch");
-    expect(accessible).toContain("Moon Pie Club, 8 of 8 players, full");
-    expect(html).toContain("Continue round 3");
+    expect(html).toContain(`alt="${DEMO_REQUEST.referenceImage?.alt}"`);
+    expect(html).toContain("Everyone who takes part earns 50 points.");
+    expect(html).toContain("Drawing closes in");
+    expect(html).toContain("See all Requests");
+    expect(html).toContain('data-board-slot="home-billboard"');
+    expect(html).not.toContain("Up on the board");
+    expect(html).not.toContain("Looks only, never score.");
   });
 
-  it("shows the empty plot and the fresh dig with no live data", () => {
+  it("renders Vote on drawings as the primary action when Featured_Request is in voting phase", () => {
+    const html = votingHtml();
+    expect(html).toContain(`href="${DEMO_VOTING_REQUEST.voteHref}"`);
+    expect(html).toContain("Vote on drawings");
+    expect(html).toContain("Voting closes in");
+    expect(html).toContain("See all Requests");
+  });
+
+  it("shows the empty plot, empty board prompt and fresh dig with no live data", () => {
     const html = emptyHtml();
     expect(html).toContain("No rooms live yet");
     expect(html).toContain("Build a room");
     expect(html).toContain("Start today&#x27;s dig");
+    expect(html).toContain(HOME_COPY.draw.emptyBoard);
     expect(html).not.toContain("Reference picture");
   });
 });

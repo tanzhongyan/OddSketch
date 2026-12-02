@@ -62,8 +62,13 @@ export function BillboardCard({ shape, supportHref, onHide, className }: Billboa
 
   if (shape === "wide") {
     return (
-      <div className={cn("flex h-full items-center gap-3 overflow-hidden px-3 py-2", className)}>
-        <div className="hidden h-[96px] w-[128px] shrink-0 overflow-hidden rounded-md border-2 border-border bg-card shadow-[2px_3px_0_var(--color-shadow)] min-[400px]:block">
+      <div
+        className={cn(
+          "@container flex h-full items-center gap-3 overflow-hidden px-3 py-2",
+          className,
+        )}
+      >
+        <div className="hidden h-[84px] w-[112px] shrink-0 overflow-hidden rounded-md border-2 border-border bg-card shadow-[2px_3px_0_var(--color-shadow)] @[400px]:block">
           <HouseCardArt />
         </div>
         <div className="flex h-full min-w-0 flex-1 flex-col justify-between gap-1">
@@ -73,7 +78,7 @@ export function BillboardCard({ shape, supportHref, onHide, className }: Billboa
             </span>
             <div className="-mt-2 -mr-2">{hideButton}</div>
           </div>
-          <p className="m-0 text-xs leading-snug text-card-foreground min-[440px]:text-sm">
+          <p className="m-0 text-xs leading-snug text-card-foreground @[340px]:text-[13px]">
             <b>The billboard keeps {site.name} free.</b> Supporters get an exclusive cosmetic.
           </p>
           {supportHref ? (

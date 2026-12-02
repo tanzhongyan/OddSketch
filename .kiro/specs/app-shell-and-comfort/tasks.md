@@ -150,7 +150,7 @@
   - Check: at 375 and 1440, in Light and Dark, open the village stories at 0, 1, 6, 7, 12, 15 and 20 rooms and read every name; tab through every house; join an open room; open a mid-match room and arrive as a spectator; see a full room skipped by Tab and read as "full"; at 1440 by 900 see no vertical scroll with 15 rooms and at most 80 px with 20; run axe on each story
   - _Requirements: 8.3, 8.4, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11_
 
-- [ ] 14. (FE, Opus 5.5) Request board and home billboard slot
+- [x] 14. (FE, Opus 5.5) Request board and home billboard slot
   - Files: create the planned `notice-board.tsx` in `src/features/home-hill/components/`, and the planned `featured-request.ts` and its test in `src/features/home-hill/`; modify `src/features/home-hill/components/home-modes.tsx` (the Doodle Requests place of the design, the reward tag removed, the `home-billboard` slot added), `src/features/home-hill/copy.ts`, `src/features/home-hill/copy.test.ts`, `src/features/home-hill/demo.ts`
   - Produces: `NoticeBoard`, `featuredRequest`, the new `HomeRequest`; the prize line; the phase-based primary action; the empty board line; the copy test covers every board string
   - Proof: `bun run test:unit src/features/home-hill`

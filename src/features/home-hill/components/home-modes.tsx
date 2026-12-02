@@ -2,7 +2,7 @@ import type { LobbyCard } from "@repo/shared/contract";
 import { CalendarDays, Clock, type LucideIcon, Pencil, Shovel, User, Users } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
-import { CorkBoard } from "~/shared/components/crayon/cork-board";
+import { AdSlot } from "~/shared/components/ad-slot";
 import { crayonButtonClassName } from "~/shared/components/crayon/crayon-button";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
@@ -12,7 +12,8 @@ import { cn } from "~/shared/lib/utils";
 import { dailyCopy, HOME_COPY, type HomeDaily, type HomeRequest, roomsLine } from "../copy";
 import { ResetCountdown } from "./countdown";
 import { DesktopLand, StackedGround } from "./land";
-import { AugerIcon, Cloud, CupIcon, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
+import { Cloud, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
+import { NoticeBoard } from "./notice-board";
 import { RoomActions } from "./room-actions";
 import { ScribbleLayer } from "./scribble-layer";
 import { EmptyVillagePlot, StackedVillage, Village } from "./village";
@@ -21,6 +22,10 @@ export interface HomeModesProps {
   daily: HomeDaily;
   rooms: readonly LobbyCard[];
   request: HomeRequest | null;
+  /** `/sponsor` while sponsor_page is on, else null. */
+  supportHref?: string | null;
+  /** Optional custom billboard node (used by live home to pass `PinnedDrawingSlot`). */
+  billboardSlot?: React.ReactNode;
 }
 
 const signTape: Record<Mode, string> = {
@@ -187,85 +192,17 @@ function LegalLinks() {
   );
 }
 
-function NoticeBoard({ request }: { request: HomeRequest | null }) {
-  const pin =
-    "before:absolute before:top-[-6px] before:left-1/2 before:z-[1] before:-ml-[5px] before:size-[11px] before:rounded-full before:border-2 before:border-shadow before:bg-house-red before:content-['']";
-  return (
-    <CorkBoard
-      data-no-scribble=""
-      className="max-w-[520px] self-stretch"
-      panelClassName="grid grid-cols-[minmax(0,1fr)_112px] gap-2 p-2 min-[700px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] min-[700px]:gap-3 min-[700px]:p-3"
-    >
-      {request ? (
-        <>
-          <div
-            className={cn(
-              "relative flex -rotate-1 flex-col gap-1.5 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card px-3 pt-3 pb-2.5 text-card-foreground shadow-[4px_5px_0_var(--color-shadow)]",
-              pin,
-            )}
-          >
-            <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              <CupIcon className="size-[22px] shrink-0 rounded-md bg-chip" />
-              Requested by {request.requester}
-            </span>
-            <p className="m-0 text-base leading-[1.3] font-bold min-[700px]:text-[17px]">
-              {request.ask}
-            </p>
-            <span className="text-[13px] text-muted-foreground">
-              Ends in {request.endsIn}
-              {request.moreOpen > 0 ? ` · ${request.moreOpen} more requests open` : ""}
-            </span>
-          </div>
-          {request.referenceSrc ? (
-            <figure
-              className={cn(
-                "relative m-0 flex rotate-3 flex-col gap-[3px] self-start rounded-[3px] border-[2.5px] border-shadow bg-house-white px-1.5 pt-1.5 pb-1 text-xs leading-[1.2] font-bold text-wood-ink shadow-[2px_3px_0_var(--color-shadow)]",
-                pin,
-              )}
-            >
-              {/* biome-ignore lint/performance/noImgElement: small static reference art from /public */}
-              <img
-                src={request.referenceSrc}
-                alt=""
-                width={160}
-                height={120}
-                className="block aspect-[4/3] h-auto w-full border-[1.5px] border-shadow"
-              />
-              <figcaption>Reference picture</figcaption>
-            </figure>
-          ) : (
-            <span />
-          )}
-          {request.upNow ? (
-            <div className="col-span-full flex items-center gap-2.5 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card px-2.5 py-1.5 text-sm text-card-foreground shadow-[4px_5px_0_var(--color-shadow)]">
-              {/* biome-ignore lint/performance/noImgElement: small static drawing from /public */}
-              <img
-                src={request.upNow.src}
-                alt=""
-                width={52}
-                height={39}
-                className="h-[39px] w-[52px] shrink-0 rounded-[2px] border-[1.5px] border-shadow"
-              />
-              <span>
-                <b>Up on the board:</b> {request.upNow.label} by {request.upNow.by}
-              </span>
-            </div>
-          ) : null}
-        </>
-      ) : (
-        <p className="col-span-full m-0 rounded-xl border-3 border-dashed border-border bg-card p-3 text-card-foreground">
-          New Requests get pinned here. Check the board for the ones open now.
-        </p>
-      )}
-    </CorkBoard>
-  );
-}
-
 /**
  * The home page: one crayon hill with three places. Daily Dig is a dig site, Ghost Rooms a village
  * with a house per live room, Doodle Requests a notice board. Everything links into its mode.
  */
-export function HomeModes({ daily, rooms, request }: HomeModesProps) {
+export function HomeModes({
+  daily,
+  rooms,
+  request,
+  supportHref = null,
+  billboardSlot,
+}: HomeModesProps) {
   const dCopy = dailyCopy(daily);
   const live = roomsLine(rooms);
   const sky = cn("relative z-[2] flex min-w-0 flex-col justify-end gap-4", "min-[1180px]:pt-3");
@@ -400,32 +337,26 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
           </div>
           <div data-paper="" className={ground}>
             <StackedGround id="home-g-draw" className={groundBand} />
-            {request ? (
-              <LabelTag
-                data-no-scribble=""
-                tilt="none"
-                className="flex max-w-[46ch] items-center gap-2.5 text-base"
-              >
-                <span className="flex size-[52px] shrink-0 items-center justify-center rounded-[10px] border-2 border-shadow bg-chip">
-                  <AugerIcon className="size-11" />
-                </span>
-                <span>
-                  The best drawing wins the <b>{request.reward.name}</b>, {request.reward.kind}.
-                  <br />
-                  <span className="text-muted-foreground">Looks only, never score.</span>
-                </span>
-              </LabelTag>
-            ) : null}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link href={HOME_COPY.draw.href} className={crayonButtonClassName("draw")}>
-                {HOME_COPY.draw.action}
-              </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {request ? (
+                <Link
+                  href={request.phase === "drawing" ? request.drawHref : request.voteHref}
+                  className={cn(crayonButtonClassName("draw"), "px-4 text-[22px]")}
+                >
+                  {request.phase === "drawing" ? HOME_COPY.draw.action : HOME_COPY.draw.vote}
+                </Link>
+              ) : null}
               <Link
                 href={HOME_COPY.draw.href}
-                className={cn(crayonButtonClassName("secondary"), "px-4 text-[22px]")}
+                className={cn(crayonButtonClassName("secondary"), "px-3.5 text-[21px]")}
               >
-                {HOME_COPY.draw.vote}
+                {HOME_COPY.draw.seeAll}
               </Link>
+            </div>
+            <div data-no-scribble="" className="w-full">
+              {billboardSlot ?? (
+                <AdSlot slot="home-billboard" drawing={null} supportHref={supportHref} />
+              )}
             </div>
           </div>
         </section>

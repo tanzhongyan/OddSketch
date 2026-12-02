@@ -103,8 +103,8 @@ function BoardCardArt() {
 function BoardCard({ shape }: { shape: SlotShape }) {
   if (shape === "wide") {
     return (
-      <div className="flex h-full items-center gap-3 overflow-hidden px-3 py-2">
-        <div className="hidden h-[96px] w-[128px] shrink-0 overflow-hidden rounded-md border-2 border-border bg-card shadow-[2px_3px_0_var(--color-shadow)] min-[400px]:block">
+      <div className="@container flex h-full items-center gap-3 overflow-hidden px-3 py-2">
+        <div className="hidden h-[84px] w-[112px] shrink-0 overflow-hidden rounded-md border-2 border-border bg-card shadow-[2px_3px_0_var(--color-shadow)] @[400px]:block">
           <BoardCardArt />
         </div>
         <div className="flex h-full min-w-0 flex-1 flex-col justify-between gap-1">

@@ -46,14 +46,36 @@ export const DEMO_ROOMS: readonly LobbyCard[] = makeDemoRooms(9);
 
 export const DEMO_DAILY: HomeDaily = { results: [1, 3], depthM: 19, layer: "Wormy Soil" };
 
+const futureIso = (hoursFromNow: number) =>
+  new Date(Date.now() + hoursFromNow * 60 * 60 * 1000).toISOString();
+
 export const DEMO_REQUEST: HomeRequest = {
-  requester: "Grave Grounds Coffee",
-  ask: "A cup of coffee with a friendly ghost in the steam.",
-  endsIn: "3d 6h",
+  id: "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001",
+  requesterName: "Grave Grounds Coffee",
+  description: "A cup of coffee with a friendly ghost in the steam.",
+  phase: "drawing",
+  endsAt: futureIso(78),
   moreOpen: 2,
-  referenceSrc: "/home/coffee-ghost.svg",
-  upNow: { src: "/home/skeleton-bike.svg", label: "a skeleton's bike", by: "@crypt_kitten" },
-  reward: { name: "Espresso Auger", kind: "a digging tool" },
+  referenceImage: {
+    url: "/home/coffee-ghost.svg",
+    alt: "A pink coffee mug with a cheerful little ghost rising from the steam.",
+  },
+  prizes: { entryPoints: 50, topThree: ["Espresso Auger"] },
+  drawHref: "/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001/draw",
+  voteHref: "/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001/vote",
+};
+
+export const DEMO_VOTING_REQUEST: HomeRequest = {
+  id: "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002",
+  requesterName: "Bonebreak Bikes",
+  description: "A wide-eyed loaf of bread running away on tiny legs.",
+  phase: "voting",
+  endsAt: futureIso(26),
+  moreOpen: 1,
+  referenceImage: null,
+  prizes: { entryPoints: 50, topThree: ["Spoke Pick"] },
+  drawHref: "/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002/draw",
+  voteHref: "/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002/vote",
 };
 
 /** A fresh day: nothing dug yet. */

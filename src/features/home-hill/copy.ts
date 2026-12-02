@@ -27,6 +27,8 @@ export const HOME_COPY = {
     facts: ["Just you, then everyone votes", "30 s"],
     action: "Draw it",
     vote: "Vote on drawings",
+    seeAll: "See all Requests",
+    emptyBoard: "New Requests get pinned here. Check the board for the ones open now.",
     href: "/board",
   },
 } as const;
@@ -66,15 +68,18 @@ export function roomsLine(rooms: readonly LobbyCard[]): { lead: string; rest: st
   };
 }
 
-/** The Request pinned on the home notice board. */
+/** The Featured_Request pinned on the home Notice_Board. */
 export interface HomeRequest {
-  requester: string;
-  ask: string;
-  endsIn: string;
+  id: string;
+  requesterName: string;
+  description: string;
+  phase: "drawing" | "voting";
+  endsAt: string;
   moreOpen: number;
-  referenceSrc: string | null;
-  upNow: { src: string; label: string; by: string } | null;
-  reward: { name: string; kind: string };
+  referenceImage: { url: string; alt: string } | null;
+  prizes: { entryPoints: number; topThree: string[] };
+  drawHref: string;
+  voteHref: string;
 }
 
 export const BANNED_WORDS = /\b(ads?|advert\w*|sponsors?|sponsored|brands?|bount(?:y|ies))\b/i;
