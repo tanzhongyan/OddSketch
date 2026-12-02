@@ -94,7 +94,7 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 #### Acceptance criteria
 
 1. THE `/profile` page SHALL show a profile card with the handle, the equipped frame around the equipped character, and a Guest or Linked tag with the provider name.
-2. THE page SHALL show the balance and the current streak.
+2. THE page SHALL show the balance and the current streak: the streak of the latest played date when that date is today or yesterday (UTC), otherwise 0.
 3. THE page SHALL show daily history newest first, with date, total metres, layer and an Assisted tag when `assisted` is true.
 4. WHEN the history is empty, THE page SHALL show "Nothing dug yet" and a link to `/daily`.
 5. THE page SHALL show days played, best depth, room wins and room matches.
@@ -154,8 +154,8 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 
 ## Open questions
 
-| #   | Question                                                            | Default used here                                                     |
-| --- | ------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| P1  | Is the streak read from `daily.summary` or a field on `profile.me`? | `daily.summary` of the latest played date; the port hides the change. |
-| P2  | Does a guest keep points when linking?                              | Yes, the same user id (spike S3). The page refetches after linking.   |
-| P3  | Do ended limited items stay visible in the shop?                    | Yes, as "Ended", until staff retire them.                             |
+| #   | Question                                                            | Default used here                                                                                                 |
+| --- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| P1  | Is the streak read from `daily.summary` or a field on `profile.me`? | `daily.summary` of the latest played date when it is today or yesterday (UTC), else 0; the port hides the change. |
+| P2  | Does a guest keep points when linking?                              | Yes, the same user id (spike S3). The page refetches after linking.                                               |
+| P3  | Do ended limited items stay visible in the shop?                    | Yes, as "Ended", until staff retire them.                                                                         |

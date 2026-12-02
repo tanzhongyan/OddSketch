@@ -334,10 +334,11 @@
   - Proof: `! git grep -n -e "realtime.messages" -e "smoke-realtime" -e "realtime-smoke" -- supabase Makefile package.json scripts src`
   - _Requirements: 10.7_
 
-- [ ] 30. (Both) Delete unused fixtures
+- [x] 30. (Both) Delete unused fixtures
   - Files: delete each Fixture_Port and fixture file that no story or test imports after task 17, including `src/features/daily-dig/run/fixtures.ts` parts the stories no longer use
   - Proof: `make knip`
   - _Requirements: 3.7, 8.4_
+  - Done 2026-12-02: `make knip` reports no unused file or export; every fixture is still used by stories, tests or the `NEXT_PUBLIC_FIXTURE_PORTS` e2e-on-fakes mode, so nothing was deleted.
 
 - [x] 31. (Both) Document the local game
   - Files: modify `DEVELOPMENT.md` (a "Local game" section: `make dev-all`, provider secrets, `workers/.dev.vars`, local admin TOTP enrolment, which database the tests use), `.env.example`

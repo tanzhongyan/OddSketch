@@ -8,6 +8,7 @@ import type {
   RoutePath,
 } from "@repo/shared/contract";
 import type { z } from "zod";
+import { addDays, utcDate } from "~/features/daily-dig";
 import type { Ports } from "./ports";
 
 type Query<P extends RoutePath> = { query(input: RouteInput<P>): Promise<RouteOutput<P>> };
@@ -34,9 +35,10 @@ export interface ShopClient {
 
 /**
  * The shop and profile ports over the `cosmetics`, `powerups`, `profile` and `daily` routes. A failed
- * call rejects with the client's own error; `appCodeOf` reads its `data.appCode`.
+ * call rejects with the client's own error; `appCodeOf` reads its `data.appCode`. `now` is the clock
+ * for "today" in `streak()`; tests pass a fixed one.
  */
-export function createTrpcPorts(client: ShopClient): Ports {
+export function createTrpcPorts(client: ShopClient, now: () => Date = () => new Date()): Ports {
   return {
     shop: {
       list: () => client.cosmetics.list.query(undefined),
@@ -51,6 +53,8 @@ export function createTrpcPorts(client: ShopClient): Ports {
       async streak() {
         const [latest] = await client.daily.history.query({ limit: 1 });
         if (!latest) return 0;
+        // Same rule as currentStreak: a streak is alive only when it ends today or yesterday (UTC).
+        if (latest.date < addDays(utcDate(now()), -1)) return 0;
         return (await client.daily.summary.query({ date: latest.date })).streak;
       },
     },

@@ -4,6 +4,7 @@ import {
   profileSchema,
   routeFixtures,
 } from "@repo/shared/contract";
+import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { appCodeOf } from "./ports";
 import { createTrpcPorts, type ShopClient } from "./trpc-ports";
@@ -33,6 +34,15 @@ function fakeClient() {
 }
 const asClient = (client: ReturnType<typeof fakeClient>) => client as unknown as ShopClient;
 const key = "11111111-1111-4111-8111-111111111111";
+
+// The fixture's latest played date is 2026-11-20; these clocks put "today" on a fixed UTC day.
+const LATEST = routeFixtures["daily.history"][0]?.date ?? "2026-11-20";
+const clockOn = (date: string) => () => new Date(`${date}T12:00:00Z`);
+const addDaysUtc = (date: string, days: number) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
 
 describe("createTrpcPorts shop", () => {
   it("passes the contract outputs through", async () => {
@@ -78,11 +88,10 @@ describe("createTrpcPorts profile", () => {
 
   it("reads the streak from the summary of the latest played date", async () => {
     const client = fakeClient();
-    const { profile } = createTrpcPorts(asClient(client));
-    const latest = routeFixtures["daily.history"][0]?.date;
+    const { profile } = createTrpcPorts(asClient(client), clockOn(LATEST));
     expect(await profile.streak()).toBe(routeFixtures["daily.summary"].streak);
     expect(client.daily.history.query).toHaveBeenCalledWith({ limit: 1 });
-    expect(client.daily.summary.query).toHaveBeenCalledWith({ date: latest });
+    expect(client.daily.summary.query).toHaveBeenCalledWith({ date: LATEST });
   });
 
   it("answers 0 when nothing was played", async () => {
@@ -91,5 +100,35 @@ describe("createTrpcPorts profile", () => {
     const { profile } = createTrpcPorts(asClient(client));
     expect(await profile.streak()).toBe(0);
     expect(client.daily.summary.query).not.toHaveBeenCalled();
+  });
+
+  it("keeps the streak when the latest played date was yesterday", async () => {
+    const client = fakeClient();
+    const { profile } = createTrpcPorts(asClient(client), clockOn(addDaysUtc(LATEST, 1)));
+    expect(await profile.streak()).toBe(routeFixtures["daily.summary"].streak);
+    expect(client.daily.summary.query).toHaveBeenCalledWith({ date: LATEST });
+  });
+
+  it("answers 0 when the latest played date is two days back, without reading the summary", async () => {
+    const client = fakeClient();
+    const { profile } = createTrpcPorts(asClient(client), clockOn(addDaysUtc(LATEST, 2)));
+    expect(await profile.streak()).toBe(0);
+    expect(client.daily.summary.query).not.toHaveBeenCalled();
+  });
+
+  it("is 0 from two or more days back and the summary streak for 0 or 1 day back", () => {
+    return fc.assert(
+      fc.asyncProperty(fc.integer({ min: 0, max: 30 }), async (k) => {
+        const client = fakeClient();
+        const { profile } = createTrpcPorts(asClient(client), clockOn(addDaysUtc(LATEST, k)));
+        const streak = await profile.streak();
+        if (k <= 1) {
+          expect(streak).toBe(routeFixtures["daily.summary"].streak);
+        } else {
+          expect(streak).toBe(0);
+          expect(client.daily.summary.query).not.toHaveBeenCalled();
+        }
+      }),
+    );
   });
 });
