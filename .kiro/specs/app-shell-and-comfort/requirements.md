@@ -281,7 +281,7 @@ Related specs, by topic:
 
 ### Requirement 16: Guest merge on sign-in
 
-**User Story:** As a Guest who signs in to an account that already has a player, I want my guest points and items to come with me, so that playing first never costs me anything (A37).
+**User Story:** As a Guest who signs in to an account that already has a player, I want my guest points, items and daily streak to come with me, so that playing first never costs me anything (A37).
 
 #### Acceptance Criteria
 
@@ -291,14 +291,14 @@ Related specs, by topic:
 4. THE server SHALL, in one transaction, lock both `players` rows in id order and move the Guest's whole balance with one `guest_merge` row pair: a debit on the Guest and an equal credit on the player, both with ref key `merge:<guestId>`.
 5. IN the same transaction, THE server SHALL move every owned cosmetic the player does not own yet, and SHALL leave starter items and duplicates with the Guest.
 6. IN the same transaction, THE server SHALL set `merged_into` on the Guest's `players` row to the player's id.
-7. THE server SHALL leave the Guest's daily rounds, streak, history and room results with the Guest, and SHALL change the player's equipped items in no way.
+7. IN the same transaction, THE server SHALL move the Guest's daily rounds to the player for every date on which the player has no round. On a date both played, THE server SHALL keep the player's rounds and leave the Guest's with the Guest. THE server SHALL write no ledger row for moved days, SHALL leave room results with the Guest, and SHALL change the player's equipped items in no way.
 8. WHEN the transaction commits, THE server SHALL delete the Guest's anonymous Supabase user. IF that delete fails, THEN THE server SHALL log it and keep the merge.
 9. WHEN the Guest is already merged or has no `players` row, THE server SHALL move nothing and return `merged: false`, so two racing calls move points once. A retry after a finished merge gets `guest_token_invalid`, because the guest sign-in is gone, and the client treats that as done.
 10. THE route SHALL return `{ merged, points, items }`, the points and the number of items moved.
 11. WHEN `merged` is true, THE client SHALL refetch every query and show "Signed in as <handle>. Your guest points and items came with you."
 12. WHEN `merged` is false or the call fails, THE client SHALL show "Signed in as <handle>. Your guest points stayed behind."
 13. THE `guest_merge` rows SHALL count toward no points cap (sponsor-and-cosmetics Requirement 5).
-14. THE db tests SHALL prove one balance move and one item move per Guest under two racing calls, duplicates skipped, daily rounds left behind, and `guest_token_invalid` for a linked, expired or own token.
+14. THE db tests SHALL prove one balance move and one item move per Guest under two racing calls, duplicates skipped, daily rounds moved except on a date both played, and `guest_token_invalid` for a linked, expired or own token.
 
 ## Open questions
 

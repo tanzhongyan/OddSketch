@@ -156,10 +156,11 @@ account.mergeGuest: linked, limit `write`
 2. Open a transaction and lock both `players` rows `for update` in id order. Return `{ merged: false, points: 0, items: 0 }` when the Guest row is missing or `merged_into` is set.
 3. `balance = balanceOf(tx, guestId)`. When it is above 0, `spendPoints` on the Guest and `earnPoints` on the player, both with reason `guest_merge` and ref key `merge:<guestId>`.
 4. Move inventory: update `player_id` to the player on the Guest's rows whose source is not `starter` and whose cosmetic the player does not own.
+4b. Move daily rounds: update `player_id` to the player on the Guest's `daily_submissions` rows whose date is not among the player's own dates. Write no ledger row.
 5. Set `merged_into = playerId` and `merged_at = now` on the Guest row. Commit.
 6. Call the Supabase admin API to delete the anonymous user `guestId` with `SUPABASE_SERVICE_ROLE_KEY`. A failure, or a missing key in local runs, is logged with `src/server/log.ts` and never undoes the merge.
 
-The Guest row stays because its daily rounds and append-only ledger rows point to it. Guests cannot redeem points (A4), so a Guest holds no power-ups and no bought cosmetics; the items that move are event grants. The token is never logged.
+The Guest row stays because its append-only ledger rows, room results and any daily rounds on dates both played point to it. Guests cannot redeem points (A4), so a Guest holds no power-ups and no bought cosmetics; the items that move are event grants. The token is never logged.
 
 ### Account menu (`src/features/account/`)
 

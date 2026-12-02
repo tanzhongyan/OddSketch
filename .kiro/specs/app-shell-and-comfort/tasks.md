@@ -169,3 +169,9 @@
   - Produces: `account.mergeGuest` (linked, `write`) with `.input` and `.output` from `routeContract`; `mergeGuest` of the design: token check, both rows locked in id order, one `guest_merge` row pair, items moved without duplicates or starters, `merged_into` set, the anonymous user deleted after commit; property P9; db tests for two racing calls, a repeat, a missing Guest row, daily rounds left behind and `guest_token_invalid` for a linked, expired or own token
   - Proof: `bun run test src/features/auth/server/merge-guest.db.test.ts`
   - _Requirements: 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.13, 16.14_
+
+- [x] 16.1 (BE) Guest merge moves daily rounds
+  - Files: modify `src/features/auth/server/merge-guest.ts` (move the Guest's `daily_submissions` rows on dates the player has not played) and `src/features/auth/server/merge-guest.db.test.ts` (tests and property P10)
+  - Produces: the daily-round move of design "Guest merge" step 4b; tests for rounds moved on unplayed dates, rounds kept on a shared date, no `daily_streak` row written, and P10
+  - Proof: `bun run test src/features/auth/server/merge-guest.db.test.ts`
+  - _Requirements: 16.7, 16.14_

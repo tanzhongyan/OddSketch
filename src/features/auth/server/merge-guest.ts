@@ -4,15 +4,16 @@ import { balanceOf, earnPoints, spendPoints } from "~/features/points";
 import { appError } from "~/server/api/app-error";
 import { verifyAccessToken } from "~/server/auth/verify";
 import type { Db } from "~/server/db";
-import { adEntries, inventory, players } from "~/server/db/schema";
+import { adEntries, dailySubmissions, inventory, players } from "~/server/db/schema";
 
 const GUEST_TOKEN_INVALID = "guest_token_invalid";
 const NOTHING_MERGED: MergeGuestOutput = { merged: false, points: 0, items: 0 };
 
 /**
- * Moves a guest's points and owned cosmetics to the caller's player in one transaction, then
- * deletes the anonymous Supabase user. Idempotent: a second call moves nothing and retries the
- * delete, in case the first one failed.
+ * Moves a guest's points, owned cosmetics, campaign entries and daily rounds (on dates the player
+ * has no round for) to the caller's player in one transaction, then deletes the anonymous Supabase
+ * user. Idempotent: a second call moves nothing and retries the delete, in case the first one
+ * failed.
  */
 export async function mergeGuest(
   db: Db,
@@ -81,6 +82,20 @@ export async function mergeGuest(
         and(
           eq(adEntries.playerId, guestId),
           notInArray(adEntries.campaignId, campaignsEnteredByPlayer),
+        ),
+      );
+
+    const datesPlayedByPlayer = tx
+      .select({ date: dailySubmissions.date })
+      .from(dailySubmissions)
+      .where(eq(dailySubmissions.playerId, input.playerId));
+    await tx
+      .update(dailySubmissions)
+      .set({ playerId: input.playerId })
+      .where(
+        and(
+          eq(dailySubmissions.playerId, guestId),
+          notInArray(dailySubmissions.date, datesPlayedByPlayer),
         ),
       );
 
