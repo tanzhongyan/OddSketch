@@ -9,7 +9,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**", "packages/**/*.ts"],
-      exclude: ["**/*.test.*", "**/*.d.ts"],
+      exclude: ["**/*.test.*", "**/*.d.ts", "**/.DS_Store"],
       thresholds: { lines: 47, branches: 41, functions: 31, statements: 48 },
     },
     env: {
