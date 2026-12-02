@@ -55,7 +55,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     key: "money",
     label: "Money",
-    items: [],
+    items: [{ label: "Revenue", href: "/admin/revenue" }],
   },
   {
     key: "owner",

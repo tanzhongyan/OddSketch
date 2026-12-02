@@ -65,3 +65,11 @@ export {
   type OverviewViewProps,
   summarizeOverview,
 } from "./screens/overview/overview-view";
+export { RevenueScreen } from "./screens/revenue/revenue-screen";
+export {
+  type RevenueCurrencyTotal,
+  type RevenueRow,
+  RevenueView,
+  type RevenueViewProps,
+  summarizeRevenueByCurrency,
+} from "./screens/revenue/revenue-view";
