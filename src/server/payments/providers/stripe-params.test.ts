@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PaymentProviderError } from "../errors";
-import { toCheckoutSessionParams, toPortalSessionParams } from "./stripe-params";
+import { toCheckoutSessionParams } from "./stripe-params";
 
 describe("stripe-params", () => {
   describe("toCheckoutSessionParams", () => {
@@ -111,32 +111,6 @@ describe("stripe-params", () => {
       for (const params of invalidCases) {
         try {
           toCheckoutSessionParams(params);
-          expect.unreachable("Expected invalid_params error");
-        } catch (err) {
-          expect(err).toBeInstanceOf(PaymentProviderError);
-          expect((err as PaymentProviderError).code).toBe("invalid_params");
-        }
-      }
-    });
-  });
-
-  describe("toPortalSessionParams", () => {
-    it("builds params for a cus_ customer id", () => {
-      const params = toPortalSessionParams({
-        customerId: "cus_portal_1",
-        returnUrl: "https://app.test/account",
-      });
-
-      expect(params).toEqual({
-        customer: "cus_portal_1",
-        return_url: "https://app.test/account",
-      });
-    });
-
-    it("rejects non-cus_ customer ids with invalid_params", () => {
-      for (const customerId of ["player_1", "", "sub_123"]) {
-        try {
-          toPortalSessionParams({ customerId, returnUrl: "https://app.test/account" });
           expect.unreachable("Expected invalid_params error");
         } catch (err) {
           expect(err).toBeInstanceOf(PaymentProviderError);

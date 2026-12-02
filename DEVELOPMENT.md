@@ -286,7 +286,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `NEXT_PUBLIC_POSTHOG_HEATMAPS`              | No       | `false`  | Enable PostHog click heatmaps when `NEXT_PUBLIC_POSTHOG_KEY` is set                                                      |
 | `SENTRY_DSN`                                | No       | none     | Optional Sentry DSN for server error reporting in `src/instrumentation.ts` and tRPC                                      |
 | `CRON_SECRET`                               | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (guards `/api/cron/retention`)                                |
-| `PAYMENT_PROVIDER`                          | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                                                             |
+| `PAYMENT_PROVIDER`                          | No       | `stripe` | Active order provider key; the providers are built in `src/server/payments/port/registry.ts`                             |
 | `ADYEN_API_KEY`                             | No       | none     | Adyen API key (server-only). Used only when `PAYMENT_PROVIDER=adyen` and the merchant account and HMAC key are set       |
 | `ADYEN_MERCHANT_ACCOUNT`                    | No       | none     | Adyen merchant account code (server-only)                                                                                |
 | `ADYEN_HMAC_KEY`                            | No       | none     | Adyen webhook HMAC key, hex (server-only)                                                                                |

@@ -1,6 +1,6 @@
 # Global Payments & Low-Value Pricing
 
-The template isolates payments behind the `PaymentProvider` interface in `src/server/payments/types.ts` and routes webhooks through one idempotent engine in `src/server/payments/webhook.ts`. Your product logic works against `NormalizedPaymentEvent` regardless of which global or regional processor you pick.
+The template puts every payment provider behind one order port, `OrderPaymentProvider` in `src/server/payments/port/types.ts`. Webhooks from every provider go through one handler, `src/server/payments/port/webhook.ts`, which records each event and applies it through one path. Your product logic works against `PortEvent` regardless of which global or regional processor you pick.
 
 ## Stripe Provider
 
@@ -8,14 +8,14 @@ The built-in Stripe provider (`src/server/payments/providers/stripe.ts`) uses th
 
 ## Adding or Swapping a Payment Provider
 
-1. Create `src/server/payments/providers/<name>.ts` implementing `PaymentProvider`:
+1. Create `src/server/payments/providers/<name>.ts` implementing `OrderPaymentProvider`:
    - `isConfigured()` — returns `true` when required env keys are set.
-   - `createCheckout(params)` — returns `{ checkoutUrl, sessionId }`.
-   - `createBillingPortal(params)` — returns `{ portalUrl }`.
-   - `verifyWebhook(rawBody, headers)` — verifies HMAC/signature + timestamp replay tolerance and maps provider events to `NormalizedPaymentEvent`.
-2. Add required secrets (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, or your gateway's equivalents) to `src/shared/config/env.js`, `.env.example`, and `README.md`, and add the provider key to `PAYMENT_PROVIDER`.
-3. Register the provider in `src/server/payments/index.ts`.
-4. Point the gateway webhook dashboard at `POST /api/webhooks/payments/<name>`.
+   - `createCheckout(request)` — returns `{ checkoutUrl, providerRef }`.
+   - `getOrderStatus(providerRef)` — returns the provider's order status, or `null` when unknown.
+   - `verifyWebhook(rawBody, headers)` — verifies the signature and timestamp, then maps provider events to `PortEvent`s.
+   - `webhookAck` — the body the provider expects back on success.
+2. Register the provider in `src/server/payments/port/registry.ts`.
+3. Point the gateway webhook dashboard at `POST /api/webhooks/payments/<name>`.
 
 Example skeleton for another gateway (e.g., Airwallex, Paddle, Lemon Squeezy, HitPay, or Adyen):
 

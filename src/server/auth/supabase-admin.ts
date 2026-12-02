@@ -14,6 +14,8 @@ function adminClient(): SupabaseClient {
 export interface AuthUserFacts {
   id: string;
   anonymous: boolean;
+  /** The account email, or null when the account has none (a guest, or a phone-only account). */
+  email: string | null;
 }
 
 /** The Supabase user with that id, or null when there is none. Needs the service role key. */
@@ -21,7 +23,11 @@ export async function getAuthUser(userId: string): Promise<AuthUserFacts | null>
   const { data, error } = await adminClient().auth.admin.getUserById(userId);
   if (error?.status === 404 || (!error && !data.user)) return null;
   if (error) throw new Error(`Supabase getUserById failed: ${error.message}`);
-  return { id: data.user.id, anonymous: data.user.is_anonymous === true };
+  return {
+    id: data.user.id,
+    anonymous: data.user.is_anonymous === true,
+    email: data.user.email ?? null,
+  };
 }
 
 /** Deletes every TOTP factor of the user and returns how many went. */

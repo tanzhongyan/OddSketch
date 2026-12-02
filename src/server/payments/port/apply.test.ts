@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { applyPortEvent, canTransition } from "./apply";
 import { createFakeOrderStore, makeOrder } from "./fakes";
@@ -38,6 +39,8 @@ const ev = (type: PortEvent["type"], extra: Partial<PortEvent> = {}): PortEvent 
   provider: "fake",
   type,
   providerRef: "ref-1",
+  rawType: type,
+  payload: {},
   ...extra,
 });
 
@@ -158,6 +161,34 @@ describe("applyPortEvent", () => {
     await expect(s.run(ev("payment.refunded", { refundedMinor: 600 }))).resolves.toBe("applied");
     expect(s.order()).toMatchObject({ status: "refunded", refundedMinor: 1500 });
     expect(s.h.revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("a cumulative refund total adds only the part above what is counted", async () => {
+    const s = setup("paid", 1500);
+    await expect(s.run(ev("payment.refunded", { refundedTotalMinor: 500 }))).resolves.toBe(
+      "applied",
+    );
+    expect(s.order()?.refundedMinor).toBe(500);
+    await expect(s.run(ev("payment.refunded", { refundedTotalMinor: 400 }))).resolves.toBe("stale");
+    expect(s.order()?.refundedMinor).toBe(500);
+  });
+
+  it("any order of cumulative refund totals never counts more than the price", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.integer({ min: 0, max: 1500 }), { minLength: 1, maxLength: 12 }),
+        async (totals) => {
+          const s = setup("paid", 1500);
+          for (const total of totals) {
+            await s.run(ev("payment.refunded", { refundedTotalMinor: total }));
+          }
+          const counted = s.order()?.refundedMinor ?? -1;
+          expect(counted).toBe(Math.max(0, ...totals));
+          expect(counted).toBeLessThanOrEqual(1500);
+        },
+      ),
+      { numRuns: 100 },
+    );
   });
 
   it("does not count a redelivered refund event twice", async () => {

@@ -1,6 +1,19 @@
 import type Stripe from "stripe";
 import { PaymentProviderError } from "../errors";
-import type { BillingPortalParams, CheckoutParams } from "../types";
+
+/** Input for a Stripe Checkout Session; the adapter maps the port's request onto it. */
+export interface CheckoutParams {
+  customerId: string;
+  amountMinor?: number;
+  priceId?: string;
+  currency: string;
+  mode?: "payment" | "subscription";
+  productName?: string;
+  idempotencyKey?: string;
+  successUrl: string;
+  cancelUrl: string;
+  metadata?: Record<string, string>;
+}
 
 const DEFAULT_PRODUCT_NAME = "OddSketch purchase";
 const CURRENCY_RE = /^[a-zA-Z]{3}$/;
@@ -57,18 +70,5 @@ export function toCheckoutSessionParams(
     ...(params.metadata !== undefined && mode === "payment"
       ? { payment_intent_data: { metadata: params.metadata } }
       : {}),
-  };
-}
-
-/** Validate billing portal parameters and build Stripe Portal Session creation params. */
-export function toPortalSessionParams(
-  params: BillingPortalParams,
-): Stripe.BillingPortal.SessionCreateParams {
-  if (!params.customerId.startsWith("cus_")) {
-    throw new PaymentProviderError("invalid_params", "customerId must be a Stripe cus_ id");
-  }
-  return {
-    customer: params.customerId,
-    return_url: params.returnUrl,
   };
 }

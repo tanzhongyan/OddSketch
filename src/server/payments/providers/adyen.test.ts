@@ -174,10 +174,11 @@ describe("adyen createCheckout", () => {
       currency: "SGD",
       returnUrl: "https://oddsketch.test/sponsor",
       idempotencyKey: "idem-1",
+      metadata: {},
     });
     expect(result).toEqual({ checkoutUrl: "https://test.adyen.link/PL123", providerRef: "PL123" });
     const [url, init] = fetchFake.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://checkout-test.adyen.com/v71/paymentLinks");
+    expect(url).toBe("https://checkout-test.adyen.com/v72/paymentLinks");
     expect(init.method).toBe("POST");
     const headersSent = init.headers as Record<string, string>;
     expect(headersSent["X-API-Key"]).toBe("test-key");
@@ -206,9 +207,10 @@ describe("adyen createCheckout", () => {
       currency: "SGD",
       returnUrl: "https://x",
       idempotencyKey: "k",
+      metadata: {},
     });
     expect((fetchFake.mock.calls[0] as unknown as [string])[0]).toBe(
-      "https://abc123-co-checkout-live.adyenpayments.com/checkout/v71/paymentLinks",
+      "https://abc123-co-checkout-live.adyenpayments.com/checkout/v72/paymentLinks",
     );
   });
 
@@ -223,6 +225,7 @@ describe("adyen createCheckout", () => {
         currency: "SGD",
         returnUrl: "https://x",
         idempotencyKey: "k",
+        metadata: {},
       }),
     ).rejects.toMatchObject({ code: "provider_error", details: { status: 422 } });
   });
@@ -254,7 +257,7 @@ describe("adyen getOrderStatus", () => {
     const notFound = await statusFor(null, 404);
     expect(notFound.result).toBeNull();
     const [url, init] = notFound.fetchFake.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://checkout-test.adyen.com/v71/paymentLinks/PL1");
+    expect(url).toBe("https://checkout-test.adyen.com/v72/paymentLinks/PL1");
     expect(init.method).toBe("GET");
   });
 

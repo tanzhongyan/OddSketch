@@ -1,17 +1,18 @@
 import { createHash } from "node:crypto";
 import type { SponsorTierId, SponsorTierView } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
 import { cosmetics, inventory, orders } from "~/server/db/schema";
-import { getPaymentProvider } from "~/server/payments";
+import { getOrderProvider } from "~/server/payments/port/registry";
 import { PRODUCTS } from "~/server/payments/products";
 import { site } from "~/shared/config/site";
 import { SPONSOR_TIERS, sponsorTier } from "../sponsor-tiers";
 import { cosmeticOut } from "./service";
 
 const CHECKOUT_BUCKET_MS = 10 * 60 * 1000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The cosmetics a player holds through a sponsor payment that is not revoked. */
 async function sponsorItemsOf(db: Db, playerId: string): Promise<Set<string>> {
@@ -29,7 +30,7 @@ async function sponsorItemsOf(db: Db, playerId: string): Promise<Set<string>> {
 }
 
 function checkoutOpen(): boolean {
-  return getPaymentProvider()?.isConfigured() ?? false;
+  return getOrderProvider()?.isConfigured() ?? false;
 }
 
 /** The three tiers with their price, exclusive item, bonus points and whether the caller owns it. */
@@ -81,21 +82,33 @@ export async function startSponsorCheckout(
   if ((await sponsorItemsOf(db, input.playerId)).has(tier.cosmeticId)) {
     throw appError("already_owned", "You already have this tier");
   }
-  const provider = getPaymentProvider();
+  const provider = getOrderProvider();
   if (!provider?.isConfigured()) {
     throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Checkout is not available" });
   }
   const product = PRODUCTS[tier.productKey];
   const orderId = checkoutOrderId(input.playerId, tier.productKey, input.now);
+  // The Order exists before the provider is called, so a webhook for it always finds a row.
+  await db
+    .insert(orders)
+    .values({
+      id: orderId,
+      provider: provider.name,
+      providerRef: null,
+      playerId: input.playerId,
+      productKey: tier.productKey,
+      amountMinor: product.amountMinor,
+      currency: product.currency,
+    })
+    .onConflictDoNothing({ target: orders.id });
   const result = await provider.createCheckout({
-    customerId: orderId,
+    orderId,
+    productName: product.name,
     amountMinor: product.amountMinor,
     currency: product.currency,
-    mode: "payment",
-    productName: product.name,
-    idempotencyKey: orderId,
-    successUrl: `${site.url}/sponsor?checkout=done&session_id={CHECKOUT_SESSION_ID}`,
+    returnUrl: `${site.url}/sponsor?checkout=done&session_id=${orderId}`,
     cancelUrl: `${site.url}/sponsor?checkout=cancelled`,
+    idempotencyKey: orderId,
     metadata: {
       orderId,
       playerId: input.playerId,
@@ -104,21 +117,9 @@ export async function startSponsorCheckout(
     },
   });
   await db
-    .insert(orders)
-    .values({
-      id: orderId,
-      provider: provider.name,
-      providerRef: result.sessionId,
-      playerId: input.playerId,
-      productKey: tier.productKey,
-      amountMinor: product.amountMinor,
-      currency: product.currency,
-    })
-    .onConflictDoUpdate({
-      target: orders.id,
-      set: { providerRef: result.sessionId, updatedAt: new Date() },
-      setWhere: eq(orders.status, "pending"),
-    });
+    .update(orders)
+    .set({ providerRef: result.providerRef, updatedAt: new Date() })
+    .where(and(eq(orders.id, orderId), eq(orders.status, "pending")));
   return { url: result.checkoutUrl };
 }
 
@@ -131,10 +132,15 @@ export async function sponsorCheckoutStatus(
   playerId: string,
   sessionId: string,
 ): Promise<{ status: "pending" | "paid" | "failed" }> {
+  // The return URL carries the order id; a providerRef is accepted too for links made before the change.
+  const byId = UUID.test(sessionId) ? eq(orders.id, sessionId) : undefined;
+  const match = byId
+    ? or(byId, eq(orders.providerRef, sessionId))
+    : eq(orders.providerRef, sessionId);
   const [order] = await db
     .select({ status: orders.status })
     .from(orders)
-    .where(and(eq(orders.providerRef, sessionId), eq(orders.playerId, playerId)));
+    .where(and(match, eq(orders.playerId, playerId)));
   if (!order || order.status === "pending") return { status: "pending" };
   return { status: order.status === "failed" || order.status === "expired" ? "failed" : "paid" };
 }

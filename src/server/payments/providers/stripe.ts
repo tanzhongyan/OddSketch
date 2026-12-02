@@ -1,56 +1,62 @@
 import Stripe from "stripe";
 import { env } from "~/shared/config/env";
 import { PaymentProviderError } from "../errors";
-import type { NormalizedPaymentEvent, PaymentEventType, PaymentProvider } from "../types";
+import type {
+  CheckoutRequest,
+  CheckoutResponse,
+  OrderPaymentProvider,
+  OrderStatus,
+  PortEvent,
+  PortEventType,
+  VerifyResult,
+} from "../port/types";
 import { getStripe, getWebhookVerifier, toPaymentError } from "./stripe-client";
-import { toCheckoutSessionParams, toPortalSessionParams } from "./stripe-params";
+import { toCheckoutSessionParams } from "./stripe-params";
 
 const STRIPE_TOLERANCE_SECONDS = 300;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const EVENT_TYPE_MAP: Record<string, PaymentEventType> = {
-  "customer.subscription.deleted": "subscription.cancelled",
-  "charge.refunded": "payment.refunded",
+const objectOf = (payload: Record<string, unknown>): Record<string, unknown> => {
+  const data = payload.data;
+  return isRecord(data) && isRecord(data.object) ? data.object : {};
 };
 
-const MONEY_EVENT_TYPES = new Set<PaymentEventType>([
-  "checkout.completed",
-  "payment.refunded",
-  "payment.disputed",
-]);
-
-function resolveStripeEvent(
-  rawType: string,
-  obj: Record<string, unknown>,
-): { type: PaymentEventType; dispute: NormalizedPaymentEvent["dispute"] } {
-  if (rawType === "checkout.session.completed") {
-    return {
-      type: obj.payment_status === "paid" ? "checkout.completed" : "unhandled",
-      dispute: null,
-    };
+/** Stripe event type to the port's event type. Events the port does not use are `unhandled`. */
+function portTypeOf(rawType: string, obj: Record<string, unknown>): PortEventType {
+  switch (rawType) {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+      // A session completes unpaid for delayed methods; only a paid session is money in hand.
+      return obj.payment_status === "paid" ? "checkout.completed" : "unhandled";
+    case "checkout.session.expired":
+      return "checkout.expired";
+    case "checkout.session.async_payment_failed":
+      return "payment.failed";
+    case "charge.refunded":
+      return "payment.refunded";
+    case "charge.dispute.created":
+      return "payment.disputed";
+    case "charge.dispute.closed":
+      return obj.status === "won" || obj.status === "warning_closed" || obj.status === "lost"
+        ? "dispute.closed"
+        : "unhandled";
+    default:
+      // payment_intent.payment_failed is ignored: a declined card can still be paid inside the same session.
+      return "unhandled";
   }
-  if (rawType === "checkout.session.async_payment_succeeded") {
-    return {
-      type: obj.payment_status === "paid" ? "checkout.completed" : "unhandled",
-      dispute: null,
-    };
-  }
-  if (rawType === "charge.dispute.created") {
-    return { type: "payment.disputed", dispute: "opened" };
-  }
-  if (rawType === "charge.dispute.closed") {
-    if (obj.status === "won" || obj.status === "warning_closed") {
-      return { type: "payment.disputed", dispute: "won" };
-    }
-    if (obj.status === "lost") {
-      return { type: "payment.disputed", dispute: "lost" };
-    }
-    return { type: "unhandled", dispute: null };
-  }
-  return { type: EVENT_TYPE_MAP[rawType] ?? "unhandled", dispute: null };
 }
+
+/** The money a port event carries is read from these fields; a missing or malformed one is a 400. */
+const MONEY_FIELD: Partial<Record<string, string>> = {
+  "checkout.session.completed": "amount_total",
+  "checkout.session.async_payment_succeeded": "amount_total",
+  "charge.refunded": "amount_refunded",
+  "charge.dispute.created": "amount",
+  "charge.dispute.closed": "amount",
+};
 
 function readStringMetadata(obj: Record<string, unknown>): Record<string, string> {
   const metadata: Record<string, string> = {};
@@ -68,59 +74,56 @@ function readStringMetadata(obj: Record<string, unknown>): Record<string, string
   return metadata;
 }
 
-const normalizeStripeEvent = (parsed: {
-  id: string;
-  type: string;
-  data?: unknown;
-}): { ok: true; event: NormalizedPaymentEvent } | { ok: false; status: 400; reason: string } => {
-  const obj = isRecord(parsed.data) && isRecord(parsed.data.object) ? parsed.data.object : {};
-  const { type, dispute } = resolveStripeEvent(parsed.type, obj);
-  const customerId =
-    typeof obj.customer === "string" && obj.customer.length > 0 ? obj.customer : null;
-  const rawAmount = obj.amount_total ?? obj.amount_refunded ?? obj.amount;
+type Normalised = { ok: true; event: PortEvent } | { ok: false; status: 400; reason: string };
 
-  let amountMinor: number | null = null;
-  let currency: string | null = null;
+function normalizeStripeEvent(
+  id: string,
+  rawType: string,
+  parsed: Record<string, unknown>,
+): Normalised {
+  const obj = objectOf(parsed);
+  const type = portTypeOf(rawType, obj);
+  const orderIdFromMeta = readStringMetadata(obj).orderId;
+  const orderId = orderIdFromMeta && UUID.test(orderIdFromMeta) ? orderIdFromMeta : null;
 
-  if (MONEY_EVENT_TYPES.has(type)) {
-    if (typeof rawAmount !== "number" || !Number.isSafeInteger(rawAmount) || rawAmount < 0) {
+  const moneyField = MONEY_FIELD[rawType];
+  let amountMinor: number | undefined;
+  let currency: string | undefined;
+  if (moneyField && type !== "unhandled") {
+    const raw = obj[moneyField];
+    if (typeof raw !== "number" || !Number.isSafeInteger(raw) || raw < 0) {
       return { ok: false, status: 400, reason: "Invalid integer minor amount" };
     }
     if (typeof obj.currency !== "string" || !/^[a-zA-Z]{3}$/.test(obj.currency)) {
       return { ok: false, status: 400, reason: "Missing or invalid currency" };
     }
-    amountMinor = rawAmount;
+    amountMinor = raw;
     currency = obj.currency.toUpperCase();
   }
 
-  const sessionId = typeof obj.id === "string" && obj.id.length > 0 ? obj.id : undefined;
-  const clientReferenceId =
-    typeof obj.client_reference_id === "string" && obj.client_reference_id.length > 0
-      ? obj.client_reference_id
-      : null;
-
-  const metadata = readStringMetadata(obj);
-  const refund = type === "payment.refunded" ? (obj.refunded === true ? "full" : "partial") : null;
-
-  return {
-    ok: true,
-    event: {
-      eventId: parsed.id,
-      provider: "stripe",
-      type,
-      rawType: parsed.type,
-      customerId,
-      clientReferenceId,
-      amountMinor,
-      currency,
-      sessionId,
-      metadata,
-      refund,
-      dispute,
-      payload: parsed as Record<string, unknown>,
-    },
+  const isCheckout = rawType.startsWith("checkout.session.");
+  const base = {
+    eventId: id,
+    provider: "stripe",
+    type,
+    rawType,
+    providerRef: isCheckout && typeof obj.id === "string" ? obj.id : null,
+    orderId,
+    payload: parsed,
   };
-};
+
+  if (type === "payment.refunded") {
+    return { ok: true, event: { ...base, refundedTotalMinor: amountMinor } };
+  }
+  if (type === "dispute.closed") {
+    const outcome = obj.status === "lost" ? "lost" : "won";
+    return { ok: true, event: { ...base, outcome } };
+  }
+  if (type === "checkout.completed") {
+    return { ok: true, event: { ...base, amountMinor, currency } };
+  }
+  return { ok: true, event: base };
+}
 
 const hasFutureTimestampSkew = (header: string, nowSeconds: number): boolean => {
   for (const part of header.split(",")) {
@@ -134,49 +137,71 @@ const hasFutureTimestampSkew = (header: string, nowSeconds: number): boolean => 
   return false;
 };
 
-/**
- * Stripe PaymentProvider adapter backed by the official Stripe SDK.
- */
-export const stripeProvider: PaymentProvider = {
+/** Stripe's session status, mapped to the port's order status. Null when Stripe says nothing final. */
+function statusOf(session: Stripe.Checkout.Session): OrderStatus | null {
+  if (session.status === "expired") return "expired";
+  if (session.status === "open") return "pending";
+  if (session.status === "complete") return session.payment_status === "paid" ? "paid" : "pending";
+  return null;
+}
+
+/** Stripe adapter for the order port, on the official Stripe SDK. */
+export const stripeProvider: OrderPaymentProvider = {
   name: "stripe",
+  webhookAck: '{"received":true}',
 
   isConfigured: () => Boolean(env.STRIPE_WEBHOOK_SECRET),
 
-  async createCheckout(params) {
+  async createCheckout(request: CheckoutRequest): Promise<CheckoutResponse> {
     const stripe = getStripe();
-    const body = toCheckoutSessionParams(params);
+    const body = toCheckoutSessionParams({
+      customerId: request.orderId,
+      amountMinor: request.amountMinor,
+      currency: request.currency,
+      mode: "payment",
+      productName: request.productName,
+      idempotencyKey: request.idempotencyKey,
+      successUrl: request.returnUrl,
+      cancelUrl: request.cancelUrl ?? request.returnUrl,
+      metadata: request.metadata,
+    });
     try {
-      const session = await stripe.checkout.sessions.create(
-        body,
-        params.idempotencyKey !== undefined ? { idempotencyKey: params.idempotencyKey } : undefined,
-      );
+      const session = await stripe.checkout.sessions.create(body, {
+        idempotencyKey: request.idempotencyKey,
+      });
       if (!session.id || !session.url) {
         throw new PaymentProviderError(
           "provider_error",
           "Stripe checkout response missing id or url",
         );
       }
-      return { checkoutUrl: session.url, sessionId: session.id };
+      return { checkoutUrl: session.url, providerRef: session.id };
     } catch (error) {
       throw toPaymentError(error);
     }
   },
 
-  async createBillingPortal(params) {
+  async getOrderStatus(providerRef: string): Promise<OrderStatus | null> {
     const stripe = getStripe();
-    const body = toPortalSessionParams(params);
     try {
-      const session = await stripe.billingPortal.sessions.create(body);
-      if (!session.url) {
-        throw new PaymentProviderError("provider_error", "Stripe portal response missing url");
-      }
-      return { portalUrl: session.url };
+      const session = await stripe.checkout.sessions.retrieve(providerRef);
+      return statusOf(session);
     } catch (error) {
+      if (
+        error instanceof Stripe.errors.StripeInvalidRequestError &&
+        error.code === "resource_missing"
+      ) {
+        return null;
+      }
       throw toPaymentError(error);
     }
   },
 
-  verifyWebhook(rawBody: string, headers: Headers, nowSeconds = Math.floor(Date.now() / 1000)) {
+  verifyWebhook(
+    rawBody: string,
+    headers: Headers,
+    nowSeconds = Math.floor(Date.now() / 1000),
+  ): VerifyResult {
     const secret = env.STRIPE_WEBHOOK_SECRET;
     if (!secret) {
       return { ok: false, status: 503, reason: "Webhooks are not configured" };
@@ -205,9 +230,6 @@ export const stripeProvider: PaymentProvider = {
       if (error instanceof SyntaxError) {
         return { ok: false, status: 400, reason: "Invalid JSON payload" };
       }
-      if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
-        return { ok: false, status: 400, reason: "Bad signature" };
-      }
       return { ok: false, status: 400, reason: "Bad signature" };
     }
 
@@ -215,37 +237,39 @@ export const stripeProvider: PaymentProvider = {
       return { ok: false, status: 400, reason: "Invalid event" };
     }
 
-    return normalizeStripeEvent({ id: event.id, type: event.type, data: event.data });
+    const normalised = normalizeStripeEvent(
+      event.id,
+      event.type,
+      event as unknown as Record<string, unknown>,
+    );
+    if (!normalised.ok) return normalised;
+    return { ok: true, events: [normalised.event] };
   },
 
-  async resolveEventMetadata(event) {
-    if (event.type !== "payment.disputed" || Object.keys(event.metadata).length > 0) {
-      return event.metadata;
-    }
-    if (!env.STRIPE_SECRET_KEY) {
-      return {};
-    }
-    const obj =
-      isRecord(event.payload.data) && isRecord(event.payload.data.object)
-        ? event.payload.data.object
+  /** Disputes and refunds carry no order metadata; the payment intent (or charge) does. */
+  async resolveOrderId(event: PortEvent): Promise<string | null> {
+    if (!env.STRIPE_SECRET_KEY) return null;
+    const obj = objectOf(event.payload);
+    const paymentIntent =
+      typeof obj.payment_intent === "string" && obj.payment_intent.length > 0
+        ? obj.payment_intent
         : null;
-    if (!obj) return {};
-
+    const charge = typeof obj.charge === "string" && obj.charge.length > 0 ? obj.charge : null;
     const stripe = getStripe();
     try {
-      if (typeof obj.payment_intent === "string" && obj.payment_intent.length > 0) {
-        const pi = await stripe.paymentIntents.retrieve(obj.payment_intent);
-        const fromPi = readStringMetadata(pi as unknown as Record<string, unknown>);
-        if (Object.keys(fromPi).length > 0) return fromPi;
+      if (paymentIntent) {
+        const pi = await stripe.paymentIntents.retrieve(paymentIntent);
+        const id = readStringMetadata(pi as unknown as Record<string, unknown>).orderId;
+        if (id && UUID.test(id)) return id;
       }
-      if (typeof obj.charge === "string" && obj.charge.length > 0) {
-        const charge = await stripe.charges.retrieve(obj.charge);
-        const fromCharge = readStringMetadata(charge as unknown as Record<string, unknown>);
-        if (Object.keys(fromCharge).length > 0) return fromCharge;
+      if (charge) {
+        const ch = await stripe.charges.retrieve(charge);
+        const id = readStringMetadata(ch as unknown as Record<string, unknown>).orderId;
+        if (id && UUID.test(id)) return id;
       }
     } catch (error) {
       throw toPaymentError(error);
     }
-    return {};
+    return null;
   },
 };

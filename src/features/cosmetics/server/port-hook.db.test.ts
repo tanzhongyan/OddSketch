@@ -58,6 +58,8 @@ describe("sponsor entitlement hook registered with the payment port", () => {
       provider: "fake",
       type: "checkout.completed",
       providerRef: `ref-${order.id}`,
+      rawType: "test.event",
+      payload: {},
     });
     expect(result).toBe("applied");
     expect(await held(order.playerId)).toHaveLength(1);
@@ -70,7 +72,12 @@ describe("sponsor entitlement hook registered with the payment port", () => {
 
   it("revokes the item when the order is refunded in full", async () => {
     const order = await pendingSponsorOrder();
-    const base = { provider: "fake", providerRef: `ref-${order.id}` };
+    const base = {
+      provider: "fake",
+      providerRef: `ref-${order.id}`,
+      rawType: "test.event",
+      payload: {},
+    };
     await applyPortEvent(deps, { ...base, eventId: "e1", type: "checkout.completed" });
     await applyPortEvent(deps, {
       ...base,

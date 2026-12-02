@@ -32,6 +32,12 @@ export interface PortEvent {
   orderId?: string | null;
   /** On `payment.refunded`: the amount refunded by this event, integer minor units. */
   refundedMinor?: number;
+  /** On `payment.refunded`: the cumulative amount refunded so far (Stripe), integer minor units. */
+  refundedTotalMinor?: number;
+  /** The provider's own event type, kept on the webhook_events row. */
+  rawType: string;
+  /** The verified provider payload, kept on the webhook_events row. */
+  payload: Record<string, unknown>;
   /** On `checkout.completed`: what the provider says was paid. A mismatch with the order refuses the event. */
   amountMinor?: number;
   currency?: string;
@@ -45,6 +51,9 @@ export interface CheckoutRequest {
   amountMinor: number;
   currency: string;
   returnUrl: string;
+  /** Where Stripe sends the buyer when they cancel. Adyen ignores it. */
+  cancelUrl?: string;
+  metadata: Record<string, string>;
   idempotencyKey: string;
 }
 
@@ -64,10 +73,12 @@ export interface OrderPaymentProvider {
   createCheckout(request: CheckoutRequest): Promise<CheckoutResponse>;
   /** Reads the provider's current view of an order by its reference. Null when unknown. */
   getOrderStatus(providerRef: string): Promise<OrderStatus | null>;
-  /** Verifies the signature on the raw body first, then returns every normalised event. */
-  verifyWebhook(rawBody: string, headers: Headers): VerifyResult;
+  /** Verifies the signature on the raw body first, then returns every normalised event. `nowSeconds` is for tests. */
+  verifyWebhook(rawBody: string, headers: Headers, nowSeconds?: number): VerifyResult;
   /** What the webhook route must answer on success (Adyen needs a fixed body). */
   readonly webhookAck: string;
+  /** Finds the order id for an event that does not carry one (Stripe disputes). */
+  resolveOrderId?(event: PortEvent): Promise<string | null>;
 }
 
 export interface OrderRecord {

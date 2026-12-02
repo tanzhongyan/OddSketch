@@ -148,6 +148,13 @@
       "when": 1796221248564,
       "tag": "0020_wet_goblin_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796222122161,
+      "tag": "0021_warm_madame_web",
+      "breakpoints": true
     }
   ]
 }

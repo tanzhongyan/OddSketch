@@ -37,9 +37,14 @@ export const webhookEvents = pgTable(
     type: d.varchar("type", { length: 256 }).notNull(),
     payload: d.jsonb("payload").notNull(),
     status: d.varchar("status", { length: 32 }).notNull().default("received"),
+    /** The order the event applies to, when the provider named one. Null for events with no order. */
+    orderId: d.uuid("order_id"),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }),
-  (t) => [unique("webhook_events_provider_event_uniq").on(t.provider, t.eventId)],
+  (t) => [
+    unique("webhook_events_provider_event_uniq").on(t.provider, t.eventId),
+    index("webhook_events_order_idx").on(t.orderId),
+  ],
 ).enableRLS();
 
 /** User feedback submitted from the in-app FeedbackDialog. */

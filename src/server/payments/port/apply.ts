@@ -36,7 +36,7 @@ const logLine = (deps: ApplyDeps, line: Record<string, unknown>) =>
 export type ApplyResult = "applied" | "stale" | "ignored" | "unknown_order";
 
 /** The status an event asks for, given the order it targets. Null for an event that changes nothing. */
-function targetStatus(event: PortEvent, order: OrderRecord): OrderStatus | null {
+function targetStatus(event: PortEvent, order: OrderRecord, refunded: number): OrderStatus | null {
   switch (event.type) {
     case "checkout.completed":
       return "paid";
@@ -45,7 +45,7 @@ function targetStatus(event: PortEvent, order: OrderRecord): OrderStatus | null 
     case "payment.failed":
       return "failed";
     case "payment.refunded":
-      return order.refundedMinor + (event.refundedMinor ?? 0) >= order.amountMinor
+      return order.refundedMinor + refunded >= order.amountMinor
         ? "refunded"
         : "partially_refunded";
     case "payment.disputed":
@@ -123,7 +123,13 @@ export async function applyPortEvent(deps: ApplyDeps, event: PortEvent): Promise
       ? await deps.store.findByRef(event.provider, event.providerRef)
       : null;
   if (!order || order.provider !== event.provider) return "unknown_order";
-  const to = targetStatus(event, order);
+  // A refund adds this event's amount (Adyen) or the part of the cumulative total not yet counted (Stripe).
+  const refunded =
+    event.type !== "payment.refunded"
+      ? 0
+      : (event.refundedMinor ?? Math.max(0, (event.refundedTotalMinor ?? 0) - order.refundedMinor));
+  if (event.type === "payment.refunded" && refunded <= 0) return "stale";
+  const to = targetStatus(event, order, refunded);
   if (!to) return "ignored";
   // A dispute can only close while the order is disputed; `pending -> paid` must not slip through.
   if (event.type === "dispute.closed" && order.status !== "disputed") return "stale";
@@ -140,6 +146,5 @@ export async function applyPortEvent(deps: ApplyDeps, event: PortEvent): Promise
     });
     return "ignored";
   }
-  const refunded = event.type === "payment.refunded" ? (event.refundedMinor ?? 0) : 0;
   return applyStatusChange(deps, order, to, event.eventId, refunded);
 }

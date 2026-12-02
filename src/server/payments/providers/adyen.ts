@@ -1,4 +1,11 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  CheckoutAPI,
+  Client,
+  Config,
+  EnvironmentEnum,
+  HttpClientException,
+  hmacValidator,
+} from "@adyen/api-library";
 import { PaymentProviderError } from "../errors";
 import type {
   CheckoutRequest,
@@ -8,10 +15,11 @@ import type {
   PortEvent,
   PortEventType,
   VerifyResult,
-} from "./types";
+} from "../port/types";
 
-// shortcut: HMAC is checked with node:crypto and requests use fetch, not @adyen/api-library
-// (requirement 1.7). Switch when Server-A adds the dependency; the port keeps the same shape.
+// Payment links and the webhook HMAC check go through @adyen/api-library (payments-provider-port R1.7).
+// Requests leave through the injected `fetch`, so tests never reach Adyen. The library's checkout
+// base path is v72; the library sets it, not this adapter.
 // Built and tested against fakes only: nothing here has been run against a real Adyen account.
 
 export interface AdyenConfig {
@@ -26,7 +34,6 @@ export interface AdyenConfig {
   fetch: typeof fetch;
 }
 
-const API_VERSION = "v71";
 const PROVIDER = "adyen";
 
 const STATUS_BY_LINK: Record<string, OrderStatus> = {
@@ -75,9 +82,13 @@ function hasSignedShape(item: Record<string, unknown>): boolean {
   );
 }
 
-/** Adyen signs `psp:original:account:reference:value:currency:eventCode:success`, each field escaped. */
-function expectedSignature(item: NotificationItem, hmacKey: string): string {
-  const fields = [
+/**
+ * The string Adyen signs: `psp:original:account:reference:value:currency:eventCode:success`, each
+ * field with colons and backslashes escaped. The library's own data-to-sign does not escape, so the
+ * library only compares the HMAC; this function builds the string.
+ */
+function signedData(item: NotificationItem): string {
+  return [
     item.pspReference ?? "",
     item.originalReference ?? "",
     item.merchantAccountCode ?? "",
@@ -86,16 +97,9 @@ function expectedSignature(item: NotificationItem, hmacKey: string): string {
     item.amount?.currency ?? "",
     item.eventCode ?? "",
     item.success ?? "",
-  ].map(escapeField);
-  return createHmac("sha256", Buffer.from(hmacKey, "hex"))
-    .update(fields.join(":"))
-    .digest("base64");
-}
-
-function signatureMatches(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  ]
+    .map(escapeField)
+    .join(":");
 }
 
 function toEvent(item: NotificationItem): PortEvent {
@@ -136,6 +140,8 @@ function toEvent(item: NotificationItem): PortEvent {
     eventId: `${item.pspReference}:${item.eventCode}:${item.success}`,
     type,
     providerRef: null,
+    rawType: item.eventCode ?? "",
+    payload: item as Record<string, unknown>,
     // A reference that is not a uuid cannot be one of our orders, and Postgres throws on it.
     orderId: UUID.test(item.merchantReference ?? "") ? (item.merchantReference ?? null) : null,
     ...(type === "payment.refunded" ? { refundedMinor: item.amount?.value ?? 0 } : {}),
@@ -146,29 +152,67 @@ function toEvent(item: NotificationItem): PortEvent {
   };
 }
 
-export function createAdyenProvider(config: AdyenConfig): OrderPaymentProvider {
-  const baseUrl =
-    config.environment === "live"
-      ? `https://${config.liveUrlPrefix}-checkout-live.adyenpayments.com/checkout/${API_VERSION}`
-      : `https://checkout-test.adyen.com/${API_VERSION}`;
+/**
+ * The library's Client, sending through the injected fetch. The library builds the full endpoint
+ * URL and the method; this function adds the key and the idempotency header, and turns a non-2xx
+ * answer into the library's HttpClientException so callers see one error type.
+ */
+function linkClient(config: AdyenConfig): Client {
+  const httpClient = {
+    async request(
+      endpoint: string,
+      json: string | Buffer,
+      _cfg: unknown,
+      _apiKeyRequired: boolean,
+      options?: { method?: string; idempotencyKey?: string },
+    ): Promise<string> {
+      const method = options?.method ?? "GET";
+      const headers: Record<string, string> = {
+        "X-API-Key": config.apiKey,
+        "Content-Type": "application/json",
+      };
+      if (options?.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
+      const response = await config.fetch(endpoint, {
+        method,
+        headers,
+        ...(method === "GET" ? {} : { body: String(json) }),
+      });
+      const text = await response.text();
+      if (!response.ok) {
+        throw new HttpClientException({
+          message: "Adyen request failed",
+          statusCode: response.status,
+          responseBody: text,
+        });
+      }
+      return text;
+    },
+  };
+  return new Client(
+    new Config({
+      apiKey: config.apiKey,
+      environment: config.environment === "live" ? EnvironmentEnum.LIVE : EnvironmentEnum.TEST,
+      liveEndpointUrlPrefix: config.liveUrlPrefix,
+    }),
+    httpClient,
+  );
+}
 
+export function createAdyenProvider(config: AdyenConfig): OrderPaymentProvider {
   const isConfigured = () =>
     Boolean(config.apiKey && config.merchantAccount && config.hmacKey) &&
     (config.environment === "test" || Boolean(config.liveUrlPrefix));
 
-  const call = async (path: string, init: RequestInit): Promise<Response> => {
+  const hmac = new hmacValidator();
+
+  const requireConfigured = () => {
     if (!isConfigured())
       throw new PaymentProviderError("not_configured", "Adyen is not configured");
-    const response = await config.fetch(`${baseUrl}${path}`, {
-      ...init,
-      headers: {
-        "X-API-Key": config.apiKey,
-        "Content-Type": "application/json",
-        ...(init.headers as object),
-      },
-    });
-    return response;
   };
+
+  // Built on first use: the library rejects a live config without its URL prefix, and an
+  // unconfigured provider must still construct.
+  const links = () => new CheckoutAPI(linkClient(config)).PaymentLinksApi;
 
   return {
     name: PROVIDER,
@@ -176,42 +220,42 @@ export function createAdyenProvider(config: AdyenConfig): OrderPaymentProvider {
     isConfigured,
 
     async createCheckout(request: CheckoutRequest): Promise<CheckoutResponse> {
-      const response = await call("/paymentLinks", {
-        method: "POST",
-        headers: { "Idempotency-Key": request.idempotencyKey },
-        body: JSON.stringify({
-          reference: request.orderId,
-          merchantAccount: config.merchantAccount,
-          amount: { value: request.amountMinor, currency: request.currency },
-          description: request.productName,
-          returnUrl: request.returnUrl,
-        }),
-      });
-      if (!response.ok) {
+      requireConfigured();
+      try {
+        const link = await links().paymentLinks(
+          {
+            reference: request.orderId,
+            merchantAccount: config.merchantAccount,
+            amount: { value: request.amountMinor, currency: request.currency },
+            description: request.productName,
+            returnUrl: request.returnUrl,
+            metadata: request.metadata,
+          },
+          { idempotencyKey: request.idempotencyKey },
+        );
+        if (typeof link.id !== "string" || typeof link.url !== "string") {
+          throw new PaymentProviderError("provider_error", "Adyen returned no payment link");
+        }
+        return { providerRef: link.id, checkoutUrl: link.url };
+      } catch (error) {
+        if (error instanceof PaymentProviderError) throw error;
         throw new PaymentProviderError("provider_error", "Adyen payment link failed", {
-          status: response.status,
+          status: error instanceof HttpClientException ? error.statusCode : undefined,
         });
       }
-      const data: unknown = await response.json();
-      if (!isObject(data) || typeof data.id !== "string" || typeof data.url !== "string") {
-        throw new PaymentProviderError("provider_error", "Adyen returned no payment link");
-      }
-      return { providerRef: data.id, checkoutUrl: data.url };
     },
 
     async getOrderStatus(providerRef: string): Promise<OrderStatus | null> {
-      const response = await call(`/paymentLinks/${encodeURIComponent(providerRef)}`, {
-        method: "GET",
-      });
-      if (response.status === 404) return null;
-      if (!response.ok) {
+      requireConfigured();
+      try {
+        const link = await links().getPaymentLink(providerRef);
+        return STATUS_BY_LINK[String(link.status)] ?? null;
+      } catch (error) {
+        if (error instanceof HttpClientException && error.statusCode === 404) return null;
         throw new PaymentProviderError("provider_error", "Adyen status lookup failed", {
-          status: response.status,
+          status: error instanceof HttpClientException ? error.statusCode : undefined,
         });
       }
-      const data: unknown = await response.json();
-      const status = isObject(data) && typeof data.status === "string" ? data.status : "";
-      return STATUS_BY_LINK[status] ?? null;
     },
 
     verifyWebhook(rawBody: string): VerifyResult {
@@ -237,9 +281,14 @@ export function createAdyenProvider(config: AdyenConfig): OrderPaymentProvider {
         if (typeof given !== "string") {
           return { ok: false, status: 400, reason: "Missing signature" };
         }
-        if (!signatureMatches(given, expectedSignature(item, config.hmacKey))) {
-          return { ok: false, status: 400, reason: "Invalid signature" };
+        let signed: boolean;
+        try {
+          signed = hmac.validateHMACSignature(config.hmacKey, given, signedData(item));
+        } catch {
+          // The library refuses a key that is not hex; that is a configuration fault, not a bad request.
+          return { ok: false, status: 503, reason: "Adyen HMAC key is malformed" };
         }
+        if (!signed) return { ok: false, status: 400, reason: "Invalid signature" };
         if (item.merchantAccountCode !== config.merchantAccount) {
           return { ok: false, status: 400, reason: "Wrong merchant account" };
         }

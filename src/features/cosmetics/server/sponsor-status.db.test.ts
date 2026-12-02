@@ -2,14 +2,18 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/server/payments", () => ({
-  getPaymentProvider: () => ({
+vi.mock("~/server/payments/port/registry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/server/payments/port/registry")>()),
+  getOrderProvider: () => ({
     name: "fake",
     isConfigured: () => true,
-    createCheckout: async () => ({
+    webhookAck: "[accepted]",
+    createCheckout: async (request: { orderId: string }) => ({
       checkoutUrl: "https://checkout.example.com/session/cs_test_1",
-      sessionId: `cs_${randomUUID()}`,
+      providerRef: `cs_${request.orderId}`,
     }),
+    getOrderStatus: async () => null,
+    verifyWebhook: () => ({ ok: false, status: 400, reason: "unused" }),
   }),
 }));
 
@@ -17,9 +21,11 @@ import { callerAs } from "~/server/api/test-session";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { orders } from "~/server/db/schema";
-import type { NormalizedPaymentEvent } from "~/server/payments/types";
+import { applyPortEvent } from "~/server/payments/port/apply";
+import { createDbOrderStore } from "~/server/payments/port/db-store";
+import type { PortEvent } from "~/server/payments/port/types";
 import { seedCatalogue } from "./catalogue-seed";
-import { sponsorPaymentHook } from "./entitlement";
+import { sponsorEntitlementHook } from "./entitlement";
 
 const linked = (): SessionUser => ({
   id: randomUUID(),
@@ -35,35 +41,31 @@ async function checkedOut() {
   await caller.points.balance();
   await caller.sponsor.checkout({ tier: "sgd-15", ageConfirmed: true });
   const [order] = await db.select().from(orders).where(eq(orders.playerId, session.id));
-  if (!order?.providerRef) throw new Error("checkout stored no order");
+  if (!order?.providerRef) throw new Error("checkout stored no provider ref");
   return { session, caller, order, sessionId: order.providerRef };
 }
 
 const event = (
-  order: { id: string; playerId: string },
-  over: Partial<NormalizedPaymentEvent>,
-): NormalizedPaymentEvent => ({
+  order: { id: string; providerRef: string | null },
+  over: Partial<PortEvent>,
+): PortEvent => ({
   eventId: randomUUID(),
   provider: "fake",
   type: "checkout.completed",
-  rawType: "checkout.session.completed",
-  customerId: null,
-  clientReferenceId: null,
+  providerRef: order.providerRef,
+  orderId: order.id,
+  rawType: "test.event",
+  payload: {},
   amountMinor: 1500,
   currency: "SGD",
-  metadata: {
-    orderId: order.id,
-    playerId: order.playerId,
-    tier: "sgd-15",
-    productKey: "sponsor_sgd_15",
-  },
-  refund: null,
-  dispute: null,
-  payload: {},
   ...over,
 });
 
-const hook = (e: NormalizedPaymentEvent) => db.transaction((tx) => sponsorPaymentHook(tx, e));
+const apply = (e: PortEvent) =>
+  applyPortEvent(
+    { store: createDbOrderStore(db), hooks: sponsorEntitlementHook, now: () => new Date() },
+    e,
+  );
 
 beforeAll(async () => {
   await seedCatalogue(db);
@@ -76,24 +78,31 @@ describe("sponsor.checkoutStatus", () => {
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "pending" });
   });
 
+  it("finds the Order by its id, which is the return URL's session id", async () => {
+    const { caller, order } = await checkedOut();
+    expect(await caller.sponsor.checkoutStatus({ sessionId: order.id })).toEqual({
+      status: "pending",
+    });
+  });
+
   it("reports paid only after the webhook, and keeps paid through a partial refund", async () => {
     const { caller, order, sessionId } = await checkedOut();
-    await hook(event(order, {}));
+    await apply(event(order, {}));
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "paid" });
-    await hook(event(order, { type: "payment.refunded", refund: "partial" }));
+    await apply(event(order, { type: "payment.refunded", refundedTotalMinor: 500 }));
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "paid" });
   });
 
-  it("ignores an event that is not a forward transition", async () => {
+  it("ignores a refund on a pending order, since pending cannot be refunded", async () => {
     const { order } = await checkedOut();
-    await hook(event(order, { type: "payment.refunded", refund: "full" }));
+    await apply(event(order, { type: "payment.refunded", refundedTotalMinor: 1500 }));
     const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
     expect(row?.status).toBe("pending");
   });
 
   it("answers pending for another player's session and for an unknown one", async () => {
     const { sessionId, order } = await checkedOut();
-    await hook(event(order, {}));
+    await apply(event(order, {}));
     const stranger = callerAs(linked());
     await stranger.points.balance();
     expect(await stranger.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "pending" });
@@ -103,24 +112,24 @@ describe("sponsor.checkoutStatus", () => {
   });
 
   it.each([
-    ["checkout.session.expired"],
-    ["payment_intent.payment_failed"],
-    ["checkout.session.async_payment_failed"],
-  ])("reports failed after %s", async (rawType) => {
+    ["checkout.expired", "expired"],
+    ["payment.failed", "failed"],
+  ] as const)("reports failed after %s", async (type, status) => {
     const { caller, order, sessionId } = await checkedOut();
-    await hook(event(order, { type: "unhandled", rawType, amountMinor: null, currency: null }));
+    await apply(event(order, { type, amountMinor: undefined, currency: undefined }));
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "failed" });
     const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
-    expect(row?.status).toBe(rawType === "checkout.session.expired" ? "expired" : "failed");
+    expect(row?.status).toBe(status);
   });
 
-  it("still lets a paid event through after a failed attempt, and never moves a paid order back", async () => {
+  it("never moves an expired order to paid", async () => {
     const { caller, order, sessionId } = await checkedOut();
-    await hook(event(order, { type: "unhandled", rawType: "payment_intent.payment_failed" }));
-    await hook(event(order, {}));
-    expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "paid" });
-    await hook(event(order, { type: "unhandled", rawType: "checkout.session.expired" }));
+    await apply(
+      event(order, { type: "checkout.expired", amountMinor: undefined, currency: undefined }),
+    );
+    await apply(event(order, {}));
+    expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "failed" });
     const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
-    expect(row?.status).toBe("paid");
+    expect(row?.status).toBe("expired");
   });
 });

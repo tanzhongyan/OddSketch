@@ -1,11 +1,7 @@
-import { sponsorPaymentHook } from "~/features/cosmetics/server";
-import { handlePaymentWebhook } from "~/server/payments/webhook";
+import { handlePortWebhook } from "~/server/payments/port/webhook";
 
-/**
- * Provider-agnostic payment webhook route. Delegates verification and
- * normalized event handling to the matching adapter in `src/server/payments/`.
- */
+/** Provider-agnostic payment webhook route. Every provider goes through the same port handler. */
 export async function POST(request: Request, context: { params: Promise<{ provider: string }> }) {
   const { provider } = await context.params;
-  return handlePaymentWebhook(request, provider, { onEvent: sponsorPaymentHook });
+  return handlePortWebhook(request, provider);
 }

@@ -1,10 +1,7 @@
-import { sponsorTierIdSchema } from "@repo/shared/contract";
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import { z } from "zod";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { balanceOf, earnPoints, spendPoints, type Tx } from "~/features/points";
-import { inventory, orders, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
+import { inventory, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
 import type { EntitlementHook, OrderRecord } from "~/server/payments/port/types";
-import type { NormalizedPaymentEvent } from "~/server/payments/types";
 import { SPONSOR_TIERS, type SponsorTier, sponsorTier } from "../sponsor-tiers";
 import { reequipStarter } from "./service";
 
@@ -128,8 +125,8 @@ async function restore(tx: Tx, order: SponsorOrder): Promise<void> {
 }
 
 /**
- * The sponsor entitlement hook. The payment port calls it inside the webhook transaction.
- * Every branch is idempotent per order, so a repeated event changes nothing.
+ * The sponsor entitlement effects. Every branch is idempotent per order, so a repeated event
+ * changes nothing. `partially_refunded` keeps the item and the points.
  */
 export async function applySponsorEvent(
   tx: Tx,
@@ -149,89 +146,6 @@ export async function applySponsorEvent(
     case "partially_refunded":
       return;
   }
-}
-
-/** The Order status each sponsor event moves to, and the statuses it may move from (payments-provider-port 3.6). */
-/** A payment that never completed. It moves the Order only; there is nothing to grant or revoke. */
-type UnpaidEvent = "expired" | "failed";
-
-const ORDER_MOVE: Record<SponsorEvent | UnpaidEvent, { to: string; from: string[] }> = {
-  // `failed` is a source of `paid` because a card decline can be followed by a retry in the same checkout.
-  paid: { to: "paid", from: ["pending", "failed", "disputed"] },
-  expired: { to: "expired", from: ["pending"] },
-  failed: { to: "failed", from: ["pending"] },
-  refunded: { to: "refunded", from: ["paid", "partially_refunded"] },
-  partially_refunded: { to: "partially_refunded", from: ["paid"] },
-  dispute_opened: { to: "disputed", from: ["paid", "partially_refunded"] },
-  dispute_won: { to: "paid", from: ["disputed"] },
-  dispute_lost: { to: "refunded", from: ["disputed"] },
-};
-
-/** Moves the Order forward only; a stale or repeated event leaves it as it is. */
-async function moveOrder(
-  tx: Tx,
-  orderId: string,
-  event: SponsorEvent | UnpaidEvent,
-): Promise<void> {
-  const move = ORDER_MOVE[event];
-  await tx
-    .update(orders)
-    .set({ status: move.to, updatedAt: new Date() })
-    .where(and(eq(orders.id, orderId), inArray(orders.status, move.from)));
-}
-
-const sponsorMetadataSchema = z.object({
-  orderId: z.uuid(),
-  playerId: z.uuid(),
-  tier: sponsorTierIdSchema,
-  productKey: z.string(),
-});
-
-/** Stripe events that end a checkout without payment. They arrive as `unhandled`, so the raw type decides. */
-const unpaidEventOf = (event: NormalizedPaymentEvent): UnpaidEvent | null => {
-  switch (event.rawType) {
-    case "checkout.session.expired":
-      return "expired";
-    case "payment_intent.payment_failed":
-    case "checkout.session.async_payment_failed":
-      return "failed";
-    default:
-      return null;
-  }
-};
-
-const sponsorEventOf = (event: NormalizedPaymentEvent): SponsorEvent | null => {
-  switch (event.type) {
-    case "checkout.completed":
-      return "paid";
-    case "payment.refunded":
-      return event.refund === "full" ? "refunded" : "partially_refunded";
-    case "payment.disputed":
-      if (event.dispute === "won") return "dispute_won";
-      if (event.dispute === "lost") return "dispute_lost";
-      return "dispute_opened";
-    default:
-      return null;
-  }
-};
-
-/**
- * The payment port's entitlement hook. Turns a verified payment event for a sponsor checkout
- * into a sponsor event for its order; any other event changes nothing.
- */
-export async function sponsorPaymentHook(tx: Tx, event: NormalizedPaymentEvent): Promise<void> {
-  const sponsorEvent = sponsorEventOf(event);
-  const unpaid = unpaidEventOf(event);
-  const metadata = sponsorMetadataSchema.safeParse(event.metadata);
-  if ((sponsorEvent === null && unpaid === null) || !metadata.success) return;
-  const { orderId, playerId, tier, productKey } = metadata.data;
-  if (sponsorTier(tier).productKey !== productKey) return;
-  if (sponsorEvent === null) {
-    if (unpaid) await moveOrder(tx, orderId, unpaid);
-    return;
-  }
-  await applySponsorEvent(tx, sponsorEvent, { orderId, playerId, tier });
-  await moveOrder(tx, orderId, sponsorEvent);
 }
 
 /**
