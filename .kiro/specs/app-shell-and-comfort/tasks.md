@@ -143,7 +143,7 @@
   - Check: at 1440, in Light and Dark, drag a loop on the sky and watch it hold for 12 seconds and fade out by 14; start a drag on the Daily button and see no stroke and the link still work; at 375 with touch emulation swipe up on the grass and see the page scroll, then drag sideways and see a stroke; turn on reduced motion and see a stroke vanish at once at 14 seconds; draw, go to `/daily` and back, and see clean paper; switch the theme and see the next stroke use the other palette; run axe on home
   - _Requirements: 8.7, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 15.3_
 
-- [ ] 13. (FE, Opus 5.5) Village for every public room
+- [x] 13. (FE, Opus 5.5) Village for every public room
   - Files: rewrite `src/features/home-hill/components/village.tsx`; create the planned `village-layout.ts` and `village-layout.test.ts` in `src/features/home-hill/`; modify `src/features/home-hill/components/home-modes.tsx`, `src/features/home-hill/components/home-modes.stories.tsx` (0, 1, 6, 7, 12, 15 and 20 rooms), `src/features/home-hill/copy.ts` (the Room_Card type from ghost-rooms replaces `HomeRoom`), `docs/design/DESIGN.md` (the Home world row's village text)
   - Produces: `layoutVillage`, `villageColumns`; the string-tag and plank layouts; `StackedVillage` lists every room; the accessible names of the design; properties P1 and P2; `MAX_HOUSES` and the tag caps gone
   - Proof: `bun run test:unit src/features/home-hill/village-layout.test.ts`

@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { HomeModes } from "./components/home-modes";
-import { layoutVillage } from "./components/village";
 import { BANNED_WORDS, dailyCopy, dailyStage, HOME_COPY, roomsLine } from "./copy";
 import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, FRESH_DAILY } from "./demo";
 
@@ -52,7 +51,7 @@ describe("home copy", () => {
   });
 
   it("counts live rooms and players", () => {
-    expect(roomsLine(DEMO_ROOMS)).toEqual({ lead: "9 rooms live", rest: "37 players" });
+    expect(roomsLine(DEMO_ROOMS)).toEqual({ lead: "9 rooms live", rest: "38 players" });
     expect(roomsLine(DEMO_ROOMS.slice(0, 1))).toEqual({
       lead: "1 room live",
       rest: "5 players",
@@ -62,16 +61,27 @@ describe("home copy", () => {
 });
 
 describe("home hill", () => {
-  it("links each place into its mode and every house to its room", () => {
+  it("links each place into its mode and every joinable house to its room, skipping full rooms", () => {
     const html = demoHtml();
     const hrefs = new Set([...html.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1]));
     expect(hrefs).toContain("/daily");
     expect(hrefs).toContain("/board");
     expect(hrefs).toContain("/rooms");
-    for (const room of DEMO_ROOMS) expect(hrefs).toContain(`/rooms/${room.code}`);
+    for (const room of DEMO_ROOMS) {
+      if (room.playerCount >= room.maxPlayers) {
+        expect(hrefs).not.toContain(`/rooms/${room.code}`);
+      } else {
+        expect(hrefs).toContain(`/rooms/${room.code}`);
+      }
+    }
     for (const path of ["/privacy", "/terms", "/refund"]) expect(hrefs).toContain(path);
-    expect(text(html)).toContain("Wheels of Doom 5 of 8 · Join");
-    expect(text(html)).toContain("Broom Closet, 2/8 players. Join");
+    const accessible = html
+      .replace(/<span aria-hidden="true">[^<]*<\/span>/g, "")
+      .replace(/<svg[\s\S]*?<\/svg>/g, "")
+      .replace(/<[^>]+>/g, "");
+    expect(accessible).toContain("Wheels of Doom, 5 of 8 players, open. Join");
+    expect(accessible).toContain("Bone Zone, 6 of 8 players, playing. Watch");
+    expect(accessible).toContain("Moon Pie Club, 8 of 8 players, full");
     expect(html).toContain("Continue round 3");
   });
 
@@ -81,39 +91,5 @@ describe("home hill", () => {
     expect(html).toContain("Build a room");
     expect(html).toContain("Start today&#x27;s dig");
     expect(html).not.toContain("Reference picture");
-  });
-});
-
-describe("layoutVillage", () => {
-  const rooms = (n: number) =>
-    Array.from({ length: n }, (_, i) => ({
-      code: `R${String(i).padStart(3, "0")}`,
-      name: `Room ${i}`,
-      players: (i * 5) % 8 || 1,
-      maxPlayers: 8,
-    }));
-
-  it.each([1, 3, 6, 9, 12])("gives %i rooms the same layout every time", (n) => {
-    expect(layoutVillage(rooms(n))).toEqual(layoutVillage(rooms(n)));
-  });
-
-  it("tags every house up to six rooms and the five busiest above that", () => {
-    expect(layoutVillage(rooms(6)).filter((p) => p.tag).length).toBe(6);
-    const nine = layoutVillage(rooms(9));
-    const tagged = nine.filter((p) => p.tag);
-    expect(tagged.length).toBe(5);
-    const minTagged = Math.min(...tagged.map((p) => p.room.players));
-    const maxUntagged = Math.max(...nine.filter((p) => !p.tag).map((p) => p.room.players));
-    expect(minTagged).toBeGreaterThanOrEqual(maxUntagged);
-  });
-
-  it.each([2, 5, 6, 9, 12])("never overlaps two tags on one level for %i rooms", (n) => {
-    const tags = layoutVillage(rooms(n)).flatMap((p) => (p.tag ? [p.tag] : []));
-    for (const a of tags) {
-      for (const b of tags) {
-        if (a === b || a.top !== b.top) continue;
-        expect(Math.abs(a.left - b.left)).toBeGreaterThanOrEqual(32);
-      }
-    }
   });
 });

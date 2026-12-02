@@ -1,3 +1,4 @@
+import type { LobbyCard } from "@repo/shared/contract";
 import { CalendarDays, Clock, type LucideIcon, Pencil, Shovel, User, Users } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
@@ -8,24 +9,17 @@ import { LabelTag } from "~/shared/components/crayon/label-tag";
 import type { Mode } from "~/shared/components/crayon/mode";
 import { site } from "~/shared/config/site";
 import { cn } from "~/shared/lib/utils";
-import {
-  dailyCopy,
-  HOME_COPY,
-  type HomeDaily,
-  type HomeRequest,
-  type HomeRoom,
-  roomsLine,
-} from "../copy";
+import { dailyCopy, HOME_COPY, type HomeDaily, type HomeRequest, roomsLine } from "../copy";
 import { ResetCountdown } from "./countdown";
 import { DesktopLand, StackedGround } from "./land";
 import { AugerIcon, Cloud, CupIcon, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
 import { RoomActions } from "./room-actions";
 import { ScribbleLayer } from "./scribble-layer";
-import { StackedVillage, Village } from "./village";
+import { EmptyVillagePlot, StackedVillage, Village } from "./village";
 
 export interface HomeModesProps {
   daily: HomeDaily;
-  rooms: readonly HomeRoom[];
+  rooms: readonly LobbyCard[];
   request: HomeRequest | null;
 }
 
@@ -381,18 +375,7 @@ export function HomeModes({ daily, rooms, request }: HomeModesProps) {
                 </div>
               </>
             ) : (
-              <Link
-                href={HOME_COPY.multiplayer.href}
-                className={cn(
-                  "flex w-fit -rotate-3 flex-col items-start rounded-[4px_16px_18px_5px/5px_20px_20px_4px] border-[2.5px] border-shadow bg-wood px-3.5 pt-[5px] pb-[7px] font-heading text-[22px] leading-[1.05] text-wood-ink shadow-[2px_3px_0_var(--color-shadow)] hover:-translate-y-0.5 hover:-rotate-1",
-                  focusOutline,
-                )}
-              >
-                For sale
-                <b className="text-[28px] font-normal underline decoration-house-red decoration-[3px] underline-offset-[3px]">
-                  Build a room
-                </b>
-              </Link>
+              <EmptyVillagePlot href={HOME_COPY.multiplayer.href} />
             )}
           </div>
           <div data-paper="" className={ground}>
