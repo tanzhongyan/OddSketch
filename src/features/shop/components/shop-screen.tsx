@@ -1,8 +1,9 @@
 "use client";
 
+import { Suspense } from "react";
 import type { Scenario } from "../fixtures";
 import { PortsProvider } from "../ports-provider";
-import { ShopClient } from "./shop-client";
+import { ShopClient, ShopSkeleton } from "./shop-client";
 
 /** The connected /shop screen: ports first, then the page. */
 export function ShopScreen({
@@ -14,7 +15,9 @@ export function ShopScreen({
 }) {
   return (
     <PortsProvider scenario={scenario}>
-      <ShopClient resumeRedeemId={resumeRedeemId} />
+      <Suspense fallback={<ShopSkeleton />}>
+        <ShopClient resumeRedeemId={resumeRedeemId} />
+      </Suspense>
     </PortsProvider>
   );
 }

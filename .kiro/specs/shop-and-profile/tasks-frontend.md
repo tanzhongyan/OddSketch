@@ -47,7 +47,7 @@
   - Proof: `make stories-build`
   - _Requirements: 2.1 to 2.8, 8.1, 8.4, 8.5, 8.6, 9.2_
 
-- [ ] F3. (FE, Opus 5.5) Shop page on All with filters
+- [x] F3. (FE, Opus 5.5) Shop page on All with filters
   - Needs: F5 (`RedeemDialog`)
   - Files: `components/shop-client.tsx`, `components/try-it-on.tsx`, `shop-client.stories.tsx`; delete `components/sponsor-card.tsx`, `components/buy-dialog.tsx`, `buy-dialog.stories.tsx` and the `BuyBar`; `e2e/shop-profile.spec.ts`
   - Produces: the All grid of cosmetics and Offers, filters in the URL, the empty-filter state, the compact Try it on on phones, the `RedeemDialog` for cosmetics and Offers with the toasts of the design and "Redeemed <name>" in the status region, the link dialog for guests
