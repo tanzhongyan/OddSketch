@@ -489,7 +489,11 @@ class Run {
   badFrame(conn: ConnId, reason: "too_large" | "invalid", now: number) {
     const c = this.s.conns[conn];
     if (!c) return;
-    if (reason === "too_large") return this.close(conn, CLOSE_CODES.message_too_large);
+    if (reason === "too_large") {
+      this.close(conn, CLOSE_CODES.message_too_large);
+      this.userGone(c.userId, now);
+      return;
+    }
     if (!this.counted(conn, now)) return;
     const invalidFrames = c.invalidFrames + 1;
     this.s = {

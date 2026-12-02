@@ -430,6 +430,23 @@ describe("limits", () => {
     expect(h.of("close").at(-1)).toEqual({ kind: "close", conn: "b", code: 4008 });
   });
 
+  it("removes a lobby player whose only connection sent an oversize frame", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.step({ kind: "bad_frame", conn: "b", reason: "too_large", now: h.now });
+    expect(h.state.players.map((p) => p.id)).toEqual([A]);
+  });
+
+  it("starts the grace timer for a mid-match player who sent an oversize frame", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.startMatch("b");
+    h.step({ kind: "bad_frame", conn: "a", reason: "too_large", now: h.now });
+    expect(h.state.players.find((p) => p.id === A)?.connected).toBe(false);
+  });
+
   it("counts power-up proofs and invalid frames against the per-second window", () => {
     const h = harness();
     h.join("a", A);
