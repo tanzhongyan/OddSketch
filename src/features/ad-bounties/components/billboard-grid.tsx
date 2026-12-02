@@ -22,8 +22,17 @@ export function BillboardGrid({ ads, drawHref }: BillboardGridProps) {
     );
   }
   const ranked = [...ads].sort((a, b) => a.rank - b.rank);
+  if (ranked.length === 1 && ranked[0]) {
+    return (
+      <ul className="m-0 grid max-w-xl list-none grid-cols-1 gap-4 p-0">
+        <li className="min-w-0">
+          <BillboardSlot ad={ranked[0]} size="1x1" />
+        </li>
+      </ul>
+    );
+  }
   return (
-    <ul className="m-0 grid list-none grid-flow-dense grid-cols-2 gap-4 p-0 min-[700px]:grid-cols-4">
+    <ul className="m-0 grid list-none grid-flow-dense grid-cols-1 gap-4 p-0 min-[700px]:grid-cols-4">
       {ranked.map((ad) => (
         <li key={ad.id} className="contents">
           <BillboardSlot ad={ad} />

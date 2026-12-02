@@ -2,18 +2,42 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 /** Smoke for Doodle Requests against the in-memory fixture port: no backend is involved. */
-test("the board lists open Requests and pinned drawings", async ({ page }) => {
+test("the board leads with open Requests, prize lists, and the cork pinned wall", async ({
+  page,
+}) => {
   await page.goto("/board");
   await expect(page).toHaveTitle(/Draw/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Doodle Requests");
   await expect(page.getByRole("heading", { name: "Open Requests" })).toBeVisible();
   await expect(page.getByRole("link", { name: /very large cup of cocoa/ })).toBeVisible();
+  await expect(page.getByText("50 points for every approved drawing").first()).toBeVisible();
+  await expect(page.getByText("1st: Espresso Auger + 300 points")).toBeVisible();
+  await expect(page.locator("[data-reference-picture='empty']")).toBeVisible();
+  await expect(page.locator("[data-cork-board]")).toBeVisible();
+  await expect(page.locator("[data-place-ribbon='1']")).toContainText("1st place");
   await expect(page.getByRole("figure").first()).toBeVisible();
+});
+
+test("picking an open Request via Draw it lands on its page, and Tab focuses a pinned drawing", async ({
+  page,
+}) => {
+  await page.goto("/board");
+  await page.getByRole("link", { name: "Draw it" }).first().click();
+  await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001$/);
+  await page.goBack();
+  await expect(page.locator("[data-cork-board]")).toBeVisible();
+  const firstReplay = page
+    .locator("[data-cork-board]")
+    .getByRole("button", { name: "Replay" })
+    .first();
+  await firstReplay.focus();
+  await expect(firstReplay).toBeFocused();
 });
 
 test("a live Request opens its page and the draw screen", async ({ page }) => {
   await page.goto("/board");
   await page.getByRole("link", { name: /very large cup of cocoa/ }).click();
+  await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001$/);
   await page.getByRole("link", { name: "Draw it" }).click();
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("button", { name: "Send it" })).toBeDisabled();
@@ -27,6 +51,7 @@ test("an unknown Request shows the empty grave", async ({ page }) => {
 test("the vote screen runs a duel", async ({ page }) => {
   await page.goto("/board");
   await page.getByRole("link", { name: /haunted loaf/ }).click();
+  await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002$/);
   await page.getByRole("link", { name: "Vote" }).click();
   await page.getByRole("button", { name: "This one, the left drawing" }).click();
   await expect(page.getByText("1 voted")).toBeVisible();

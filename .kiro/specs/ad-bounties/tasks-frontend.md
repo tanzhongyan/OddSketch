@@ -70,7 +70,7 @@ The screens import only these. They never import `~/server/**` and never send a 
   - Proof: `node scripts/playwright-run.mjs board`
   - _Requirements: 12.5_
 
-- [ ] F3. (FE, Opus 5.5) Board layout
+- [x] F3. (FE, Opus 5.5) Board layout
   - Files: create `ABD/components/request-card.tsx`, `ABD/components/request-card.stories.tsx`, `ABD/components/reference-picture.tsx`, `ABD/components/reference-picture.stories.tsx`, `ABD/components/prize-list.tsx`, `ABD/components/prize-list.stories.tsx`, `ABD/components/pinned-wall.tsx`, `ABD/components/pinned-wall.stories.tsx`; modify `ABD/components/billboard-view.tsx`, `ABD/components/billboard-slot.tsx` (place ribbon), `ABD/components/request-screen.tsx`, `src/app/board/page.tsx`, `ABD/index.ts`, `e2e/board.spec.ts`; delete `ABD/components/campaign-strip.tsx`, `campaign-strip.stories.tsx` and `requests-workspace.tsx`
   - Produces: `/board` with open Request cards as the main column, in 1, 2 or 3 columns by width, soonest end first. Each card has a large `ReferencePicture`, the description, `RequesterLine`, `PrizeList`, the time left and "Draw it" or "Vote". `PinnedWall` follows on `CorkBoard`, with place ribbons and replay on hover and focus. The empty wall keeps one wide box that app-shell-and-comfort ticket 10 fills with `AdSlot`. A no-open-Request state points to the wall.
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/board` and read the first card's prize list. Pick an open Request by its "Draw it" button and land on its page. Go back, scroll to the pinned wall and Tab to a pinned drawing to watch it replay. Run the axe check on `/board` at both widths and themes.

@@ -7,7 +7,7 @@ import { Badge } from "~/shared/components/ui/badge";
 import { formatPrizes } from "../lib/client-rules";
 import type { DoodleRequest, PinnedDrawing } from "../types";
 import { BillboardGrid } from "./billboard-grid";
-import { PhaseClock } from "./campaign-strip";
+import { PhaseClock } from "./request-card";
 import { RequesterLine } from "./requester-line";
 
 export interface CampaignPanelProps {
