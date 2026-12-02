@@ -24,7 +24,7 @@
   - Proof: `bunx playwright test e2e/sponsor.spec.ts`
   - _Requirements: 6.1, 6.5, 6.7, 6.8, 6.9, 6.10, 6.11, 6.12, 6.14_
 
-- [ ] F2. (FE, Opus 5.5) Art for the new items
+- [x] F2. (FE, Opus 5.5) Art for the new items
   - Files: create `public/cosmetics/duck-scoop.svg`, `map-trowel.svg`, `moon-rock-pick.svg`, `sock-puppet.svg`, `peekaboo-owl.svg`, `lantern-lou.svg`, `rainbow-smear.svg`, `hourglass-pencil.svg`, `comet-crayon.svg`, `crust-frame.svg`, `keyhole-frame.svg`, `party-streamers.svg`, `playtester-ribbon.svg`
   - Produces: one SVG per new item in the Crayon World style, light and dark readable, from the looks in `catalogue.md`
   - Check: at 375 px and 1440 px, Light and Dark: open `/shop` on All and see each new item's art on its card and in Try it on; axe passes
