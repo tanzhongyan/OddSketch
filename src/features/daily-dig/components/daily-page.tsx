@@ -3,6 +3,7 @@
 import { CREDIT_LINE } from "@repo/shared/contract";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
+import { AdSlot } from "~/shared/components/ad-slot";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { createFixtureRunPort } from "../run/fixture-port";
@@ -112,7 +113,13 @@ export function DailyPage({
           />
         )}
       </div>
-      {bottomSlot ? <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div> : null}
+      {bottomSlot ? (
+        <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div>
+      ) : !summaryPhase ? (
+        <div className="px-2.5 min-[700px]:px-6">
+          <AdSlot slot="daily-bottom" drawing={null} supportHref={supportHref} />
+        </div>
+      ) : null}
       {view.recognizerNeeded ? <RecognizerBridge key={view.recognizerAttempt} view={view} /> : null}
       <p className="m-0 px-3 text-sm text-muted-foreground min-[700px]:px-6">{CREDIT_LINE}</p>
     </main>

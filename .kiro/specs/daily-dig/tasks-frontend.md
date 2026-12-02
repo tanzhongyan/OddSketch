@@ -267,7 +267,7 @@ Each line has its check in the task named; checks are Storybook stories or a man
   - Proof: `bunx playwright test e2e/daily.spec.ts`
   - _Requirements: 15.14_
 
-- [ ] F18. (FE, Opus 5.5) Daily ad slots
+- [x] F18. (FE, Opus 5.5) Daily ad slots
   - Files: modify `src/features/daily-dig/components/daily-page.tsx` (render `daily-bottom` after the grid), `src/app/daily/page.tsx` (pass `supportHref`), `e2e/daily.spec.ts`
   - Consumes: `AdSlot` and the `daily-bottom` entry of `AD_SLOTS` (app-shell-and-comfort); its AdSlot ticket already swaps the `daily-side` billboard card in `daily-round.tsx`
   - Produces: design "Ad slots"
