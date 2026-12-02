@@ -30,7 +30,13 @@ describe("lobbyReducer", () => {
     expect(s.cards).toEqual([b]);
   });
 
-  it("tracks the channel status", () => {
-    expect(lobbyReducer(initialLobbyState, { kind: "status", status: "open" }).status).toBe("open");
+  it("tracks the channel status and resets to loading on retry", () => {
+    const open = lobbyReducer(initialLobbyState, { kind: "status", status: "open" });
+    expect(open.status).toBe("open");
+    const loaded = lobbyReducer(open, {
+      kind: "message",
+      message: { type: "lobby_cards", cards: [a] },
+    });
+    expect(lobbyReducer(loaded, { kind: "reset" })).toEqual(initialLobbyState);
   });
 });

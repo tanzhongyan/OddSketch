@@ -38,7 +38,7 @@ test("two players join a room, the host starts, and the watcher sees the match",
   expect((await new AxeBuilder({ page: guest }).analyze()).violations).toEqual([]);
   await expect(host.getByRole("heading", { name: /Players 3 of 8/ })).toBeVisible();
 
-  await guest.getByRole("button", { name: "Ready" }).click();
+  await guest.getByRole("button", { name: "Ready", exact: true }).click();
   await expect(host.getByRole("button", { name: "Start match" })).toBeEnabled();
   await host.getByRole("button", { name: "Start match" }).click();
 

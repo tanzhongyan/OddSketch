@@ -111,4 +111,53 @@ describe("mock room server", () => {
     expect((await call("/lobby/cards")).status).toBe(200);
     expect((await call("/lobby/cards", { secret: false })).status).toBe(401);
   });
+
+  it("seeds lobby cards via POST /__lobby with Room_Names and resets cleanly", async () => {
+    const seeded = await fetch(`http://${BASE}/__lobby`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ count: 6, states: ["open", "mid_match", "full"] }),
+    });
+    expect(seeded.status).toBe(200);
+    const { cards } = (await seeded.json()) as {
+      cards: {
+        code: string;
+        name: string;
+        playerCount: number;
+        maxPlayers: number;
+        phase: string;
+      }[];
+    };
+    expect(cards).toHaveLength(6);
+    expect(new Set(cards.map((c) => c.name)).size).toBe(6);
+    expect(cards.every((c) => c.name.length > 0 && c.name.length <= 18)).toBe(true);
+
+    const frames = await collect("/lobby", (f) => f.some((m) => m.type === "lobby_cards"));
+    const listed = frames.find((m) => m.type === "lobby_cards")?.cards as { code: string }[];
+    expect(listed).toHaveLength(6);
+
+    const openCard = cards.find((c) => c.phase === "lobby" && c.playerCount < c.maxPlayers);
+    const midCard = cards.find((c) => c.phase === "playing" && c.playerCount < c.maxPlayers);
+    const fullCard = cards.find((c) => c.playerCount === c.maxPlayers);
+    expect(openCard && midCard && fullCard).toBeTruthy();
+    expect((await fetch(`http://${BASE}/rooms/${openCard?.code}`)).status).toBe(200);
+    expect((await fetch(`http://${BASE}/rooms/${fullCard?.code}`)).status).toBe(404);
+
+    // Joining a seeded mid_match room lands in playing phase as a Spectator.
+    const midFrames = await collect(`/rooms/${midCard?.code}`, (f) =>
+      f.some((m) => m.type === "snapshot"),
+    );
+    expect(midFrames.find((m) => m.type === "snapshot")).toMatchObject({ phase: "playing" });
+
+    // Restore default lobby.
+    const reset = await fetch(`http://${BASE}/__lobby`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ reset: true }),
+    });
+    expect(reset.status).toBe(200);
+    const resetFrames = await collect("/lobby", (f) => f.some((m) => m.type === "lobby_cards"));
+    const restored = resetFrames.find((m) => m.type === "lobby_cards")?.cards as { code: string }[];
+    expect(restored.map((c) => c.code)).toContain("ABCD");
+  });
 });

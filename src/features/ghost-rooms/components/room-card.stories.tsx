@@ -22,9 +22,13 @@ type Story = StoryObj<typeof RoomCard>;
 
 export const Open: Story = {};
 export const Full: Story = { args: { card: full } };
-export const InAMatch: Story = { args: { card: { ...open, phase: "playing", playerCount: 5 } } };
-export const LongHandle: Story = {
+export const MidMatch: Story = { args: { card: { ...open, phase: "playing", playerCount: 5 } } };
+export const LongNameAndHandle: Story = {
   args: {
-    card: { ...open, hostHandle: "Sir Reginald Fluffernutter the Third of Marshmallow Hollow" },
+    card: {
+      ...open,
+      name: "Whispering Cellar",
+      hostHandle: "Sir Reginald Fluffernutter the Third of Marshmallow Hollow",
+    },
   },
 };

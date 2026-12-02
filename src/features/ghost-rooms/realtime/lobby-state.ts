@@ -8,6 +8,7 @@ export interface LobbyState {
 }
 
 export type LobbyEvent =
+  | { kind: "reset" }
   | { kind: "status"; status: ChannelStatus }
   | { kind: "message"; message: LobbyMessage };
 
@@ -15,6 +16,7 @@ export const initialLobbyState: LobbyState = { status: "connecting", loaded: fal
 
 /** Folds lobby messages into the room list. Pure. */
 export function lobbyReducer(state: LobbyState, event: LobbyEvent): LobbyState {
+  if (event.kind === "reset") return initialLobbyState;
   if (event.kind === "status") return { ...state, status: event.status };
   const { message } = event;
   switch (message.type) {

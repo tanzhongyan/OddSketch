@@ -3,26 +3,38 @@ import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { cn } from "~/shared/lib/utils";
+import { sortRoomCards } from "../lib/room-list";
 import { RoomCard } from "./room-card";
 
 export interface RoomListProps {
-  status: "loading" | "error" | "ready";
+  status: "loading" | "error" | "ready" | "unavailable";
   cards: readonly LobbyCard[];
   onRetry?: () => void;
   className?: string;
 }
 
-/** Public rooms with loading, empty and error states. */
+/** Public rooms in `sortRoomCards` order with loading, empty, error and unavailable states. */
 export function RoomList({ status, cards, onRetry, className }: RoomListProps) {
+  if (status === "unavailable") {
+    return (
+      <StickerCard role="status" variant="dashed" className={cn("max-w-md gap-1 py-4", className)}>
+        <h2 className="m-0 font-heading text-2xl">Rooms are not open yet</h2>
+        <p className="m-0">The room server is not connected. Try again soon.</p>
+      </StickerCard>
+    );
+  }
   if (status === "loading") {
     return (
       <div
         role="status"
         aria-label="Loading rooms"
-        className={cn("grid gap-3 min-[700px]:grid-cols-2", className)}
+        className={cn(
+          "grid grid-cols-1 gap-3 min-[700px]:grid-cols-2 min-[1180px]:grid-cols-3",
+          className,
+        )}
       >
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
+        <Skeleton className="h-28 rounded-[18px_24px_16px_22px]" />
+        <Skeleton className="h-28 rounded-[18px_24px_16px_22px]" />
       </div>
     );
   }
@@ -47,11 +59,15 @@ export function RoomList({ status, cards, onRetry, className }: RoomListProps) {
       </StickerCard>
     );
   }
+  const sorted = sortRoomCards(cards);
   return (
     <ul
-      className={cn("m-0 grid list-none grid-cols-1 gap-3 p-0 min-[700px]:grid-cols-2", className)}
+      className={cn(
+        "m-0 grid list-none grid-cols-1 gap-3 p-0 min-[700px]:grid-cols-2 min-[1180px]:grid-cols-3",
+        className,
+      )}
     >
-      {cards.map((card) => (
+      {sorted.map((card) => (
         <RoomCard key={card.code} card={card} />
       ))}
     </ul>

@@ -134,7 +134,7 @@ Frontend code imports message types, constants and settings from `packages/share
   - Proof: `bun run test:unit src/features/ghost-rooms/lib/room-list.test.ts`
   - _Requirements: 3.4, 3.8, 3.14_
 
-- [ ] F11. (FE, Opus 5.5) `/rooms` page and room cards
+- [x] F11. (FE, Opus 5.5) `/rooms` page and room cards
   - Needs: F10; room-realtime-do task 2 (the mock runs the Room_Machine)
   - Files: modify `components/room-card.tsx`, `room-list.tsx`, `rooms-home.tsx` and their stories; modify `scripts/mock-room-server.ts` (Room_Names on cards, a mock-only `POST /__lobby { count, states }` that replaces the listed cards) and `scripts/mock-room-server.test.ts`; create `e2e/rooms-layout.spec.ts`
   - Produces: cards with the Room_Name, code, "N of M players", a Room_State label and the host; `full` cards as plain list items; `open` and `mid_match` cards as links of at least 44 px with an accessible name that holds name, code, count and state; the list in `sortRoomCards` order with no cap; one column below 700 px; create and join above the list; the "N of 20 public rooms in use" line; loading, empty, error with reconnect and unavailable states; stories `Empty`, `One`, `Six`, `Seven`, `Twelve`, `Twenty`, `Loading`, `Error`, `Unavailable`
