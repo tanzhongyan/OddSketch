@@ -520,13 +520,14 @@ describe("castVote", () => {
     const ad2 = await rows.ad(campaign.id);
     const ad3 = await rows.ad(campaign.id);
 
-    const [resA, resB] = await Promise.all([
+    // allSettled: a rejection must not leave the other vote in flight while afterEach cleans up.
+    const [resA, resB] = await Promise.allSettled([
       castIssued(voterA, { campaignId: campaign.id, winnerId: ad1.id, loserId: ad2.id }),
       castIssued(voterB, { campaignId: campaign.id, winnerId: ad2.id, loserId: ad3.id }),
     ]);
 
-    expect(resA).toEqual({ ok: true });
-    expect(resB).toEqual({ ok: true });
+    expect(resA).toEqual({ status: "fulfilled", value: { ok: true } });
+    expect(resB).toEqual({ status: "fulfilled", value: { ok: true } });
 
     const r1 = await ratingOf(ad1.id);
     const r2 = await ratingOf(ad2.id);
@@ -617,7 +618,8 @@ describe("castVote", () => {
     const adZ = await rows.ad(campaign.id);
     const voters = await Promise.all(Array.from({ length: 12 }, () => rows.player()));
 
-    const outcomes = await Promise.all(
+    // allSettled: a rejection must not leave the other votes in flight while afterEach cleans up.
+    const outcomes = await Promise.allSettled(
       voters.map((voter, idx) =>
         castIssued(voter, {
           campaignId: campaign.id,
@@ -627,7 +629,7 @@ describe("castVote", () => {
       ),
     );
 
-    expect(outcomes.every((o) => o.ok)).toBe(true);
+    expect(outcomes.filter((o) => o.status === "rejected")).toEqual([]);
     const stored = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
     expect(stored).toHaveLength(12);
   });
