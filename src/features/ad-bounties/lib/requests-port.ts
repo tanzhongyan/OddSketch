@@ -43,6 +43,31 @@ export function appErrorCode(error: unknown): AppErrorCode | undefined {
   return typeof data?.appCode === "string" ? (data.appCode as AppErrorCode) : undefined;
 }
 
+export type VoteErrorKind = "cap" | "pair";
+
+const VOTE_CODES: Record<string, VoteErrorKind> = {
+  VOTE_CAP_REACHED: "cap",
+  PAIR_NOT_ISSUED: "pair",
+};
+
+/**
+ * The vote refusals `votes.cast` raises. The contract carries it as `data.appCode` (`vote_cap_reached`,
+ * `pair_not_issued`); `data.code` and the message are read too, in either case, so a change in
+ * where it travels does not show raw text.
+ */
+export function voteErrorKind(error: unknown): VoteErrorKind | null {
+  const candidates = [
+    errorCode(error),
+    appErrorCode(error),
+    error instanceof Error ? error.message : undefined,
+  ];
+  for (const candidate of candidates) {
+    const kind = candidate === undefined ? undefined : VOTE_CODES[candidate.toUpperCase()];
+    if (kind) return kind;
+  }
+  return null;
+}
+
 export const LINK_REQUIRED_MESSAGE = "Link your account to do this";
 
 /** True when the server refused a guest on a linked-only action. */
@@ -64,8 +89,20 @@ export function isRequestNotOpen(error: unknown): boolean {
 export function isHandledCastError(error: unknown): boolean {
   const code = errorCode(error);
   return Boolean(
-    error && code !== undefined && !isRequestNotOpen(error) && castOutcome(code) === "next",
+    error &&
+      code !== undefined &&
+      !isRequestNotOpen(error) &&
+      voteErrorKind(error) === null &&
+      castOutcome(code) === "next",
   );
+}
+
+/** What a failed vote means for the duel screen: move on, stop at the cap, replace the pair, or show an error. */
+export function castFailure(error: unknown): "duplicate" | "cap" | "pair" | "error" {
+  const vote = voteErrorKind(error);
+  if (vote === "cap") return "cap";
+  if (vote === "pair") return "pair";
+  return isHandledCastError(error) ? "duplicate" : "error";
 }
 
 /** Returns the error to display on the duel screen, suppressing handled duplicate-vote conflicts. */

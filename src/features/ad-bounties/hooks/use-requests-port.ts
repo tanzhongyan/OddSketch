@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { createFixtureRequestsPort } from "../lib/fixture-port";
+import { useMemo } from "react";
+import { useTRPCClient } from "~/trpc/react";
 import type { RequestsPort } from "../lib/requests-port";
+import { createTrpcRequestsPort } from "../lib/trpc-port";
 
 /**
- * The port every Request screen reads. It is the fixture port today, created once per mounted
- * screen so vote state is not shared across requests; the tRPC-backed port replaces it here
- * and nowhere else.
+ * The port every Request screen reads: the tRPC-backed port over the `ads`, `votes` and `admin`
+ * routes. Stories answer the same routes from the contract fixtures through the mock link.
  */
 export function useRequestsPort(): RequestsPort {
-  const [port] = useState(createFixtureRequestsPort);
-  return port;
+  const client = useTRPCClient();
+  return useMemo(() => createTrpcRequestsPort(client), [client]);
 }

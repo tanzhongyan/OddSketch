@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDrawingCanvas } from "~/features/canvas-engine";
 import { useBillboard } from "../hooks/use-billboard";
 import { useSubmitAd } from "../hooks/use-submit-ad";
+import { requestErrorCopy } from "../lib/error-copy";
 import { errorCode, isLinkRequired } from "../lib/requests-port";
 import { AD_ROUND_MS } from "../schemas/ad-bounties";
 import { BillboardGridSkeleton } from "./billboard-grid";
@@ -23,8 +24,7 @@ function useRoundClock(startedAt: number | null, totalMs: number) {
 
 function describeError(error: unknown): string | null {
   if (!error) return null;
-  if (errorCode(error) === "TOO_MANY_REQUESTS") return "Slow down a little, then try again.";
-  return error instanceof Error ? error.message : "Something went wrong. Try again.";
+  return requestErrorCopy(error);
 }
 
 /** The /board/[campaign]/draw body: starts a 30 s clock, stops ink at 0 and sends the drawing. */

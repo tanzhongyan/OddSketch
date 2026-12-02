@@ -2,9 +2,11 @@
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { appendSkipKey } from "../lib/client-rules";
+import { requestErrorCopy } from "../lib/error-copy";
 import { pairKey } from "../lib/pairing";
-import { isHandledCastError, visibleDuelError } from "../lib/requests-port";
+import { castFailure, visibleDuelError } from "../lib/requests-port";
 import type { Duel } from "../types";
 import { useRequestsPort } from "./use-requests-port";
 
@@ -19,6 +21,8 @@ export function useDuel(campaignId: string) {
   // Every vote or skip changes the key, so the next pair is fetched fresh.
   const [round, setRound] = useState(0);
   const submittedRoundRef = useRef<number | null>(null);
+  // The server stopped the voter at the vote cap, or replaced a pair it no longer vouches for.
+  const [capReached, setCapReached] = useState(false);
 
   const query = useQuery<Duel>({
     queryKey: ["requests", "duel", campaignId, round],
@@ -32,7 +36,20 @@ export function useDuel(campaignId: string) {
   const cast = useMutation<{ ok: true }, Error, { winnerId: string; loserId: string }>({
     mutationFn: (input) => port.cast({ campaignId, ...input }),
     onSettled: (_data, error, input) => {
-      if (!error || isHandledCastError(error)) {
+      const failure = error ? castFailure(error) : null;
+      if (failure === "cap") {
+        cast.reset();
+        setCapReached(true);
+        return;
+      }
+      if (failure === "pair") {
+        cast.reset();
+        submittedRoundRef.current = null;
+        toast(requestErrorCopy(error));
+        setRound((n) => n + 1);
+        return;
+      }
+      if (!error || failure === "duplicate") {
         if (error) {
           cast.reset();
         } else {
@@ -55,6 +72,7 @@ export function useDuel(campaignId: string) {
     isLoading: query.isLoading,
     error: visibleDuelError(query.error, cast.error),
     voted,
+    capReached,
     isCasting: busy,
     pick(winnerId: string) {
       if (!current || busy || submittedRoundRef.current === round) return;

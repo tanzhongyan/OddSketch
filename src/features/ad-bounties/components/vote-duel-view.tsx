@@ -9,6 +9,7 @@ import { CrayonLink } from "~/shared/components/crayon/crayon-link";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { useDuel } from "../hooks/use-duel";
 import { useRequestsPort } from "../hooks/use-requests-port";
+import { requestErrorCopy } from "../lib/error-copy";
 import { errorCode, isLinkRequired, isRequestNotOpen } from "../lib/requests-port";
 import { BillboardGridSkeleton } from "./billboard-grid";
 import { LinkPrompt } from "./link-required-notice";
@@ -19,7 +20,7 @@ import { VoteDuel } from "./vote-duel";
 export function VoteDuelView({ campaignId }: { campaignId: string }) {
   const port = useRequestsPort();
   const [continuedPastSession, setContinuedPastSession] = useState(false);
-  const { duel, isLoading, error, voted, isCasting, pick, skip, next, refetch } =
+  const { duel, isLoading, error, voted, capReached, isCasting, pick, skip, next, refetch } =
     useDuel(campaignId);
   const report = useMutation<{ ok: true }, Error, string>({
     mutationFn: (adId) => port.report({ adId }),
@@ -30,7 +31,7 @@ export function VoteDuelView({ campaignId }: { campaignId: string }) {
     onError: (reportError) => {
       // A drawing that is already gone counts as handled.
       if (errorCode(reportError) === "NOT_FOUND") next();
-      else toast.error(reportError.message);
+      else toast.error(requestErrorCopy(reportError));
     },
   });
 
@@ -62,6 +63,16 @@ export function VoteDuelView({ campaignId }: { campaignId: string }) {
         title="The pair did not load"
         message="Check your connection, then try again."
         onRetry={refetch}
+        back={back}
+      />
+    );
+  }
+  if (capReached) {
+    return (
+      <RequestNotice
+        role="status"
+        title="That is all your votes"
+        message={requestErrorCopy({ data: { appCode: "vote_cap_reached" } })}
         back={back}
       />
     );
