@@ -75,7 +75,17 @@ export const env = createEnv({
     /** Bearer secret guarding /api/cron/*. Unset means crons run in local development only. */
     CRON_SECRET: z.string().min(1).optional(),
     /** Active payment provider adapter key (`src/server/payments/index.ts`). */
-    PAYMENT_PROVIDER: z.enum(["stripe"]).default("stripe"),
+    PAYMENT_PROVIDER: z.enum(["stripe", "adyen"]).default("stripe"),
+    /** Adyen API key. With the merchant account and HMAC key it enables the Adyen order provider when PAYMENT_PROVIDER=adyen. */
+    ADYEN_API_KEY: z.string().min(1).optional(),
+    /** Adyen merchant account code. */
+    ADYEN_MERCHANT_ACCOUNT: z.string().min(1).optional(),
+    /** Adyen webhook HMAC key from the customer area, as hex. */
+    ADYEN_HMAC_KEY: z.string().min(1).optional(),
+    /** Adyen environment. `test` is refused in production. */
+    ADYEN_ENVIRONMENT: z.enum(["test", "live"]).default("test"),
+    /** Adyen live URL prefix (the `<prefix>-checkout-live` host). Required when ADYEN_ENVIRONMENT=live. */
+    ADYEN_LIVE_URL_PREFIX: z.string().min(1).optional(),
     /** Stripe webhook signing secret per environment. Unset means the webhook answers 503. */
     STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     /** Stripe secret or restricted API key (sk_ or rk_). Unset disables checkout and portal calls. */
@@ -122,7 +132,7 @@ export const env = createEnv({
     NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
     /** Supabase anon (publishable) key; safe in the browser because RLS guards the data. */
     NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
-    /** Base address of the realtime Worker, `ws://` or `wss://` (local mock: ws://localhost:8787). */
+    /** Base address of the realtime Worker, `ws://` or `wss://` (local mock: ws://localhost:8788). */
     NEXT_PUBLIC_ROOMS_URL: z
       .string()
       .regex(/^wss?:\/\//)
@@ -152,6 +162,11 @@ export const env = createEnv({
     SENTRY_DSN: process.env.SENTRY_DSN,
     CRON_SECRET: process.env.CRON_SECRET,
     PAYMENT_PROVIDER: process.env.PAYMENT_PROVIDER,
+    ADYEN_API_KEY: process.env.ADYEN_API_KEY,
+    ADYEN_MERCHANT_ACCOUNT: process.env.ADYEN_MERCHANT_ACCOUNT,
+    ADYEN_HMAC_KEY: process.env.ADYEN_HMAC_KEY,
+    ADYEN_ENVIRONMENT: process.env.ADYEN_ENVIRONMENT,
+    ADYEN_LIVE_URL_PREFIX: process.env.ADYEN_LIVE_URL_PREFIX,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
@@ -243,6 +258,12 @@ if (typeof window === "undefined" && !skipValidation) {
   }
   if (isProduction && !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error("SUPABASE_SERVICE_ROLE_KEY must be set in production environments.");
+  }
+  if (isProduction && env.ADYEN_API_KEY && env.ADYEN_ENVIRONMENT !== "live") {
+    throw new Error("ADYEN_ENVIRONMENT must be live when ADYEN_API_KEY is set in production.");
+  }
+  if (env.ADYEN_API_KEY && env.ADYEN_ENVIRONMENT === "live" && !env.ADYEN_LIVE_URL_PREFIX) {
+    throw new Error("ADYEN_LIVE_URL_PREFIX is required when ADYEN_ENVIRONMENT is live.");
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
     throw new Error("EMAIL_FROM is required when RESEND_API_KEY is set.");

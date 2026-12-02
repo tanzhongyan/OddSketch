@@ -101,4 +101,26 @@ describe("sponsor.checkoutStatus", () => {
       status: "pending",
     });
   });
+
+  it.each([
+    ["checkout.session.expired"],
+    ["payment_intent.payment_failed"],
+    ["checkout.session.async_payment_failed"],
+  ])("reports failed after %s", async (rawType) => {
+    const { caller, order, sessionId } = await checkedOut();
+    await hook(event(order, { type: "unhandled", rawType, amountMinor: null, currency: null }));
+    expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "failed" });
+    const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
+    expect(row?.status).toBe(rawType === "checkout.session.expired" ? "expired" : "failed");
+  });
+
+  it("still lets a paid event through after a failed attempt, and never moves a paid order back", async () => {
+    const { caller, order, sessionId } = await checkedOut();
+    await hook(event(order, { type: "unhandled", rawType: "payment_intent.payment_failed" }));
+    await hook(event(order, {}));
+    expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "paid" });
+    await hook(event(order, { type: "unhandled", rawType: "checkout.session.expired" }));
+    const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
+    expect(row?.status).toBe("paid");
+  });
 });

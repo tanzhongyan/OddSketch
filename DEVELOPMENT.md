@@ -102,7 +102,7 @@ One `Ctrl-C` stops the app, the Worker, and local Supabase together.
 
 1. Copy `.env.example` to `.env`, set `NEXT_PUBLIC_ROOMS_URL="ws://127.0.0.1:8787"` and `WORKER_URL="http://127.0.0.1:8787"`, and fill `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from `supabase status`.
 2. Copy `workers/.dev.vars.example` to `workers/.dev.vars`. Set `WORKER_SECRET` and `POWERUP_PROOF_SECRET` to the same 32+ character strings in both `.env` and `workers/.dev.vars`. Leave `SUPABASE_JWT_SECRET` set from `supabase status` when running local Supabase.
-3. Run `make dev-all`. Note that `make mock-rooms` listens on the same port (`8787`) as `make workers-dev`, so run only one of the two at a time.
+3. Run `make dev-all`. Note that `make mock-rooms` listens on `8788`, so it can run beside `make workers-dev` (`8787`); point `NEXT_PUBLIC_ROOMS_URL` at the one you want.
 
 ### OAuth provider secrets
 
@@ -147,6 +147,8 @@ Set the callback URL to `http://127.0.0.1:54321/auth/v1/callback` in each OAuth 
 | `FEATURE_FLAGS_OVERRIDE`                                                                                                                                               | app server                             | JSON override, e.g. `{"cosmetics_shop":true,"sponsor_page":true}` | unset                                         | unset                                            |
 | `EDGE_CONFIG`                                                                                                                                                          | app server                             | Optional Edge Config connection string for the flag store         | unset                                         | unset                                            |
 | `PAYMENT_PROVIDER`                                                                                                                                                     | app server                             | `stripe`                                                          | `stripe`                                      | `stripe`                                         |
+| `ADYEN_API_KEY`, `ADYEN_MERCHANT_ACCOUNT`, `ADYEN_HMAC_KEY`                                                                                                            | app server                             | unset                                                             | optional, with `PAYMENT_PROVIDER=adyen`       | optional, with `PAYMENT_PROVIDER=adyen`          |
+| `ADYEN_ENVIRONMENT`, `ADYEN_LIVE_URL_PREFIX`                                                                                                                           | app server                             | `test`                                                            | `test`                                        | Req `live` when an Adyen key is set              |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                                                                                                           | app server                             | test key; secret from `stripe listen`                             | Req: test-mode key and endpoint secret        | Req: live key and endpoint secret                |
 | `NEXT_PUBLIC_SITE_URL`                                                                                                                                                 | browser, app server                    | unset; `http://localhost:3000` is used                            | unset; the Vercel host is used                | Req: canonical `https://` URL                    |
 | `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL`                                                                                                                            | browser, app server                    | unset                                                             | set by Vercel                                 | set by Vercel                                    |
@@ -156,6 +158,7 @@ Set the callback URL to `http://127.0.0.1:54321/auth/v1/callback` in each OAuth 
 | `RESEND_API_KEY`, `EMAIL_FROM`                                                                                                                                         | app server                             | optional; console mail in dev                                     | optional (`EMAIL_FROM` required if key set)   | optional (`EMAIL_FROM` required if key set)      |
 | `POSTHOG_API_KEY`, `POSTHOG_HOST`                                                                                                                                      | app server                             | optional (dormant when unset)                                     | optional                                      | optional                                         |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_POSTHOG_REPLAY`, `NEXT_PUBLIC_POSTHOG_HEATMAPS`                                                    | browser                                | optional (dormant when unset)                                     | optional                                      | optional                                         |
+| `NEXT_PUBLIC_FIXTURE_PORTS`                                                                                                                                            | browser                                | `false`                                                           | `false`                                       | forced `false`                                   |
 | `SENTRY_DSN`                                                                                                                                                           | app server                             | optional (dormant when unset)                                     | optional                                      | optional                                         |
 | `POSTGRES_PORT`                                                                                                                                                        | compose only                           | `5432`                                                            | unset                                         | unset                                            |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET` | local Supabase, `supabase config push` | test OAuth apps                                                   | preview OAuth apps                            | production OAuth apps                            |
@@ -167,8 +170,8 @@ Set the callback URL to `http://127.0.0.1:54321/auth/v1/callback` in each OAuth 
 
 `make mock-rooms` starts a local stand-in for the realtime Worker, so the room screens run with no Worker and no Supabase.
 
-1. Run `make mock-rooms`. It listens on port 8787, or on `MOCK_ROOMS_PORT`.
-2. Set `NEXT_PUBLIC_ROOMS_URL="ws://localhost:8787"` in `.env`, then run `make dev`.
+1. Run `make mock-rooms`. It listens on port 8788, or on `MOCK_ROOMS_PORT`.
+2. Set `NEXT_PUBLIC_ROOMS_URL="ws://localhost:8788"` in `.env`, then run `make dev`.
 3. Open `/rooms`. Public room `ABCD` exists on start. Create more from the page.
 
 Each room runs the same room machine as the Worker (`packages/shared/contract/match/room-machine.ts`), so the messages, errors and close codes match.
@@ -269,7 +272,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `DB_MAX_CONNECTIONS`                        | No       | `10`/`5` | Max PostgreSQL pool connections (`10` in prod, `5` in dev)                                                               |
 | `NEXT_PUBLIC_SUPABASE_URL`                  | Prod     | none     | Supabase API URL (`http://127.0.0.1:54321` locally). Boot fails in prod/preview when unset                               |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`             | Prod     | none     | Supabase anon key for browser auth; shown by `supabase status`. Boot fails in prod/preview when unset                    |
-| `NEXT_PUBLIC_ROOMS_URL`                     | No       | none     | Realtime Worker address (`ws://localhost:8787` for `make mock-rooms`). Rooms show an unavailable notice when unset       |
+| `NEXT_PUBLIC_ROOMS_URL`                     | No       | none     | Realtime Worker address (`ws://localhost:8788` for `make mock-rooms`). Rooms show an unavailable notice when unset       |
 | `POSTGRES_PORT`                             | No       | `5432`   | Host port for the local PostgreSQL Docker container                                                                      |
 | `RESEND_API_KEY`                            | No       | none     | Resend API key for email. Unset prints to console in local dev only                                                      |
 | `EMAIL_FROM`                                | No       | none     | Sender address. Required when `RESEND_API_KEY` is set                                                                    |
@@ -282,6 +285,12 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `SENTRY_DSN`                                | No       | none     | Optional Sentry DSN for server error reporting in `src/instrumentation.ts` and tRPC                                      |
 | `CRON_SECRET`                               | No       | none     | Bearer secret for `cronAuthorized` in `src/server/cron.ts` (guards `/api/cron/retention`)                                |
 | `PAYMENT_PROVIDER`                          | No       | `stripe` | Active gateway adapter key in `src/server/payments/index.ts`                                                             |
+| `ADYEN_API_KEY`                             | No       | none     | Adyen API key (server-only). Used only when `PAYMENT_PROVIDER=adyen` and the merchant account and HMAC key are set       |
+| `ADYEN_MERCHANT_ACCOUNT`                    | No       | none     | Adyen merchant account code (server-only)                                                                                |
+| `ADYEN_HMAC_KEY`                            | No       | none     | Adyen webhook HMAC key, hex (server-only)                                                                                |
+| `ADYEN_ENVIRONMENT`                         | No       | `test`   | `test` or `live`. Boot fails in production when an Adyen key is set and this is not `live`                               |
+| `ADYEN_LIVE_URL_PREFIX`                     | No       | none     | The `<prefix>` of the live checkout host. Required when `ADYEN_ENVIRONMENT=live`                                         |
+| `NEXT_PUBLIC_FIXTURE_PORTS`                 | No       | `false`  | In-memory fixture ports for e2e on fakes. **Forced off when `NODE_ENV=production`**, so e2e on `next start` gets none    |
 | `STRIPE_WEBHOOK_SECRET`                     | No       | none     | Stripe webhook signing secret. Unset returns `503` on webhook routes                                                     |
 | `STRIPE_SECRET_KEY`                         | No       | none     | Stripe secret or restricted key (`sk_` or `rk_`) for checkout and billing portal sessions                                |
 | `SUPABASE_SERVICE_ROLE_KEY`                 | No       | none     | Supabase service role key. Bypasses RLS, so server-only; shown by `supabase status`                                      |

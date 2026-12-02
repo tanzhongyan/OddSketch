@@ -1,3 +1,4 @@
+import "~/features/cosmetics/server"; // registers the sponsor entitlement hook with the payment port
 import { cronAuthorized } from "~/server/cron";
 import { db } from "~/server/db";
 import { logError } from "~/server/log";

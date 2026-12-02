@@ -111,6 +111,28 @@ describe("preview and production boot guard", () => {
     ).resolves.toBeDefined();
   });
 
+  it("refuses a test-environment Adyen key in production, and accepts a live one", async () => {
+    const base = {
+      NODE_ENV: "production",
+      VERCEL_ENV: "production",
+      NEXT_BUILDING: "",
+      ...PRODUCTION_REQUIRED,
+      PAYMENT_PROVIDER: "adyen",
+      ADYEN_API_KEY: "AQE-key",
+      ADYEN_MERCHANT_ACCOUNT: "OddSketchECOM",
+      ADYEN_HMAC_KEY: "ab".repeat(32),
+    };
+    await expect(loadEnv({ ...base, ADYEN_ENVIRONMENT: "test" })).rejects.toThrow(
+      /ADYEN_ENVIRONMENT/,
+    );
+    await expect(
+      loadEnv({ ...base, ADYEN_ENVIRONMENT: "live", ADYEN_LIVE_URL_PREFIX: "abc123-company" }),
+    ).resolves.toBeDefined();
+    await expect(
+      loadEnv({ ...base, ADYEN_ENVIRONMENT: "test", VERCEL_ENV: "preview" }),
+    ).resolves.toBeDefined();
+  });
+
   it("does not throw in development or test when optional variables are unset", async () => {
     const cleared = Object.fromEntries(
       Object.keys(PRODUCTION_REQUIRED).map((key) => [key, undefined]),

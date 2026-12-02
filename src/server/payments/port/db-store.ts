@@ -1,6 +1,6 @@
 import { and, eq, lt } from "drizzle-orm";
 import type { db as database } from "~/server/db";
-import { orders } from "~/server/db/schema";
+import { orderStatusAudit, orders } from "~/server/db/schema";
 import { logRequest } from "~/server/log";
 import type { OrderRecord, OrderStatus, OrderStore } from "./types";
 
@@ -13,9 +13,7 @@ const toRecord = (row: typeof orders.$inferSelect): OrderRecord => ({
 
 /**
  * Orders over Postgres. `transition` is a compare-and-set update in a transaction.
- * shortcut: the audit row is a JSON log line until Server-A adds an order audit table
- * (see build-server-b.md "Needs from Server-A"); then write the row in this transaction.
- * Not run against a database yet: the local schema was behind migration 0016.
+ * The audit row (`order_status_audit`) is written in the same transaction as the change.
  */
 export function createDbOrderStore(db: Db): OrderStore {
   return {
@@ -52,6 +50,13 @@ export function createDbOrderStore(db: Db): OrderStore {
           .where(and(eq(orders.id, input.orderId), eq(orders.status, input.from)))
           .returning({ id: orders.id });
         if (updated.length === 0) return false;
+        await tx.insert(orderStatusAudit).values({
+          orderId: input.orderId,
+          eventId: input.eventId,
+          fromStatus: input.from,
+          toStatus: input.to,
+          at: input.at,
+        });
         await afterChange?.();
         logRequest({
           requestId: input.eventId,

@@ -2,9 +2,11 @@ import { sponsorTierIdSchema } from "@repo/shared/contract";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { balanceOf, earnPoints, spendPoints, type Tx } from "~/features/points";
+import { db } from "~/server/db";
 import { inventory, orders, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
+import type { EntitlementHook, OrderRecord } from "~/server/payments/port/types";
 import type { NormalizedPaymentEvent } from "~/server/payments/types";
-import { type SponsorTier, sponsorTier } from "../sponsor-tiers";
+import { SPONSOR_TIERS, type SponsorTier, sponsorTier } from "../sponsor-tiers";
 import { reequipStarter } from "./service";
 
 /** One sponsor Order: who paid, for which tier, under which order id. */
@@ -151,8 +153,14 @@ export async function applySponsorEvent(
 }
 
 /** The Order status each sponsor event moves to, and the statuses it may move from (payments-provider-port 3.6). */
-const ORDER_MOVE: Record<SponsorEvent, { to: string; from: string[] }> = {
-  paid: { to: "paid", from: ["pending", "disputed"] },
+/** A payment that never completed. It moves the Order only; there is nothing to grant or revoke. */
+type UnpaidEvent = "expired" | "failed";
+
+const ORDER_MOVE: Record<SponsorEvent | UnpaidEvent, { to: string; from: string[] }> = {
+  // `failed` is a source of `paid` because a card decline can be followed by a retry in the same checkout.
+  paid: { to: "paid", from: ["pending", "failed", "disputed"] },
+  expired: { to: "expired", from: ["pending"] },
+  failed: { to: "failed", from: ["pending"] },
   refunded: { to: "refunded", from: ["paid", "partially_refunded"] },
   partially_refunded: { to: "partially_refunded", from: ["paid"] },
   dispute_opened: { to: "disputed", from: ["paid", "partially_refunded"] },
@@ -161,7 +169,11 @@ const ORDER_MOVE: Record<SponsorEvent, { to: string; from: string[] }> = {
 };
 
 /** Moves the Order forward only; a stale or repeated event leaves it as it is. */
-async function moveOrder(tx: Tx, orderId: string, event: SponsorEvent): Promise<void> {
+async function moveOrder(
+  tx: Tx,
+  orderId: string,
+  event: SponsorEvent | UnpaidEvent,
+): Promise<void> {
   const move = ORDER_MOVE[event];
   await tx
     .update(orders)
@@ -175,6 +187,19 @@ const sponsorMetadataSchema = z.object({
   tier: sponsorTierIdSchema,
   productKey: z.string(),
 });
+
+/** Stripe events that end a checkout without payment. They arrive as `unhandled`, so the raw type decides. */
+const unpaidEventOf = (event: NormalizedPaymentEvent): UnpaidEvent | null => {
+  switch (event.rawType) {
+    case "checkout.session.expired":
+      return "expired";
+    case "payment_intent.payment_failed":
+    case "checkout.session.async_payment_failed":
+      return "failed";
+    default:
+      return null;
+  }
+};
 
 const sponsorEventOf = (event: NormalizedPaymentEvent): SponsorEvent | null => {
   switch (event.type) {
@@ -197,10 +222,43 @@ const sponsorEventOf = (event: NormalizedPaymentEvent): SponsorEvent | null => {
  */
 export async function sponsorPaymentHook(tx: Tx, event: NormalizedPaymentEvent): Promise<void> {
   const sponsorEvent = sponsorEventOf(event);
+  const unpaid = unpaidEventOf(event);
   const metadata = sponsorMetadataSchema.safeParse(event.metadata);
-  if (sponsorEvent === null || !metadata.success) return;
+  if ((sponsorEvent === null && unpaid === null) || !metadata.success) return;
   const { orderId, playerId, tier, productKey } = metadata.data;
   if (sponsorTier(tier).productKey !== productKey) return;
+  if (sponsorEvent === null) {
+    if (unpaid) await moveOrder(tx, orderId, unpaid);
+    return;
+  }
   await applySponsorEvent(tx, sponsorEvent, { orderId, playerId, tier });
   await moveOrder(tx, orderId, sponsorEvent);
 }
+
+/**
+ * The payment port's hook for sponsor orders. The port passes no transaction, so each call opens
+ * its own; every branch is idempotent per order. An order for a product that is not a sponsor
+ * tier changes nothing.
+ * shortcut: not in the status change's transaction; if the status commit fails after a grant,
+ * the retry grants again with no effect. Upgrade when the port hands the hook its `tx`.
+ */
+const portHook =
+  (event: SponsorEvent) =>
+  async (order: OrderRecord): Promise<void> => {
+    const tier = SPONSOR_TIERS.find((entry) => entry.productKey === order.productKey);
+    if (!tier) return;
+    await db.transaction((tx) =>
+      applySponsorEvent(tx, event, {
+        orderId: order.id,
+        playerId: order.playerId,
+        tier: tier.tier,
+      }),
+    );
+  };
+
+export const sponsorEntitlementHook: EntitlementHook = {
+  grant: portHook("paid"),
+  revoke: portHook("refunded"),
+  suspend: portHook("dispute_opened"),
+  restore: portHook("dispute_won"),
+};

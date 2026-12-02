@@ -45,6 +45,7 @@ export function createEdgeFlagCache({
       const response = await fetcher(target?.url ?? "", {
         headers: { authorization: `Bearer ${target?.token ?? ""}` },
         cache: "no-store",
+        signal: AbortSignal.timeout(2000),
       });
       if (!response.ok) throw new Error(`edge config answered ${response.status}`);
       const body: unknown = await response.json();

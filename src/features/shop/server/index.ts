@@ -23,3 +23,6 @@ export function currentFlagsWithSource(): FlagWithSource[] {
     edge: edgeFlags.read(),
   });
 }
+
+/** Whether the cosmetics shop is open, read through the same source as the routers. */
+export const isShopOpen = (): boolean => currentFlags().cosmetics_shop;

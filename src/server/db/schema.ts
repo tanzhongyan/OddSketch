@@ -727,6 +727,24 @@ export const orders = pgTable(
   ],
 ).enableRLS();
 
+/** One row per Order status change, written in the same transaction as the change. */
+export const orderStatusAudit = pgTable(
+  "order_status_audit",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    orderId: d
+      .uuid("order_id")
+      .notNull()
+      .references(() => orders.id),
+    /** The provider event that caused the change. */
+    eventId: d.text("event_id").notNull(),
+    fromStatus: d.varchar("from_status", { length: 24 }).notNull(),
+    toStatus: d.varchar("to_status", { length: 24 }).notNull(),
+    at: d.timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [unique("order_status_audit_order_event_to_uniq").on(t.orderId, t.eventId, t.toStatus)],
+).enableRLS();
+
 /** Fixed-window counters shared by every server instance. `key` is `<class>:<ip>:<user>`. */
 export const rateLimits = pgTable(
   "rate_limits",

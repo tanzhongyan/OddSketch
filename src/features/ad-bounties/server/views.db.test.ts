@@ -31,6 +31,7 @@ describe("recordAdView", () => {
     const stored = await impressionsOf(ad.id);
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({ slotId: "home-billboard", viewerKey: "viewer-1" });
+    expect(stored[0]?.hourBucket.toISOString()).toBe("2026-12-02T10:00:00.000Z");
   });
 
   it("counts the same viewer once per entry per slot per hour", async () => {

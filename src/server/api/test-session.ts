@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { adminAllowlist } from "~/server/db/schema";
@@ -10,7 +11,8 @@ type RouterWithCaller = { createCaller: (...args: never[]) => unknown };
 
 /**
  * Build a tRPC caller for a given session without going through request headers.
- * Test-only: production code resolves identity in `createTRPCContext`.
+ * Test-only: production code resolves identity in `createTRPCContext`. A signed-in caller gets its own
+ * address, because signed-in callers with no address share one "unknown" rate-limit bucket.
  */
 export function callerAs(session: SessionUser | null): AppCaller;
 export function callerAs<R extends RouterWithCaller>(
@@ -23,7 +25,7 @@ export function callerAs(session: SessionUser | null, router: RouterArg = appRou
     session,
     ownerId: session?.id ?? null,
     requestId: "test",
-    headers: new Headers(),
+    headers: new Headers(session ? { "x-real-ip": randomUUID() } : {}),
   };
   return createCallerFactory(router)(ctx);
 }

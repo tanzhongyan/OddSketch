@@ -78,3 +78,23 @@ describe("createEdgeFlagCache", () => {
     expect(array.read()).toEqual({});
   });
 });
+
+describe("createEdgeFlagCache timeout", () => {
+  it("passes an abort signal and clears inFlight when the fetch hangs", async () => {
+    const CONN = "https://edge-config.vercel.com/ecfg_abc123?token=tok_1";
+    let clock = 0;
+    const fetcher = vi.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    const cache = createEdgeFlagCache({ connection: CONN, fetcher, now: () => clock });
+    cache.read();
+    await cache.refreshing();
+    clock = 61_000;
+    cache.read();
+    await cache.refreshing();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  }, 10_000);
+});

@@ -84,7 +84,7 @@ export interface ConsumeSpec {
  * Counts one call in the shared `rate_limits` table, so the limit holds across server instances.
  * Fixed windows: the count restarts at each multiple of `windowMs`. A caller with a session is
  * counted under its id and under its address (at `IP_LIMIT_FACTOR` times the limit); a caller with
- * no session only under its address. An address of "unknown" is never pooled when a session exists.
+ * no session only under its address. An address of "unknown" is one shared bucket, so with a session it also counts at the 5x limit.
  * Fails open: if the store cannot be reached the call is allowed and the error is logged.
  */
 export async function consumeRateLimit(db: Db, spec: ConsumeSpec): Promise<RateLimitResult> {
@@ -93,7 +93,7 @@ export async function consumeRateLimit(db: Db, spec: ConsumeSpec): Promise<RateL
   const resetAtMs = windowStartMs + spec.windowMs;
   const buckets: { key: string; limit: number }[] = [];
   if (spec.userId) buckets.push({ key: `${spec.class}:u:${spec.userId}`, limit: spec.limit });
-  if (spec.ip && (!spec.userId || spec.ip !== "unknown")) {
+  if (spec.ip) {
     buckets.push({
       key: `${spec.class}:ip:${spec.ip}`,
       limit: spec.userId ? spec.limit * IP_LIMIT_FACTOR : spec.limit,

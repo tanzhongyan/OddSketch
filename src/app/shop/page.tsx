@@ -1,12 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import {
-  isShopEnabled,
-  parseScenario,
-  ShopClosed,
-  ShopScreen,
-  shopFlagFromQuery,
-} from "~/features/shop";
+import { parseScenario, ShopClosed, ShopScreen, shopFlagFromQuery } from "~/features/shop";
+import { isShopOpen } from "~/features/shop/server";
 import { env } from "~/shared/config/env";
 
 export const metadata: Metadata = {
@@ -24,9 +19,7 @@ export default async function Shop({ searchParams }: { searchParams: Query }) {
   await connection();
   const query = await searchParams;
   const production = env.NODE_ENV === "production";
-  const open =
-    shopFlagFromQuery(query.flag, production) ??
-    isShopEnabled({ override: env.FEATURE_FLAGS_OVERRIDE, production });
+  const open = shopFlagFromQuery(query.flag, production) ?? isShopOpen();
   if (!open) return <ShopClosed />;
   return (
     <ShopScreen

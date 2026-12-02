@@ -414,6 +414,7 @@ describe("core schema", () => {
         "inventory",
         "item_art",
         "match_results",
+        "order_status_audit",
         "orders",
         "player_bans",
         "player_equipped",

@@ -62,13 +62,16 @@ describe("consumeRateLimit", () => {
     );
   });
 
-  it("does not pool callers whose address is unknown", async () => {
+  it("pools signed-in callers whose address is unknown at 5x the limit", async () => {
     const spec = fresh();
-    for (let user = 0; user < IP_LIMIT_FACTOR * 3 + 5; user++) {
-      expect(
+    const results: boolean[] = [];
+    for (let user = 0; user < IP_LIMIT_FACTOR * 3 + 2; user++) {
+      results.push(
         (await consumeRateLimit(db, { ...spec, userId: randomUUID(), ip: "unknown" })).allowed,
-      ).toBe(true);
+      );
     }
+    expect(results.slice(0, IP_LIMIT_FACTOR * 3).every(Boolean)).toBe(true);
+    expect(results.slice(IP_LIMIT_FACTOR * 3).some(Boolean)).toBe(false);
   });
 
   it("fails open when the store cannot be reached", async () => {

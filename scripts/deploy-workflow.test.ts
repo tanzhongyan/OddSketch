@@ -117,7 +117,11 @@ describe("production deploy workflow", () => {
     };
     expect(vercel.regions).toEqual(["sin1"]);
     expect(vercel.git?.deploymentEnabled?.main).toBe(false);
-    expect(vercel.crons).toEqual([{ path: "/api/cron/retention", schedule: "0 19 * * *" }]);
+    expect(vercel.crons).toEqual([
+      { path: "/api/cron/retention", schedule: "0 19 * * *" },
+      { path: "/api/cron/campaigns", schedule: "0 18 * * *" },
+      { path: "/api/cron/payments-reconcile", schedule: "0 * * * *" },
+    ]);
   });
 });
 
