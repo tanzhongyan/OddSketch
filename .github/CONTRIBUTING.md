@@ -49,6 +49,23 @@ It copies `src/features/_example/`, renames identifiers, registers the router in
 
 Use [Conventional Commits](https://www.conventionalcommits.org): `feat(notes): add pinning`. The `commit-msg` hook rejects other formats and AI `Co-Authored-By` trailers. Fill in the pull request template. `ci-passed` must be green.
 
+### Branch names
+
+Name a branch after the area you change and the topic, in lower-case kebab-case:
+
+- `fe/<topic>` for screens, components and client code.
+- `be/<topic>` for server code, the database, the Worker and the contract.
+
+Use a short topic that names the change, not a ticket number alone. For example, a branch that adds URL filters to the shop is `fe/<topic>` with the topic `shop-filters`.
+
+### How the team lands changes
+
+The two maintainers (`@weishenl` for the backend and `@tanzhongyan` for the frontend) commit straight to `main` and keep each change small, because both push to the same branch. The owner pushes `main`. If a push is rejected, fetch and fast-forward (`git merge --ff-only origin/main`) instead of rebasing or creating merge commits. Everyone else opens a pull request from a branch named as above. Whatever the route, `make verify` must pass before the change lands.
+
+## Code of conduct
+
+Everyone who takes part in this project follows the [code of conduct](../CODE_OF_CONDUCT.md).
+
 ## Where docs go
 
 See [docs/README.md](../docs/README.md). A new top-level or `src/` directory needs an ADR in `docs/decisions/` and a `layout.allow` change in `scripts/repo-policy.json`, in the same pull request.

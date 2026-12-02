@@ -50,7 +50,7 @@
       "workers/.dev.vars"
     ],
     "envExample": ".env.example",
-    "envDocumentedIn": "README.md"
+    "envDocumentedIn": "DEVELOPMENT.md"
   },
   "versions": [
     {
