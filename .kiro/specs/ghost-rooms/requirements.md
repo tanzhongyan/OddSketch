@@ -288,6 +288,7 @@ The `/rooms` page (Requirement 17) and the home village (app-shell-and-comfort, 
 10. THE app SHALL fill each standing's handle on the server from the player's row, falling back to `Player`.
 11. THE `rooms.recordMatch` browser procedure SHALL not exist.
 12. THE in-match points of Requirement 7 SHALL stay gameplay points for hearts and standings. Only the credit of 15.3 SHALL reach the points ledger.
+13. The stored standings and a Guest winner follow [room-results-guests](../room-results-guests/requirements.md).
 
 ### Requirement 16: Untrusted messages
 

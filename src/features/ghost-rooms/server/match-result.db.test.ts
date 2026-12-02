@@ -131,7 +131,6 @@ describe("POST /api/internal/rooms/match-result", () => {
     expect(stored?.standings).toEqual([
       { playerId: a, handle: "RealAlice", points: 645, answers: 5, placement: 1 },
       { playerId: b, handle: "RealBob", points: 219, answers: 2, placement: 2 },
-      { playerId: missingPlayerId, handle: "Player", points: 100, answers: 1, placement: 3 },
     ]);
 
     expect(await balanceOf(db, a)).toBe(64 + 25);
@@ -200,6 +199,87 @@ describe("POST /api/internal/rooms/match-result", () => {
     expect(await balanceOf(db, guestWinner)).toBe(0);
     expect(await balanceOf(db, a)).toBe(30);
     expect(await balanceOf(db, b)).toBe(0);
+  });
+
+  it("stores a guest winner in winner_id and keeps guests out of the stored standings (room-results-guests 1.1, 1.2)", async () => {
+    const guestWinner = await makePlayer("GuestWin", null);
+    const a = await makePlayer("Alice");
+    const b = await makePlayer("Bob");
+    const body = makeBody(
+      [
+        {
+          playerId: guestWinner,
+          handle: "GW",
+          linked: false,
+          points: 800,
+          answers: 6,
+          placement: 1,
+        },
+        { playerId: a, handle: "A", linked: true, points: 300, answers: 3, placement: 2 },
+        { playerId: b, handle: "B", linked: true, points: 100, answers: 1, placement: 3 },
+      ],
+      { winnerId: guestWinner },
+    );
+    const res = await post(body);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      recorded: true,
+      credited: [
+        { playerId: a, points: 30 },
+        { playerId: b, points: 10 },
+      ],
+    });
+    const [stored] = await db
+      .select()
+      .from(matchResults)
+      .where(eq(matchResults.matchId, body.matchId));
+    expect(stored?.winnerId).toBe(guestWinner);
+    expect(stored?.standings).toEqual([
+      { playerId: a, handle: "Alice", points: 300, answers: 3, placement: 2 },
+      { playerId: b, handle: "Bob", points: 100, answers: 1, placement: 3 },
+    ]);
+    expect(await balanceOf(db, guestWinner)).toBe(0);
+  });
+
+  it("stores only Linked_Players in a mixed match and still counts guests toward the 3 players (room-results-guests 1.1, 2.2)", async () => {
+    const a = await makePlayer("Alice");
+    const g1 = await makePlayer("G1", null);
+    const g2 = await makePlayer("G2", null);
+    const body = makeBody([
+      { playerId: a, handle: "A", linked: true, points: 400, answers: 4, placement: 1 },
+      { playerId: g1, handle: "G1", linked: false, points: 200, answers: 2, placement: 2 },
+      { playerId: g2, handle: "G2", linked: false, points: 100, answers: 1, placement: 3 },
+    ]);
+    const res = await post(body);
+    expect(await res.json()).toEqual({
+      recorded: true,
+      credited: [{ playerId: a, points: 40 + ROOM_WIN_BONUS }],
+    });
+    const [stored] = await db
+      .select()
+      .from(matchResults)
+      .where(eq(matchResults.matchId, body.matchId));
+    expect(stored?.winnerId).toBe(a);
+    expect(stored?.standings).toEqual([
+      { playerId: a, handle: "Alice", points: 400, answers: 4, placement: 1 },
+    ]);
+  });
+
+  it("stores an empty standings list when every player is a guest", async () => {
+    const g1 = await makePlayer("G1", null);
+    const g2 = await makePlayer("G2", null);
+    const body = makeBody([
+      { playerId: g1, handle: "G1", linked: false, points: 200, answers: 2, placement: 1 },
+      { playerId: g2, handle: "G2", linked: false, points: 100, answers: 1, placement: 2 },
+    ]);
+    const res = await post(body);
+    expect(await res.json()).toEqual({ recorded: true, credited: [] });
+    const [stored] = await db
+      .select()
+      .from(matchResults)
+      .where(eq(matchResults.matchId, body.matchId));
+    expect(stored?.winnerId).toBe(g1);
+    expect(stored?.standings).toEqual([]);
   });
 
   it("caps two concurrent matches for the same player at ROOM_POINTS_DAILY_MAX without deadlocking", async () => {

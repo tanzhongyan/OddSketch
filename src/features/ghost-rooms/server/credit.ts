@@ -49,13 +49,16 @@ export async function recordMatchResult(
             .for("update");
 
     const handleById = new Map(playerRows.map((row) => [row.id, row.handle]));
-    const storedStandings = body.standings.map((s) => ({
-      playerId: s.playerId,
-      handle: handleById.get(s.playerId)?.trim() || "Player",
-      points: s.points,
-      answers: s.answers,
-      placement: s.placement,
-    }));
+    // Guests are dropped here, whatever the Room_DO sent (room-results-guests 1.1).
+    const storedStandings = body.standings
+      .filter((s) => s.linked)
+      .map((s) => ({
+        playerId: s.playerId,
+        handle: handleById.get(s.playerId)?.trim() || "Player",
+        points: s.points,
+        answers: s.answers,
+        placement: s.placement,
+      }));
 
     const inserted = await tx
       .insert(matchResults)
