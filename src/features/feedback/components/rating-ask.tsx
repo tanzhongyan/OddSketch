@@ -199,7 +199,7 @@ function writeLocalStorage(key: string, value: string): void {
 }
 
 /**
- * Inline session-end rating card. Shown at most once per player per UTC day on this device.
+ * Inline session-end rating card. Shown until answered or dismissed, then at most once per player per UTC day on this device.
  */
 export function RatingAsk({
   activity,
@@ -216,7 +216,6 @@ export function RatingAsk({
   const [score, setScore] = useState<RatingScore | null>(null);
   const [note, setNote] = useState("");
   const [announcement, setAnnouncement] = useState("");
-  const claimedRef = useRef(false);
   const storageKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -226,17 +225,8 @@ export function RatingAsk({
       const key = ratingAskKey(userId);
       storageKeyRef.current = key;
       const now = new Date();
-      if (claimedRef.current) {
-        setPhase((current) => (current === "checking" ? "open" : current));
-        return;
-      }
-      if (!askDue(readLocalStorage(key), now)) {
-        setPhase("hidden");
-        return;
-      }
-      claimedRef.current = true;
-      writeLocalStorage(key, utcDay(now));
-      setPhase("open");
+      // The day is used up only when the player answers or dismisses, not when the card opens.
+      setPhase(askDue(readLocalStorage(key), now) ? "open" : "hidden");
     });
     return () => {
       cancelled = true;
@@ -276,6 +266,9 @@ export function RatingAsk({
     trpc.feedback.submit.mutationOptions({
       onSuccess: () => {
         void track({ event: "feedback_submitted", properties: { kind: "rating", activity } });
+        if (storageKeyRef.current) {
+          writeLocalStorage(storageKeyRef.current, utcDay(new Date()));
+        }
         setPhase("thanks");
       },
     }),
