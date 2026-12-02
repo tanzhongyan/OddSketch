@@ -9,13 +9,14 @@ permissions:
 jobs:
   prepare-preview:
     name: Migrate preview DB and deploy preview Worker
-    if: github.event.deployment_status.state == 'success'
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
     environment: preview
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.deployment.sha }}
           persist-credentials: false
 
       - name: Set up Bun
@@ -41,7 +42,7 @@ jobs:
 
   preview:
     needs: [prepare-preview]
-    if: github.event.deployment_status.state == 'success'
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
     uses: tanzhongyan-org/.github/.github/workflows/preview-checks.yml@770874f61526508deac7a5713e408079ba016d62 # v1
     with:
       runtime: t3

@@ -46,14 +46,23 @@ const TIER_TO_PRODUCT: Record<SponsorTierId, { amountMinor: number; currency: st
 const isSponsorTier = (value: string | null | undefined): value is SponsorTierId =>
   Boolean(value && (SPONSOR_TIER_IDS as readonly string[]).includes(value));
 
-function eventExpectedStatus(eventType: string): OrderStatus | null {
+function eventExpectedStatus(
+  eventType: string,
+  paymentStatus: string | null,
+  objectStatus: string | null,
+): OrderStatus | null {
   switch (eventType) {
     case "checkout.session.completed":
-      return "paid";
+    case "checkout.session.async_payment_succeeded":
+      return paymentStatus === "paid" ? "paid" : null;
     case "charge.refunded":
       return "refunded";
     case "charge.dispute.created":
       return "disputed";
+    case "charge.dispute.closed":
+      if (objectStatus === "won" || objectStatus === "warning_closed") return "paid";
+      if (objectStatus === "lost") return "refunded";
+      return null;
     default:
       return null;
   }
@@ -75,6 +84,21 @@ type OrderMeta = {
 
 async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<string, OrderMeta>> {
   const now = Date.now();
+  const orderIdExpr = sql`coalesce(
+    nullif(payload->'data'->'object'->'metadata'->>'orderId', ''),
+    nullif(payload->'data'->'object'->'charge'->'metadata'->>'orderId', ''),
+    nullif(payload->'_resolvedMetadata'->>'orderId', '')
+  )`;
+  const playerIdExpr = sql`coalesce(
+    nullif(payload->'data'->'object'->'metadata'->>'playerId', ''),
+    nullif(payload->'data'->'object'->'charge'->'metadata'->>'playerId', ''),
+    nullif(payload->'_resolvedMetadata'->>'playerId', '')
+  )`;
+  const tierExpr = sql`coalesce(
+    nullif(payload->'data'->'object'->'metadata'->>'tier', ''),
+    nullif(payload->'data'->'object'->'charge'->'metadata'->>'tier', ''),
+    nullif(payload->'_resolvedMetadata'->>'tier', '')
+  )`;
   const events = await db.execute<{
     id: number;
     provider: string;
@@ -84,6 +108,8 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
     order_id: string | null;
     player_id: string | null;
     tier: string | null;
+    payment_status: string | null;
+    object_status: string | null;
     currency: string | null;
     amount_minor: number | null;
   }>(sql`
@@ -93,9 +119,11 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
       type,
       status,
       created_at,
-      payload->'data'->'object'->'metadata'->>'orderId' as order_id,
-      payload->'data'->'object'->'metadata'->>'playerId' as player_id,
-      payload->'data'->'object'->'metadata'->>'tier' as tier,
+      ${orderIdExpr} as order_id,
+      ${playerIdExpr} as player_id,
+      ${tierExpr} as tier,
+      payload->'data'->'object'->>'payment_status' as payment_status,
+      payload->'data'->'object'->>'status' as object_status,
       upper(payload->'data'->'object'->>'currency') as currency,
       coalesce(
         (payload->'data'->'object'->>'amount_total')::int,
@@ -103,8 +131,8 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
         (payload->'data'->'object'->>'amount')::int
       ) as amount_minor
     from webhook_events
-    where payload->'data'->'object'->'metadata'->>'orderId' is not null
-      ${filterOrderId ? sql`and payload->'data'->'object'->'metadata'->>'orderId' = ${filterOrderId}` : sql``}
+    where ${orderIdExpr} is not null
+      ${filterOrderId ? sql`and ${orderIdExpr} = ${filterOrderId}` : sql``}
     order by created_at asc, id asc
   `);
 
@@ -199,7 +227,7 @@ async function loadOrderSnapshot(db: Db, filterOrderId?: string): Promise<Map<st
       meta.playerId = ev.player_id;
     }
     if (ev.amount_minor !== null && meta.amountMinor === 0) meta.amountMinor = ev.amount_minor;
-    const expected = eventExpectedStatus(ev.type);
+    const expected = eventExpectedStatus(ev.type, ev.payment_status, ev.object_status);
     if (expected) meta.latestEventStatus = expected;
     if (ev.status === "received") {
       meta.stuckEventIds.push(ev.id);

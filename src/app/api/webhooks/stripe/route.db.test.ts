@@ -362,4 +362,78 @@ describe("stripe webhook route", () => {
       await db.delete(players).where(eq(players.id, playerId));
     }
   });
+
+  it("resolves unexpanded Stripe Dispute metadata from the prior checkout webhook event", async () => {
+    const playerId = randomUUID();
+    await db.insert(players).values({ id: playerId, handle: `unexp-${playerId.slice(0, 8)}` });
+    const metadata = {
+      orderId: randomUUID(),
+      playerId,
+      tier: "sgd-15",
+      productKey: "sponsor_sgd_15",
+    };
+    const piId = `pi_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const chId = `ch_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+    const eventIds: string[] = [];
+    const postRaw = (id: string, type: string, object: Record<string, unknown>) => {
+      eventIds.push(id);
+      const body = JSON.stringify({ id, type, data: { object } });
+      return postEvent(body, sign(body, "whsec_test_secret"));
+    };
+    const goldie = () =>
+      db
+        .select()
+        .from(inventory)
+        .where(and(eq(inventory.playerId, playerId), eq(inventory.cosmeticId, "goldie")));
+
+    try {
+      expect(
+        (
+          await postRaw(`evt_paid_${randomUUID()}`, "checkout.session.completed", {
+            id: `cs_${randomUUID().slice(0, 8)}`,
+            payment_status: "paid",
+            payment_intent: piId,
+            amount_total: 1500,
+            currency: "sgd",
+            metadata,
+          })
+        ).status,
+      ).toBe(200);
+
+      expect(
+        (
+          await postRaw(`evt_disp_unexp_${randomUUID()}`, "charge.dispute.created", {
+            id: "dp_unexp",
+            payment_intent: piId,
+            charge: chId,
+            metadata: {},
+            amount: 1500,
+            currency: "sgd",
+          })
+        ).status,
+      ).toBe(200);
+      expect((await goldie())[0]?.suspendedAt).not.toBeNull();
+
+      expect(
+        (
+          await postRaw(`evt_disp_warn_${randomUUID()}`, "charge.dispute.closed", {
+            id: "dp_unexp",
+            status: "warning_closed",
+            payment_intent: piId,
+            charge: chId,
+            metadata: {},
+            amount: 1500,
+            currency: "sgd",
+          })
+        ).status,
+      ).toBe(200);
+      expect((await goldie())[0]?.suspendedAt).toBeNull();
+      expect((await goldie())[0]?.revokedAt).toBeNull();
+    } finally {
+      for (const id of eventIds) {
+        await db.delete(webhookEvents).where(eq(webhookEvents.eventId, id));
+      }
+      await db.delete(players).where(eq(players.id, playerId));
+    }
+  });
 });

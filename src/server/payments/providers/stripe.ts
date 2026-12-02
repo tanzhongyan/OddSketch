@@ -33,7 +33,7 @@ function resolveStripeEvent(
   }
   if (rawType === "checkout.session.async_payment_succeeded") {
     return {
-      type: obj.payment_status === "unpaid" ? "unhandled" : "checkout.completed",
+      type: obj.payment_status === "paid" ? "checkout.completed" : "unhandled",
       dispute: null,
     };
   }
@@ -216,5 +216,36 @@ export const stripeProvider: PaymentProvider = {
     }
 
     return normalizeStripeEvent({ id: event.id, type: event.type, data: event.data });
+  },
+
+  async resolveEventMetadata(event) {
+    if (event.type !== "payment.disputed" || Object.keys(event.metadata).length > 0) {
+      return event.metadata;
+    }
+    if (!env.STRIPE_SECRET_KEY) {
+      return {};
+    }
+    const obj =
+      isRecord(event.payload.data) && isRecord(event.payload.data.object)
+        ? event.payload.data.object
+        : null;
+    if (!obj) return {};
+
+    const stripe = getStripe();
+    try {
+      if (typeof obj.payment_intent === "string" && obj.payment_intent.length > 0) {
+        const pi = await stripe.paymentIntents.retrieve(obj.payment_intent);
+        const fromPi = readStringMetadata(pi as unknown as Record<string, unknown>);
+        if (Object.keys(fromPi).length > 0) return fromPi;
+      }
+      if (typeof obj.charge === "string" && obj.charge.length > 0) {
+        const charge = await stripe.charges.retrieve(obj.charge);
+        const fromCharge = readStringMetadata(charge as unknown as Record<string, unknown>);
+        if (Object.keys(fromCharge).length > 0) return fromCharge;
+      }
+    } catch (error) {
+      throw toPaymentError(error);
+    }
+    return {};
   },
 };

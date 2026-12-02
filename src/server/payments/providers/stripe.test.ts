@@ -126,6 +126,26 @@ describe("stripe payment provider", () => {
         metadata: { orderId: "order-async" },
       }),
     });
+
+    const notPaid = stripeProvider.verifyWebhook(
+      JSON.stringify({
+        id: "evt_async_missing_paid",
+        type: "checkout.session.async_payment_succeeded",
+        data: { object: { id: "cs_paynow_other", payment_status: "no_payment_required" } },
+      }),
+      new Headers({
+        "stripe-signature": signHeader(
+          JSON.stringify({
+            id: "evt_async_missing_paid",
+            type: "checkout.session.async_payment_succeeded",
+            data: { object: { id: "cs_paynow_other", payment_status: "no_payment_required" } },
+          }),
+          now,
+        ),
+      }),
+      now,
+    );
+    expect(notPaid.ok && notPaid.event).toMatchObject({ type: "unhandled", dispute: null });
   });
 
   it("accepts rotated signatures when a second v1 matches", () => {
@@ -236,6 +256,90 @@ describe("stripe payment provider", () => {
       type: "unhandled",
       dispute: null,
     });
+
+    const warningClosed = verify(
+      JSON.stringify({
+        id: "evt_disp_warning_closed",
+        type: "charge.dispute.closed",
+        data: { object: { id: "dp_4", status: "warning_closed", amount: 1500, currency: "sgd" } },
+      }),
+    );
+    expect(warningClosed.ok && warningClosed.event).toMatchObject({
+      type: "payment.disputed",
+      dispute: "won",
+      amountMinor: 1500,
+      currency: "SGD",
+    });
+  });
+
+  it("resolveEventMetadata resolves unexpanded Stripe Dispute metadata from PaymentIntent or Charge", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_resolve");
+    const fakeFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "pi_1", metadata: { orderId: "ord-pi" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "pi_2", metadata: {} }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id: "ch_2", metadata: { orderId: "ord-ch" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    vi.resetModules();
+    vi.doMock("./stripe-client", async () => {
+      const actual = await vi.importActual<typeof import("./stripe-client")>("./stripe-client");
+      return {
+        ...actual,
+        getStripe: () =>
+          actual.createStripeClient("sk_test_resolve", Stripe.createFetchHttpClient(fakeFetch)),
+      };
+    });
+
+    try {
+      const { stripeProvider: configured } = await import("./stripe");
+      const baseEvent = {
+        eventId: "evt_disp_raw",
+        provider: "stripe",
+        type: "payment.disputed" as const,
+        rawType: "charge.dispute.created",
+        customerId: null,
+        clientReferenceId: null,
+        amountMinor: 1500,
+        currency: "SGD",
+        metadata: {},
+        refund: null,
+        dispute: "opened" as const,
+        payload: {
+          data: { object: { id: "dp_raw", payment_intent: "pi_1", charge: "ch_1", metadata: {} } },
+        },
+      };
+
+      await expect(configured.resolveEventMetadata?.(baseEvent)).resolves.toEqual({
+        orderId: "ord-pi",
+      });
+      await expect(
+        configured.resolveEventMetadata?.({
+          ...baseEvent,
+          payload: {
+            data: {
+              object: { id: "dp_raw2", payment_intent: "pi_2", charge: "ch_2", metadata: {} },
+            },
+          },
+        }),
+      ).resolves.toEqual({ orderId: "ord-ch" });
+    } finally {
+      vi.doUnmock("./stripe-client");
+    }
   });
 
   it("rejects non-integer amounts, negative amounts, and missing currency on money events", () => {

@@ -19,6 +19,7 @@ import {
   campaignPlaces,
   campaigns,
   players,
+  pointsLedger,
 } from "~/server/db/schema";
 import type { SubmitAdResult } from "../types";
 import { moderateAd, REPORT_AUTO_HIDE_THRESHOLD } from "./moderation";
@@ -36,6 +37,12 @@ export async function payEntryPoints(
   entry: { adId: string; playerId: string; entryPoints: number },
 ): Promise<void> {
   if (entry.entryPoints <= 0) return;
+  const [alreadyPaid] = await tx
+    .select({ id: pointsLedger.id })
+    .from(pointsLedger)
+    .where(and(eq(pointsLedger.reason, "ad_approved"), eq(pointsLedger.refKey, entry.adId)))
+    .limit(1);
+  if (alreadyPaid) return;
   await earnPlayPoints(tx, {
     playerId: entry.playerId,
     amount: entry.entryPoints,

@@ -172,6 +172,7 @@ export const analyticsRoutes = {
       const rows = await ctx.db.execute<{
         month: string;
         event_type: string;
+        payment_status: string | null;
         tier: string | null;
         currency: string | null;
         amount_minor: number | null;
@@ -179,7 +180,12 @@ export const analyticsRoutes = {
         select
           to_char(created_at at time zone 'UTC', 'YYYY-MM') as month,
           type as event_type,
-          payload->'data'->'object'->'metadata'->>'tier' as tier,
+          payload->'data'->'object'->>'payment_status' as payment_status,
+          coalesce(
+            nullif(payload->'data'->'object'->'metadata'->>'tier', ''),
+            nullif(payload->'data'->'object'->'charge'->'metadata'->>'tier', ''),
+            nullif(payload->'_resolvedMetadata'->>'tier', '')
+          ) as tier,
           upper(payload->'data'->'object'->>'currency') as currency,
           coalesce(
             (payload->'data'->'object'->>'amount_total')::int,
@@ -188,7 +194,12 @@ export const analyticsRoutes = {
           ) as amount_minor
         from webhook_events
         where status = 'processed'
-          and type in ('checkout.session.completed', 'charge.refunded', 'charge.dispute.created')
+          and type in (
+            'checkout.session.completed',
+            'checkout.session.async_payment_succeeded',
+            'charge.refunded',
+            'charge.dispute.created'
+          )
           and created_at >= ((${input.from})::date)::timestamp at time zone 'UTC'
           and created_at < (((${input.to})::date + 1))::timestamp at time zone 'UTC'
       `);
@@ -208,6 +219,10 @@ export const analyticsRoutes = {
 
       for (const row of rows) {
         if (!row.tier || !(SPONSOR_TIER_IDS as readonly string[]).includes(row.tier)) continue;
+        const isCheckoutEvent =
+          row.event_type === "checkout.session.completed" ||
+          row.event_type === "checkout.session.async_payment_succeeded";
+        if (isCheckoutEvent && row.payment_status !== "paid") continue;
         const tier = row.tier as SponsorTierId;
         const product = TIER_TO_PRODUCT[tier];
         const currency =
@@ -229,7 +244,7 @@ export const analyticsRoutes = {
           };
           buckets.set(key, bucket);
         }
-        if (row.event_type === "checkout.session.completed") {
+        if (isCheckoutEvent) {
           bucket.paidCount += 1;
           bucket.paidMinor += amount;
         } else if (row.event_type === "charge.refunded") {

@@ -57,7 +57,7 @@ describe("production deploy workflow", () => {
 
     expect(jobs["deploy-app"]).toMatch(/needs:\s*\[deploy-worker\]/);
     expect(jobs["deploy-app"]).toMatch(/environment:\s*production/);
-    expect(jobs["deploy-app"]).toContain("vercel deploy --prod");
+    expect(jobs["deploy-app"]).toMatch(/bunx vercel@\d+\.\d+\.\d+ deploy --prod/);
   });
 
   it("pins every action reference to a 40-char commit SHA", () => {
@@ -83,7 +83,9 @@ describe("preview checks workflow", () => {
   it("migrates the preview database and deploys the preview Worker before running preview checks", () => {
     expect(Object.keys(jobs)).toEqual(["prepare-preview", "preview"]);
     const prepare = jobs["prepare-preview"] ?? "";
+    expect(prepare).toContain("github.event.deployment.environment == 'Preview'");
     expect(prepare).toMatch(/environment:\s*preview/);
+    expect(prepare).toMatch(/ref:\s*\$\{\{\s*github\.event\.deployment\.sha\s*\}\}/);
     expect(prepare).toContain("DATABASE_DIRECT_URL");
     expect(prepare).toContain("make db-migrate");
     expect(prepare).toMatch(/working-directory:\s*workers/);
@@ -93,6 +95,7 @@ describe("preview checks workflow", () => {
     );
 
     expect(jobs.preview).toMatch(/needs:\s*\[prepare-preview\]/);
+    expect(jobs.preview).toContain("github.event.deployment.environment == 'Preview'");
   });
 
   it("pins every action reference in preview-checks.yml to a 40-char commit SHA", () => {

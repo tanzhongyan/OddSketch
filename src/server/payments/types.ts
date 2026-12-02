@@ -71,6 +71,8 @@ export interface PaymentProvider {
     headers: Headers,
     nowSeconds?: number,
   ) => WebhookVerificationResult;
+  /** Optional provider-side metadata lookup when a webhook omits inline metadata (e.g. Stripe Dispute). */
+  resolveEventMetadata?: (event: NormalizedPaymentEvent) => Promise<Record<string, string>>;
   /** Optional provider order status lookup used by admin reconciliation. */
   getOrderStatus?: (
     orderId: string,

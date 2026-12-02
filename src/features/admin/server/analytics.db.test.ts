@@ -190,7 +190,9 @@ describe("admin analytics and revenue routes", () => {
     const ev1 = `evt_${randomUUID()}`;
     const ev2 = `evt_${randomUUID()}`;
     const ev3 = `evt_${randomUUID()}`;
-    cleanup.webhooks.push(ev1, ev2, ev3);
+    const evUnpaid = `evt_${randomUUID()}`;
+    const evAsync = `evt_${randomUUID()}`;
+    cleanup.webhooks.push(ev1, ev2, ev3, evUnpaid, evAsync);
 
     await db.insert(webhookEvents).values([
       {
@@ -200,17 +202,65 @@ describe("admin analytics and revenue routes", () => {
         status: "processed",
         createdAt: at,
         payload: {
-          data: { object: { amount_total: 1500, currency: "sgd", metadata: { tier: "sgd-15" } } },
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: { tier: "sgd-15" },
+            },
+          },
         },
       },
       {
         provider: "stripe",
         eventId: ev2,
+        type: "checkout.session.async_payment_succeeded",
+        status: "processed",
+        createdAt: at,
+        payload: {
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: { tier: "sgd-15" },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evUnpaid,
         type: "checkout.session.completed",
         status: "processed",
         createdAt: at,
         payload: {
-          data: { object: { amount_total: 1500, currency: "sgd", metadata: { tier: "sgd-15" } } },
+          data: {
+            object: {
+              payment_status: "unpaid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: { tier: "sgd-15" },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evAsync,
+        type: "checkout.session.async_payment_succeeded",
+        status: "processed",
+        createdAt: at,
+        payload: {
+          data: {
+            object: {
+              payment_status: "unpaid",
+              amount_total: 500,
+              currency: "sgd",
+              metadata: { tier: "sgd-5" },
+            },
+          },
         },
       },
       {
@@ -228,6 +278,7 @@ describe("admin analytics and revenue routes", () => {
     ]);
 
     const rev = await caller.admin.analytics.revenue({ from: "2028-08-01", to: "2028-08-31" });
+    expect(rev.find((r) => r.month === "2028-08" && r.tier === "sgd-5")).toBeUndefined();
     expect(rev).toContainEqual({
       month: "2028-08",
       tier: "sgd-15",

@@ -183,4 +183,193 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
       expect(["global_config", "env_override", "default"]).toContain(flag.source);
     }
   });
+
+  it("ignores unpaid checkout.session.completed and tracks async_payment_succeeded + charge.dispute.closed accurately", async () => {
+    const playerId = randomUUID();
+    const unpaidOrderId = randomUUID();
+    const wonOrderId = randomUUID();
+    const lostOrderId = randomUUID();
+    const evUnpaid = `evt_${randomUUID()}`;
+    const evAsync = `evt_${randomUUID()}`;
+    const evWonPaid = `evt_${randomUUID()}`;
+    const evWonOpen = `evt_${randomUUID()}`;
+    const evWonClose = `evt_${randomUUID()}`;
+    const evLostPaid = `evt_${randomUUID()}`;
+    const evLostOpen = `evt_${randomUUID()}`;
+    const evLostClose = `evt_${randomUUID()}`;
+
+    cleanup.players.push(playerId);
+    cleanup.orders.push(unpaidOrderId, wonOrderId, lostOrderId);
+    cleanup.webhooks.push(
+      evUnpaid,
+      evAsync,
+      evWonPaid,
+      evWonOpen,
+      evWonClose,
+      evLostPaid,
+      evLostOpen,
+      evLostClose,
+    );
+
+    await db
+      .insert(players)
+      .values({ id: playerId, handle: "Owner Edge Payer", linkedProvider: "google" });
+
+    const t0 = Date.now() - 10_000;
+    await db.insert(webhookEvents).values([
+      {
+        provider: "stripe",
+        eventId: evUnpaid,
+        type: "checkout.session.completed",
+        status: "processed",
+        createdAt: new Date(t0),
+        payload: {
+          data: {
+            object: {
+              payment_status: "unpaid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: {
+                orderId: unpaidOrderId,
+                playerId,
+                tier: "sgd-15",
+                productKey: "sponsor_sgd_15",
+              },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evAsync,
+        type: "checkout.session.async_payment_succeeded",
+        status: "processed",
+        createdAt: new Date(t0 + 1000),
+        payload: {
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 500,
+              currency: "sgd",
+              metadata: {
+                orderId: wonOrderId,
+                playerId,
+                tier: "sgd-5",
+                productKey: "sponsor_sgd_5",
+              },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evWonOpen,
+        type: "charge.dispute.created",
+        status: "processed",
+        createdAt: new Date(t0 + 2000),
+        payload: {
+          _resolvedMetadata: {
+            orderId: wonOrderId,
+            playerId,
+            tier: "sgd-5",
+            productKey: "sponsor_sgd_5",
+          },
+          data: { object: { amount: 500, currency: "sgd", metadata: {} } },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evWonClose,
+        type: "charge.dispute.closed",
+        status: "processed",
+        createdAt: new Date(t0 + 3000),
+        payload: {
+          _resolvedMetadata: {
+            orderId: wonOrderId,
+            playerId,
+            tier: "sgd-5",
+            productKey: "sponsor_sgd_5",
+          },
+          data: { object: { status: "won", amount: 500, currency: "sgd", metadata: {} } },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evLostPaid,
+        type: "checkout.session.completed",
+        status: "processed",
+        createdAt: new Date(t0 + 4000),
+        payload: {
+          data: {
+            object: {
+              payment_status: "paid",
+              amount_total: 1500,
+              currency: "sgd",
+              metadata: {
+                orderId: lostOrderId,
+                playerId,
+                tier: "sgd-15",
+                productKey: "sponsor_sgd_15",
+              },
+            },
+          },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evLostOpen,
+        type: "charge.dispute.created",
+        status: "processed",
+        createdAt: new Date(t0 + 5000),
+        payload: {
+          _resolvedMetadata: {
+            orderId: lostOrderId,
+            playerId,
+            tier: "sgd-15",
+            productKey: "sponsor_sgd_15",
+          },
+          data: { object: { amount: 1500, currency: "sgd", metadata: {} } },
+        },
+      },
+      {
+        provider: "stripe",
+        eventId: evLostClose,
+        type: "charge.dispute.closed",
+        status: "processed",
+        createdAt: new Date(t0 + 6000),
+        payload: {
+          _resolvedMetadata: {
+            orderId: lostOrderId,
+            playerId,
+            tier: "sgd-15",
+            productKey: "sponsor_sgd_15",
+          },
+          data: { object: { status: "lost", amount: 1500, currency: "sgd", metadata: {} } },
+        },
+      },
+    ]);
+
+    await db.insert(inventory).values({
+      playerId,
+      cosmeticId: "gold-sticker-pack",
+      source: "sponsor",
+      orderId: wonOrderId,
+    });
+    await db.insert(sponsorRevocations).values({
+      orderId: lostOrderId,
+      playerId,
+    });
+
+    const issues = await superCaller().admin.payments.issues();
+    const issueOrderIds = new Set(issues.items.map((item) => item.orderId));
+    expect(issueOrderIds.has(unpaidOrderId)).toBe(false);
+    expect(issueOrderIds.has(wonOrderId)).toBe(false);
+    expect(issueOrderIds.has(lostOrderId)).toBe(false);
+
+    const noopReconcile = await superCaller().admin.payments.reconcile({ orderId: unpaidOrderId });
+    expect(noopReconcile).toEqual({ before: "pending", after: "pending" });
+    expect(
+      await db.select().from(inventory).where(eq(inventory.orderId, unpaidOrderId)),
+    ).toHaveLength(0);
+  });
 });

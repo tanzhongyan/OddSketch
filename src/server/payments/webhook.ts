@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import { trackServer } from "~/server/analytics";
 import { readRawBody } from "~/server/api/parse";
 import { db } from "~/server/db";
 import { webhookEvents } from "~/server/db/schema";
 import { logError, logRequest, requestIdFrom } from "~/server/log";
 import { getPaymentProvider } from "./index";
-import type { NormalizedPaymentEvent } from "./types";
+import type { NormalizedPaymentEvent, PaymentProvider } from "./types";
 
 export type PaymentWebhookTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -53,6 +53,83 @@ async function applyPostCommitEffects(
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function extractStringMetadata(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
+
+async function resolveDisputeMetadata(
+  provider: PaymentProvider,
+  event: NormalizedPaymentEvent,
+): Promise<NormalizedPaymentEvent> {
+  if (event.type !== "payment.disputed" || Object.keys(event.metadata).length > 0) {
+    return event;
+  }
+  const obj =
+    isRecord(event.payload.data) && isRecord(event.payload.data.object)
+      ? event.payload.data.object
+      : null;
+  const paymentIntentId =
+    obj && typeof obj.payment_intent === "string" && obj.payment_intent.length > 0
+      ? obj.payment_intent
+      : null;
+  const chargeId =
+    obj && typeof obj.charge === "string" && obj.charge.length > 0 ? obj.charge : null;
+
+  let resolved: Record<string, string> = {};
+  const refFilters = [
+    ...(paymentIntentId
+      ? [
+          sql`${webhookEvents.payload}->'data'->'object'->>'payment_intent' = ${paymentIntentId}`,
+          sql`${webhookEvents.payload}->'data'->'object'->>'id' = ${paymentIntentId}`,
+        ]
+      : []),
+    ...(chargeId
+      ? [
+          sql`${webhookEvents.payload}->'data'->'object'->>'id' = ${chargeId}`,
+          sql`${webhookEvents.payload}->'data'->'object'->>'latest_charge' = ${chargeId}`,
+          sql`${webhookEvents.payload}->'data'->'object'->>'charge' = ${chargeId}`,
+        ]
+      : []),
+  ];
+
+  if (refFilters.length > 0) {
+    const [prior] = await db
+      .select({
+        meta: sql<unknown>`${webhookEvents.payload}->'data'->'object'->'metadata'`,
+      })
+      .from(webhookEvents)
+      .where(
+        sql`${webhookEvents.provider} = ${event.provider}
+          and ${webhookEvents.payload}->'data'->'object'->'metadata'->>'orderId' is not null
+          and (${or(...refFilters)})`,
+      )
+      .orderBy(desc(webhookEvents.createdAt), desc(webhookEvents.id))
+      .limit(1);
+    resolved = extractStringMetadata(prior?.meta);
+  }
+
+  if (Object.keys(resolved).length === 0 && provider.resolveEventMetadata) {
+    resolved = await provider.resolveEventMetadata(event);
+  }
+
+  if (Object.keys(resolved).length === 0) {
+    return event;
+  }
+  return {
+    ...event,
+    metadata: resolved,
+    payload: { ...event.payload, _resolvedMetadata: resolved },
+  };
+}
+
 /**
  * Shared provider-agnostic webhook intake: validates provider and signature,
  * dedupes `(provider, eventId)` inside a Postgres transaction, executes any
@@ -97,7 +174,7 @@ export async function handlePaymentWebhook(
     );
   }
 
-  const { event } = verified;
+  const event = await resolveDisputeMetadata(provider, verified.event);
   const isFirstDelivery = await db.transaction(async (tx) => {
     const inserted = await tx
       .insert(webhookEvents)

@@ -207,6 +207,29 @@ describe("restoreAd", () => {
     await expect(restoreAd(db, pendingAd.id)).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(restoreAd(db, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
+
+  it("does not double-credit ad_approved points when restoring an entry transferred from another player", async () => {
+    const campaign = await rows.campaign({ status: "voting", entryPoints: 50 });
+    const guest = await rows.player();
+    const linked = await rows.player();
+    const ad = await rows.ad(campaign.id, guest, { moderationState: "pending" });
+
+    await approveAd(db, ad.id);
+    expect(await balanceOf(db, guest)).toBe(50);
+
+    // Simulate mergeGuest transferring ownership of the approved ad_entry to the linked account
+    await db.update(adEntries).set({ playerId: linked }).where(eq(adEntries.id, ad.id));
+
+    await hideAd(db, ad.id);
+    await restoreAd(db, ad.id);
+
+    expect(await balanceOf(db, linked)).toBe(0);
+    const ledger = await db
+      .select({ id: pointsLedger.id })
+      .from(pointsLedger)
+      .where(eq(pointsLedger.refKey, ad.id));
+    expect(ledger).toHaveLength(1);
+  });
 });
 
 describe("reviewReports", () => {
