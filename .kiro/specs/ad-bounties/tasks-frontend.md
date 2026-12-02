@@ -77,7 +77,7 @@ The screens import only these. They never import `~/server/**` and never send a 
   - Proof: `node scripts/playwright-run.mjs board`
   - _Requirements: 2.8, 2.9, 11.2, 12.1, 12.2, 12.3, 12.4, 12.5, 12.7, 12.8, 12.13, 12.14_
 
-- [ ] F4. (FE, Opus 5.5) Request page and draw screen
+- [x] F4. (FE, Opus 5.5) Request page and draw screen
   - Files: create `ABD/components/request-detail.tsx`, `ABD/components/request-detail.stories.tsx`; modify `ABD/components/campaign-view.tsx`, `ABD/components/draw-ad-form.tsx`, `ABD/components/draw-ad-form.stories.tsx`, `ABD/components/draw-ad-screen.tsx`, `src/app/board/[campaign]/page.tsx`, `src/app/board/[campaign]/draw/page.tsx`, `e2e/board.spec.ts`; delete `ABD/components/campaign-panel.tsx` and `campaign-panel.stories.tsx`
   - Produces: `RequestDetail` with the picture large, description, requester, prizes, time left and the phase action. While `live` it says "Voting opens when drawing closes". The draw screen puts the picture beside the canvas from 1024 px and above it below that. On a phone the picture collapses to a thumbnail with "Show picture" after Start.
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/board`, pick the cocoa ghost Request and see its picture large. Press "Draw it", press Start and draw three strokes. On the phone, open and close "Show picture". Submit and read the result. Open the Request without a picture and check the frame keeps its size. Run the axe check on the Request page and draw screen at both widths and themes.

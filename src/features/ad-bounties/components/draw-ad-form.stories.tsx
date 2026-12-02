@@ -40,10 +40,14 @@ const meta: Meta<typeof DrawAdForm> = {
   component: DrawAdForm,
   parameters: { layout: "padded" },
   args: {
-    campaignId: "request-live",
+    campaignId: "0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001",
     description: "Draw a ghost enjoying a very large cup of cocoa.",
-    requesterName: "Pumpkin Peak Cafe",
-    requesterLink: "https://example.com/pumpkin-peak",
+    referenceImage: {
+      url: "/requests/cocoa-ghost.webp",
+      alt: "A smiling crayon ghost peeking out of a giant steaming cup of cocoa.",
+    },
+    requesterName: "Grave Grounds Coffee",
+    requesterLink: "https://example.com/grave-grounds",
     controller: stubController([], true),
     msLeft: 30_000,
     started: false,
@@ -98,6 +102,14 @@ export const LinkRequired: Story = {
   },
 };
 export const NoLink: Story = { args: { requesterLink: null } };
+export const NoPicture: Story = {
+  args: {
+    referenceImage: null,
+    description: "A sneaky sock escaping from a bubbling washing machine.",
+    requesterName: "Mothball Laundromat",
+    requesterLink: null,
+  },
+};
 export const LongDescription: Story = {
   args: {
     description:

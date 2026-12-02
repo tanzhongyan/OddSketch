@@ -99,6 +99,7 @@ export function DrawAdScreen({ campaignId }: { campaignId: string }) {
     <DrawAdForm
       campaignId={campaignId}
       description={campaign.description}
+      referenceImage={campaign.referenceImage}
       requesterName={campaign.requesterName}
       requesterLink={campaign.requesterLink}
       controller={controller}

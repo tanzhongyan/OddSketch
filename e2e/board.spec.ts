@@ -34,13 +34,63 @@ test("picking an open Request via Draw it lands on its page, and Tab focuses a p
   await expect(firstReplay).toBeFocused();
 });
 
-test("a live Request opens its page and the draw screen", async ({ page }) => {
+test("a live Request opens its page, shows its picture and voting notice, and lets you draw and submit", async ({
+  page,
+}) => {
   await page.goto("/board");
   await page.getByRole("link", { name: /very large cup of cocoa/ }).click();
   await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001$/);
+  await expect(page.getByText(/Voting opens when drawing closes/)).toBeVisible();
+  await expect(page.locator("[data-reference-picture='image']")).toBeVisible();
   await page.getByRole("link", { name: "Draw it" }).click();
+  await expect(page.locator("[data-reference-picture='image']").first()).toBeVisible();
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("button", { name: "Send it" })).toBeDisabled();
+
+  const canvas = page.locator("canvas.cursor-crosshair");
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("Canvas has no box");
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.move(box.x + box.width * (0.2 + i * 0.15), box.y + box.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (0.35 + i * 0.15), box.y + box.height * 0.7, {
+      steps: 5,
+    });
+    await page.mouse.up();
+  }
+  await page.getByRole("button", { name: "Send it" }).click();
+  await expect(page.getByRole("heading", { name: "Submitted" })).toBeVisible();
+});
+
+test("phone draw screen collapses the picture to a thumbnail with Show picture after Start", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001/draw");
+  await page.getByRole("button", { name: "Start" }).click();
+  const toggle = page.getByRole("button", { name: "Show picture" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(page.getByRole("button", { name: "Hide picture" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.locator("#draw-reference-expanded")).toBeVisible();
+  await page.getByRole("button", { name: "Hide picture" }).click();
+  await expect(page.locator("#draw-reference-expanded")).toHaveCount(0);
+});
+
+test("a picture-less Request keeps the same 4:3 frame dimensions", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0001");
+  const withPic = await page.locator("[data-reference-picture='image']").boundingBox();
+  await page.goto("/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0004");
+  const withoutPic = await page.locator("[data-reference-picture='empty']").boundingBox();
+  expect(withPic).not.toBeNull();
+  expect(withoutPic).not.toBeNull();
+  expect(Math.abs((withPic?.width ?? 0) - (withoutPic?.width ?? 0))).toBeLessThanOrEqual(2);
+  expect(Math.abs((withPic?.height ?? 0) - (withoutPic?.height ?? 0))).toBeLessThanOrEqual(2);
 });
 
 test("an unknown Request shows the empty grave", async ({ page }) => {
