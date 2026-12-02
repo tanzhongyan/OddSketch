@@ -13,9 +13,12 @@ test("home shows the hill with links to the three modes", async ({ page }) => {
   const rooms = page.getByRole("region", { name: "Ghost Rooms" });
   await expect(rooms.getByRole("link", { name: "Create room" })).toHaveAttribute("href", "/rooms");
   const requests = page.getByRole("region", { name: "Doodle Requests" });
-  await expect(requests.getByRole("link", { name: "See all Requests" }).first()).toHaveAttribute(
-    "href",
-    "/board",
+  // "See all Requests" is the one link present in every phase (empty board and the ground row can
+  // both show it), so assert every match points to the board. "Vote on drawings" links to a vote page.
+  const seeAll = requests.getByRole("link", { name: "See all Requests" });
+  await expect(seeAll.first()).toBeVisible();
+  expect(await seeAll.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual(
+    Array(await seeAll.count()).fill("/board"),
   );
 });
 

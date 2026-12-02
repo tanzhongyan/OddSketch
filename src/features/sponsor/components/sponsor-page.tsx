@@ -1,7 +1,7 @@
 "use client";
 
 import type { SponsorTierId } from "@repo/shared/contract";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useSignIn } from "~/features/auth";
 import { useStatusRegion } from "~/features/shop";
@@ -24,6 +24,10 @@ import { checkoutBanner, nextPollMs } from "../checkout-status";
 import { createFixtureSponsorPort, type SponsorPort, type SponsorScenario } from "../fixtures";
 import { createTrpcSponsorPort } from "../trpc-port";
 import { TierCard } from "./tier-card";
+
+/** Settled reads of a query, successes and failures alike. */
+const reads = (state: { dataUpdateCount: number; errorUpdateCount: number } | undefined) =>
+  state ? state.dataUpdateCount + state.errorUpdateCount : 0;
 
 const SKELETON_IDS = ["a", "b", "c"];
 
@@ -130,22 +134,21 @@ export function SponsorPage({
     retry: 1,
   });
 
-  const [polls, setPolls] = useState(0);
+  const queryClient = useQueryClient();
+  const statusKey = ["sponsor", "checkout-status", sessionId];
   const statusQuery = useQuery({
-    queryKey: ["sponsor", "checkout-status", sessionId],
-    queryFn: () => {
-      setPolls((n) => n + 1);
-      return port.checkoutStatus({ sessionId: sessionId ?? "" });
-    },
+    queryKey: statusKey,
+    queryFn: () => port.checkoutStatus({ sessionId: sessionId ?? "" }),
     enabled: sessionId !== null,
     retry: 1,
-    refetchInterval: (query) => nextPollMs(query.state.data?.status, query.state.dataUpdateCount),
+    // Failed reads count toward the cap too, so an unreachable server is not polled forever.
+    refetchInterval: (query) => nextPollMs(query.state.data?.status, reads(query.state)),
   });
   const banner = checkoutBanner({
     sessionId,
     status: statusQuery.data?.status,
     errored: statusQuery.isError,
-    polls,
+    polls: reads(queryClient.getQueryState(statusKey)),
   });
 
   const checkout = useMutation({
@@ -221,8 +224,7 @@ export function SponsorPage({
       {banner === "failed" ? (
         <StickerCard role="alert" className="border-error py-3">
           <p className="m-0 font-bold text-error">
-            The payment did not go through, and you were not charged. You can pick a tier to try
-            again.
+            The payment did not go through. You can pick a tier to try again.
           </p>
         </StickerCard>
       ) : null}

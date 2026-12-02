@@ -17,7 +17,7 @@ export default async function Profile({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  // Fixture data stays out of production until the real port exists; the shop switch also gates this page.
+  // Fixtures are for dev and e2e only (?scenario=, never in production); the shop switch gates this page.
   await connection();
   const production = env.NODE_ENV === "production";
   if (!isShopOpen()) notFound();

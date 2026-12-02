@@ -4,7 +4,9 @@ import { PortsProvider } from "../ports-provider";
 import { useBalance } from "../use-shop";
 
 function Pill() {
-  const { data } = useBalance();
+  const { data, isError } = useBalance();
+  // Hidden on error: the balance read fails while the shop flag is off.
+  if (isError) return null;
   return (
     <p
       title="Points redeem cosmetics and power-ups"

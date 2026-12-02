@@ -11,6 +11,14 @@ describe("nextPollMs", () => {
   });
 });
 
+describe("nextPollMs with errors", () => {
+  it("stops after CHECKOUT_POLL_MAX reads even when every read errored", () => {
+    // The page passes dataUpdateCount + errorUpdateCount, so failed reads count toward the cap.
+    expect(nextPollMs(undefined, CHECKOUT_POLL_MAX - 1)).toBeGreaterThan(0);
+    expect(nextPollMs(undefined, CHECKOUT_POLL_MAX)).toBe(false);
+  });
+});
+
 describe("checkoutBanner", () => {
   it("shows nothing without a session id, so the query string alone never says paid", () => {
     expect(checkoutBanner({ sessionId: null, status: "paid", errored: false, polls: 0 })).toBe(
