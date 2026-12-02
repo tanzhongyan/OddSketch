@@ -3,10 +3,11 @@ import { CalendarDays, Clock, type LucideIcon, Pencil, Shovel, User, Users } fro
 import Link from "next/link";
 import type * as React from "react";
 import { AdSlot } from "~/shared/components/ad-slot";
-import { crayonButtonClassName } from "~/shared/components/crayon/crayon-button";
+import { CrayonButton, crayonButtonClassName } from "~/shared/components/crayon/crayon-button";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import type { Mode } from "~/shared/components/crayon/mode";
+import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { site } from "~/shared/config/site";
 import { cn } from "~/shared/lib/utils";
 import { dailyCopy, HOME_COPY, type HomeDaily, type HomeRequest, roomsLine } from "../copy";
@@ -26,6 +27,10 @@ export interface HomeModesProps {
   supportHref?: string | null;
   /** Optional custom billboard node (used by live home to pass `PinnedDrawingSlot`). */
   billboardSlot?: React.ReactNode;
+  /** True when the live room directory failed to load. */
+  roomsError?: boolean;
+  /** Retry callback for a failed room directory connection. */
+  onRetryRooms?: () => void;
 }
 
 const signTape: Record<Mode, string> = {
@@ -202,6 +207,8 @@ export function HomeModes({
   request,
   supportHref = null,
   billboardSlot,
+  roomsError = false,
+  onRetryRooms,
 }: HomeModesProps) {
   const dCopy = dailyCopy(daily);
   const live = roomsLine(rooms);
@@ -302,7 +309,17 @@ export function HomeModes({
               </li>
               <Fact icon={Users}>{HOME_COPY.multiplayer.players}</Fact>
             </ModeSign>
-            {rooms.length > 0 ? (
+            {roomsError && rooms.length === 0 ? (
+              <StickerCard data-no-scribble="" role="alert" className="max-w-md gap-2.5 py-4">
+                <h3 className="m-0 font-heading text-2xl">The room list did not load</h3>
+                <p className="m-0 text-sm">Check your connection, then try again.</p>
+                {onRetryRooms ? (
+                  <CrayonButton tone="multiplayer" onClick={onRetryRooms} className="self-start">
+                    Try again
+                  </CrayonButton>
+                ) : null}
+              </StickerCard>
+            ) : rooms.length > 0 ? (
               <>
                 <div className={cn("hidden", "min-[1180px]:block")}>
                   <Village rooms={rooms} />

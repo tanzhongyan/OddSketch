@@ -38,3 +38,4 @@ export { LinkRequiredNotice } from "./components/link-required-notice";
 export { PinnedDrawingSlot, type PinnedDrawingSlotProps } from "./components/pinned-drawing-slot";
 export { RequestScreen } from "./components/request-screen";
 export { VoteDuelView } from "./components/vote-duel-view";
+export { useBillboard } from "./hooks/use-billboard";

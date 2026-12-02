@@ -1,7 +1,7 @@
 "use client";
 
 import { CREDIT_LINE } from "@repo/shared/contract";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
 import { AdSlot } from "~/shared/components/ad-slot";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
@@ -25,6 +25,10 @@ const STARTER_TOOL = {
   breakQuirk: "the blade chips into three crumbs",
 };
 
+const subscribeNoop = () => () => {};
+const getHydrated = () => true;
+const getNotHydrated = () => false;
+
 /**
  * The /daily screen: the seven-round run, then the end-of-day summary. The server page passes
  * today's rounds; the port is the only link to a backend.
@@ -40,6 +44,7 @@ export function DailyPage({
   /** Below the whole board at every width, never between the canvas and the submit button. */
   bottomSlot?: ReactNode;
 }) {
+  const hydrated = useSyncExternalStore(subscribeNoop, getHydrated, getNotHydrated);
   const [port] = useState(() => createFixtureRunPort({ store: browserStore() }));
   const view = useDailyRound({ today: initialToday, port, syncOnMount: true });
   const powerUp = useDailyPowerUp(view, initialToday.date);
@@ -117,7 +122,12 @@ export function DailyPage({
         <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div>
       ) : !summaryPhase ? (
         <div className="px-2.5 min-[700px]:px-6">
-          <AdSlot slot="daily-bottom" drawing={null} supportHref={supportHref} />
+          <AdSlot
+            slot="daily-bottom"
+            drawing={null}
+            loading={!hydrated}
+            supportHref={supportHref}
+          />
         </div>
       ) : null}
       {view.recognizerNeeded ? <RecognizerBridge key={view.recognizerAttempt} view={view} /> : null}

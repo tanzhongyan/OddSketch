@@ -16,6 +16,8 @@ export interface PinnedDrawingSlotProps {
   drawing: PinnedDrawing | null;
   /** `/sponsor` while sponsor_page is on, else null. */
   supportHref: string | null;
+  /** True while the pinned drawing query is still loading. */
+  loading?: boolean;
   /** Override impression reporting for stories or tests; defaults to `/api/analytics`. */
   onImpression?: (drawing: PinnedDrawing, slot: SlotName) => Promise<boolean>;
   className?: string;
@@ -134,6 +136,7 @@ export function PinnedDrawingSlot({
   slot,
   drawing,
   supportHref,
+  loading = false,
   onImpression,
   className,
 }: PinnedDrawingSlotProps) {
@@ -150,13 +153,22 @@ export function PinnedDrawingSlot({
   }, [drawing, onImpression, slot]);
 
   if (!drawing) {
-    return <AdSlot slot={slot} drawing={null} supportHref={supportHref} className={className} />;
+    return (
+      <AdSlot
+        slot={slot}
+        drawing={null}
+        loading={loading}
+        supportHref={supportHref}
+        className={className}
+      />
+    );
   }
 
   return (
     <AdSlot
       slot={slot}
       supportHref={supportHref}
+      loading={loading}
       className={className}
       drawing={<PinnedDrawingContent drawing={drawing} shape={shape} />}
       onImpression={reportImpression}

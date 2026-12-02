@@ -227,7 +227,7 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
               aria-hidden="true"
               className={cn(
                 "pointer-events-none absolute block transition-transform duration-100 motion-reduce:transition-none",
-                !full && "group-hover:-translate-y-[3px] group-focus-visible:-translate-y-[3px]",
+                !full && "group-hover:-translate-y-[3px] group-focus-within:-translate-y-[3px]",
               )}
               style={{
                 left: p.x - p.houseWidth / 2,
@@ -267,19 +267,18 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
           }
 
           return (
-            <li key={room.code} data-no-scribble="" data-room-state={state}>
-              <Link href={`/rooms/${room.code}`} className="group text-foreground outline-none">
-                {houseNode}
-                <span
-                  className={cn(
-                    p.style === "plank" ? plankClass : tagCardClass,
-                    "absolute group-hover:-translate-y-[3px] group-focus-visible:-translate-y-[3px]",
-                    "group-focus-visible:outline-3 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring group-focus-visible:outline-dashed",
-                  )}
-                  style={labelStyle}
-                >
-                  <RoomLabelBody room={room} state={state} compact={p.style === "plank"} />
-                </span>
+            <li key={room.code} data-no-scribble="" data-room-state={state} className="group">
+              {houseNode}
+              <Link
+                href={`/rooms/${room.code}`}
+                className={cn(
+                  p.style === "plank" ? plankClass : tagCardClass,
+                  "absolute text-foreground group-hover:-translate-y-[3px] focus-visible:-translate-y-[3px]",
+                  focusOutline,
+                )}
+                style={labelStyle}
+              >
+                <RoomLabelBody room={room} state={state} compact={p.style === "plank"} />
               </Link>
             </li>
           );

@@ -144,6 +144,8 @@ export type AdSlotProps = {
   slot: SlotName;
   /** `/sponsor` while sponsor_page is on, else null. The page reads the flag on the server. */
   supportHref: string | null;
+  /** True while the caller is still fetching the pinned drawing; keeps the reserved frame without firing fallback. */
+  loading?: boolean;
   className?: string;
 } & ({ drawing: ReactNode; onImpression: () => Promise<boolean> } | { drawing: null });
 
@@ -153,7 +155,7 @@ export type AdSlotProps = {
  * per page (or a Board_Card when already claimed or hidden for a week).
  */
 export function AdSlot(props: AdSlotProps) {
-  const { slot, supportHref, drawing, className } = props;
+  const { slot, supportHref, drawing, loading = false, className } = props;
   const onImpression = drawing !== null ? props.onImpression : undefined;
   const shape = AD_SLOTS[slot].shape;
   const ownerId = useId();
@@ -191,10 +193,14 @@ export function AdSlot(props: AdSlotProps) {
   }, [ownerId]);
 
   useEffect(() => {
+    if (loading) return;
     if (drawing === null) {
       transitionToFallback("mount_empty");
       return;
     }
+
+    releaseHouse(ownerId);
+    setView("waiting");
 
     const element = rootRef.current;
     if (!element || !onImpression) return;
@@ -298,7 +304,7 @@ export function AdSlot(props: AdSlotProps) {
       observer.disconnect();
       clearTimers();
     };
-  }, [drawing, onImpression, transitionToFallback]);
+  }, [drawing, loading, onImpression, ownerId, transitionToFallback]);
 
   const handleHideHouse = useCallback(() => {
     writeDismissed();
