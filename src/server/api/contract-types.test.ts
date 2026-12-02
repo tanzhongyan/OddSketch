@@ -17,6 +17,7 @@ type Checked = Exclude<RoutePath, Pending>;
 
 type Same<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+// biome-ignore lint/suspicious/noConfusingVoidType: tRPC types a procedure with no input as void, and this type must match that.
 type NoInput<T> = [T] extends [undefined] ? void : undefined extends T ? T | void : T;
 
 type OutputDrift = { [P in Checked]: Same<At<RouterOutputs, P>, RouteOutput<P>> };
