@@ -23,7 +23,7 @@ const ownedTable = <TName extends string>(name: TName) =>
     (t) => [index(`${name}_owner_idx`).on(t.ownerId)],
   ).enableRLS();
 
-/** Template example slice for `make new-feature`. Derived features add their own tables. */
+/** Starter table kept for its schema test; no feature uses it now. */
 export const examples = ownedTable("examples");
 
 /** Received webhooks, keyed by provider event id so replays have no second effect. */

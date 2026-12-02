@@ -15,7 +15,7 @@ This is the single agent instruction file for the repository. Cursor, Claude Cod
 ## Architecture & Conventions
 
 - Read the full code map and request flow in `ARCHITECTURE.md` before writing new modules.
-- Group product code into vertical slices under `src/features/<name>/` (components, schemas, server, and index.ts). Scaffold new features with `make new-feature name=<kebab-case>`; never copy `src/features/_example/` by hand. Remove the starter demo once ready with `make clean-examples`.
+- Group product code into vertical slices under `src/features/<name>/` (components, schemas, server, and index.ts). Model a new slice on `src/features/feedback/`.
 - Follow layer boundaries enforced by `make anti-slop`:
   - Read env vars only via `{ env }` from `~/shared/config/env`.
   - `"use client"` files never import `~/server/**` or `server-only`; call procedures through `~/trpc/react` (or `~/trpc/server` in RSC).

@@ -2,9 +2,7 @@ import { expect, test } from "@playwright/test";
 
 /**
  * Nav crawler: every sitemap URL answers 200 with no console errors and no
- * scaffold-default title. Auth-gated demo routes (/examples) render the
- * signed-out state without an identity header, so they are checked for
- * reachability and title only.
+ * scaffold-default title.
  */
 test("sitemap routes are clean", async ({ page, request, baseURL }) => {
   const sitemap = await request.get("/sitemap.xml");
@@ -42,10 +40,4 @@ test("sitemap routes are clean", async ({ page, request, baseURL }) => {
     expect(adminLinks, `admin link found on ${url}`).toEqual([]);
   }
   expect(errors).toEqual([]);
-});
-
-test("example route is reachable", async ({ page }) => {
-  const response = await page.goto("/examples", { waitUntil: "networkidle" });
-  expect(response?.status(), "/examples").toBe(200);
-  await expect(page.getByRole("heading", { level: 1 })).not.toHaveCount(0);
 });

@@ -356,8 +356,7 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 1. Run `make doctor` to verify runtime tools, `.env`, DB reachability, and migration state.
 2. Run `make template-debt` to view every `TEMPLATE-TODO` marker you need to resolve.
 3. Run `make brand-check` to inspect `TEMPLATE-BRAND` slots (name, URLs, legal copy, colors).
-4. Once you scaffold your own features with `make new-feature name=<kebab-case>`, run `make clean-examples` followed by `make db-generate` to strip the starter `_example` slice.
-5. Check `docs/recipes/` (including [mobile-tokens](docs/recipes/mobile-tokens.md)) to plug in Better Auth / Supabase Auth, additional global payment providers, AI metering/evals/crons, Uniwind tokens, or a pre-launch waitlist (and scaffold `notes` or other domain slices via `make new-feature`). Need to skip Storybook or payments on a project? Remove `.storybook/` + `src/**/*.stories.tsx` or `src/server/payments/` + `src/app/api/webhooks/` cleanly.
+4. Check `docs/recipes/` (including [mobile-tokens](docs/recipes/mobile-tokens.md)) to plug in Better Auth / Supabase Auth, additional global payment providers, AI metering/evals/crons, Uniwind tokens, or a pre-launch waitlist. Need to skip Storybook or payments on a project? Remove `.storybook/` + `src/**/*.stories.tsx` or `src/server/payments/` + `src/app/api/webhooks/` cleanly.
 
 ## Commands
 
@@ -387,8 +386,6 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 | `make security`       | Audit, pin hygiene, and 14-day new-dependency age check                    |
 | `make restore-drill`  | Restore `BACKUP_FILE` into a scratch database                              |
 | `make seed`           | Seed deterministic demo data for two tenants                               |
-| `make new-feature`    | Scaffold `src/features/<name>` from `src/features/_example/`               |
-| `make clean-examples` | Remove the starter `_example` slice, route, and table                      |
 | `make stories`        | Start Storybook                                                            |
 | `make stories-build`  | Build static Storybook bundle                                              |
 | `make e2e`            | Playwright smoke tests against `PREVIEW_URL` or local server               |
@@ -406,7 +403,7 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 | Path                     | Holds                                                       |
 | ------------------------ | ----------------------------------------------------------- |
 | `src/app/`               | Next.js App Router pages, layouts, and API route handlers   |
-| `src/features/`          | Feature slices (`_example`, `feedback`, and your domains)   |
+| `src/features/`          | Feature slices (`feedback` and your domains)   |
 | `src/server/`            | Auth, tRPC, Drizzle DB, payments, rate limit, logs, metrics |
 | `src/shared/`            | Env config, site brand, UI primitives, `AnalyticsProvider`  |
 | `src/instrumentation.ts` | Next.js server boot & `onRequestError` observability hook   |

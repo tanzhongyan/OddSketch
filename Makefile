@@ -1,6 +1,6 @@
 .PHONY: setup dev dev-all test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
 	anti-slop knip dupes db-generate db-push db-migrate db-check tokens contrast brand-check \
-	licenses security restore-drill seed new-feature clean-examples doctor \
+	licenses security restore-drill seed doctor \
 	e2e crawl a11y lighthouse static-routes stories stories-build mock-rooms \
 	workers-dev typecheck-workers test-workers \
 	smoke-rls
@@ -87,12 +87,6 @@ doctor:
 
 seed:
 	bun scripts/seed.ts
-
-new-feature:
-	node scripts/new-feature.mjs --name=$(name)
-
-clean-examples:
-	node scripts/clean-examples.mjs
 
 stories:
 	bun run storybook

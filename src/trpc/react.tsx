@@ -29,14 +29,14 @@ export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRou
 /**
  * Inference helper for inputs.
  *
- * @example type HelloInput = RouterInputs['example']['hello']
+ * @example type SubmitInput = RouterInputs['feedback']['submit']
  */
 export type RouterInputs = inferRouterInputs<AppRouter>;
 
 /**
  * Inference helper for outputs.
  *
- * @example type HelloOutput = RouterOutputs['example']['hello']
+ * @example type SubmitOutput = RouterOutputs['feedback']['submit']
  */
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
 

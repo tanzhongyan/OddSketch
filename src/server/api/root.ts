@@ -1,4 +1,3 @@
-import { exampleRouter } from "~/features/_example/server/router";
 import { adsRouter } from "~/features/ad-bounties/server/ads-router";
 import { votesRouter } from "~/features/ad-bounties/server/votes-router";
 import { adminRouter } from "~/features/admin/server/router";
@@ -17,11 +16,10 @@ import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
  * This is the primary router for your server.
  *
  * Each feature router in src/features/<x>/server/router.ts is added here.
- * `make new-feature` registers new routers in this map.
+ * Register new feature routers in this map.
  */
 export const appRouter = createTRPCRouter({
   feedback: feedbackRouter,
-  example: exampleRouter,
   points: pointsRouter,
   daily: dailyRouter,
   rooms: roomsRouter,

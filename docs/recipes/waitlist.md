@@ -16,7 +16,7 @@ export const waitlist = pgTable("waitlist", (d) => ({
 
 ## 2. Scaffold & Lock Down the Router
 
-Run `make new-feature name=waitlist` or add a router using `rateLimit` middleware for public joins and `adminProcedure` for listing signups (never expose `waitlist` emails to `protectedProcedure`):
+Add a router using `rateLimit` middleware for public joins and `adminProcedure` for listing signups (never expose `waitlist` emails to `protectedProcedure`):
 
 ```ts
 import { count, desc } from "drizzle-orm";
