@@ -50,7 +50,7 @@
   - Proof: `make stories-build`
   - _Requirements: 8.1, 8.3, 8.5, 8.8, 8.9, 9.1, 9.2_
 
-- [ ] F4. (FE, Opus 5.5) End-to-end power-up flows
+- [x] F4. (FE, Opus 5.5) End-to-end power-up flows
   - Needs: F1 to F3, daily-dig's power-up wiring on the round screen, ghost-rooms' Holder button, backend B4 and B5
   - Files: create `e2e/power-ups.spec.ts`
   - Produces: specs that redeem a peek in a ranked Daily round, read "Redeemed Peek", see the timer restart at 30 s and the button read "Used"; cancel a dialog and see the timer resume; as a guest see the disabled button; after three uses in a day see "No power-ups left today"; as the Holder in a room redeem a peek and watch the fuse reset; let the fuse pop with the dialog open and see it close; run axe on the round screen with the peek open
