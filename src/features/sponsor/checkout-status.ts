@@ -1,6 +1,6 @@
 export type CheckoutStatus = "pending" | "paid" | "failed";
 
-export const CHECKOUT_POLL_MS = 2000;
+const CHECKOUT_POLL_MS = 2000;
 /** Polls before the page stops waiting: about a minute. */
 export const CHECKOUT_POLL_MAX = 30;
 

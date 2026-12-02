@@ -215,7 +215,7 @@
   - Each sub-task follows `port-swap.md`: write `create<Name>TrpcPort(client)` next to the Fixture_Port, test it with `routeFixtures` through a fake client, switch the one factory call, and delete the Fixture_Port when no story or test imports it
   - _Requirements: 3.7, 8.1, 8.2, 8.3, 8.4_
 
-- [ ] 17.1 (FE) DailyRunPort
+- [x] 17.1 (FE) DailyRunPort
   - Files: create `src/features/daily-dig/run/trpc-port.ts`, `trpc-port.test.ts`; modify `src/features/daily-dig/components/daily-page.tsx`
   - Needs: `tasks-backend.md` B4, task 19.6
   - Proof: `bun run test:unit src/features/daily-dig/run/trpc-port.test.ts`
@@ -226,17 +226,17 @@
   - Produces: `create` maps `public_rooms_full` to its own error so the screen can offer a private room (ghost-rooms); `createHttpRoomDirectory` stays only for e2e against the mock room server
   - Proof: `bun run test:unit src/features/ghost-rooms/realtime/trpc-room-directory.test.ts`
 
-- [ ] 17.3 (FE) RequestsPort
+- [x] 17.3 (FE) RequestsPort
   - Files: create `src/features/ad-bounties/lib/trpc-port.ts`, `trpc-port.test.ts`; modify `src/features/ad-bounties/hooks/use-requests-port.ts`, `src/features/ad-bounties/types.ts`
   - Needs: `tasks-backend.md` B5 and B6, task 19.7
   - Proof: `bun run test:unit src/features/ad-bounties/lib/trpc-port.test.ts`
 
-- [ ] 17.4 (FE) ShopPort
+- [x] 17.4 (FE) ShopPort
   - Files: create `src/features/shop/trpc-ports.ts`, `trpc-ports.test.ts`; modify `src/features/shop/ports-provider.tsx`
   - Needs: sponsor-and-cosmetics S4, power-ups backend B4
   - Proof: `bun run test:unit src/features/shop/trpc-ports.test.ts`
 
-- [ ] 17.5 (FE) ProfilePort
+- [x] 17.5 (FE) ProfilePort
   - Files: modify `src/features/shop/trpc-ports.ts`, `trpc-ports.test.ts`
   - Needs: sponsor-and-cosmetics S5
   - Produces: `me` from `profile.me`, `history` from `daily.history`, `streak` from `daily.summary` of the latest played date

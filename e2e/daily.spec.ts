@@ -24,6 +24,7 @@ function moonstoneRounds(count: number, powerUpRound?: number) {
         dayNumber: 1,
         round: i + 1,
         valid: true,
+        outcome: "confirmed",
         label: last?.label ?? null,
         tier: TIER_NAMES[(last?.tier ?? 6) - 1],
         metres: 70,

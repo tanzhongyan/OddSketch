@@ -13,7 +13,7 @@ test("home shows the hill with links to the three modes", async ({ page }) => {
   const rooms = page.getByRole("region", { name: "Ghost Rooms" });
   await expect(rooms.getByRole("link", { name: "Create room" })).toHaveAttribute("href", "/rooms");
   const requests = page.getByRole("region", { name: "Doodle Requests" });
-  await expect(requests.getByRole("link", { name: "Vote on drawings" })).toHaveAttribute(
+  await expect(requests.getByRole("link", { name: "See all Requests" }).first()).toHaveAttribute(
     "href",
     "/board",
   );

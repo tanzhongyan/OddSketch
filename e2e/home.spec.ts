@@ -106,6 +106,7 @@ test("home reflects today's live Daily Dig progress from storage", async ({ page
               dayNumber: 1,
               round: 1,
               valid: true,
+              outcome: "confirmed",
               label: "cat",
               tier: "nugget",
               metres: 19,

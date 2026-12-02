@@ -157,7 +157,7 @@
   - Check: at 375 and 1440, in Light and Dark, open the home stories for a drawing-phase Request with a reference picture, a voting-phase Request and no Request; follow "Draw it", "Vote on drawings" and "See all Requests"; see the House_Card in the home slot; at 1440 by 900 with 6 rooms see no vertical scroll; run axe on each story
   - _Requirements: 8.1, 8.2, 8.5, 8.6, 8.8, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9_
 
-- [ ] 15. (FE, Opus 5.5) Home reads live data
+- [x] 15. (FE, Opus 5.5) Home reads live data
   - Files: modify `src/app/page.tsx` (drop the `env.NODE_ENV` switch, read `sponsor_page`), `src/features/home-hill/index.ts`, `src/features/home-hill/components/home-modes.tsx` (client islands for the rooms, the dig tag and the board); move the demo data into the home stories and fixture ports; extend `e2e/home.spec.ts`
   - Produces: the home page on `useRoomList`, the daily-dig summary read, the ad-bounties open Request read and `PinnedDrawingSlot`; no demo data in a page
   - Proof: `bunx playwright test e2e/home.spec.ts` with `make dev` and `make mock-rooms` running

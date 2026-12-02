@@ -29,7 +29,7 @@ export type {
   ShopPort,
 } from "./ports";
 export { PortsProvider, useProfilePort } from "./ports-provider";
-export { isShopEnabled, shopFlagFromQuery } from "./server/flag";
+export { shopFlagFromQuery } from "./server/flag";
 export {
   PROFILE_KEY,
   useBalance,
