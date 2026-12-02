@@ -24,7 +24,7 @@
 
 ## Tasks
 
-- [ ] F1. (FE, Opus 5.5) TOTP step-up on the 404 page
+- [x] F1. (FE, Opus 5.5) TOTP step-up on the 404 page
   - Files: create `src/features/admin/components/admin-step-up.tsx`, `admin-step-up.stories.tsx`, `src/features/admin/hooks/use-admin-gate.ts`, `e2e/admin/step-up.spec.ts`; `src/app/not-found.tsx`; `src/features/admin/index.ts`
   - Produces: `AdminStepUp` with the states idle (renders nothing), enrol (QR code, the secret as text with a copy button, 6-digit code field), challenge (6-digit code field), verifying, error ("That code did not work. Try the newest one.", focus kept, announced in a live region) and opening; `useAdminGate()` that probes only on `/admin` URLs with a linked session
   - Proof: `bunx playwright test e2e/admin/step-up.spec.ts`

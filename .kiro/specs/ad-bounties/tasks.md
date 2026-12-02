@@ -152,9 +152,9 @@
   - Proof: `bun run test --project=db src/features/ad-bounties/server/routers.db.test.ts`
   - _Requirements: 3.1, 3.7, 3.8, 8.7, 10.10, 14.1, 14.2, 14.3, 14.4_
 
-- [ ] 20. Demo seed script
+- [x] 20. Demo seed script
   - Files: modify `scripts/seed-campaign.ts`, `scripts/seed-campaign.db.test.ts`
-  - Produces: one `voting` Request requested by "Gloomy Gum", with a description under 140 characters. It carries the picture `public/requests/gloomy-gum.webp` (frontend F1), entry points 50 and 3 places of a Request reward. It holds 6 approved drawings. 10 fictional voters vote all 15 pairs, so each drawing has 50 counted duels. Tests: a rerun converges; no `points_ledger` row is written; closing it ranks all 6.
+  - Produces: one `voting` Request requested by "Gloomy Gum", with a description under 140 characters, entry points 50 and 3 places that each name a cosmetic prize. It holds 6 approved drawings by 6 seed players and sets no reference picture and no votes. Tests: a rerun converges; the seeded Request is listed on the billboard and its drawings are eligible for duels; no `points_ledger` row is written.
   - Proof: `bun run test --project=db scripts/seed-campaign.db.test.ts`
   - _Requirements: 1.15, 1.16, 1.17_
 

@@ -49,63 +49,63 @@
 
 ## Tasks
 
-- [ ] F1. (FE, Opus 5.5) Console shell and Overview
+- [x] F1. (FE, Opus 5.5) Console shell and Overview
   - Files: create `src/shared/components/ui/table.tsx`, `select.tsx`, `checkbox.tsx`; create `src/app/admin/layout.tsx`, `src/app/admin/loading.tsx`; `src/app/admin/page.tsx`, `src/app/admin/error.tsx`; create `src/features/admin/components/{admin-shell,admin-nav,data-table,date-range-field,confirm-dialog,reason-field,audit-toast}.tsx` and `src/features/admin/screens/overview/*.tsx` with stories; `e2e/admin/shell.spec.ts`
   - Produces: the gated layout with `robots` meta `noindex, nofollow`; header with handle, role badge and "Leave console"; a navigation registry that each later ticket adds its screen to, shown as a grouped rail at 1440 px and a menu button under 768 px; `DataTable` with cursor paging, empty, loading and error states and stacked cards under 768 px; `DateRangeField` with the 90-day cap; `ConfirmDialog`, `ReasonField`, `AuditToast`; the Overview with per-day tables and token-coloured bars for diggers, first-time players, activation, share rate, matches finished and votes, top-20 labels for a date and round, ad slot impressions and house-card rate, "No data" cells and definition tooltips reachable by keyboard
   - Proof: `bunx playwright test e2e/admin/shell.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Play a Daily run and copy the share card as a player. Sign in as a Staff with TOTP and open `/admin`. Set the range to the last 7 days and find today's digger and share counts. Tab to a definition tooltip and read it. Pick today and round 1 in top labels. On a phone, open and close the menu by keyboard. Press "Leave console" and land on the home page. Run axe on each state.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 11.1, 11.5, 11.6, 11.9, 11.10; admin-access 5.7, 7.5_
 
-- [ ] F2. (FE, Opus 5.5) Revenue
+- [x] F2. (FE, Opus 5.5) Revenue
   - Files: create `src/features/admin/screens/revenue/*.tsx` with stories; create `src/app/admin/revenue/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/revenue.spec.ts`
   - Produces: monthly paid, refunded and disputed Orders by sponsor tier with counts, amounts in minor units with the currency code, and net revenue; no refund action
   - Proof: `bunx playwright test e2e/admin/revenue.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Buy a sponsor tier as a player with Stripe test keys. As Staff, open Revenue, find the Order in this month's paid row and read the net. Change the range to a month with no Orders and see "No data". Run axe.
   - _Requirements: 11.7, 11.8, 11.9_
 
-- [ ] F3. (FE, Opus 5.5) Daily schedule and Themes
+- [x] F3. (FE, Opus 5.5) Daily schedule and Themes
   - Files: create `src/features/admin/screens/daily/*.tsx` with stories; `src/app/admin/daily/page.tsx`, `src/app/admin/daily/themes/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/daily.spec.ts`
   - Produces: the month grid at 1440 px and the week list at 375 px with rotation and override badges; the override form with 7 ordered, searchable theme pickers prefilled from the date; rule errors naming the themes and shared classes; clear override with confirmation; a played date read-only with "Played, so it cannot change"; the Themes table with fail rates, sorting, filters and expandable classes with tiers
   - Proof: `bunx playwright test e2e/admin/daily.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Override tomorrow's Daily with 7 new themes and see the override badge with your handle. Try a mix that shares 3 classes and read the error. Clear the override and see the rotation themes return. Override today's Daily before any round is stored and see the badge. Play one round of today as a player, reload and find today read-only. On Themes, sort by fail rate and expand one theme. Run axe.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.7, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
-- [ ] F4. (FE, Opus 5.5) Requests and Moderation queue
+- [x] F4. (FE, Opus 5.5) Requests and Moderation queue
   - Files: create `src/features/admin/screens/requests/*.tsx` with stories; move `src/features/ad-bounties/components/{admin-ad-card,admin-ad-queue,admin-ad-queue-view}.tsx`, their stories and `src/features/ad-bounties/hooks/use-admin-queue.ts` into `src/features/admin/screens/requests/` and delete the originals; `src/app/admin/requests/page.tsx`, `new/page.tsx`, `[id]/page.tsx`, `queue/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/requests.spec.ts`
   - Produces: the status-filtered list; the request form with live count, link enabled by name, picture check, alt text and the beside-canvas preview; field-level server errors with values kept; draft edit; the one next-step button with conflict reload; the entry list with ranks; the queue with approve, reject, hide and restore, keyboard shortcuts listed on screen and focus moving to the next item
   - Proof: `bunx playwright test e2e/admin/requests.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Create a Request with a reference picture and alt text, then fix a typo in the draft. Pick a picture that is too large and read the error with the other fields kept. Publish it and see it on `/board` as a player. Submit a drawing as a player, then approve it in the queue with the A key. Report a drawing three times, then restore it. Run axe.
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 5.1, 5.2, 5.3, 5.5, 5.6_
 
-- [ ] F5. (FE, Opus 5.5) Rooms
+- [x] F5. (FE, Opus 5.5) Rooms
   - Files: create `src/features/admin/screens/rooms/*.tsx` with stories; `src/app/admin/rooms/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/rooms.spec.ts`
   - Produces: the live list refreshed every 10 seconds and on demand; lookup by code; the room panel with host, settings and players; close and kick with `ConfirmDialog` and `ReasonField`; the timeout error with the latest state
   - Proof: `bunx playwright test e2e/admin/rooms.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark, with `wrangler dev` running. Open a public room with two players in two browser windows and find it in the list. Kick one player with a reason and watch them leave the room. Look up a private room by code. Close the room and watch both windows show it closed. Run axe.
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
-- [ ] F6. (FE, Opus 5.5) Shop items and Power-ups
+- [x] F6. (FE, Opus 5.5) Shop items and Power-ups
   - Files: create `src/features/admin/screens/shop/*.tsx` with stories; `src/app/admin/shop/page.tsx`, `new/page.tsx`, `[id]/page.tsx`, `power-ups/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/shop.spec.ts`
   - Produces: the item list with filters and search; the item form with the catalogue fields, art upload and a shop-card preview in Light and Dark; the sponsor tier field shown only to a Super_Admin; stock, end-date and retire errors from the server; the power-up list with edit in place
   - Proof: `bunx playwright test e2e/admin/shop.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Create a limited frame with art, a stock of 5 and an end date next week. Find it in `/shop` as a player and redeem one. Back in the console, set its stock to 0 and read the "1 sold" error. Change its price, then retire it with confirmation and see it leave `/shop`. Change the reference peek price and see the new price in a Daily round. Run axe.
   - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.8, 7.9, 7.10, 7.11, 8.1, 8.2, 8.3, 8.5_
 
-- [ ] F7. (FE, Opus 5.5) Users
+- [x] F7. (FE, Opus 5.5) Users
   - Files: create `src/features/admin/screens/users/*.tsx` with stories; `src/app/admin/users/page.tsx`, `[id]/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/users.spec.ts`
   - Produces: search by handle prefix or id; the player page with paged sections; the adjust form with amount, Reason and one idempotency key per open form; ban and unban with Reason; self and Admin targets disabled with the reason shown
   - Proof: `bunx playwright test e2e/admin/users.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Find a player by the first letters of their handle and open their history. Add 50 points with a reason, then follow the toast link to the audit row as a Super_Admin. Try to take away more than the balance and read the error. Ban the player, try to vote as them in another window and see the banned message, then unban them. Run axe.
   - _Requirements: 9.1, 9.2, 9.4, 9.5, 9.6, 9.7, 9.8, 9.10, 9.11_
 
-- [ ] F8. (FE, Opus 5.5) Feedback
+- [x] F8. (FE, Opus 5.5) Feedback
   - Files: create `src/features/admin/screens/feedback/*.tsx` with stories; `src/app/admin/feedback/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/feedback.spec.ts`
   - Produces: the feedback list with filters, text search and handled toggles; counts per day and per page; the sender link into Users
   - Proof: `bunx playwright test e2e/admin/feedback.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Send feedback from the Daily page as a linked player. Find it in the console by searching a word from it. Mark it handled, filter to unhandled and see it gone. Open its sender and land on their Users page. Run axe.
   - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
-- [ ] F9. (FE, Opus 5.5) Staff, Audit log, Payments and Flags
+- [x] F9. (FE, Opus 5.5) Staff, Audit log, Payments and Flags
   - Files: create `src/features/admin/screens/owner/*.tsx` with stories; `src/app/admin/staff/page.tsx`, `audit/page.tsx`, `payments/page.tsx`, `flags/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/owner.spec.ts`
   - Produces: the staff list with env super-admins marked "Set in env"; grant by handle or id, revoke and factor reset with confirmation; the audit table with filters and formatted JSON detail; the payment issues list with "Check again"; the read-only flags table with value sources
   - Proof: `bunx playwright test e2e/admin/owner.spec.ts`
