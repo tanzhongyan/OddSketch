@@ -9,9 +9,13 @@
  */
 import {
   createProofKey,
+  decodeProof,
   type LobbyCard,
   type LobbyMessage,
   lobbyCardsResponseSchema,
+  newProofNonce,
+  POWERUP_PROOF_TTL_MS,
+  type PowerUpId,
   PROTOCOL_VERSION,
   PUBLIC_ROOMS_MAX,
   purchaseProofFixture,
@@ -22,6 +26,7 @@ import {
   roomKickBodySchema,
   roomSettingsSchema,
   type ServerMessage,
+  signProof,
   WORKER_SECRET_HEADER,
 } from "@repo/shared/contract";
 import { createMockRoom, type MockRoom } from "../src/features/ghost-rooms/testing/mock-room";
@@ -395,11 +400,12 @@ const server = Bun.serve({
     if (!rooms.has(code)) return json({ error: "not_found" }, 404);
     if (!upgrading) return json({ code });
     const claims = claimsOf(url.searchParams.get("token"));
+    const guestParam = url.searchParams.get("guest") === "1";
     const handle = url.searchParams.get("handle")?.trim().slice(0, 40) || `Guest ${guestNo++}`;
     const user = {
       id: claims?.sub ?? crypto.randomUUID(),
       handle,
-      linked: claims ? !claims.anonymous : true,
+      linked: guestParam ? false : claims ? !claims.anonymous : true,
     };
     return srv.upgrade(request, {
       data: { kind: "room", code, conn: crypto.randomUUID(), user },
@@ -431,7 +437,51 @@ const server = Bun.serve({
     },
     message(ws, data) {
       if (ws.data.kind !== "room") return;
-      rooms.get(ws.data.code)?.room?.receive(ws.data.conn, typeof data === "string" ? data : null);
+      const room = rooms.get(ws.data.code)?.room;
+      if (!room) return;
+      if (typeof data !== "string") {
+        room.receive(ws.data.conn, null);
+        return;
+      }
+      // Accept mock non-empty proofs in the mock server by signing them on the fly,
+      // while letting real `body.mac` proofs pass through unchanged to `checkProof`.
+      try {
+        const parsed = JSON.parse(data) as { type?: unknown; turnId?: unknown; proof?: unknown };
+        if (
+          parsed?.type === "power_up" &&
+          typeof parsed.turnId === "string" &&
+          typeof parsed.proof === "string" &&
+          parsed.proof.length > 0 &&
+          !parsed.proof.includes(".") &&
+          parsed.proof !== "malformed" &&
+          decodeProof(parsed.proof) === null
+        ) {
+          const pu: PowerUpId = parsed.proof === "mock:hint" ? "hint" : "peek";
+          const iat = Date.now();
+          const { code, conn, user } = ws.data;
+          const turnId = parsed.turnId;
+          void signProof(
+            {
+              sub: user.id,
+              room: code,
+              turn: turnId,
+              pu,
+              iat,
+              exp: iat + POWERUP_PROOF_TTL_MS,
+              nonce: newProofNonce(),
+            },
+            proofKey,
+          ).then((signed) => {
+            rooms
+              .get(code)
+              ?.room?.receive(conn, JSON.stringify({ type: "power_up", turnId, proof: signed }));
+          });
+          return;
+        }
+      } catch {
+        // Fall through to room.receive for invalid JSON handling.
+      }
+      room.receive(ws.data.conn, data);
     },
     close(ws) {
       if (ws.data.kind === "lobby") {

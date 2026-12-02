@@ -26,3 +26,6 @@ export const ReducedMotion: Story = { args: { share: 0.5, reducedMotion: true } 
 export const ReducedMotionPopped: Story = {
   args: { share: 1, outcome: "popped", reducedMotion: true },
 };
+export const Refilled: Story = {
+  args: { share: 0, seq: 2, outcome: "running" },
+};

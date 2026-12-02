@@ -20,6 +20,8 @@ export interface RoomStore {
   chat(text: string): boolean;
   /** Submits the Holder's current top-1 guess for the running turn. */
   submit(guess: { label: string; confidence: number }): void;
+  /** Sends a signed Purchase_Proof for a power-up in the running turn. */
+  sendPowerUp(proof: string): void;
   /** Queues a live drawing op; ops go out in one `stroke` message per STROKE_BATCH_MS. */
   pushOp(op: CanvasOp): void;
   /** Sends the top-1 guess at most once per GUESS_BROADCAST_MS; null announces a cleared guess. */
@@ -105,6 +107,10 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     submit(guess) {
       const id = turnId();
       if (id) channel.send({ type: "submit", turnId: id, ...guess });
+    },
+    sendPowerUp(proof) {
+      const id = turnId();
+      if (id && proof.length > 0) channel.send({ type: "power_up", turnId: id, proof });
     },
     pushOp(op) {
       opBuffer.push(op);

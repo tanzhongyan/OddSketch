@@ -11,6 +11,8 @@ import {
 import {
   fuseShare,
   initialRoomState,
+  powerUpNoticeText,
+  powerUpRejectedMessage,
   type RoomEvent,
   type RoomState,
   roomReducer,
@@ -179,5 +181,110 @@ describe("roomReducer", () => {
     expect(selectRole(s).isHolder).toBe(true);
     const done = run(scriptedMatch.slice(0, 5).map(({ message }) => msg(message)));
     expect(selectRole(done).isHolder).toBe(false);
+  });
+
+  it("applies power_up_applied, refills fuse, keeps strokes and ignores stale seq or old turn", () => {
+    const base = run([
+      msg(helloFor(ids.u1)),
+      msg({ type: "snapshot", ...makeSnapshot() }),
+      msg({ type: "turn_start", ...makeTurn({ seq: 2, fuseMs: 15000 }) }, 1000),
+      msg({ type: "stroke", turnId: "t1", seq: 0, ops: [points({ seq: 0 })] }, 2000),
+    ]);
+
+    // Stale seq or old turnId changes nothing.
+    expect(
+      roomReducer(
+        base,
+        msg(
+          {
+            type: "power_up_applied",
+            turnId: "t1",
+            playerId: ids.u1,
+            powerUpId: "peek",
+            fuseMs: 15000,
+            seq: 2,
+          },
+          5000,
+        ),
+      ),
+    ).toBe(base);
+    expect(
+      roomReducer(
+        base,
+        msg(
+          {
+            type: "power_up_applied",
+            turnId: "old",
+            playerId: ids.u1,
+            powerUpId: "peek",
+            fuseMs: 15000,
+            seq: 5,
+          },
+          5000,
+        ),
+      ),
+    ).toBe(base);
+
+    const applied = roomReducer(
+      base,
+      msg(
+        {
+          type: "power_up_applied",
+          turnId: "t1",
+          playerId: ids.u1,
+          powerUpId: "peek",
+          fuseMs: 15000,
+          seq: 3,
+        },
+        9000,
+      ),
+    );
+    expect(applied.turn).toMatchObject({
+      fuseMs: 15000,
+      seq: 3,
+      powerUpUsed: true,
+      startedAt: 9000,
+      activePowerUp: "peek",
+    });
+    expect(applied.remote.strokes).toHaveLength(1);
+    expect(applied.powerUpNotice).toMatchObject({ handle: "Ada", powerUpId: "peek" });
+    expect(
+      powerUpNoticeText(applied.powerUpNotice as NonNullable<typeof applied.powerUpNotice>),
+    ).toBe("Ada used Peek");
+  });
+
+  it("restores powerUpUsed from a snapshot", () => {
+    const s = run([
+      msg({
+        type: "snapshot",
+        ...makeSnapshot({
+          phase: "playing",
+          turn: makeTurn({ powerUpUsed: true }),
+          fuseRemainingMs: 12000,
+        }),
+      }),
+    ]);
+    expect(s.turn?.powerUpUsed).toBe(true);
+  });
+
+  it("classifies refunded vs non-refunded power_up_rejected reasons", () => {
+    const base = run([msg({ type: "turn_start", ...makeTurn() })]);
+    const refunded = roomReducer(
+      base,
+      msg({ type: "power_up_rejected", turnId: "t1", reason: "power_up_limit" }),
+    );
+    expect(refunded.powerUpRejected?.refunded).toBe(true);
+    expect(powerUpRejectedMessage(true)).toBe("That power-up was not used. You get it back.");
+
+    const forged = roomReducer(
+      base,
+      msg({ type: "power_up_rejected", turnId: "t1", reason: "bad_signature" }),
+    );
+    expect(forged.powerUpRejected?.refunded).toBe(false);
+    expect(powerUpRejectedMessage(false)).toBe("That power-up could not be used.");
+
+    expect(
+      roomReducer(base, msg({ type: "power_up_rejected", turnId: "old", reason: "expired" })),
+    ).toBe(base);
   });
 });

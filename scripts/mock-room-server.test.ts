@@ -216,4 +216,58 @@ describe("mock room server", () => {
       });
     }
   });
+
+  it("answers a non-empty power_up proof with power_up_applied and a second with power_up_limit", async () => {
+    const created = await fetch(`http://${BASE}/rooms`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...defaultSettings(FIXTURE_THEME_POOL), visibility: "private" }),
+    });
+    expect(created.status).toBe(200);
+    const { code } = (await created.json()) as { code: string };
+
+    const received = await new Promise<{ type: string; [key: string]: unknown }[]>(
+      (resolve, reject) => {
+        const ws = new WebSocket(`ws://${BASE}/rooms/${code}`);
+        const frames: { type: string; [key: string]: unknown }[] = [];
+        let turnId = "";
+        let sentFirst = false;
+        let sentSecond = false;
+        const timer = setTimeout(
+          () => reject(new Error(`timeout, got ${JSON.stringify(frames)}`)),
+          5000,
+        );
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(String(event.data)) as { type: string; [key: string]: unknown };
+          frames.push(msg);
+          if (msg.type === "presence") {
+            const players = msg.players as { ready: boolean }[];
+            if (players.length >= 2 && !turnId) {
+              ws.send(JSON.stringify({ type: "start" }));
+            }
+          }
+          if (msg.type === "turn_start" && !sentFirst) {
+            sentFirst = true;
+            turnId = String(msg.turnId);
+            ws.send(JSON.stringify({ type: "power_up", turnId, proof: "mock:peek" }));
+          }
+          if (msg.type === "power_up_applied" && !sentSecond) {
+            sentSecond = true;
+            ws.send(JSON.stringify({ type: "power_up", turnId, proof: "mock:hint" }));
+          }
+          if (msg.type === "power_up_rejected") {
+            clearTimeout(timer);
+            ws.close();
+            resolve(frames);
+          }
+        };
+        ws.onerror = () => reject(new Error("socket error"));
+      },
+    );
+
+    const applied = received.find((m) => m.type === "power_up_applied");
+    const rejected = received.find((m) => m.type === "power_up_rejected");
+    expect(applied).toMatchObject({ powerUpId: "peek" });
+    expect(rejected).toMatchObject({ reason: "power_up_limit" });
+  });
 });

@@ -8,6 +8,8 @@ export interface FuseBalloonProps {
   /** Share of the fuse used, 0 to 1, from the server's fuse duration. */
   share: number;
   fuseMs: number;
+  /** Server turn/fuse sequence number; changes when a power-up refills the fuse. */
+  seq?: number;
   outcome?: BalloonOutcome;
   reducedMotion?: boolean;
   /** The seconds and stepping bar under reduced motion; off when the screen shows its own count. */
@@ -63,6 +65,7 @@ function Face({ stage, popped }: { stage: BalloonStage; popped: boolean }) {
 export function FuseBalloon({
   share,
   fuseMs,
+  seq = 0,
   outcome = "running",
   reducedMotion = false,
   showSeconds = true,
@@ -80,13 +83,19 @@ export function FuseBalloon({
       : stageLabel[stage];
 
   return (
-    <div className={cn("flex flex-col items-center gap-1", className)}>
+    <div
+      data-fuse-balloon
+      data-fuse-seq={seq}
+      data-fuse-share={share.toFixed(3)}
+      className={cn("flex flex-col items-center gap-1", className)}
+    >
       <div
         role="img"
         aria-label={label}
         className="relative flex size-24 items-center justify-center min-[900px]:size-28"
       >
         <div
+          key={seq}
           className="size-full origin-center transition-[scale] duration-200 motion-reduce:transition-none"
           style={{ scale }}
         >
