@@ -1,11 +1,11 @@
 import { CrayonLink } from "~/shared/components/crayon/crayon-link";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import type { BillboardAd } from "../types";
+import type { PinnedDrawing } from "../types";
 import { BillboardSlot } from "./billboard-slot";
 
 export interface BillboardGridProps {
-  ads: BillboardAd[];
+  ads: PinnedDrawing[];
   /** Where the empty state sends a player to draw. */
   drawHref?: string;
 }

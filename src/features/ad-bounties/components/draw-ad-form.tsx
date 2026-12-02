@@ -19,7 +19,7 @@ const moderationText: Record<SubmitAdResult["moderationState"], string> = {
 export interface DrawAdFormProps {
   campaignId: string;
   description: string;
-  requesterName: string;
+  requesterName: string | null;
   requesterLink?: string | null;
   controller: DrawingController;
   msLeft: number;

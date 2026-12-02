@@ -20,7 +20,7 @@ export function CampaignView({ campaignId }: { campaignId: string }) {
       />
     );
   }
-  const campaign = data?.campaigns.find((c) => c.id === campaignId);
+  const campaign = data?.requests.find((c) => c.id === campaignId);
   if (error || !data || !campaign) {
     return (
       <RequestNotice
@@ -31,5 +31,5 @@ export function CampaignView({ campaignId }: { campaignId: string }) {
       />
     );
   }
-  return <CampaignPanel campaign={campaign} pinned={data.ads} />;
+  return <CampaignPanel campaign={campaign} pinned={data.pinned} />;
 }

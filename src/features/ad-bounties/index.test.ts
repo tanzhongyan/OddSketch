@@ -15,6 +15,7 @@ describe("ad-bounties public barrel", () => {
       "appendSkipKey",
       "castOutcome",
       "slotSizeForRank",
+      "formatPrizes",
     ] as const;
 
     for (const name of expectedValues) {

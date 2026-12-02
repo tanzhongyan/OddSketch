@@ -2,24 +2,26 @@
 
 import { Pencil, Store } from "lucide-react";
 import Link from "next/link";
+import { CATALOGUE_SEED } from "~/features/cosmetics";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { cn } from "~/shared/lib/utils";
 import { useCountdown } from "../hooks/use-countdown";
+import { formatPrizes } from "../lib/client-rules";
 import { formatCountdown } from "../lib/countdown";
-import type { BillboardCampaign } from "../types";
+import type { DoodleRequest } from "../types";
 
 /** A live countdown to the end of the current phase, as plain words. */
 export function PhaseClock({
   campaign,
   short = false,
 }: {
-  campaign: BillboardCampaign;
+  campaign: DoodleRequest;
   short?: boolean;
 }) {
   const { msLeft, done } = useCountdown(
-    campaign.status === "live" ? campaign.endsAt : campaign.votingEndsAt,
+    campaign.status === "live" ? campaign.drawEndsAt : campaign.voteEndsAt,
   );
   if (campaign.status === "pinned") return <span>This Request is closed.</span>;
   if (short) return <span>{done ? "Closing now" : `Ends in ${formatCountdown(msLeft)}`}</span>;
@@ -28,7 +30,7 @@ export function PhaseClock({
 }
 
 export interface CampaignStripProps {
-  campaigns: BillboardCampaign[] | undefined;
+  campaigns: DoodleRequest[] | undefined;
   /** The Request on screen; its card gets the purple outline. */
   selectedId?: string;
   className?: string;
@@ -69,6 +71,7 @@ export function CampaignStrip({ campaigns, selectedId, className }: CampaignStri
           {open.map((campaign, i) => {
             const selected = campaign.id === selectedId;
             const live = campaign.status === "live";
+            const prizeLines = formatPrizes(campaign.prizes, CATALOGUE_SEED);
             return (
               <li
                 key={campaign.id}
@@ -81,10 +84,12 @@ export function CampaignStrip({ campaigns, selectedId, className }: CampaignStri
                       "bg-secondary outline-4 outline-offset-2 outline-brand-purple outline-solid",
                   )}
                 >
-                  <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground">
-                    <Store aria-hidden="true" className="size-4 shrink-0" />
-                    Requested by {campaign.brand}
-                  </p>
+                  {campaign.requesterName ? (
+                    <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground">
+                      <Store aria-hidden="true" className="size-4 shrink-0" />
+                      Requested by {campaign.requesterName}
+                    </p>
+                  ) : null}
                   <h3 className="m-0 text-base leading-snug font-bold">
                     <Link
                       href={`/board/${campaign.id}`}
@@ -94,16 +99,20 @@ export function CampaignStrip({ campaigns, selectedId, className }: CampaignStri
                         focusOutline,
                       )}
                     >
-                      {campaign.brief}
+                      {campaign.description}
                     </Link>
                   </h3>
                   <div className="flex items-end justify-between gap-2">
-                    <p className="m-0 text-sm">
-                      Win: <b>{campaign.prize}</b>
+                    <div className="m-0 text-sm">
+                      {prizeLines.slice(0, 2).map((line) => (
+                        <span key={line} className="block">
+                          {line}
+                        </span>
+                      ))}
                       <span className="block text-muted-foreground">
                         <PhaseClock campaign={campaign} short />
                       </span>
-                    </p>
+                    </div>
                     <span
                       aria-hidden="true"
                       className="inline-flex shrink-0 items-center gap-1.5 rounded-[14px_22px_12px_20px/20px_12px_22px_14px] border-3 border-border bg-card px-3.5 py-1 font-heading text-xl leading-none shadow-[3px_4px_0_var(--color-shadow)]"

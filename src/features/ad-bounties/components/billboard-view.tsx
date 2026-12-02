@@ -27,7 +27,7 @@ export function BillboardView() {
       <p className="m-0 text-sm text-muted-foreground">
         The winning drawings of closed Requests. Hover or focus one to watch it being drawn.
       </p>
-      <BillboardGrid ads={data.ads} />
+      <BillboardGrid ads={data.pinned} />
     </StickerCard>
   );
 }

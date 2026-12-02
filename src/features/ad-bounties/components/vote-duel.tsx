@@ -50,8 +50,12 @@ export function VoteDuel({
         Tap one. Your votes decide what goes up on the board.
       </p>
       <p className="m-0 text-xl text-pretty wrap-break-word">
-        {duel.brief}
-        <span className="block text-sm text-muted-foreground">Requested by {duel.brand}</span>
+        {duel.description}
+        {duel.requesterName ? (
+          <span className="block text-sm text-muted-foreground">
+            Requested by {duel.requesterName}
+          </span>
+        ) : null}
       </p>
       <div className="flex flex-col items-center gap-4 min-[640px]:flex-row min-[640px]:items-stretch">
         <DuelCard

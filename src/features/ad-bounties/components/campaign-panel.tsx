@@ -1,22 +1,25 @@
 "use client";
 
+import { CATALOGUE_SEED } from "~/features/cosmetics";
 import { CrayonLink } from "~/shared/components/crayon/crayon-link";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Badge } from "~/shared/components/ui/badge";
-import type { BillboardAd, BillboardCampaign } from "../types";
+import { formatPrizes } from "../lib/client-rules";
+import type { DoodleRequest, PinnedDrawing } from "../types";
 import { BillboardGrid } from "./billboard-grid";
 import { PhaseClock } from "./campaign-strip";
 import { RequesterLine } from "./requester-line";
 
 export interface CampaignPanelProps {
-  campaign: BillboardCampaign;
-  pinned: BillboardAd[];
+  campaign: DoodleRequest;
+  pinned: PinnedDrawing[];
 }
 
 /** One Request: the description, who asked, the reward, the phase clock and the next step. */
 export function CampaignPanel({ campaign, pinned }: CampaignPanelProps) {
   const live = campaign.status === "live";
   const voting = campaign.status === "voting";
+  const prizeLines = formatPrizes(campaign.prizes, CATALOGUE_SEED);
   return (
     <div className="flex flex-col gap-5">
       <StickerCard className="gap-3 px-5 py-5">
@@ -24,12 +27,14 @@ export function CampaignPanel({ campaign, pinned }: CampaignPanelProps) {
           {live ? "Drawing open" : voting ? "Voting open" : "Pinned"}
         </Badge>
         <h2 className="m-0 font-heading text-4xl leading-tight text-pretty wrap-break-word">
-          {campaign.brief}
+          {campaign.description}
         </h2>
-        <RequesterLine name={campaign.brand} link={campaign.link} />
-        <p className="m-0">
-          Win: <strong>{campaign.prize}</strong>, a cosmetic for the best drawing
-        </p>
+        <RequesterLine name={campaign.requesterName} link={campaign.requesterLink} />
+        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-base">
+          {prizeLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
         <p className="m-0 font-bold">
           <PhaseClock campaign={campaign} />
         </p>

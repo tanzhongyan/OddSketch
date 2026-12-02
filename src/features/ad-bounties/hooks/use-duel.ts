@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { appendSkipKey, castOutcome } from "../lib/client-rules";
 import { pairKey } from "../lib/pairing";
-import { errorCode } from "../lib/requests-port";
+import { errorCode, isRequestNotOpen } from "../lib/requests-port";
 import type { Duel } from "../types";
 import { useRequestsPort } from "./use-requests-port";
 
@@ -30,7 +30,7 @@ export function useDuel(campaignId: string) {
   const cast = useMutation<{ ok: true }, Error, { winnerId: string; loserId: string }>({
     mutationFn: (input) => port.cast({ campaignId, ...input }),
     onSettled: (_data, error, input) => {
-      if (castOutcome(errorCode(error ?? undefined)) === "next") {
+      if (!isRequestNotOpen(error) && castOutcome(errorCode(error ?? undefined)) === "next") {
         if (!error) setVoted((n) => n + 1);
         setSkipKeys((keys) => appendSkipKey(keys, pairKey(input.winnerId, input.loserId)));
         setRound((n) => n + 1);

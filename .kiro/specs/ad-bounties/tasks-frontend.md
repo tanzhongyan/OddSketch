@@ -56,7 +56,7 @@ The screens import only these. They never import `~/server/**` and never send a 
 
 ## Tasks
 
-- [ ] F1. (FE, Opus 5.5) Fixture data and hooks on the contract shape
+- [x] F1. (FE, Opus 5.5) Fixture data and hooks on the contract shape
   - Files: modify `ABD/types.ts` (re-export the contract types), `ABD/lib/fixture-port.ts`, `ABD/lib/fixture-port.test.ts`, `ABD/lib/client-rules.ts` (add `formatPrizes`), `ABD/lib/client-rules.test.ts`, `ABD/hooks/*.ts`, `ABD/testing/story-data.ts`, `ABD/index.ts`, and every `ABD/components/*.tsx` that reads `brand`, `brief`, `link` or `prize` (field renames only); create `public/requests/cocoa-ghost.webp`, `public/requests/haunted-loaf.webp`, `public/requests/gloomy-gum.webp` (fictional crayon pictures, each under 256 KiB and 1024 px a side)
   - Produces: fixture Requests with prize lists and reference pictures, and one Request without a picture. Pinned drawings carry `place`. `formatPrizes(prizes, catalogue)` returns the prize lines of the design. The fixture port raises `request_not_open` outside each phase. The current screens read `description`, `requesterName`, `requesterLink` and `prizes`.
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/board` and the cocoa ghost Request. Read its description, requester line and prize lines. Press "Draw it" and submit one stroke. Vote one duel on the haunted loaf Request. Run the axe check on `/board` at both widths and themes.

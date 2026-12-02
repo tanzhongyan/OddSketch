@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useDuel } from "../hooks/use-duel";
 import { useRequestsPort } from "../hooks/use-requests-port";
-import { errorCode, isLinkRequired } from "../lib/requests-port";
+import { errorCode, isLinkRequired, isRequestNotOpen } from "../lib/requests-port";
 import { BillboardGridSkeleton } from "./billboard-grid";
 import { LinkPrompt } from "./link-required-notice";
 import { RequestNotice } from "./request-notice";
@@ -31,7 +31,7 @@ export function VoteDuelView({ campaignId }: { campaignId: string }) {
   const back = { href: `/board/${campaignId}`, label: "Back to the Request" };
   if (isLoading) return <BillboardGridSkeleton />;
   if (isLinkRequired(error)) return <LinkPrompt note="Voting needs a linked account." />;
-  if (errorCode(error) === "FORBIDDEN" && error) {
+  if ((isRequestNotOpen(error) || errorCode(error) === "FORBIDDEN") && error) {
     return (
       <RequestNotice role="status" title="Voting is not open" message={error.message} back={back} />
     );

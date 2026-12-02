@@ -22,11 +22,11 @@ export interface RequestsWorkspaceProps {
 /** The Draw tab frame: the open Requests on the left, the page in the middle, the billboard right. */
 export function RequestsWorkspace({ selectedId, aside, children }: RequestsWorkspaceProps) {
   const { data } = useBillboard();
-  const pinned = [...(data?.ads ?? [])].sort((a, b) => a.rank - b.rank).slice(0, 2);
+  const pinned = [...(data?.pinned ?? [])].sort((a, b) => a.rank - b.rank).slice(0, 2);
   return (
     <div className="flex flex-col gap-5 min-[700px]:grid min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[700px]:items-start min-[1180px]:grid-cols-[320px_minmax(0,1fr)_300px]">
       <CampaignStrip
-        campaigns={data?.campaigns}
+        campaigns={data?.requests}
         selectedId={selectedId}
         className={cn(selectedId && "order-2 min-[700px]:order-none")}
       />

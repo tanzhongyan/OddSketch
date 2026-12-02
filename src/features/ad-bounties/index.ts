@@ -7,10 +7,11 @@ export { DrawAdScreen } from "./components/draw-ad-screen";
 export { LinkRequiredNotice } from "./components/link-required-notice";
 export { RequestScreen } from "./components/request-screen";
 export { VoteDuelView } from "./components/vote-duel-view";
-export type { ModerationVerdict } from "./lib/client-rules";
+export type { ModerationVerdict, PrizeCatalogueEntry } from "./lib/client-rules";
 export {
   appendSkipKey,
   castOutcome,
+  formatPrizes,
   slotSizeForRank,
 } from "./lib/client-rules";
 export type { CampaignStatus } from "./lib/lifecycle";
@@ -23,11 +24,13 @@ export {
   MAX_SLOTS,
 } from "./schemas/ad-bounties";
 export type {
-  BillboardAd,
-  BillboardCampaign,
-  BillboardResult,
+  AdsListOutput,
+  DoodleRequest,
   Duel,
   DuelAd,
+  PinnedDrawing,
+  ReferenceImage,
   ReportedAd,
+  RequestPrizes,
   SubmitAdResult,
 } from "./types";

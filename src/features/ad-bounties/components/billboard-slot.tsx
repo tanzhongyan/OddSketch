@@ -5,7 +5,7 @@ import { ReplayCanvas } from "~/features/canvas-engine";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { cn } from "~/shared/lib/utils";
 import { slotSizeForRank } from "../lib/client-rules";
-import type { BillboardAd } from "../types";
+import type { PinnedDrawing } from "../types";
 import { RequesterLine } from "./requester-line";
 
 const sizeClasses = {
@@ -17,7 +17,7 @@ const sizeClasses = {
 export type BillboardSlotSize = keyof typeof sizeClasses;
 
 export interface BillboardSlotProps {
-  ad: BillboardAd;
+  ad: PinnedDrawing;
   size?: BillboardSlotSize;
   className?: string;
 }
@@ -50,7 +50,7 @@ export function BillboardSlot({
           <span className="font-bold">{ad.artistHandle}</span>
           <span className="text-muted-foreground"> the {ad.artistCharacter}</span>
         </LabelTag>
-        <RequesterLine name={ad.brand} link={ad.link} />
+        <RequesterLine name={ad.requesterName} link={ad.requesterLink} />
       </figcaption>
     </figure>
   );
