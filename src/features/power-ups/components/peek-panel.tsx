@@ -25,8 +25,8 @@ function DoodleCanvas({ doodle, label }: { doodle: PeekDoodle; label: string }) 
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const ink =
-      getComputedStyle(canvas).getPropertyValue("--color-rarity-ink").trim() || "currentColor";
+    const style = getComputedStyle(canvas);
+    const ink = style.getPropertyValue("--rarity-ink").trim() || style.color;
     ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
@@ -172,7 +172,7 @@ export function PeekPanel({
           target="_blank"
           rel="noopener noreferrer"
           className={cn(
-            "font-bold text-brand-purple-ink underline decoration-wavy underline-offset-2",
+            "font-bold whitespace-nowrap text-brand-purple-ink underline decoration-wavy underline-offset-2",
             focusOutline,
           )}
         >

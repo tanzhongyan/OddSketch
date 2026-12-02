@@ -2,7 +2,7 @@
 
 import type { SponsorTierId } from "@repo/shared/contract";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSignIn } from "~/features/auth";
 import { useStatusRegion } from "~/features/shop";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
@@ -99,7 +99,10 @@ export function SponsorPage({
   port: injectedPort,
   onNavigate,
 }: SponsorPageProps) {
-  const [port] = useState(() => injectedPort ?? createFixtureSponsorPort(scenario));
+  const port = useMemo(
+    () => injectedPort ?? createFixtureSponsorPort(scenario),
+    [injectedPort, scenario],
+  );
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -139,6 +142,7 @@ export function SponsorPage({
   }
 
   const handleStart = (tier: SponsorTierId) => {
+    if (!linkedLoaded || checkout.isPending) return;
     setCheckoutError(null);
     if (!isLinked) {
       setLinkOpen(true);
@@ -194,6 +198,7 @@ export function SponsorPage({
           <Checkbox
             id="sponsor-age-confirm"
             checked={ageConfirmed}
+            aria-describedby={!ageConfirmed ? "sponsor-age-hint" : undefined}
             onCheckedChange={(checked) => setAgeConfirmed(checked === true)}
             className="mt-0.5"
           />
@@ -246,7 +251,7 @@ export function SponsorPage({
               <li key={tier.tier} className="min-w-0">
                 <TierCard
                   tier={tier}
-                  disabled={isLinked && !ageConfirmed}
+                  disabled={!linkedLoaded || checkout.isPending || (isLinked && !ageConfirmed)}
                   pending={checkout.isPending && checkout.variables === tier.tier}
                   onStart={handleStart}
                 />

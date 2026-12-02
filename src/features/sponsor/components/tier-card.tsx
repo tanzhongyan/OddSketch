@@ -44,12 +44,6 @@ export function TierCard({
       data-owned={tier.owned ? "true" : "false"}
       className={cn("relative h-full gap-2.5 border-sponsor-gold px-4 py-4", className)}
     >
-      <span
-        aria-hidden="true"
-        className="absolute top-2 right-3 font-heading text-2xl text-sponsor-gold motion-safe:animate-pulse"
-      >
-        ✦
-      </span>
       <span className="grid aspect-[3/2] w-full place-items-center rounded-md border-2 border-dashed border-sponsor-gold bg-chip">
         <ItemThumb
           item={tier.cosmetic}
@@ -59,8 +53,16 @@ export function TierCard({
       </span>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="m-0 font-pixel text-3xl leading-none">{price}</p>
-        <span className="inline-flex min-h-6 items-center rounded-full border-2 border-rarity-ink bg-sponsor-gold px-2.5 text-xs font-bold text-rarity-ink">
-          {KIND_SINGULAR[tier.cosmetic.kind]}
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className="font-heading text-xl leading-none text-sponsor-gold motion-safe:animate-pulse"
+          >
+            ✦
+          </span>
+          <span className="inline-flex min-h-6 items-center rounded-full border-2 border-rarity-ink bg-sponsor-gold px-2.5 text-xs font-bold text-rarity-ink">
+            {KIND_SINGULAR[tier.cosmetic.kind]}
+          </span>
         </span>
       </div>
       <h3 className="m-0 font-heading text-2xl leading-tight text-balance">{tier.cosmetic.name}</h3>
@@ -76,7 +78,7 @@ export function TierCard({
         <CrayonButton
           tone="primary"
           disabled={disabled || pending}
-          aria-label={`Start ${price} sponsor tier: ${tier.cosmetic.name}`}
+          aria-label={`${pending ? "Starting" : "Start"} ${price} sponsor tier: ${tier.cosmetic.name}`}
           onClick={() => onStart(tier.tier)}
           className={cn(
             "mt-auto min-h-12 w-full text-2xl",

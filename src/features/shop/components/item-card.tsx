@@ -196,23 +196,25 @@ export function ItemCard({
   const sponsor = item.obtain === "sponsor";
   return (
     <ShopCardShell state={state} tried={selected} sponsor={sponsor} className={className}>
-      {sponsor ? (
-        <span
-          aria-hidden="true"
-          className="absolute top-1 right-2 font-heading text-2xl text-sponsor-gold motion-safe:animate-pulse"
-        >
-          ✦
-        </span>
-      ) : null}
       <TryOnTitle
         name={item.name}
         selected={selected}
         onTryOn={onTryOn ? () => onTryOn(item) : undefined}
         art={<ItemThumb item={item} className="h-[80%] w-auto max-w-[80%]" />}
       />
-      <span className="flex flex-wrap gap-1">
+      <span className="flex flex-wrap items-center gap-1">
         <RarityTag rarity={starter ? "starter" : item.rarity} />
-        {sponsor ? <EventTag sponsor>Sponsor</EventTag> : null}
+        {sponsor ? (
+          <>
+            <EventTag sponsor>Sponsor</EventTag>
+            <span
+              aria-hidden="true"
+              className="font-heading text-lg leading-none text-sponsor-gold motion-safe:animate-pulse"
+            >
+              ✦
+            </span>
+          </>
+        ) : null}
       </span>
       {item.description ? (
         <p className="m-0 text-base text-pretty text-muted-foreground min-[700px]:text-sm">

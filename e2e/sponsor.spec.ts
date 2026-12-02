@@ -75,13 +75,16 @@ for (const path of [
   "/sponsor?scenario=owned",
   "/sponsor?flag=off",
 ]) {
-  for (const scheme of ["light", "dark"] as const) {
-    test(`axe ${path} ${scheme}`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto(path, { waitUntil: "networkidle" });
-      await page.getByRole("heading", { level: 1 }).first().waitFor();
-      const results = await new AxeBuilder({ page }).analyze();
-      expect(results.violations).toEqual([]);
-    });
+  for (const width of [375, 1440]) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`axe ${path} at ${width}px (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+        await page.goto(path, { waitUntil: "networkidle" });
+        await page.getByRole("heading", { level: 1 }).first().waitFor();
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
   }
 }

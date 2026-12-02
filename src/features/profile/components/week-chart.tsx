@@ -77,7 +77,7 @@ export function WeekChart({
               {rows.map((row) => (
                 <li
                   key={row.date}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2 text-base min-[700px]:text-sm"
+                  className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2 text-base min-[700px]:text-sm"
                 >
                   <span className="font-bold">{row.dateLabel}</span>
                   <span className="text-muted-foreground">{row.layerLabel}</span>

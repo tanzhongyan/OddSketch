@@ -5,7 +5,7 @@ import type { Cosmetic } from "../ports";
 const FRAME_SITTER = "/cosmetics/blobby.svg";
 
 /** The cosmetic picture. The alt text is the item name; pass `alt=""` when a label sits beside it. */
-export function ItemArt({
+function ItemArt({
   src,
   name,
   alt = name,

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +36,8 @@ export interface RedeemDialogProps extends RedeemPanelProps {
   open: boolean;
   /** `sheet` opens as a bottom sheet under 700 px, so the top half of the screen stays in view. */
   placement?: "center" | "sheet";
+  /** Target element that receives focus when the dialog closes or cancels. */
+  finalFocus?: ComponentProps<typeof DialogContent>["finalFocus"];
 }
 
 const count = (value: number) => value.toLocaleString("en");
@@ -114,7 +117,12 @@ const sheetClasses =
  * owns the redeem, its idempotency key and what an error does. Focus is trapped, Escape cancels
  * and focus returns to the control that opened it.
  */
-export function RedeemDialog({ open, placement = "center", ...panel }: RedeemDialogProps) {
+export function RedeemDialog({
+  open,
+  placement = "center",
+  finalFocus,
+  ...panel
+}: RedeemDialogProps) {
   return (
     <Dialog
       open={open}
@@ -124,6 +132,7 @@ export function RedeemDialog({ open, placement = "center", ...panel }: RedeemDia
     >
       <DialogContent
         showCloseButton={false}
+        finalFocus={finalFocus}
         className={cn(
           "gap-3 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card p-5 text-base text-card-foreground shadow-[4px_5px_0_var(--color-shadow)] ring-0 sm:max-w-md",
           placement === "sheet" && sheetClasses,

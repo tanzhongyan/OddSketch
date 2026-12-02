@@ -1,7 +1,6 @@
 // Pure exports: safe for server code (routers, scripts) and client code alike.
 export {
   costOf,
-  DAILY_ROUND_MS,
   type HintRow,
   hintRows,
   type PowerUpCost,

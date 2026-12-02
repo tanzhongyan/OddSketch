@@ -53,11 +53,6 @@ export function useDockHidden(hidden: boolean): void {
   useEffect(() => (hidden ? dockStore.hide() : undefined), [hidden]);
 }
 
-/** While mounted, the dock sits `px` higher; the largest raise wins. */
-export function useDockRaise(px: number): void {
-  useEffect(() => (px > 0 ? dockStore.raise(px) : undefined), [px]);
-}
-
 /** Whether the dock hides and how far it lifts. */
 export function useDockState(): DockState {
   return useSyncExternalStore(dockStore.subscribe, dockStore.snapshot, () => RESTING);

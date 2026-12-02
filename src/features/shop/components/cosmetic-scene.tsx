@@ -26,8 +26,8 @@ function Portrait({ look, x, y, size }: { look: Look; x: number; y: number; size
   return (
     <g transform={`translate(${x} ${y}) scale(${size / 64})`}>
       <rect x="9" y="9" width="46" height="46" className="fill-chip" />
-      <image href={look.character} x="12" y="16" width="42" height="42" />
-      <image href={look.frame} width="64" height="64" />
+      {look.character ? <image href={look.character} x="12" y="16" width="42" height="42" /> : null}
+      {look.frame ? <image href={look.frame} width="64" height="64" /> : null}
     </g>
   );
 }
@@ -59,21 +59,25 @@ export function TryOnScene({
         className="fill-stratum-1 stroke-border"
       />
       <path d="M0 154q60-14 120 0t120 0V180H0z" className="fill-stratum-2" />
-      <image href={look.character} x="14" y="30" width="112" height="112" />
-      <image
-        href={look.tool}
-        x="100"
-        y="38"
-        width="100"
-        height="100"
-        transform="rotate(18 150 88)"
-      />
+      {look.character ? (
+        <image href={look.character} x="14" y="30" width="112" height="112" />
+      ) : null}
+      {look.tool ? (
+        <image
+          href={look.tool}
+          x="100"
+          y="38"
+          width="100"
+          height="100"
+          transform="rotate(18 150 88)"
+        />
+      ) : null}
       <g transform="translate(170 6)">
         <Portrait look={look} x={0} y={0} size={62} />
       </g>
       <g transform="translate(8 6)">
         <rect width="60" height="30" rx="6" strokeWidth="2.2" className="fill-card stroke-border" />
-        <image href={look.pen} x="2" y="-18" width="56" height="56" />
+        {look.pen ? <image href={look.pen} x="2" y="-18" width="56" height="56" /> : null}
       </g>
     </svg>
   );
@@ -106,14 +110,16 @@ export function ProfilePortrait({
         className="fill-stratum-1 stroke-border"
       />
       <Portrait look={look} x={30} y={14} size={240} />
-      <image
-        href={look.tool}
-        x="150"
-        y="130"
-        width="130"
-        height="130"
-        transform="rotate(18 215 195)"
-      />
+      {look.tool ? (
+        <image
+          href={look.tool}
+          x="150"
+          y="130"
+          width="130"
+          height="130"
+          transform="rotate(18 215 195)"
+        />
+      ) : null}
     </svg>
   );
 }

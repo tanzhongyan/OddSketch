@@ -134,7 +134,7 @@ export function ProfileClient() {
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           {tiles ? (
-            <dl className="m-0 grid grid-cols-2 gap-3 min-[700px]:grid-cols-[repeat(auto-fit,minmax(145px,1fr))] min-[700px]:gap-3.5">
+            <dl className="m-0 grid grid-cols-2 gap-3 min-[700px]:grid-cols-[repeat(auto-fit,minmax(160px,1fr))] min-[700px]:gap-3.5">
               {tiles.map((tile) => (
                 <Stat key={tile.label} label={tile.label} value={tile.value} />
               ))}

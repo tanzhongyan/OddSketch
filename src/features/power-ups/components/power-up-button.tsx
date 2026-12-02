@@ -34,6 +34,8 @@ function costBadge(cost: PowerUpCost): string {
 export interface PowerUpButtonProps {
   offers: readonly PowerUpOffer[];
   used: boolean;
+  /** Custom disabled label when a power-up has already been used (e.g. `"Used this turn"`). */
+  usedLabel?: string;
   isLinked: boolean;
   usesLeftToday: number;
   disabled?: boolean;
@@ -50,6 +52,7 @@ export interface PowerUpButtonProps {
 export function PowerUpButton({
   offers,
   used,
+  usedLabel = "Used",
   isLinked,
   usesLeftToday,
   disabled = false,
@@ -62,7 +65,7 @@ export function PowerUpButton({
 
   let blockedLabel: string | null = null;
   if (loading) blockedLabel = "Loading power-ups...";
-  else if (used) blockedLabel = "Used";
+  else if (used) blockedLabel = usedLabel;
   else if (!isLinked) blockedLabel = "Link your account to use power-ups";
   else if (usesLeftToday <= 0) blockedLabel = "No power-ups left today";
   else if (disabled || offers.length === 0) blockedLabel = "Power-ups";
@@ -73,7 +76,7 @@ export function PowerUpButton({
         ref={buttonRef}
         tone="secondary"
         disabled
-        className={cn("min-h-12 px-4 text-xl whitespace-normal", className)}
+        className={cn("min-h-12 px-4 py-1.5 text-xl whitespace-normal", className)}
       >
         <Sparkles aria-hidden="true" className="size-5 shrink-0" />
         <span>{blockedLabel}</span>
