@@ -26,23 +26,33 @@ const json = (body: unknown, status = 200) =>
 const MISSES_MAX = 10;
 const MISS_WINDOW_MS = 60_000;
 /**
- * Misses per user id. shortcut: this lives in one isolate, so a scanner spread over many isolates
- * gets more tries; move the count into a Durable Object when probing shows up in the logs.
+ * Misses per user id and per client IP, so a new guest token from the same address does not reset
+ * the budget. shortcut: this lives in one isolate, so a scanner spread over many isolates gets
+ * more tries; move the count into a Durable Object when probing shows up in the logs.
  */
 const misses = new Map<string, { count: number; since: number }>();
 
-function tooManyMisses(userId: string, now: number): boolean {
-  const entry = misses.get(userId);
-  return entry !== undefined && now - entry.since < MISS_WINDOW_MS && entry.count >= MISSES_MAX;
+function missKeys(userId: string, request: Request): string[] {
+  const ip = request.headers.get("cf-connecting-ip");
+  return ip ? [`user:${userId}`, `ip:${ip}`] : [`user:${userId}`];
 }
 
-function recordMiss(userId: string, now: number) {
-  const entry = misses.get(userId);
-  if (!entry || now - entry.since >= MISS_WINDOW_MS) {
-    // Drop stale entries so the map cannot grow without bound.
-    for (const [id, e] of misses) if (now - e.since >= MISS_WINDOW_MS) misses.delete(id);
-    misses.set(userId, { count: 1, since: now });
-  } else entry.count++;
+function tooManyMisses(keys: string[], now: number): boolean {
+  return keys.some((key) => {
+    const entry = misses.get(key);
+    return entry !== undefined && now - entry.since < MISS_WINDOW_MS && entry.count >= MISSES_MAX;
+  });
+}
+
+function recordMiss(keys: string[], now: number) {
+  for (const key of keys) {
+    const entry = misses.get(key);
+    if (!entry || now - entry.since >= MISS_WINDOW_MS) {
+      // Drop stale entries so the map cannot grow without bound.
+      for (const [k, e] of misses) if (now - e.since >= MISS_WINDOW_MS) misses.delete(k);
+      misses.set(key, { count: 1, since: now });
+    } else entry.count++;
+  }
 }
 
 const unauthorized = () => new Response(null, { status: 401 });
@@ -122,12 +132,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     const user = await verifyAccessToken(url.searchParams.get("token"), env);
     if (!user) return unauthorized();
     const now = Date.now();
-    if (tooManyMisses(user.id, now)) return json({ error: "too_many_attempts" }, 429);
+    const keys = missKeys(user.id, request);
+    if (tooManyMisses(keys, now)) return json({ error: "too_many_attempts" }, 429);
     const code = roomCodeSchema.safeParse(match[1]);
     if (!code.success) return json({ error: "not_found" }, 404);
     const room = env.ROOM.getByName(code.data);
     if (!(await room.isLive())) {
-      recordMiss(user.id, now);
+      recordMiss(keys, now);
       return json({ error: "not_found" }, 404);
     }
     if (!upgrading) return json({ code: code.data });

@@ -15,8 +15,12 @@ describe("worker", () => {
 });
 
 describe("room code probing", () => {
-  const probe = async (token: string, code: string) =>
-    (await exports.default.fetch(`http://rooms.test/rooms/${code}?token=${token}`)).status;
+  const probe = async (token: string, code: string, ip?: string) =>
+    (
+      await exports.default.fetch(`http://rooms.test/rooms/${code}?token=${token}`, {
+        headers: ip ? { "cf-connecting-ip": ip } : {},
+      })
+    ).status;
 
   it("answers 429 once a user has missed 10 room codes within a minute", async () => {
     const token = await tokenFor("99999999-9999-4999-8999-999999999999");
@@ -24,6 +28,14 @@ describe("room code probing", () => {
     expect(await probe(token, "ZZZA")).toBe(429);
     const other = await tokenFor("88888888-8888-4888-8888-888888888888");
     expect(await probe(other, "ZZZA")).toBe(404);
+  });
+
+  it("shares the miss budget between two user ids on one client IP", async () => {
+    const first = await tokenFor("77777777-7777-4777-8777-777777777777");
+    const second = await tokenFor("66666666-6666-4666-8666-666666666666");
+    for (let i = 0; i < 10; i++) expect(await probe(first, "ZZZB", "203.0.113.7")).toBe(404);
+    expect(await probe(second, "ZZZB", "203.0.113.7")).toBe(429);
+    expect(await probe(second, "ZZZB", "203.0.113.8")).toBe(404);
   });
 });
 
