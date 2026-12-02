@@ -386,7 +386,7 @@ export function DailyRound({
         <>
           <div className="flex min-h-0 flex-col gap-3 min-[700px]:flex-1 min-[700px]:flex-row min-[700px]:items-stretch">
             {powerUpPanel ? (
-              <div className="shrink-0 min-[700px]:order-2 min-[700px]:w-64 min-[700px]:overflow-y-auto">
+              <div className="shrink-0 min-[700px]:order-2 min-[700px]:w-72 min-[700px]:overflow-y-auto">
                 {powerUpPanel}
               </div>
             ) : null}

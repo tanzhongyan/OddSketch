@@ -226,9 +226,12 @@ describe("mock room server", () => {
     expect(created.status).toBe(200);
     const { code } = (await created.json()) as { code: string };
 
+    const hostToken = `h.${btoa(JSON.stringify({ sub: "00000001-0000-4000-8000-000000000001" }))}.s`;
     const received = await new Promise<{ type: string; [key: string]: unknown }[]>(
       (resolve, reject) => {
-        const ws = new WebSocket(`ws://${BASE}/rooms/${code}`);
+        const ws = new WebSocket(
+          `ws://${BASE}/rooms/${code}?token=${encodeURIComponent(hostToken)}`,
+        );
         const frames: { type: string; [key: string]: unknown }[] = [];
         let turnId = "";
         let sentFirst = false;

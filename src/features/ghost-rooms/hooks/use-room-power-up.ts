@@ -58,6 +58,12 @@ export function useRoomPowerUp({
     [code, turnId],
   );
 
+  const onOpen = useCallback(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 700) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }, []);
+
   const onApplied = useCallback(
     (event: { result: { proof: string | null } }) => {
       if (event.result.proof) store?.sendPowerUp(event.result.proof);
@@ -65,7 +71,7 @@ export function useRoomPowerUp({
     [store],
   );
 
-  const powerUp = usePowerUp({ context, onApplied });
+  const powerUp = usePowerUp({ context, onOpen, onApplied });
 
   // Close the dialog with "The fuse burnt out first." if the turn ends while open (R18.14).
   const [burntNotice, setBurntNotice] = useState<string | null>(null);
