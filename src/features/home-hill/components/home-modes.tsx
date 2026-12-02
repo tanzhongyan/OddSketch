@@ -1,6 +1,7 @@
 import { CalendarDays, Clock, type LucideIcon, Pencil, Shovel, User, Users } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
+import { CorkBoard } from "~/shared/components/crayon/cork-board";
 import { crayonButtonClassName } from "~/shared/components/crayon/crayon-button";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
@@ -196,74 +197,73 @@ function NoticeBoard({ request }: { request: HomeRequest | null }) {
   const pin =
     "before:absolute before:top-[-6px] before:left-1/2 before:z-[1] before:-ml-[5px] before:size-[11px] before:rounded-full before:border-2 before:border-shadow before:bg-house-red before:content-['']";
   return (
-    <div
+    <CorkBoard
       data-no-scribble=""
-      className="relative max-w-[520px] self-stretch pb-10 before:absolute before:bottom-0 before:left-[18%] before:-z-10 before:h-12 before:w-2.5 before:rounded-b-[2px] before:border-[2.5px] before:border-t-0 before:border-shadow before:bg-pole before:content-[''] after:absolute after:right-[18%] after:bottom-0 after:-z-10 after:h-12 after:w-2.5 after:rounded-b-[2px] after:border-[2.5px] after:border-t-0 after:border-shadow after:bg-pole after:content-['']"
+      className="max-w-[520px] self-stretch"
+      panelClassName="grid grid-cols-[minmax(0,1fr)_112px] gap-2 p-2 min-[700px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] min-[700px]:gap-3 min-[700px]:p-3"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_112px] gap-2 rounded-[4px_8px_4px_8px] border-[6px] border-pole bg-cork p-2 shadow-[4px_5px_0_var(--color-shadow)] outline-[2.5px] outline-shadow min-[700px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] min-[700px]:gap-3 min-[700px]:p-3">
-        {request ? (
-          <>
-            <div
+      {request ? (
+        <>
+          <div
+            className={cn(
+              "relative flex -rotate-1 flex-col gap-1.5 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card px-3 pt-3 pb-2.5 text-card-foreground shadow-[4px_5px_0_var(--color-shadow)]",
+              pin,
+            )}
+          >
+            <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <CupIcon className="size-[22px] shrink-0 rounded-md bg-chip" />
+              Requested by {request.requester}
+            </span>
+            <p className="m-0 text-base leading-[1.3] font-bold min-[700px]:text-[17px]">
+              {request.ask}
+            </p>
+            <span className="text-[13px] text-muted-foreground">
+              Ends in {request.endsIn}
+              {request.moreOpen > 0 ? ` · ${request.moreOpen} more requests open` : ""}
+            </span>
+          </div>
+          {request.referenceSrc ? (
+            <figure
               className={cn(
-                "relative flex -rotate-1 flex-col gap-1.5 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card px-3 pt-3 pb-2.5 text-card-foreground shadow-[4px_5px_0_var(--color-shadow)]",
+                "relative m-0 flex rotate-3 flex-col gap-[3px] self-start rounded-[3px] border-[2.5px] border-shadow bg-house-white px-1.5 pt-1.5 pb-1 text-xs leading-[1.2] font-bold text-wood-ink shadow-[2px_3px_0_var(--color-shadow)]",
                 pin,
               )}
             >
-              <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                <CupIcon className="size-[22px] shrink-0 rounded-md bg-chip" />
-                Requested by {request.requester}
-              </span>
-              <p className="m-0 text-base leading-[1.3] font-bold min-[700px]:text-[17px]">
-                {request.ask}
-              </p>
-              <span className="text-[13px] text-muted-foreground">
-                Ends in {request.endsIn}
-                {request.moreOpen > 0 ? ` · ${request.moreOpen} more requests open` : ""}
+              {/* biome-ignore lint/performance/noImgElement: small static reference art from /public */}
+              <img
+                src={request.referenceSrc}
+                alt=""
+                width={160}
+                height={120}
+                className="block aspect-[4/3] h-auto w-full border-[1.5px] border-shadow"
+              />
+              <figcaption>Reference picture</figcaption>
+            </figure>
+          ) : (
+            <span />
+          )}
+          {request.upNow ? (
+            <div className="col-span-full flex items-center gap-2.5 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card px-2.5 py-1.5 text-sm text-card-foreground shadow-[4px_5px_0_var(--color-shadow)]">
+              {/* biome-ignore lint/performance/noImgElement: small static drawing from /public */}
+              <img
+                src={request.upNow.src}
+                alt=""
+                width={52}
+                height={39}
+                className="h-[39px] w-[52px] shrink-0 rounded-[2px] border-[1.5px] border-shadow"
+              />
+              <span>
+                <b>Up on the board:</b> {request.upNow.label} by {request.upNow.by}
               </span>
             </div>
-            {request.referenceSrc ? (
-              <figure
-                className={cn(
-                  "relative m-0 flex rotate-3 flex-col gap-[3px] self-start rounded-[3px] border-[2.5px] border-shadow bg-house-white px-1.5 pt-1.5 pb-1 text-xs leading-[1.2] font-bold text-wood-ink shadow-[2px_3px_0_var(--color-shadow)]",
-                  pin,
-                )}
-              >
-                {/* biome-ignore lint/performance/noImgElement: small static reference art from /public */}
-                <img
-                  src={request.referenceSrc}
-                  alt=""
-                  width={160}
-                  height={120}
-                  className="block aspect-[4/3] h-auto w-full border-[1.5px] border-shadow"
-                />
-                <figcaption>Reference picture</figcaption>
-              </figure>
-            ) : (
-              <span />
-            )}
-            {request.upNow ? (
-              <div className="col-span-full flex items-center gap-2.5 rounded-[18px_24px_16px_22px/22px_16px_24px_18px] border-3 border-border bg-card px-2.5 py-1.5 text-sm text-card-foreground shadow-[4px_5px_0_var(--color-shadow)]">
-                {/* biome-ignore lint/performance/noImgElement: small static drawing from /public */}
-                <img
-                  src={request.upNow.src}
-                  alt=""
-                  width={52}
-                  height={39}
-                  className="h-[39px] w-[52px] shrink-0 rounded-[2px] border-[1.5px] border-shadow"
-                />
-                <span>
-                  <b>Up on the board:</b> {request.upNow.label} by {request.upNow.by}
-                </span>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="col-span-full m-0 rounded-xl border-3 border-dashed border-border bg-card p-3 text-card-foreground">
-            New Requests get pinned here. Check the board for the ones open now.
-          </p>
-        )}
-      </div>
-    </div>
+          ) : null}
+        </>
+      ) : (
+        <p className="col-span-full m-0 rounded-xl border-3 border-dashed border-border bg-card p-3 text-card-foreground">
+          New Requests get pinned here. Check the board for the ones open now.
+        </p>
+      )}
+    </CorkBoard>
   );
 }
 

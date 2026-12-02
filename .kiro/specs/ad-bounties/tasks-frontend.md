@@ -63,7 +63,7 @@ The screens import only these. They never import `~/server/**` and never send a 
   - Proof: `bun run test:unit src/features/ad-bounties/lib`
   - _Requirements: 2.3, 2.5, 8.1, 12.13_
 
-- [ ] F2. (FE, Opus 5.5) Cork board primitive
+- [x] F2. (FE, Opus 5.5) Cork board primitive
   - Files: create `src/shared/components/crayon/cork-board.tsx`, `src/shared/components/crayon/cork-board.stories.tsx`; modify `src/features/home-hill/components/home-modes.tsx` (`NoticeBoard` renders `CorkBoard`), `e2e/board.spec.ts` (the home notice board links to `/board`, and the axe check on `/`)
   - Produces: `CorkBoard({ title?, children, className? })` with the cork panel, wooden frame and two posts of the home notice board; the home board looks the same as before
   - Click-through: at 375 px and 1440 px, in Light and Dark, open `/` and compare the notice board with the `CorkBoard` story. Open the Doodle Requests link from the board. Run the axe check on `/` at both widths and themes.

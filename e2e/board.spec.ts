@@ -44,16 +44,28 @@ test("Draw copy never uses the sponsor words", async ({ page }) => {
   expect(text).not.toMatch(/\b(ads?|advert|sponsor|brand|bounty)\b/);
 });
 
+test("the home notice board renders on CorkBoard and links to /board", async ({ page }) => {
+  await page.goto("/");
+  const drawZone = page.getByRole("region", { name: "Doodle Requests" });
+  await expect(drawZone.locator("[data-cork-board]")).toBeVisible();
+  await drawZone.getByRole("link", { name: "Draw it" }).click();
+  await expect(page).toHaveURL(/\/board$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Doodle Requests");
+});
+
 const request = (n: number) => `/board/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a000${n}`;
 
-for (const path of ["/board", request(1), `${request(1)}/draw`, `${request(2)}/vote`]) {
-  for (const width of [375, 1280]) {
-    test(`a11y ${path} at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
-      await page.goto(path, { waitUntil: "networkidle" });
-      await expect(page.getByRole("main")).toBeVisible();
-      const results = await new AxeBuilder({ page }).analyze();
-      expect(results.violations).toEqual([]);
-    });
+for (const path of ["/", "/board", request(1), `${request(1)}/draw`, `${request(2)}/vote`]) {
+  for (const width of [375, 1440]) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`a11y ${path} at ${width}px (${colorScheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme });
+        await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
+        await page.goto(path, { waitUntil: "networkidle" });
+        await expect(page.getByRole("main")).toBeVisible();
+        const results = await new AxeBuilder({ page }).analyze();
+        expect(results.violations).toEqual([]);
+      });
+    }
   }
 }

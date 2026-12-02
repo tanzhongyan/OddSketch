@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Run Playwright spec files, installing Chromium first when it is missing.
-// Usage: node scripts/playwright-run.mjs <smoke|theme|crawl|a11y>...
+// Usage: node scripts/playwright-run.mjs <smoke|theme|crawl|a11y|board>...
 
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,9 +11,9 @@ const root = join(import.meta.dirname, "..");
 const targets = process.argv.slice(2);
 if (
   targets.length === 0 ||
-  !targets.every((t) => ["smoke", "theme", "crawl", "a11y"].includes(t))
+  !targets.every((t) => ["smoke", "theme", "crawl", "a11y", "board"].includes(t))
 ) {
-  console.error("Usage: node scripts/playwright-run.mjs <smoke|theme|crawl|a11y>...");
+  console.error("Usage: node scripts/playwright-run.mjs <smoke|theme|crawl|a11y|board>...");
   process.exit(2);
 }
 
