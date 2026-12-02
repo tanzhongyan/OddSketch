@@ -188,7 +188,8 @@ export class RoomDO extends DurableObject<Env> {
         this.store.retryAt(row.id, row.attempts + 1, outcome.at);
         continue;
       }
-      this.store.drop(row.id);
+      if (outcome.kind === "drop") this.store.fail(row);
+      else this.store.drop(row.id);
       if (outcome.kind === "done" && outcome.credited && row.kind === "result") {
         const { matchId } = JSON.parse(row.body) as MatchResultBody;
         await this.apply({ kind: "credited", matchId, credited: outcome.credited });

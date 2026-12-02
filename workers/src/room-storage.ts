@@ -20,6 +20,9 @@ export class RoomStorage {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS pending (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, body TEXT NOT NULL, attempts INTEGER NOT NULL, next_try INTEGER NOT NULL, first_try INTEGER NOT NULL)",
     );
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS failed (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, body TEXT NOT NULL, first_try INTEGER NOT NULL)",
+    );
     sql.exec("CREATE TABLE IF NOT EXISTS voided (nonce TEXT PRIMARY KEY)");
   }
 
@@ -83,6 +86,18 @@ export class RoomStorage {
       nextTry,
       id,
     );
+  }
+
+  /** Moves a call that gave up into `failed`, which `clearRoom` leaves alone, so an operator can pay it later. shortcut: no reader or purge yet, add an admin route when one is needed. */
+  fail(row: PendingRow): void {
+    this.sql.exec(
+      "INSERT OR REPLACE INTO failed (id, kind, body, first_try) VALUES (?, ?, ?, ?)",
+      row.id,
+      row.kind,
+      row.body,
+      row.firstTry,
+    );
+    this.drop(row.id);
   }
 
   drop(id: number): void {

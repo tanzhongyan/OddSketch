@@ -1,4 +1,4 @@
-import { runDurableObjectAlarm } from "cloudflare:test";
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { MATCH_RESULT_PATH, WORKER_SECRET_HEADER } from "@repo/shared/contract";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -51,7 +51,14 @@ describe("deliver", () => {
     expect(await deliver(row(9, 0), env, GIVE_UP_MS)).toEqual({ kind: "drop" });
   });
 
-  it("drops a 4xx other than 404 and 429, and anything still failing after 24 hours", async () => {
+  it("retries a 401 with the same backoff until 24 hours after the first try", async () => {
+    answer(401);
+    expect(await deliver(row(2, 5000), env, 6000)).toEqual({ kind: "retry", at: 14_000 });
+    answer(401);
+    expect(await deliver(row(30, 5000), env, 5000 + GIVE_UP_MS)).toEqual({ kind: "drop" });
+  });
+
+  it("drops a 400 and anything still failing after 24 hours", async () => {
     answer(400);
     expect(await deliver(row(), env, 0)).toEqual({ kind: "drop" });
     answer(503);
@@ -102,6 +109,27 @@ describe("match result delivery", () => {
       { playerId: USERS.b, points: 3 },
     ]);
     await t.flush(60_000);
+    expect(t.calls).toHaveLength(2);
+  });
+
+  it("keeps a result that kept failing for 24 hours in the failed table, past the room's end", async () => {
+    const t = await endMatch("RESK", [401, 401, 401]);
+    await t.flush(0);
+    await t.flush(GIVE_UP_MS);
+    const failed = await runInDurableObject(env.ROOM.getByName("RESK"), (_i, state) =>
+      state.storage.sql.exec("SELECT kind FROM failed").toArray(),
+    );
+    expect(failed).toEqual([{ kind: "result" }]);
+  });
+
+  it("keeps a 401 result for retry after the room is destroyed, and credits nobody until it lands", async () => {
+    const t = await endMatch("RESG", [401, 200]);
+    await t.flush(0);
+    const pending = await runInDurableObject(env.ROOM.getByName("RESG"), (_i, state) =>
+      state.storage.sql.exec("SELECT COUNT(*) AS n FROM pending").toArray(),
+    );
+    expect(pending).toEqual([{ n: 1 }]);
+    await t.flush(2000);
     expect(t.calls).toHaveLength(2);
   });
 

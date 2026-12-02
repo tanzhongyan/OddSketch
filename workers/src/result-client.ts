@@ -22,10 +22,22 @@ export type Delivery =
   | { kind: "drop" }
   | { kind: "retry"; at: number };
 
-/** 404 means the app route is not deployed yet; 429 means slow down. Both retry. */
-const RETRYABLE_4XX = new Set([404, 429]);
+/**
+ * Only 400 (the app rejected the body, so a retry cannot help) is dropped at once. 401 (secret
+ * mismatch during a rotation), 404 (route not deployed yet) and 429 retry until GIVE_UP_MS.
+ */
+const DROPPED_STATUS = 400;
 
 const PATHS = { result: MATCH_RESULT_PATH, void: POWERUP_VOID_PATH } as const;
+
+function matchIdOf(body: string): string {
+  try {
+    const { matchId } = JSON.parse(body) as { matchId?: unknown };
+    return typeof matchId === "string" ? matchId : "";
+  } catch {
+    return "";
+  }
+}
 
 /** Posts one stored result or void call to the app with the Worker secret and says what to do next. */
 export async function deliver(
@@ -52,8 +64,14 @@ export async function deliver(
     status = 0;
   }
   if (status >= 200 && status < 300) return { kind: "done", credited };
-  if (status >= 400 && status < 500 && !RETRYABLE_4XX.has(status)) {
-    logLine({ event: "delivery_dropped", path, status });
+  if (status === DROPPED_STATUS) {
+    logLine({
+      event: "delivery_dropped",
+      path,
+      status,
+      bytes: row.body.length,
+      matchId: matchIdOf(row.body),
+    });
     return { kind: "drop" };
   }
   if (now - row.firstTry >= GIVE_UP_MS) {
