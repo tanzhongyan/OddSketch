@@ -31,6 +31,10 @@ export interface MatchScreenProps {
   banner: ResultView | null;
   /** Name of a new host, shown once. */
   hostNotice: string | null;
+  /** Three-second notice shown to everyone after `power_up_applied`, e.g. "Mo used Peek". */
+  powerUpNotice?: string | null;
+  /** Shown when the turn ends while the Holder's power-up dialog was open. */
+  burntNotice?: string | null;
   onChat: (text: string) => boolean;
   className?: string;
 }
@@ -62,6 +66,8 @@ export function MatchScreen({
   holderBoard,
   banner,
   hostNotice,
+  powerUpNotice,
+  burntNotice,
   onChat,
   className,
 }: MatchScreenProps) {
@@ -92,7 +98,7 @@ export function MatchScreen({
     >
       <aside className="order-2 flex min-w-0 flex-col gap-3.5 min-[700px]:order-none">
         <StickerCard role="region" aria-label="Players" className="gap-2.5 px-3.5 py-3.5">
-          <h3 className="m-0 font-heading text-2xl leading-tight">Room {code}</h3>
+          <h2 className="m-0 font-heading text-2xl leading-tight">Room {code}</h2>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
             <Tag>Code {code}</Tag>
             <Tag>{settings?.visibility === "private" ? "Private" : "Public"}</Tag>
@@ -152,6 +158,23 @@ export function MatchScreen({
             New category: {state.categoryPrompt}
           </p>
         ) : null}
+        {powerUpNotice ? (
+          <p
+            role="status"
+            aria-live="polite"
+            className="m-0 w-fit rounded-lg border-2 border-border bg-secondary px-3 py-1.5 text-sm font-bold text-brand-purple-ink"
+          >
+            {powerUpNotice}
+          </p>
+        ) : null}
+        {burntNotice ? (
+          <p
+            role="alert"
+            className="m-0 w-fit rounded-lg border-2 border-dashed border-border bg-secondary px-3 py-1.5 text-sm font-bold text-destructive"
+          >
+            {burntNotice}
+          </p>
+        ) : null}
         {banner ? <TurnResult result={banner} /> : null}
 
         <div className="flex flex-col gap-3 min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-4">
@@ -164,10 +187,11 @@ export function MatchScreen({
                 {secondsLeft(turn.fuseMs, share)}
               </span>
             ) : null}
-            <div className="flex size-36 items-center justify-center min-[900px]:size-44">
+            <div className="flex size-28 items-center justify-center min-[900px]:size-44">
               <FuseBalloon
                 share={share}
                 fuseMs={turn.fuseMs}
+                seq={turn.seq}
                 outcome={outcome}
                 reducedMotion={reducedMotion}
                 showSeconds={false}

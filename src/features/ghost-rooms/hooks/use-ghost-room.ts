@@ -70,6 +70,7 @@ const unavailableStore: RoomStore = {
   start() {},
   chat: () => false,
   submit() {},
+  sendPowerUp() {},
   pushOp() {},
   setGuess() {},
   dispose() {},

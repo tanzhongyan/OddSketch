@@ -243,7 +243,7 @@ export const eightPlayers: Player[] = Array.from({ length: 8 }, (_, i) =>
 export function makePlayingState(over: Partial<RoomState> = {}): RoomState {
   return makeRoomState({
     phase: "playing",
-    turn: { ...makeTurn(), startedAt: 0, endedAt: null },
+    turn: { ...makeTurn(), startedAt: 0, endedAt: null, activePowerUp: null },
     tombstones: ["cat", "dog"],
     chat: [
       { id: 1, from: ids.u2, handle: "Bix", text: "that is a cat??" },

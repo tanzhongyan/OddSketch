@@ -19,6 +19,8 @@ export interface RoomSettingsFormProps {
   categories: readonly RoomCategory[];
   /** The least `maxPlayers` allowed: the players already in the room. */
   minPlayers?: number;
+  /** Shown next to the visibility control when switching to public fails at the cap. */
+  visibilityError?: string | null;
   onChange: (settings: RoomSettings) => void;
   className?: string;
 }
@@ -112,6 +114,7 @@ export function RoomSettingsForm({
   editable,
   categories,
   minPlayers = 2,
+  visibilityError,
   onChange,
   className,
 }: RoomSettingsFormProps) {
@@ -156,6 +159,11 @@ export function RoomSettingsForm({
           Chat {settings.chatEnabled ? "on" : "off"}
         </Chip>
       </fieldset>
+      {visibilityError ? (
+        <p role="alert" className="m-0 text-base font-bold text-destructive min-[700px]:text-sm">
+          {visibilityError}
+        </p>
+      ) : null}
       <div className="grid grid-cols-2 gap-3 min-[700px]:grid-cols-3">
         <NumberSetting
           label="Max players"

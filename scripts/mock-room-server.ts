@@ -9,9 +9,13 @@
  */
 import {
   createProofKey,
+  decodeProof,
   type LobbyCard,
   type LobbyMessage,
   lobbyCardsResponseSchema,
+  newProofNonce,
+  POWERUP_PROOF_TTL_MS,
+  type PowerUpId,
   PROTOCOL_VERSION,
   PUBLIC_ROOMS_MAX,
   purchaseProofFixture,
@@ -22,6 +26,7 @@ import {
   roomKickBodySchema,
   roomSettingsSchema,
   type ServerMessage,
+  signProof,
   WORKER_SECRET_HEADER,
 } from "@repo/shared/contract";
 import { createMockRoom, type MockRoom } from "../src/features/ghost-rooms/testing/mock-room";
@@ -104,7 +109,16 @@ interface Entry {
   hostId: string | null;
   name: string | null;
   room: MockRoom | null;
+  initialPhase?: "lobby" | "playing";
 }
+
+const SEED_HOSTS = ["Ada", "Bix", "Cy", "Dot", "Eli", "Fay", "Gus", "Hal"];
+const SEED_BOT_HOST = {
+  id: "a0a0a0a0-0000-4000-8000-00000000a0a0",
+  handle: "Ada",
+  linked: true,
+};
+type SeedState = "open" | "mid_match" | "full";
 
 const rooms = new Map<string, Entry>();
 const cards = new Map<string, LobbyCard>(STATIC_CARDS.map((card) => [card.code, card]));
@@ -168,15 +182,23 @@ function addRoom(code: string, settings: RoomSettings, hostId: string | null): E
 function roomOf(code: string, firstUser: string): MockRoom {
   const entry = rooms.get(code);
   if (!entry) throw new Error(`no room ${code}`);
-  entry.room ??= createMockRoom({
-    code,
-    clock,
-    settings: entry.settings,
-    hostId: entry.hostId ?? firstUser,
-    name: entry.name,
-    lobby,
-    proofKey,
-  });
+  if (!entry.room) {
+    const startPlaying = entry.initialPhase === "playing";
+    const room = createMockRoom({
+      code,
+      clock,
+      settings: entry.settings,
+      hostId: startPlaying ? SEED_BOT_HOST.id : (entry.hostId ?? firstUser),
+      name: entry.name,
+      lobby,
+      proofKey,
+    });
+    entry.room = room;
+    if (startPlaying) {
+      room.join({ id: "seed-host", send: () => {}, close: () => {} }, SEED_BOT_HOST);
+      room.receive("seed-host", JSON.stringify({ type: "start" }));
+    }
+  }
   return entry.room;
 }
 
@@ -256,6 +278,99 @@ async function admin(request: Request, code: string, action: string): Promise<Re
   return json({ error: "not_found" }, 404);
 }
 
+function clearAllRooms() {
+  for (const [code, entry] of rooms) {
+    entry.room?.dispose();
+    rooms.delete(code);
+  }
+}
+
+function resetDefaultLobby() {
+  clearAllRooms();
+  cards.clear();
+  names.clear();
+  for (const card of STATIC_CARDS) {
+    cards.set(card.code, card);
+    names.set(card.code, card.name);
+  }
+  addRoom("ABCD", makeSettings({ visibility: "public" }), null);
+  toViewers({ type: "lobby_cards", cards: [...cards.values()] });
+}
+
+/** Mock-only endpoint to replace the listed lobby cards for layout and cap tests. */
+async function seedLobby(request: Request): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as {
+    count?: unknown;
+    states?: unknown;
+    reset?: unknown;
+  } | null;
+  if (!body || typeof body !== "object") return json({ error: "bad_body" }, 400);
+  if (body.reset === true) {
+    resetDefaultLobby();
+    return json({ cards: [...cards.values()] });
+  }
+  if (
+    typeof body.count !== "number" ||
+    !Number.isInteger(body.count) ||
+    body.count < 0 ||
+    body.count > PUBLIC_ROOMS_MAX
+  ) {
+    return json({ error: "bad_count" }, 400);
+  }
+  const validStates = new Set<SeedState>(["open", "mid_match", "full"]);
+  const states: SeedState[] =
+    Array.isArray(body.states) && body.states.length > 0
+      ? body.states.filter(
+          (s): s is SeedState => typeof s === "string" && validStates.has(s as SeedState),
+        )
+      : ["open", "mid_match", "full"];
+  if (states.length === 0) return json({ error: "bad_states" }, 400);
+
+  clearAllRooms();
+  cards.clear();
+  names.clear();
+
+  for (let i = 0; i < body.count; i++) {
+    const state = states[i % states.length] ?? "open";
+    const code = `SA${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`;
+    const name = ROOM_NAMES[i] ?? `Room ${i + 1}`;
+    const hostHandle = SEED_HOSTS[i % SEED_HOSTS.length] ?? "Ada";
+    const maxPlayers = 8;
+    const playerCount =
+      state === "full" ? maxPlayers : state === "mid_match" ? (i % 4) + 2 : (i % 5) + 1;
+    const phase =
+      state === "open"
+        ? "lobby"
+        : state === "mid_match"
+          ? "playing"
+          : i % 2 === 0
+            ? "playing"
+            : "lobby";
+    const card: LobbyCard = {
+      code,
+      name,
+      hostHandle,
+      playerCount,
+      maxPlayers,
+      poolSize: (i % 4) + 1,
+      phase,
+    };
+    cards.set(code, card);
+    names.set(code, name);
+    if (state !== "full") {
+      rooms.set(code, {
+        settings: makeSettings({ visibility: "public", maxPlayers }),
+        hostId: null,
+        name,
+        room: null,
+        initialPhase: state === "mid_match" ? "playing" : "lobby",
+      });
+    }
+  }
+  toViewers({ type: "lobby_cards", cards: [...cards.values()] });
+  return json({ cards: [...cards.values()] });
+}
+
 addRoom("ABCD", makeSettings({ visibility: "public" }), null);
 
 const server = Bun.serve({
@@ -265,6 +380,7 @@ const server = Bun.serve({
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const upgrading = request.headers.get("upgrade")?.toLowerCase() === "websocket";
     if (url.pathname === "/health") return json({ ok: true });
+    if (url.pathname === "/__lobby" && request.method === "POST") return seedLobby(request);
     if (url.pathname === "/lobby" && upgrading) {
       return srv.upgrade(request, { data: { kind: "lobby" } })
         ? undefined
@@ -284,11 +400,12 @@ const server = Bun.serve({
     if (!rooms.has(code)) return json({ error: "not_found" }, 404);
     if (!upgrading) return json({ code });
     const claims = claimsOf(url.searchParams.get("token"));
+    const guestParam = url.searchParams.get("guest") === "1";
     const handle = url.searchParams.get("handle")?.trim().slice(0, 40) || `Guest ${guestNo++}`;
     const user = {
       id: claims?.sub ?? crypto.randomUUID(),
       handle,
-      linked: claims ? !claims.anonymous : true,
+      linked: guestParam ? false : claims ? !claims.anonymous : true,
     };
     return srv.upgrade(request, {
       data: { kind: "room", code, conn: crypto.randomUUID(), user },
@@ -320,7 +437,51 @@ const server = Bun.serve({
     },
     message(ws, data) {
       if (ws.data.kind !== "room") return;
-      rooms.get(ws.data.code)?.room?.receive(ws.data.conn, typeof data === "string" ? data : null);
+      const room = rooms.get(ws.data.code)?.room;
+      if (!room) return;
+      if (typeof data !== "string") {
+        room.receive(ws.data.conn, null);
+        return;
+      }
+      // Accept mock non-empty proofs in the mock server by signing them on the fly,
+      // while letting real `body.mac` proofs pass through unchanged to `checkProof`.
+      try {
+        const parsed = JSON.parse(data) as { type?: unknown; turnId?: unknown; proof?: unknown };
+        if (
+          parsed?.type === "power_up" &&
+          typeof parsed.turnId === "string" &&
+          typeof parsed.proof === "string" &&
+          parsed.proof.length > 0 &&
+          !parsed.proof.includes(".") &&
+          parsed.proof !== "malformed" &&
+          decodeProof(parsed.proof) === null
+        ) {
+          const pu: PowerUpId = parsed.proof === "mock:hint" ? "hint" : "peek";
+          const iat = Date.now();
+          const { code, conn, user } = ws.data;
+          const turnId = parsed.turnId;
+          void signProof(
+            {
+              sub: user.id,
+              room: code,
+              turn: turnId,
+              pu,
+              iat,
+              exp: iat + POWERUP_PROOF_TTL_MS,
+              nonce: newProofNonce(),
+            },
+            proofKey,
+          ).then((signed) => {
+            rooms
+              .get(code)
+              ?.room?.receive(conn, JSON.stringify({ type: "power_up", turnId, proof: signed }));
+          });
+          return;
+        }
+      } catch {
+        // Fall through to room.receive for invalid JSON handling.
+      }
+      room.receive(ws.data.conn, data);
     },
     close(ws) {
       if (ws.data.kind === "lobby") {

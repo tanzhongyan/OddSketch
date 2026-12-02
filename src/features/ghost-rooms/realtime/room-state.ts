@@ -2,6 +2,8 @@ import type {
   ChannelStatus,
   MessageOf,
   Player,
+  PowerUpId,
+  PowerUpRejectReason,
   RoomErrorCode,
   RoomPhase,
   RoomSettings,
@@ -9,8 +11,9 @@ import type {
   Standing,
   Turn,
 } from "@repo/shared/contract";
-import { validateDrawing } from "@repo/shared/contract";
+import { POWER_UP_DEFS, POWER_UP_VOID_REASONS, validateDrawing } from "@repo/shared/contract";
 import { applyOp, createRemoteState, type RemoteState } from "~/features/canvas-engine";
+import { clampHandle } from "../lib/handle";
 
 const CHAT_KEEP = 50;
 
@@ -19,6 +22,23 @@ export interface TurnView extends Turn {
   startedAt: number;
   /** Set when a result for this turn arrived. */
   endedAt: number | null;
+  /** Accepted power-up for this turn, set on `power_up_applied`. */
+  activePowerUp: PowerUpId | null;
+}
+
+export interface PowerUpNotice {
+  id: number;
+  turnId: string;
+  playerId: string;
+  handle: string;
+  powerUpId: PowerUpId;
+}
+
+export interface PowerUpRejection {
+  id: number;
+  turnId: string;
+  reason: PowerUpRejectReason;
+  refunded: boolean;
 }
 
 export interface ChatLine {
@@ -69,6 +89,8 @@ export interface RoomState {
   /** Counts `submit_rejected` messages so the button can shake on each. */
   rejectedCount: number;
   hostToast: { id: number; handle: string } | null;
+  powerUpNotice: PowerUpNotice | null;
+  powerUpRejected: PowerUpRejection | null;
   categoryPrompt: string | null;
   error: RoomErrorCode | null;
   nextId: number;
@@ -96,6 +118,8 @@ export function initialRoomState(): RoomState {
     end: null,
     rejectedCount: 0,
     hostToast: null,
+    powerUpNotice: null,
+    powerUpRejected: null,
     categoryPrompt: null,
     error: null,
     nextId: 1,
@@ -103,7 +127,7 @@ export function initialRoomState(): RoomState {
 }
 
 function startTurn(turn: Turn, startedAt: number): TurnView {
-  return { ...turn, startedAt, endedAt: null };
+  return { ...turn, startedAt, endedAt: null, activePowerUp: null };
 }
 
 function applyResult(
@@ -198,7 +222,7 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
     case "presence":
       return applyPresence(state, message.players, message.hostId);
     case "settings":
-      return { ...state, settings: message.settings };
+      return { ...state, settings: message.settings, error: null };
     case "turn_start":
       return {
         ...state,
@@ -208,6 +232,8 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
         syncPending: false,
         guess: null,
         result: null,
+        powerUpNotice: null,
+        powerUpRejected: null,
         categoryPrompt: null,
         end: null,
       };
@@ -261,21 +287,51 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
             },
           }
         : state;
-    case "power_up_applied":
-      return state.turn?.turnId === message.turnId && state.turn.endedAt === null
-        ? {
-            ...state,
-            turn: {
-              ...state.turn,
-              fuseMs: message.fuseMs,
-              seq: message.seq,
-              powerUpUsed: true,
-              startedAt: at,
-            },
-          }
-        : state;
-    case "power_up_rejected":
-      return state;
+    case "power_up_applied": {
+      if (
+        !state.turn ||
+        state.turn.turnId !== message.turnId ||
+        state.turn.endedAt !== null ||
+        message.seq <= state.turn.seq
+      ) {
+        return state;
+      }
+      const handle = state.players.find((p) => p.id === message.playerId)?.handle ?? "Player";
+      return {
+        ...state,
+        turn: {
+          ...state.turn,
+          fuseMs: message.fuseMs,
+          seq: message.seq,
+          powerUpUsed: true,
+          startedAt: at,
+          activePowerUp: message.powerUpId,
+        },
+        powerUpNotice: {
+          id: state.nextId,
+          turnId: message.turnId,
+          playerId: message.playerId,
+          handle,
+          powerUpId: message.powerUpId,
+        },
+        powerUpRejected: null,
+        nextId: state.nextId + 1,
+      };
+    }
+    case "power_up_rejected": {
+      if (!state.turn || state.turn.turnId !== message.turnId) return state;
+      const refunded = (POWER_UP_VOID_REASONS as readonly string[]).includes(message.reason);
+      return {
+        ...state,
+        powerUpRejected: {
+          id: state.nextId,
+          turnId: message.turnId,
+          reason: message.reason,
+          refunded,
+        },
+        nextId: state.nextId + 1,
+      };
+    }
     case "error":
       return {
         ...state,
@@ -291,6 +347,16 @@ export function fuseShare(turn: TurnView, now: number): number {
   if (turn.fuseMs <= 0) return 1;
   const end = turn.endedAt ?? now;
   return Math.min(1, Math.max(0, (end - turn.startedAt) / turn.fuseMs));
+}
+
+export function powerUpNoticeText(notice: Pick<PowerUpNotice, "handle" | "powerUpId">): string {
+  return `${clampHandle(notice.handle)} used ${POWER_UP_DEFS[notice.powerUpId].name}`;
+}
+
+export function powerUpRejectedMessage(refunded: boolean): string {
+  return refunded
+    ? "That power-up was not used. You get it back."
+    : "That power-up could not be used.";
 }
 
 export function selectRole(state: Pick<RoomState, "selfId" | "hostId" | "players" | "turn">) {

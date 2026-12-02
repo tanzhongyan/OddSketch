@@ -105,6 +105,12 @@ describe("createRoomStore", () => {
     ch.push({ type: "submit_rejected", turnId: "t1", reason: "off_theme" });
     expect(calls).toBe(1);
   });
+
+  it("sends power_up with the current turn id and proof", () => {
+    const { ch, store } = playing();
+    store.sendPowerUp("mock:peek");
+    expect(ch.sent.at(-1)).toEqual({ type: "power_up", turnId: "t1", proof: "mock:peek" });
+  });
 });
 
 describe("acquireRoomStore", () => {

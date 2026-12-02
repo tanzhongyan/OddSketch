@@ -29,8 +29,14 @@ export interface DailyRoundProps {
   view: DailyRoundScreenView;
   today: Pick<RunToday, "date" | "themes" | "challenge">;
   tool: DigTool;
-  /** Where the power-up button goes, beside the submit button while drawing. */
+  /** Where the power-up button goes, beside the submit button while drawing or paused. */
   powerUpSlot?: ReactNode;
+  /** Active PeekPanel or DepthHintList, placed beside the canvas on wide screens and above it on phones. */
+  powerUpPanel?: ReactNode;
+  /** Confirmation line after a power-up redeems, e.g. "Redeemed Peek". */
+  powerUpStatus?: string | null;
+  /** Shared RedeemDialog rendered over the round while picking a power-up. */
+  powerUpDialog?: ReactNode;
   className?: string;
 }
 
@@ -206,7 +212,16 @@ const SUPPORTER_HREF = "/shop";
  * The daily board, one view per phase of the run: the shaft on the left, the round header and
  * the stage in the middle, and today's prompts with the billboard on the right.
  */
-export function DailyRound({ view, today, tool, powerUpSlot, className }: DailyRoundProps) {
+export function DailyRound({
+  view,
+  today,
+  tool,
+  powerUpSlot,
+  powerUpPanel,
+  powerUpStatus,
+  powerUpDialog,
+  className,
+}: DailyRoundProps) {
   const { phase, round, theme, practice } = view;
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
@@ -235,7 +250,11 @@ export function DailyRound({ view, today, tool, powerUpSlot, className }: DailyR
       compact={playing}
       timer={
         playing ? (
-          <TimerBar secondsLeft={view.secondsLeft} totalSeconds={ROUND_MS / 1000} variant="clock" />
+          <TimerBar
+            secondsLeft={view.secondsLeft}
+            totalSeconds={Math.max(1, Math.ceil(view.roundMs / 1000))}
+            variant="clock"
+          />
         ) : null
       }
     />
@@ -365,33 +384,52 @@ export function DailyRound({ view, today, tool, powerUpSlot, className }: DailyR
 
       {playing ? (
         <>
-          <DrawingCanvas
-            controller={view.controller}
-            className="min-w-0 min-[700px]:aspect-auto min-[700px]:min-h-0 min-[700px]:flex-1"
-          />
+          <div className="flex min-h-0 flex-col gap-3 min-[700px]:flex-1 min-[700px]:flex-row min-[700px]:items-stretch">
+            {powerUpPanel ? (
+              <div className="shrink-0 min-[700px]:order-2 min-[700px]:w-72 min-[700px]:overflow-y-auto">
+                {powerUpPanel}
+              </div>
+            ) : null}
+            <DrawingCanvas
+              controller={view.controller}
+              className="min-w-0 min-[700px]:order-1 min-[700px]:aspect-auto min-[700px]:min-h-0 min-[700px]:flex-1"
+            />
+          </div>
+          {powerUpStatus ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="m-0 self-center rounded-lg border-2 border-border bg-secondary px-3 py-1 text-center text-sm font-bold text-brand-purple-ink"
+            >
+              {powerUpStatus}
+            </p>
+          ) : null}
           {phase === "submitting" ? (
             <p role="status" className="m-0 min-h-15 text-center font-heading text-2xl">
               Burying your dig...
             </p>
-          ) : phase === "paused" ? (
-            <p role="status" className="m-0 min-h-15 text-center font-heading text-2xl">
-              Paused. The clock waits while you pick.
-            </p>
           ) : (
-            <>
-              <RecognitionControls
-                guess={view.guess}
-                canvasEmpty={view.guess === null}
-                status="ready"
-                verb="Bury it"
-                offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
-                onSubmit={() => view.submit()}
-                className="min-h-15"
-              />
-              {powerUpSlot ? <div className="flex justify-center">{powerUpSlot}</div> : null}
-            </>
+            <div className="flex flex-col gap-1.5">
+              {phase === "paused" ? (
+                <p role="status" className="m-0 text-center font-heading text-2xl">
+                  Paused. The clock waits while you pick.
+                </p>
+              ) : null}
+              <div className="flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5">
+                <RecognitionControls
+                  guess={phase === "paused" ? null : view.guess}
+                  canvasEmpty={phase === "paused" || view.guess === null}
+                  status="ready"
+                  verb="Bury it"
+                  offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
+                  onSubmit={() => view.submit()}
+                />
+                {powerUpSlot}
+              </div>
+            </div>
           )}
           <ToolDock controller={view.controller} />
+          {powerUpDialog}
         </>
       ) : null}
 

@@ -5,44 +5,66 @@ import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
+import { type RoomState, roomCardState } from "../lib/room-list";
 
 export interface RoomCardProps {
   card: LobbyCard;
   className?: string;
 }
 
-/** One public room: host, seats taken, categories and phase. A full room is not a link. */
+const STATE_LABEL: Record<RoomState, string> = {
+  open: "Open",
+  mid_match: "In a match",
+  full: "Full",
+};
+
+/** One public room: Room_Name, code, seats taken, Room_State and host. A full room is not a link. */
 export function RoomCard({ card, className }: RoomCardProps) {
-  const full = card.playerCount >= card.maxPlayers;
+  const state = roomCardState(card);
+  const full = state === "full";
+  const stateLabel = STATE_LABEL[state];
   const host = clampHandle(card.hostHandle);
+  const seats = `${card.playerCount} of ${card.maxPlayers} players`;
+
   const body = (
-    <StickerCard className={cn("gap-1 px-4 py-3", full && "border-dashed opacity-80", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-heading text-2xl">{card.code}</span>
+    <StickerCard
+      className={cn("min-h-28 gap-1.5 px-4 py-3", full && "border-dashed opacity-85", className)}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <span data-room-name className="font-heading text-2xl leading-tight">
+          {card.name}
+        </span>
         <LabelTag
           tilt="none"
-          className={cn("px-2 py-0.5 text-sm", card.phase === "playing" && "bg-secondary")}
+          className={cn("shrink-0 px-2 py-0.5 text-sm", state === "mid_match" && "bg-secondary")}
         >
-          {full ? "Full" : card.phase === "playing" ? "In a match" : "In the lobby"}
+          {stateLabel}
         </LabelTag>
       </div>
-      <p className="m-0 truncate" title={card.hostHandle}>
-        Host: {host}
+      <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-base text-foreground min-[700px]:text-sm">
+        <span className="font-pixel text-base tracking-wider">{card.code}</span>
+        <span aria-hidden="true" className="text-muted-foreground">
+          ·
+        </span>
+        <span>{seats}</span>
       </p>
-      <p className="m-0 text-sm text-muted-foreground">
-        {card.playerCount} of {card.maxPlayers} players, {card.poolSize}{" "}
-        {card.poolSize === 1 ? "category" : "categories"}
+      <p
+        className="m-0 truncate text-base text-muted-foreground min-[700px]:text-sm"
+        title={card.hostHandle}
+      >
+        Host: {host}
       </p>
     </StickerCard>
   );
+
   return (
-    <li className="list-none">
+    <li className="list-none" data-room-code={card.code} data-room-state={state}>
       {full ? (
         body
       ) : (
         <Link
           href={`/rooms/${card.code}`}
-          className={cn("block rounded-[18px_24px_16px_22px]", focusOutline)}
+          className={cn("block min-h-11 rounded-[18px_24px_16px_22px]", focusOutline)}
         >
           {body}
         </Link>

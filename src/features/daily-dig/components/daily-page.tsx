@@ -1,8 +1,10 @@
 "use client";
 
 import { CREDIT_LINE } from "@repo/shared/contract";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
+import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { createFixtureRunPort } from "../run/fixture-port";
 import type { RunToday } from "../run/model";
 import { browserStore } from "../run/pending-queue";
@@ -10,7 +12,7 @@ import { DailyRound } from "./daily-round";
 import { DailySummary } from "./daily-summary";
 import { NextDigCountdown } from "./next-dig-countdown";
 import { RecognizerBridge } from "./recognizer-bridge";
-import { useDailyRound } from "./use-daily-round";
+import { useDailyPowerUp, useDailyRound } from "./use-daily-round";
 
 /** The Doodle Requests board. */
 const DRAW_HREF = "/board";
@@ -36,8 +38,23 @@ export function DailyPage({
 }) {
   const [port] = useState(() => createFixtureRunPort({ store: browserStore() }));
   const view = useDailyRound({ today: initialToday, port, syncOnMount: true });
+  const powerUp = useDailyPowerUp(view, initialToday.date);
+  const powerUpButtonRef = useRef<HTMLButtonElement>(null);
   const nextPromptAt = useMemo(() => new Date(initialToday.nextPromptAt), [initialToday]);
   const summaryPhase = view.phase === "summary";
+
+  const powerUpPanel =
+    powerUp.activePanel === "peek" && powerUp.peekClass ? (
+      <PeekPanel
+        className={powerUp.peekClass}
+        status={powerUp.peekStatus}
+        file={powerUp.peekFile}
+        onRetry={powerUp.retryPeek}
+        onClose={powerUp.closePanel}
+      />
+    ) : powerUp.activePanel === "hint" ? (
+      <DepthHintList rows={powerUp.hintList} onClose={powerUp.closePanel} />
+    ) : null;
 
   return (
     <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 pb-10">
@@ -68,7 +85,26 @@ export function DailyPage({
             drawHref={DRAW_HREF}
           />
         ) : (
-          <DailyRound view={view} today={initialToday} tool={STARTER_TOOL} />
+          <DailyRound
+            view={view}
+            today={initialToday}
+            tool={STARTER_TOOL}
+            powerUpSlot={
+              <PowerUpButton
+                offers={powerUp.offers}
+                used={powerUp.used}
+                isLinked={powerUp.isLinked}
+                usesLeftToday={powerUp.usesLeftToday}
+                loading={powerUp.loading}
+                disabled={view.phase !== "drawing"}
+                onPick={powerUp.pick}
+                buttonRef={powerUpButtonRef}
+              />
+            }
+            powerUpPanel={powerUpPanel}
+            powerUpStatus={powerUp.statusMessage}
+            powerUpDialog={<RedeemDialog {...powerUp.dialogProps} finalFocus={powerUpButtonRef} />}
+          />
         )}
       </div>
       {bottomSlot ? <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div> : null}

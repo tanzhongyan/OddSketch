@@ -134,7 +134,7 @@ Frontend code imports message types, constants and settings from `packages/share
   - Proof: `bun run test:unit src/features/ghost-rooms/lib/room-list.test.ts`
   - _Requirements: 3.4, 3.8, 3.14_
 
-- [ ] F11. (FE, Opus 5.5) `/rooms` page and room cards
+- [x] F11. (FE, Opus 5.5) `/rooms` page and room cards
   - Needs: F10; room-realtime-do task 2 (the mock runs the Room_Machine)
   - Files: modify `components/room-card.tsx`, `room-list.tsx`, `rooms-home.tsx` and their stories; modify `scripts/mock-room-server.ts` (Room_Names on cards, a mock-only `POST /__lobby { count, states }` that replaces the listed cards) and `scripts/mock-room-server.test.ts`; create `e2e/rooms-layout.spec.ts`
   - Produces: cards with the Room_Name, code, "N of M players", a Room_State label and the host; `full` cards as plain list items; `open` and `mid_match` cards as links of at least 44 px with an accessible name that holds name, code, count and state; the list in `sortRoomCards` order with no cap; one column below 700 px; create and join above the list; the "N of 20 public rooms in use" line; loading, empty, error with reconnect and unavailable states; stories `Empty`, `One`, `Six`, `Seven`, `Twelve`, `Twenty`, `Loading`, `Error`, `Unavailable`
@@ -143,7 +143,7 @@ Frontend code imports message types, constants and settings from `packages/share
   - Click-through: at 375 px and 1440 px in Light and Dark, seed 20 rooms and read all 20 names by scrolling; join an open room; tap a full room and see that nothing opens, then type its code and see "Room full or gone"; join a mid-match room and land as a Spectator; stop the mock and see the error state, then restart it and press "Try again"; axe shows zero violations in each state
   - _Requirements: 3.2, 3.3, 3.5, 3.6, 3.7, 3.12, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10_
 
-- [ ] F12. (FE, Opus 5.5) Create at the public cap
+- [x] F12. (FE, Opus 5.5) Create at the public cap
   - Needs: F11; fe-be-contract task 19 (`public_rooms_full`)
   - Files: modify `components/create-room-dialog.tsx`, `room-settings-form.tsx`, `hooks/use-create-room.ts` and their stories; modify `scripts/mock-room-server.ts` (answer `409 public_rooms_full` to a public create, and `error public_rooms_full` to a switch to public, while 20 cards are listed); add cases to `e2e/rooms.spec.ts`
   - Produces: on `public_rooms_full`, the R1.8 message inside the create dialog with "Make it private" (creates with the same settings as private and opens the room) and "Cancel" (keeps the dialog and settings); in the lobby, a switch to public at the cap shows the same message next to the visibility control and the control stays on private; stories `CapReached` for the dialog and the settings form

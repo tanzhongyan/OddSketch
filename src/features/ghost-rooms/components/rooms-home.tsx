@@ -1,8 +1,8 @@
 "use client";
 
+import { PUBLIC_ROOMS_MAX } from "@repo/shared/contract";
 import { useRouter } from "next/navigation";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
-import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { useCreateRoom } from "../hooks/use-create-room";
 import { useRoomList } from "../hooks/use-room-list";
 import { roomCategories } from "../lib/categories";
@@ -16,9 +16,15 @@ const categories = roomCategories();
 export function RoomsHome() {
   const router = useRouter();
   const list = useRoomList();
-  const { state, create } = useCreateRoom();
+  const { state, create, reset } = useCreateRoom();
 
-  const listStatus = list.status === "closed" ? "error" : list.loaded ? "ready" : "loading";
+  const listStatus = !list.available
+    ? "unavailable"
+    : list.status === "closed" || list.status === "reconnecting" || list.status === "outdated"
+      ? "error"
+      : list.loaded
+        ? "ready"
+        : "loading";
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 pb-10">
@@ -36,6 +42,7 @@ export function RoomsHome() {
               <CreateRoomDialog
                 categories={categories}
                 state={state}
+                onDismissCap={reset}
                 onCreate={async (settings) => {
                   const code = await create(settings);
                   if (code) router.push(`/rooms/${code}`);
@@ -44,17 +51,21 @@ export function RoomsHome() {
               <JoinByCode onJoin={(code) => router.push(`/rooms/${code}`)} />
             </div>
             <section aria-labelledby="public-rooms" className="flex flex-col gap-2">
-              <h2 id="public-rooms" className="m-0 font-heading text-2xl">
-                Public rooms
-              </h2>
-              <RoomList status={listStatus} cards={list.cards} onRetry={() => router.refresh()} />
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="public-rooms" className="m-0 font-heading text-2xl">
+                  Public rooms
+                </h2>
+                {listStatus === "ready" ? (
+                  <p className="m-0 text-base text-muted-foreground min-[700px]:text-sm">
+                    {list.cards.length} of {PUBLIC_ROOMS_MAX} public rooms in use
+                  </p>
+                ) : null}
+              </div>
+              <RoomList status={listStatus} cards={list.cards} onRetry={list.retry} />
             </section>
           </>
         ) : (
-          <StickerCard role="status" variant="dashed" className="max-w-md gap-1 py-4">
-            <h2 className="m-0 font-heading text-2xl">Rooms are not open yet</h2>
-            <p className="m-0">The room server is not connected. Try again soon.</p>
-          </StickerCard>
+          <RoomList status="unavailable" cards={[]} />
         )}
       </div>
     </main>

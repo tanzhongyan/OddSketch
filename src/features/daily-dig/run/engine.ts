@@ -47,6 +47,8 @@ export interface RunSnapshot {
   previousTotal: number;
   countdownStep: 3 | 2 | 1 | null;
   secondsLeft: number;
+  /** Total drawing time of the current round in milliseconds (ROUND_MS, or ROUND_MS + EXTRA_TIME_MS). */
+  roundMs: number;
   guess: Guess | null;
   canSubmit: boolean;
   message: string | null;
@@ -136,6 +138,7 @@ export function createRunEngine(options: RunEngineOptions): RunEngine {
       previousTotal,
       countdownStep,
       secondsLeft,
+      roundMs: rs.roundMs,
       guess,
       canSubmit: phase === "drawing" && submitState({ canvasEmpty: false, guess }).kind === "ready",
       message: rs.message,

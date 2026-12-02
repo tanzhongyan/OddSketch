@@ -1,9 +1,17 @@
 import { type RoomSettings, roomCodeSchema } from "@repo/shared/contract";
+import { PUBLIC_CAP_MESSAGE } from "../lib/lobby-rules";
 
 export class RoomRateLimitedError extends Error {
   constructor(readonly retryAfterSeconds: number) {
     super(`Too many rooms created. Try again in ${retryAfterSeconds} seconds.`);
     this.name = "RoomRateLimitedError";
+  }
+}
+
+export class PublicRoomsFullError extends Error {
+  constructor() {
+    super(PUBLIC_CAP_MESSAGE);
+    this.name = "PublicRoomsFullError";
   }
 }
 
@@ -40,6 +48,10 @@ export function createHttpRoomDirectory(
       if (response.status === 429) {
         const retry = Number(response.headers.get("retry-after"));
         throw new RoomRateLimitedError(Number.isFinite(retry) && retry > 0 ? retry : 60);
+      }
+      if (response.status === 409) {
+        const conflict = (await response.json().catch(() => null)) as { code?: unknown } | null;
+        if (conflict?.code === "public_rooms_full") throw new PublicRoomsFullError();
       }
       if (!response.ok) throw new Error("The room could not be created.");
       const body = (await response.json()) as { code?: unknown };

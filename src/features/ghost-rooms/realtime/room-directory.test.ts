@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { makeSettings } from "../testing/room-fixtures";
-import { createHttpRoomDirectory, RoomRateLimitedError } from "./room-directory";
+import {
+  createHttpRoomDirectory,
+  PublicRoomsFullError,
+  RoomRateLimitedError,
+} from "./room-directory";
 
 const reply = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   (async () => new Response(JSON.stringify(body), { status, headers })) as unknown as typeof fetch;
@@ -24,6 +28,11 @@ describe("createHttpRoomDirectory", () => {
     const error = await dir.create(makeSettings()).catch((e) => e);
     expect(error).toBeInstanceOf(RoomRateLimitedError);
     expect(error.retryAfterSeconds).toBe(42);
+  });
+
+  it("turns 409 public_rooms_full into PublicRoomsFullError", async () => {
+    const dir = createHttpRoomDirectory("wss://x", reply(409, { code: "public_rooms_full" }));
+    await expect(dir.create(makeSettings())).rejects.toBeInstanceOf(PublicRoomsFullError);
   });
 
   it("rejects a malformed code", async () => {

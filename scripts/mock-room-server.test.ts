@@ -111,4 +111,166 @@ describe("mock room server", () => {
     expect((await call("/lobby/cards")).status).toBe(200);
     expect((await call("/lobby/cards", { secret: false })).status).toBe(401);
   });
+
+  it("seeds lobby cards via POST /__lobby with Room_Names and resets cleanly", async () => {
+    const seeded = await fetch(`http://${BASE}/__lobby`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ count: 6, states: ["open", "mid_match", "full"] }),
+    });
+    expect(seeded.status).toBe(200);
+    const { cards } = (await seeded.json()) as {
+      cards: {
+        code: string;
+        name: string;
+        playerCount: number;
+        maxPlayers: number;
+        phase: string;
+      }[];
+    };
+    expect(cards).toHaveLength(6);
+    expect(new Set(cards.map((c) => c.name)).size).toBe(6);
+    expect(cards.every((c) => c.name.length > 0 && c.name.length <= 18)).toBe(true);
+
+    const frames = await collect("/lobby", (f) => f.some((m) => m.type === "lobby_cards"));
+    const listed = frames.find((m) => m.type === "lobby_cards")?.cards as { code: string }[];
+    expect(listed).toHaveLength(6);
+
+    const openCard = cards.find((c) => c.phase === "lobby" && c.playerCount < c.maxPlayers);
+    const midCard = cards.find((c) => c.phase === "playing" && c.playerCount < c.maxPlayers);
+    const fullCard = cards.find((c) => c.playerCount === c.maxPlayers);
+    expect(openCard && midCard && fullCard).toBeTruthy();
+    expect((await fetch(`http://${BASE}/rooms/${openCard?.code}`)).status).toBe(200);
+    expect((await fetch(`http://${BASE}/rooms/${fullCard?.code}`)).status).toBe(404);
+
+    // Joining a seeded mid_match room lands in playing phase as a Spectator.
+    const midFrames = await collect(`/rooms/${midCard?.code}`, (f) =>
+      f.some((m) => m.type === "snapshot"),
+    );
+    expect(midFrames.find((m) => m.type === "snapshot")).toMatchObject({ phase: "playing" });
+
+    // Restore default lobby.
+    const reset = await fetch(`http://${BASE}/__lobby`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ reset: true }),
+    });
+    expect(reset.status).toBe(200);
+    const resetFrames = await collect("/lobby", (f) => f.some((m) => m.type === "lobby_cards"));
+    const restored = resetFrames.find((m) => m.type === "lobby_cards")?.cards as { code: string }[];
+    expect(restored.map((c) => c.code)).toContain("ABCD");
+  });
+
+  it("rejects public create and switch-to-public at the 20-room cap", async () => {
+    const seeded = await fetch(`http://${BASE}/__lobby`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ count: 20, states: ["open"] }),
+    });
+    expect(seeded.status).toBe(200);
+
+    try {
+      const publicCreate = await fetch(`http://${BASE}/rooms`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...defaultSettings(FIXTURE_THEME_POOL), visibility: "public" }),
+      });
+      expect(publicCreate.status).toBe(409);
+      expect(await publicCreate.json()).toEqual({ code: "public_rooms_full" });
+
+      const privateCreate = await fetch(`http://${BASE}/rooms`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...defaultSettings(FIXTURE_THEME_POOL), visibility: "private" }),
+      });
+      expect(privateCreate.status).toBe(200);
+      const { code } = (await privateCreate.json()) as { code: string };
+
+      const errorFrame = await new Promise<{ type: string; code?: string }>((resolve, reject) => {
+        const ws = new WebSocket(`ws://${BASE}/rooms/${code}`);
+        const timer = setTimeout(() => reject(new Error("timeout waiting for cap error")), 5000);
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(String(event.data)) as { type: string; code?: string };
+          if (msg.type === "snapshot") {
+            ws.send(
+              JSON.stringify({
+                type: "settings",
+                settings: { ...defaultSettings(FIXTURE_THEME_POOL), visibility: "public" },
+              }),
+            );
+          }
+          if (msg.type === "error") {
+            clearTimeout(timer);
+            ws.close();
+            resolve(msg);
+          }
+        };
+        ws.onerror = () => reject(new Error("socket error"));
+      });
+      expect(errorFrame).toEqual({ type: "error", code: "public_rooms_full" });
+    } finally {
+      await fetch(`http://${BASE}/__lobby`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ reset: true }),
+      });
+    }
+  });
+
+  it("answers a non-empty power_up proof with power_up_applied and a second with power_up_limit", async () => {
+    const created = await fetch(`http://${BASE}/rooms`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...defaultSettings(FIXTURE_THEME_POOL), visibility: "private" }),
+    });
+    expect(created.status).toBe(200);
+    const { code } = (await created.json()) as { code: string };
+
+    const hostToken = `h.${btoa(JSON.stringify({ sub: "00000001-0000-4000-8000-000000000001" }))}.s`;
+    const received = await new Promise<{ type: string; [key: string]: unknown }[]>(
+      (resolve, reject) => {
+        const ws = new WebSocket(
+          `ws://${BASE}/rooms/${code}?token=${encodeURIComponent(hostToken)}`,
+        );
+        const frames: { type: string; [key: string]: unknown }[] = [];
+        let turnId = "";
+        let sentFirst = false;
+        let sentSecond = false;
+        const timer = setTimeout(
+          () => reject(new Error(`timeout, got ${JSON.stringify(frames)}`)),
+          5000,
+        );
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(String(event.data)) as { type: string; [key: string]: unknown };
+          frames.push(msg);
+          if (msg.type === "presence") {
+            const players = msg.players as { ready: boolean }[];
+            if (players.length >= 2 && !turnId) {
+              ws.send(JSON.stringify({ type: "start" }));
+            }
+          }
+          if (msg.type === "turn_start" && !sentFirst) {
+            sentFirst = true;
+            turnId = String(msg.turnId);
+            ws.send(JSON.stringify({ type: "power_up", turnId, proof: "mock:peek" }));
+          }
+          if (msg.type === "power_up_applied" && !sentSecond) {
+            sentSecond = true;
+            ws.send(JSON.stringify({ type: "power_up", turnId, proof: "mock:hint" }));
+          }
+          if (msg.type === "power_up_rejected") {
+            clearTimeout(timer);
+            ws.close();
+            resolve(frames);
+          }
+        };
+        ws.onerror = () => reject(new Error("socket error"));
+      },
+    );
+
+    const applied = received.find((m) => m.type === "power_up_applied");
+    const rejected = received.find((m) => m.type === "power_up_rejected");
+    expect(applied).toMatchObject({ powerUpId: "peek" });
+    expect(rejected).toMatchObject({ reason: "power_up_limit" });
+  });
 });

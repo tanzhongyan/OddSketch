@@ -1,15 +1,19 @@
 "use client";
 
 import type { RoomErrorCode } from "@repo/shared/contract";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { linkProvider } from "~/features/auth";
+import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
+import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { useDockHidden } from "~/shared/hooks/use-floating-dock";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { useExpiring } from "../hooks/use-expiring";
 import { useGhostRoom } from "../hooks/use-ghost-room";
 import { useNow } from "../hooks/use-now";
+import { useRoomPowerUp } from "../hooks/use-room-power-up";
 import { roomCategories } from "../lib/categories";
+import { powerUpNoticeText } from "../realtime/room-state";
 import { HolderBoard } from "./holder-board";
 import { Lobby } from "./lobby";
 import { MatchEnd } from "./match-end";
@@ -19,6 +23,7 @@ import { RoomNotice } from "./room-notice";
 const categories = roomCategories();
 const RESULT_BANNER_MS = 3000;
 const HOST_NOTICE_MS = 4000;
+const POWER_UP_NOTICE_MS = 3000;
 
 /** `/rooms/[code]`: one socket from lobby to results, and the screen that fits the room's phase. */
 export function RoomScreen({ code }: { code: string }) {
@@ -32,6 +37,13 @@ export function RoomScreen({ code }: { code: string }) {
     state.hostToast?.id,
     HOST_NOTICE_MS,
   );
+  const powerUpNotice = useExpiring(
+    state.powerUpNotice ? powerUpNoticeText(state.powerUpNotice) : null,
+    state.powerUpNotice?.id,
+    POWER_UP_NOTICE_MS,
+  );
+  const powerUp = useRoomPowerUp({ code, state, role, store });
+  const powerUpButtonRef = useRef<HTMLButtonElement>(null);
   const [origin, setOrigin] = useState("");
   const [leftResults, setLeftResults] = useState<string | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
@@ -39,6 +51,19 @@ export function RoomScreen({ code }: { code: string }) {
   const chat = (text: string) => store?.chat(text) ?? false;
   const playing = state.phase === "playing";
   useDockHidden(playing);
+
+  const powerUpPanel =
+    powerUp.activePanel === "peek" && powerUp.peekClass ? (
+      <PeekPanel
+        className={powerUp.peekClass}
+        status={powerUp.peekStatus}
+        file={powerUp.peekFile}
+        onRetry={powerUp.retryPeek}
+        onClose={powerUp.closePanel}
+      />
+    ) : powerUp.activePanel === "hint" ? (
+      <DepthHintList rows={powerUp.hintList} onClose={powerUp.closePanel} />
+    ) : null;
 
   let body: React.ReactNode;
   if (!available) {
@@ -61,27 +86,48 @@ export function RoomScreen({ code }: { code: string }) {
     );
   } else if (state.phase === "playing" && store) {
     body = (
-      <MatchScreen
-        state={state}
-        role={role}
-        code={code}
-        now={now}
-        reducedMotion={reducedMotion}
-        banner={banner}
-        hostNotice={hostNotice}
-        onChat={chat}
-        holderBoard={
-          state.turn ? (
-            <HolderBoard
-              key={state.turn.turnId}
-              store={store}
-              turn={state.turn}
-              tombstones={state.tombstones}
-              rejectedCount={state.rejectedCount}
-            />
-          ) : null
-        }
-      />
+      <>
+        <MatchScreen
+          state={state}
+          role={role}
+          code={code}
+          now={now}
+          reducedMotion={reducedMotion}
+          banner={banner}
+          hostNotice={hostNotice}
+          powerUpNotice={powerUpNotice}
+          burntNotice={powerUp.burntNotice}
+          onChat={chat}
+          holderBoard={
+            state.turn ? (
+              <HolderBoard
+                key={state.turn.turnId}
+                store={store}
+                turn={state.turn}
+                tombstones={state.tombstones}
+                rejectedCount={state.rejectedCount}
+                powerUpSlot={
+                  role.isHolder ? (
+                    <PowerUpButton
+                      offers={powerUp.offers}
+                      used={powerUp.used}
+                      usedLabel="Used this turn"
+                      isLinked={powerUp.isLinked}
+                      usesLeftToday={powerUp.usesLeftToday}
+                      loading={powerUp.loading}
+                      onPick={powerUp.pick}
+                      buttonRef={powerUpButtonRef}
+                    />
+                  ) : null
+                }
+                powerUpPanel={powerUpPanel}
+                powerUpAlert={powerUp.rejectedAlert}
+              />
+            ) : null
+          }
+        />
+        <RedeemDialog {...powerUp.dialogProps} finalFocus={powerUpButtonRef} />
+      </>
     );
   } else {
     body = (
@@ -123,7 +169,10 @@ export function RoomScreen({ code }: { code: string }) {
       />
       <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
-        {state.error && state.error !== "room_closed" && state.error !== "room_full" ? (
+        {state.error &&
+        state.error !== "room_closed" &&
+        state.error !== "room_full" &&
+        !(state.error === "public_rooms_full" && state.phase === "lobby") ? (
           <p role="alert" className="m-0 text-destructive">
             {errorText[state.error]}
           </p>
