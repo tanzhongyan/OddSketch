@@ -255,6 +255,8 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/rete
 
 To advance campaign lifecycles manually, call `GET /api/cron/campaigns` with `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/campaigns` (no scheduler is registered).
 
+`GET /api/cron/payments-reconcile` runs daily at `30 18 * * *` (UTC) in `vercel.json`, because Vercel Hobby allows only daily crons.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/config/env.js`](src/shared/config/env.js)** right alongside `site.ts` and `security-headers.js`. The table below describes each variable; the Environments table above shows what each environment needs.

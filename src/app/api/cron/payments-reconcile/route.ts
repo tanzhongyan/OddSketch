@@ -6,7 +6,7 @@ import { createDbOrderStore } from "~/server/payments/port/db-store";
 import { createReconcileHandler } from "~/server/payments/port/reconcile-handler";
 import { entitlementHook, getOrderProvider } from "~/server/payments/port/registry";
 
-/** Hourly `payments.reconcile`: finds stuck or mismatched orders. Guarded by `CRON_SECRET`. */
+/** Daily `payments.reconcile`: finds stuck or mismatched orders. Guarded by `CRON_SECRET`. */
 export const GET = createReconcileHandler({
   authorized: cronAuthorized,
   provider: getOrderProvider,

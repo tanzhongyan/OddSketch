@@ -10,7 +10,7 @@ The port lives in `src/server/payments/port/`. It sits beside the older Stripe-s
 | --- | --- |
 | `port/types.ts` | `OrderPaymentProvider`, `PortEvent`, `OrderStore`, `EntitlementHook`, `OrderStatus` |
 | `port/apply.ts` | The transition table and `applyPortEvent`, the one code path for webhooks and reconciliation (R3.6, R3.8, R4) |
-| `port/reconcile.ts` | `reconcileOrders`, the hourly job (R5) |
+| `port/reconcile.ts` | `reconcileOrders`, the daily job (R5) |
 | `port/reconcile-handler.ts` | The cron route handler: 401 without the secret, 503 without a provider |
 | `port/adyen.ts` | Adyen adapter: payment links, per-item HMAC, status lookup. All HTTP goes through an injected `fetch` |
 | `port/fakes.ts` | In-memory order store and provider used by every test |

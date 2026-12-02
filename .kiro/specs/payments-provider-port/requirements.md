@@ -10,7 +10,7 @@ The Stripe adapter is specified in [payments-stripe](../payments-stripe/requirem
 
 ## Glossary
 
-- **Payment_Port**: The `PaymentProvider` interface in `src/server/payments/types.ts`.
+- **Payment_Port**: The `PaymentProvider` interface in `src/server/payments/types.ts`. Until the Stripe adapter moves (task 10), the order-based port and the Adyen adapter live in `src/server/payments/port/` (`OrderPaymentProvider`, `port/adyen.ts`); see design.md.
 - **Stripe_Adapter**: The adapter in `src/server/payments/providers/stripe.ts`.
 - **Adyen_Adapter**: The adapter in `src/server/payments/providers/adyen.ts`.
 - **Product**: A server-side catalogue entry with a key, an amount in integer minor units and a currency.
@@ -99,7 +99,7 @@ Order_Status transition table:
 
 #### Acceptance Criteria
 
-1. THE `src/server/cron.ts` job `payments.reconcile` SHALL run hourly and call `getOrderStatus` for every Order `pending` for more than 1 hour.
+1. THE `src/server/cron.ts` job `payments.reconcile` SHALL run daily (Vercel Hobby allows only daily crons) and call `getOrderStatus` for every Order `pending` for more than 1 hour.
 2. WHEN the provider reports a final status, THE job SHALL apply it through the same code path as a webhook.
 3. WHEN an Order stays `pending` for more than 48 hours, THE job SHALL set it `expired`.
 4. IF the provider status and the Order status disagree after the job, THEN THE job SHALL log a JSON line at error level and expose the Order in the admin payments view (see [admin-console](../admin-console/requirements.md)).

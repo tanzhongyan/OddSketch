@@ -29,7 +29,7 @@ describe("vercel.json crons", () => {
 
   it("vercel.json schedules the payments reconcile cron every hour", () => {
     const entry = config.crons?.find((cron) => cron.path === "/api/cron/payments-reconcile");
-    expect(entry?.schedule).toBe("0 * * * *");
+    expect(entry?.schedule).toBe("30 18 * * *");
   });
 
   it("vercel.json lists no other cron path", () => {
