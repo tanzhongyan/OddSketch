@@ -43,6 +43,14 @@ describe("verifyAccessToken", () => {
     expect(supabase.getClaims).toHaveBeenCalledWith("t");
   });
 
+  it("creates the client once per url and key, not once per call", async () => {
+    supabase.getClaims.mockResolvedValue({ data: { claims: { sub: "u1" } }, error: null });
+    envMock.NEXT_PUBLIC_SUPABASE_URL = "https://reuse.supabase.co";
+    await verifyAccessToken("a");
+    await verifyAccessToken("b");
+    expect(supabase.createClient).toHaveBeenCalledTimes(1);
+  });
+
   it("returns null when getClaims returns an error", async () => {
     supabase.getClaims.mockResolvedValue({ data: null, error: new Error("bad signature") });
     await expect(verifyAccessToken("t")).resolves.toBeNull();
