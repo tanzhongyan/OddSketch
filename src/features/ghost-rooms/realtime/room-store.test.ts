@@ -15,13 +15,17 @@ import { createFakeClock } from "../testing/fake-clock";
 import { helloFor, ids, makeSnapshot, makeTurn } from "../testing/room-fixtures";
 import { acquireRoomStore, createRoomStore } from "./room-store";
 
-function fakeChannel() {
+function fakeChannel(now: () => number = () => 0) {
   const sent: ClientMessage[] = [];
+  const at: number[] = [];
   const msgs = new Set<(m: ServerMessage) => void>();
   const stats = new Set<(s: ChannelStatus) => void>();
   let closed = 0;
   const channel: RoomChannel = {
-    send: (m) => void sent.push(m),
+    send: (m) => {
+      sent.push(m);
+      at.push(now());
+    },
     onMessage: (l) => {
       msgs.add(l);
       return () => msgs.delete(l);
@@ -35,6 +39,7 @@ function fakeChannel() {
   return {
     channel,
     sent,
+    at,
     push: (m: ServerMessage) => {
       for (const l of msgs) l(m);
     },
@@ -47,7 +52,7 @@ function fakeChannel() {
 
 function playing() {
   const clock = createFakeClock(1000);
-  const ch = fakeChannel();
+  const ch = fakeChannel(clock.now);
   const store = createRoomStore(ch.channel, clock);
   ch.push(helloFor(ids.u1));
   ch.push({ type: "snapshot", ...makeSnapshot() });
@@ -110,6 +115,9 @@ describe("createRoomStore", () => {
     const requests = () => ch.sent.filter((m) => m.type === "sync_request").length;
     expect(requests()).toBe(1);
     clock.advance(SYNC_MIN_INTERVAL_MS);
+    // The server drops a request under 2 s after the last one, so the retry waits a little longer.
+    expect(requests()).toBe(1);
+    clock.advance(250);
     expect(requests()).toBe(2);
     ch.push({ type: "snapshot", ...makeSnapshot() });
     clock.advance(SYNC_MIN_INTERVAL_MS * 3);
@@ -156,7 +164,7 @@ describe("createRoomStore", () => {
     const { clock, ch, store } = playing();
     const total = STROKE_OPS_MAX * 25;
     for (let i = 0; i < total; i++) store.pushOp(op(i));
-    clock.advance(STROKE_BATCH_MS);
+    clock.advance(STROKE_BATCH_MS + 1000);
     ch.sent.length = 0;
     ch.status("reconnecting");
     ch.status("open");
@@ -164,6 +172,60 @@ describe("createRoomStore", () => {
     clock.advance(1000);
     expect(ch.sent).toHaveLength(25);
     expect(ch.sent.flatMap((m) => (m.type === "stroke" ? m.ops : []))).toHaveLength(total);
+  });
+
+  const strokeSeqs = (sent: ClientMessage[]) =>
+    sent.flatMap((m) => (m.type === "stroke" ? m.ops.map((o) => o.seq) : []));
+
+  it("keeps resend frames, guesses and chat under 30 messages in any 1000 ms span", () => {
+    const { clock, ch, store } = playing();
+    for (let i = 0; i < STROKE_OPS_MAX * 60; i++) store.pushOp(op(i));
+    clock.advance(STROKE_BATCH_MS);
+    ch.sent.length = 0;
+    ch.at.length = 0;
+    ch.status("reconnecting");
+    ch.status("open");
+    for (let t = 0; t < 6000; t += 50) {
+      if (t % 500 === 0) store.setGuess({ label: `g${t}`, confidence: 0.2 });
+      if (t % 1000 === 0) store.chat(`hi ${t}`);
+      store.pushOp(op(100000 + t));
+      clock.advance(50);
+    }
+    expect(ch.at.length).toBeGreaterThan(40);
+    for (const start of ch.at) {
+      const inSpan = ch.at.filter((x) => x >= start && x < start + 1000).length;
+      expect(inSpan).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it("sends a long resend and live ops in strictly increasing seq order", () => {
+    const { clock, ch, store } = playing();
+    for (let i = 0; i < 1000; i++) store.pushOp(op(i));
+    clock.advance(STROKE_BATCH_MS);
+    ch.sent.length = 0;
+    ch.status("reconnecting");
+    ch.status("open");
+    store.pushOp(op(1000));
+    clock.advance(STROKE_BATCH_MS);
+    store.pushOp(op(1001));
+    clock.advance(5000);
+    const seqs = strokeSeqs(ch.sent);
+    expect(seqs).toEqual(Array.from({ length: 1002 }, (_, i) => i));
+  });
+
+  it("stops a resend when the turn changes", () => {
+    const { clock, ch, store } = playing();
+    for (let i = 0; i < 1000; i++) store.pushOp(op(i));
+    clock.advance(STROKE_BATCH_MS);
+    ch.status("reconnecting");
+    ch.status("open");
+    ch.push({ type: "turn_start", ...makeTurn({ turnId: "t2" }) });
+    ch.sent.length = 0;
+    store.pushOp(op(5000));
+    clock.advance(5000);
+    const strokes = ch.sent.filter((m) => m.type === "stroke");
+    expect(strokes.map((m) => m.turnId)).toEqual(["t2"]);
+    expect(strokeSeqs(ch.sent)).toEqual([5000]);
   });
 
   it("submits for the running turn and reports changes to subscribers", () => {

@@ -41,8 +41,13 @@ export interface RoomStore {
  */
 /** The Room object keeps at most this many ops; a longer log could never be replayed whole. */
 const OP_LOG_MAX = 4000;
-/** A resend stays under the server's 30 messages a second; 20 leaves room for live traffic. */
-const RESEND_PER_SECOND = 20;
+const SYNC_RETRY_MARGIN_MS = 250;
+/**
+ * The server closes a connection over 30 messages a second. A resend sends only while every frame
+ * of the last second (guesses, chat and sync requests included) totals under this, which leaves
+ * room for the live frames that are not paused during a resend.
+ */
+const RESEND_FRAMES_PER_SECOND = 20;
 
 export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
   let state = initialRoomState();
@@ -59,31 +64,55 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
   let logTurnId: string | null = null;
   let cancelResend: (() => void) | null = null;
   let cancelSyncRetry: (() => void) | null = null;
+  /** True from the start of a resend until it has drained the log; live ops then ride the resend. */
+  let resending = false;
+  /** Send times of the frames from the last second, for the shared budget. */
+  let sentAt: number[] = [];
+
+  const send = (message: ClientMessage) => {
+    sentAt.push(clock.now());
+    channel.send(message);
+  };
+  const framesInLastSecond = () => {
+    const now = clock.now();
+    sentAt = sentAt.filter((t) => now - t < 1000);
+    return sentAt.length;
+  };
 
   const sendSync = () => {
     cancelSyncRetry = null;
     if (!state.syncPending) return;
-    channel.send({ type: "sync_request", fromSeq: state.remote.nextSeq });
-    // The Room object ignores a request made under 2 s after the last one; ask again until a snapshot lands.
-    cancelSyncRetry = clock.setTimeout(sendSync, SYNC_MIN_INTERVAL_MS);
+    send({ type: "sync_request", fromSeq: state.remote.nextSeq });
+    // The Room object ignores a request made under 2 s after the last one; the margin covers
+    // jitter. Ask again until a snapshot lands.
+    cancelSyncRetry = clock.setTimeout(sendSync, SYNC_MIN_INTERVAL_MS + SYNC_RETRY_MARGIN_MS);
+  };
+
+  const stopResend = () => {
+    cancelResend?.();
+    cancelResend = null;
+    resending = false;
   };
 
   const resend = (id: string, from = 0) => {
-    cancelResend?.();
-    cancelResend = null;
+    stopResend();
+    resending = true;
     let at = from;
-    let sentThisSecond = 0;
     const step = () => {
       cancelResend = null;
-      sentThisSecond = 0;
-      while (at < opLog.length && sentThisSecond < RESEND_PER_SECOND) {
+      while (at < opLog.length && framesInLastSecond() < RESEND_FRAMES_PER_SECOND) {
         const ops = opLog.slice(at, at + STROKE_OPS_MAX);
         at += ops.length;
-        sentThisSecond++;
         const wire = ops as MessageOf<ClientMessage, "stroke">["ops"];
-        channel.send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops: wire });
+        send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops: wire });
       }
-      if (at < opLog.length) cancelResend = clock.setTimeout(step, 1000);
+      if (at >= opLog.length) {
+        resending = false;
+        return;
+      }
+      // Wait until the oldest frame of the last second has aged out, then send more.
+      const oldest = sentAt[0] ?? clock.now();
+      cancelResend = clock.setTimeout(step, Math.max(1, oldest + 1000 - clock.now()));
     };
     step();
   };
@@ -94,6 +123,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     if (state === before) return;
     if (state.turn?.turnId !== logTurnId) {
       logTurnId = state.turn?.turnId ?? null;
+      stopResend();
       opLog = [];
       opBuffer = [];
     }
@@ -134,7 +164,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     opBuffer = [];
     if (id && ops.length > 0) {
       const wire = ops as MessageOf<ClientMessage, "stroke">["ops"];
-      channel.send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops: wire });
+      send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops: wire });
     }
   };
 
@@ -143,7 +173,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     if (!id) return;
     lastGuessAt = clock.now();
     lastSentGuess = guess ? guess.label : null;
-    channel.send(
+    send(
       guess
         ? { type: "guess", turnId: id, ...guess }
         : { type: "guess", turnId: id, cleared: true },
@@ -165,7 +195,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
       if (!trimmed || state.settings?.chatEnabled === false) return false;
       if (now - lastChatAt < CHAT_MIN_INTERVAL_MS) return false;
       lastChatAt = now;
-      channel.send({ type: "chat", text: trimmed.slice(0, 140) });
+      send({ type: "chat", text: trimmed.slice(0, 140) });
       return true;
     },
     submit(guess) {
@@ -178,6 +208,8 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     },
     pushOp(op) {
       if (opLog.length < OP_LOG_MAX) opLog.push(op);
+      // A running resend drains the log, this op included, so it goes out in seq order with the rest.
+      if (resending) return;
       opBuffer.push(op);
       cancelFlush ??= clock.setTimeout(flushOps, STROKE_BATCH_MS);
     },
@@ -202,7 +234,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     dispose() {
       cancelFlush?.();
       cancelGuess?.();
-      cancelResend?.();
+      stopResend();
       cancelSyncRetry?.();
       offMessage();
       offStatus();
