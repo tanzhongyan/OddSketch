@@ -631,6 +631,36 @@ describe("castVote", () => {
     const stored = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
     expect(stored).toHaveLength(12);
   });
+
+  it("does not wait on another voter's open issuance insert, whose FK check holds FOR KEY SHARE on both drawings", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const voter = await rows.player();
+    const other = await rows.player();
+    const ad1 = await rows.ad(campaign.id);
+    const ad2 = await rows.ad(campaign.id);
+    await rows.issue(campaign.id, voter, ad1.id, ad2.id);
+
+    let pending: Promise<unknown> = Promise.resolve();
+    const outcome = await db.transaction(async (tx) => {
+      // getDuel's insert: its FK checks take FOR KEY SHARE on both ad_entries rows until commit.
+      await tx
+        .insert(voteIssuances)
+        .values({ voterId: other, campaignId: campaign.id, leftAdId: ad1.id, rightAdId: ad2.id });
+      const cast = castVote(db, voter, {
+        campaignId: campaign.id,
+        winnerId: ad1.id,
+        loserId: ad2.id,
+      });
+      pending = cast.catch(() => undefined);
+      return Promise.race([
+        cast,
+        new Promise<"blocked">((resolve) => setTimeout(() => resolve("blocked"), 1_000)),
+      ]);
+    });
+    await pending;
+
+    expect(outcome).toEqual({ ok: true });
+  });
 });
 
 describe("getDuel query shape", () => {

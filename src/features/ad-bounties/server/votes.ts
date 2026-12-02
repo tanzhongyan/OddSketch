@@ -212,6 +212,9 @@ export async function castVote(
 
     requireVotingCampaign(campaignRow);
 
+    // NO KEY UPDATE: this transaction changes only mu and sigma. It still serializes concurrent
+    // votes on a drawing but, unlike FOR UPDATE, does not block the FOR KEY SHARE that getDuel's
+    // vote_issuances insert takes on both drawings one at a time, which deadlocked (40P01).
     const lockedAds = await tx
       .select({
         id: adEntries.id,
@@ -224,7 +227,7 @@ export async function castVote(
       .from(adEntries)
       .where(inArray(adEntries.id, [low, high]))
       .orderBy(asc(adEntries.id))
-      .for("update");
+      .for("no key update");
 
     if (
       lockedAds.length !== 2 ||
