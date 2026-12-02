@@ -467,7 +467,7 @@ export function OverviewView({
                 <span className="text-sm font-bold text-muted-foreground">{metric.label}</span>
                 <DefinitionTip label={metric.label} definition={metric.definition} />
               </div>
-              <p className="m-0 font-pixel text-3xl leading-none font-bold text-foreground">
+              <p className="m-0 font-mono text-3xl leading-none font-bold text-foreground tabular-nums">
                 {value}
               </p>
               <p className="m-0 text-xs text-muted-foreground">{sub}</p>
@@ -539,7 +539,7 @@ export function OverviewView({
                   id={labelRoundId}
                   className="h-10 w-32 border-2 border-border bg-card"
                 >
-                  <SelectValue />
+                  <SelectValue>Round {labelRound}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {[1, 2, 3, 4, 5, 6, 7].map((round) => (

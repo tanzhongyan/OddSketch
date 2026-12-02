@@ -50,6 +50,7 @@ export function RequestsListScreen() {
       onStatusChange={(next) => {
         setStatusFilter(next);
         setCursor(undefined);
+        setRows([]);
       }}
       rows={rows}
       loading={query.isLoading && rows.length === 0}
@@ -188,7 +189,14 @@ export function RequestDetailScreen({ campaignId }: { campaignId: string }) {
       }}
       updatingDraft={updateDraftMutation.isPending}
       draftErrors={draftErrors}
-      onUpdateDraft={(payload) => updateDraftMutation.mutate({ campaignId, ...payload })}
+      onUpdateDraft={async (payload) => {
+        try {
+          await updateDraftMutation.mutateAsync({ campaignId, ...payload });
+          return true;
+        } catch {
+          return false;
+        }
+      }}
     />
   );
 }

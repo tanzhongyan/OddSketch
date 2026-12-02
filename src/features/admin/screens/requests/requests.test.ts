@@ -41,4 +41,19 @@ describe("admin requests view-models", () => {
     expect(validateReferenceImageFile({ type: "image/gif", size: 1024 })).toContain("PNG, JPEG");
     expect(validateReferenceImageFile({ type: "image/png", size: 400_000 })).toContain("too large");
   });
+
+  it("requires alt text when an existing draft reference picture URL is present without new upload bytes", () => {
+    const values = {
+      ...defaultRequestFormValues(new Date("2026-11-20T12:00:00.000Z")),
+      description: "Draw a smiling ghost drinking cocoa",
+      imageBase64: null,
+      imagePreviewUrl: "/api/request-image/123",
+      imageAlt: "   ",
+    };
+    const result = buildSeedCampaignPayload(values);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.imageAlt).toContain("Alt text is required");
+    }
+  });
 });

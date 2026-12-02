@@ -41,8 +41,10 @@ export interface DailyScheduleViewProps {
   saving?: boolean;
   clearing?: boolean;
   mutationError?: string | null;
-  onSaveOverride: (date: string, themeIds: string[]) => void;
-  onClearOverride: (date: string) => void;
+  onSaveOverride:
+    | ((date: string, themeIds: string[]) => Promise<boolean>)
+    | ((date: string, themeIds: string[]) => void);
+  onClearOverride: ((date: string) => Promise<boolean>) | ((date: string) => void);
 }
 
 function themeLabel(id: string): string {
@@ -363,6 +365,15 @@ export function DailyScheduleView({
                 </p>
               ) : null}
 
+              {mutationError ? (
+                <div
+                  role="alert"
+                  className="rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-xs font-bold text-destructive"
+                >
+                  <p className="m-0">{mutationError}</p>
+                </div>
+              ) : null}
+
               {isEditing ? (
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col gap-1">
@@ -427,12 +438,11 @@ export function DailyScheduleView({
                     })}
                   </div>
 
-                  {clientRuleErrors.length > 0 || mutationError ? (
+                  {clientRuleErrors.length > 0 ? (
                     <div
                       role="alert"
                       className="flex flex-col gap-1 rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-xs font-bold text-destructive"
                     >
-                      {mutationError ? <p className="m-0">{mutationError}</p> : null}
                       {clientRuleErrors.map((msg) => (
                         <p key={msg} className="m-0">
                           {msg}
@@ -445,7 +455,13 @@ export function DailyScheduleView({
                     <CrayonButton
                       type="button"
                       disabled={saving || clientRuleErrors.length > 0}
-                      onClick={() => onSaveOverride(selectedDay.date, draftThemes)}
+                      onClick={() => {
+                        void Promise.resolve(onSaveOverride(selectedDay.date, draftThemes)).then(
+                          (ok) => {
+                            if (ok !== false) setEditingDate(null);
+                          },
+                        );
+                      }}
                       className="flex-1"
                     >
                       {saving ? "Saving..." : "Save override"}
@@ -525,8 +541,9 @@ export function DailyScheduleView({
                 confirmLabel="Clear override"
                 pending={clearing}
                 onConfirm={() => {
-                  onClearOverride(selectedDay.date);
-                  setClearDialogOpen(false);
+                  void Promise.resolve(onClearOverride(selectedDay.date)).then((ok) => {
+                    if (ok !== false) setClearDialogOpen(false);
+                  });
                 }}
               />
             </StickerCard>

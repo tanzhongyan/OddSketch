@@ -1,8 +1,12 @@
 import type { Session } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  canAttemptAdminReload,
+  clearAdminReloadAttempt,
   isAdminPath,
   isLinkedSession,
+  isSuperAdminPath,
+  markAdminReloadAttempt,
   normalizeTotpCode,
   STEP_UP_ERROR_MESSAGE,
   toQrDataUri,
@@ -51,5 +55,53 @@ describe("admin gate helpers", () => {
       `data:image/svg+xml;utf8,${encodeURIComponent("<svg><rect/></svg>")}`,
     );
     expect(STEP_UP_ERROR_MESSAGE).toBe("That code did not work. Try the newest one.");
+  });
+
+  it("matches only Super_Admin paths and their nested descendants", () => {
+    expect(isSuperAdminPath("/admin/staff")).toBe(true);
+    expect(isSuperAdminPath("/admin/audit/123")).toBe(true);
+    expect(isSuperAdminPath("/admin/payments")).toBe(true);
+    expect(isSuperAdminPath("/admin/flags")).toBe(true);
+    expect(isSuperAdminPath("/admin")).toBe(false);
+    expect(isSuperAdminPath("/admin/rooms")).toBe(false);
+    expect(isSuperAdminPath("/admin/staffroom")).toBe(false);
+    expect(isSuperAdminPath(null)).toBe(false);
+  });
+
+  describe("reload guard helpers", () => {
+    const originalWindow = globalThis.window;
+
+    afterEach(() => {
+      if (originalWindow === undefined) {
+        Reflect.deleteProperty(globalThis, "window");
+      } else {
+        globalThis.window = originalWindow;
+      }
+    });
+
+    it("suppresses repeated reload attempts on the same unknown admin path within TTL", () => {
+      const store = new Map<string, string>();
+      globalThis.window = {
+        sessionStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => {
+            store.set(k, v);
+          },
+          removeItem: (k: string) => {
+            store.delete(k);
+          },
+        },
+      } as unknown as Window & typeof globalThis;
+
+      expect(canAttemptAdminReload("/admin/foo", 1_000)).toBe(true);
+      markAdminReloadAttempt("/admin/foo", 1_000);
+      expect(canAttemptAdminReload("/admin/foo", 5_000)).toBe(false);
+      expect(canAttemptAdminReload("/admin/bar", 5_000)).toBe(true);
+      expect(canAttemptAdminReload("/admin/foo", 20_000)).toBe(true);
+
+      markAdminReloadAttempt("/admin/foo", 20_000);
+      clearAdminReloadAttempt();
+      expect(canAttemptAdminReload("/admin/foo", 21_000)).toBe(true);
+    });
   });
 });

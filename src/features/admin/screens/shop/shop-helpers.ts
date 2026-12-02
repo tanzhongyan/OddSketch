@@ -96,6 +96,7 @@ export function adminItemToFormValues(item: AdminItem): ItemFormValues {
 export function buildItemInput(
   values: ItemFormValues,
   isSuperAdmin: boolean,
+  existingSponsor?: { obtain: CosmeticObtain; sponsorTier: string | null },
 ): { ok: true; data: ItemInput } | { ok: false; errors: ItemFieldErrors } {
   const errors: ItemFieldErrors = {};
   const id = values.id.trim();
@@ -141,12 +142,20 @@ export function buildItemInput(
     }
   }
 
+  const preservingExistingSponsor =
+    !isSuperAdmin && values.obtain === "sponsor" && existingSponsor?.obtain === "sponsor";
   const sponsorTier =
-    isSuperAdmin && values.obtain === "sponsor" ? values.sponsorTier.trim() || null : null;
+    values.obtain === "sponsor"
+      ? isSuperAdmin
+        ? values.sponsorTier.trim() || null
+        : preservingExistingSponsor
+          ? existingSponsor.sponsorTier
+          : null
+      : null;
   if (values.obtain === "sponsor") {
-    if (!isSuperAdmin) {
+    if (!isSuperAdmin && !preservingExistingSponsor) {
       errors.sponsorTier = "Only a super-admin can set a sponsor tier.";
-    } else if (!sponsorTier) {
+    } else if (isSuperAdmin && !sponsorTier) {
       errors.sponsorTier = "Pick a sponsor tier.";
     }
   }

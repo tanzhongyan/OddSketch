@@ -19,7 +19,7 @@ function webCss(): string {
   const light = block("light", "  ");
   const dark = block("dark", "  ");
   return (
-    `${header}:root {\n  color-scheme: light;\n${light}\n}\n\n` +
+    `${header}:root,\n.light {\n  color-scheme: light;\n${light}\n}\n\n` +
     `.dark {\n  color-scheme: dark;\n${dark}\n}\n\n` +
     `@theme inline {\n${colorMap()}\n}\n`
   );

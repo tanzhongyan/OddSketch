@@ -87,16 +87,22 @@ export function StaffScreen() {
 export function AuditScreen() {
   const trpc = useTRPC();
   const searchParams = useSearchParams();
-  const initialId = searchParams.get("id") ?? "";
+  const urlId = searchParams.get("id") ?? "";
   const today = utcToday();
   const [range, setRange] = useState(() => defaultDateRange(today, 30));
   const [actorId, setActorId] = useState("");
   const [action, setAction] = useState<AdminAction | "all">("all");
   const [targetId, setTargetId] = useState("");
   const [result, setResult] = useState<AuditResult | "all">("all");
-  const [idFilter, setIdFilter] = useState(initialId);
+  const [idFilter, setIdFilter] = useState(urlId);
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [rows, setRows] = useState<AuditRow[]>([]);
+
+  useEffect(() => {
+    setIdFilter(urlId);
+    setCursor(undefined);
+    setRows([]);
+  }, [urlId]);
 
   const valid = validateDateRange(range.from, range.to) === null;
   const input = buildAuditListInput({
@@ -126,7 +132,10 @@ export function AuditScreen() {
     }
   }, [query.data, cursor]);
 
-  const resetPaging = () => setCursor(undefined);
+  const resetPaging = () => {
+    setCursor(undefined);
+    setRows([]);
+  };
 
   return (
     <AuditView

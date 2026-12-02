@@ -34,6 +34,28 @@ export interface RequestFormProps {
   onCancel?: () => void;
 }
 
+async function fetchImageUrlAsBase64(url: string): Promise<string> {
+  const response = await fetch(url, { credentials: "same-origin" });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const blob = await response.blob();
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      const base64 = dataUrl.split(",")[1];
+      if (!base64) {
+        reject(new Error("Empty image data"));
+        return;
+      }
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error("FileReader failed"));
+    reader.readAsDataURL(blob);
+  });
+}
+
 /**
  * Create / Edit Draft form for Doodle Requests.
  * Enforces live 140-char count, link enabled by requester name, reference picture check & alt text,
@@ -49,6 +71,7 @@ export function RequestForm({
 }: RequestFormProps) {
   const [values, setValues] = useState<RequestFormValues>(initialValues);
   const [localErrors, setLocalErrors] = useState<RequestFieldErrors>({});
+  const [preparing, setPreparing] = useState(false);
 
   const descId = useId();
   const reqNameId = useId();
@@ -64,6 +87,7 @@ export function RequestForm({
   const errors: RequestFieldErrors = { ...serverErrors, ...localErrors };
   const charCount = countCodePoints(values.description);
   const hasRequesterName = values.requesterName.trim().length > 0;
+  const busy = pending || preparing;
 
   const handleImageFile = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -106,13 +130,42 @@ export function RequestForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const built = buildSeedCampaignPayload(values);
-    if (!built.ok) {
-      setLocalErrors(built.errors);
+    if (busy) return;
+
+    const initialBuilt = buildSeedCampaignPayload(values);
+    if (!initialBuilt.ok) {
+      setLocalErrors(initialBuilt.errors);
       return;
     }
+
+    if (values.imagePreviewUrl && !values.imageBase64) {
+      const previewUrl = values.imagePreviewUrl;
+      setPreparing(true);
+      void (async () => {
+        try {
+          const fetchedBase64 = await fetchImageUrlAsBase64(previewUrl);
+          const rebuilt = buildSeedCampaignPayload({ ...values, imageBase64: fetchedBase64 });
+          if (!rebuilt.ok) {
+            setLocalErrors(rebuilt.errors);
+            return;
+          }
+          setValues((prev) => ({ ...prev, imageBase64: fetchedBase64 }));
+          setLocalErrors({});
+          onSubmit(rebuilt.data);
+        } catch {
+          setLocalErrors({
+            referenceImage:
+              "Could not load the existing reference picture. Re-upload or remove it.",
+          });
+        } finally {
+          setPreparing(false);
+        }
+      })();
+      return;
+    }
+
     setLocalErrors({});
-    onSubmit(built.data);
+    onSubmit(initialBuilt.data);
   };
 
   return (
@@ -256,7 +309,7 @@ export function RequestForm({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={altId} className="text-sm font-bold">
-                Picture alt text {values.imageBase64 ? "(required)" : "(optional)"}
+                Picture alt text {values.imagePreviewUrl ? "(required)" : "(optional)"}
               </Label>
               <Input
                 id={altId}
@@ -477,14 +530,14 @@ export function RequestForm({
           </div>
 
           <div className="flex flex-wrap gap-3 pt-2">
-            <CrayonButton type="submit" disabled={pending}>
-              {pending ? "Saving..." : mode === "create" ? "Create draft request" : "Save draft"}
+            <CrayonButton type="submit" disabled={busy}>
+              {busy ? "Saving..." : mode === "create" ? "Create draft request" : "Save draft"}
             </CrayonButton>
             {onCancel ? (
               <Button
                 type="button"
                 variant="outline"
-                disabled={pending}
+                disabled={busy}
                 onClick={onCancel}
                 className="min-h-12 border-2 border-border bg-card px-4 font-bold"
               >

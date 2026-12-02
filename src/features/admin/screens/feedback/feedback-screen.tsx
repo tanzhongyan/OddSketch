@@ -61,17 +61,28 @@ export function FeedbackScreen() {
     trpc.admin.feedback.mark.mutationOptions({
       onSuccess: (updated) => {
         setMarkError(null);
-        setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+        setRows((prev) => {
+          const mapped = prev.map((r) => (r.id === updated.id ? updated : r));
+          if (handledFilter === "handled") return mapped.filter((r) => r.handledAt !== null);
+          if (handledFilter === "unhandled") return mapped.filter((r) => r.handledAt === null);
+          return mapped;
+        });
         showAuditToast({
           title: updated.handledAt ? "Marked feedback handled" : "Marked feedback unhandled",
         });
-        void queryClient.invalidateQueries({ queryKey: trpc.admin.feedback.list.queryKey() });
+        if (cursor === undefined) {
+          void queryClient.invalidateQueries({ queryKey: trpc.admin.feedback.list.queryKey() });
+        }
+        void queryClient.invalidateQueries({ queryKey: trpc.admin.feedback.counts.queryKey() });
       },
       onError: (err) => setMarkError(extractErrorInfo(err).message),
     }),
   );
 
-  const resetPaging = () => setCursor(undefined);
+  const resetPaging = () => {
+    setCursor(undefined);
+    setRows([]);
+  };
 
   return (
     <FeedbackView

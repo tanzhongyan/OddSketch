@@ -27,8 +27,9 @@ test.describe("admin owner screens", () => {
       await expect(page.getByRole("link", { name: "Flags" })).toHaveCount(0);
 
       for (const path of OWNER_PATHS) {
-        const res = await page.goto(path, { waitUntil: "domcontentloaded" });
+        const res = await page.goto(path, { waitUntil: "networkidle" });
         expect(res?.status()).toBe(404);
+        await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
       }
     } finally {
       await staff.cleanup();

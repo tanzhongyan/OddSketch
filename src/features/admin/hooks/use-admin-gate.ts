@@ -3,11 +3,20 @@
 import type { Session } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getAccessToken, getSupabaseBrowserClient } from "~/features/auth";
 import { useTRPC } from "~/trpc/react";
 
 export const STEP_UP_ERROR_MESSAGE = "That code did not work. Try the newest one.";
+
+const RELOAD_GUARD_STORAGE_KEY = "oddsketch.adminGate.reloaded";
+const RELOAD_GUARD_TTL_MS = 15_000;
+const SUPER_ADMIN_ONLY_PATHS = [
+  "/admin/staff",
+  "/admin/audit",
+  "/admin/payments",
+  "/admin/flags",
+] as const;
 
 export type AdminGateState =
   | { kind: "idle" }
@@ -31,6 +40,55 @@ export type AdminGateState =
 export function isAdminPath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+/** Pure: true only for Super_Admin-restricted `/admin` paths. */
+export function isSuperAdminPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  return SUPER_ADMIN_ONLY_PATHS.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+/** Pure/Storage: prevents repeated auto-reloads on the same `/admin/*` 404 path within 15 s. */
+export function canAttemptAdminReload(pathname: string, now = Date.now()): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const raw = window.sessionStorage.getItem(RELOAD_GUARD_STORAGE_KEY);
+    if (!raw) return true;
+    const parsed = JSON.parse(raw) as { pathname?: unknown; at?: unknown };
+    if (
+      typeof parsed.pathname === "string" &&
+      parsed.pathname === pathname &&
+      typeof parsed.at === "number" &&
+      now - parsed.at < RELOAD_GUARD_TTL_MS
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/** Records a reload attempt for `pathname` in `sessionStorage`. */
+export function markAdminReloadAttempt(pathname: string, now = Date.now()): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(RELOAD_GUARD_STORAGE_KEY, JSON.stringify({ pathname, at: now }));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
+
+/** Clears the `/admin` reload guard once a console shell page loads. */
+export function clearAdminReloadAttempt(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(RELOAD_GUARD_STORAGE_KEY);
+  } catch {
+    // Ignore restricted sessionStorage.
+  }
 }
 
 /** Pure: true when the Supabase session belongs to a linked (non-anonymous) user. */
@@ -74,13 +132,11 @@ export function useAdminGate() {
   const [linkedReady, setLinkedReady] = useState(false);
   const [state, setState] = useState<AdminGateState>({ kind: "idle" });
   const [code, setCode] = useState("");
-  const initializedRef = useRef(false);
 
   useEffect(() => {
     if (!adminPath) {
       setLinkedReady(false);
       setState({ kind: "idle" });
-      initializedRef.current = false;
       return;
     }
 
@@ -132,10 +188,19 @@ export function useAdminGate() {
   }, []);
 
   useEffect(() => {
-    if (!adminPath || !linkedReady || !whoami.data || initializedRef.current) return;
-    initializedRef.current = true;
+    if (!adminPath || !linkedReady || !whoami.data) return;
 
     if (whoami.data.step === "ready") {
+      if (isSuperAdminPath(pathname) && whoami.data.role !== "super_admin") {
+        setState({ kind: "idle" });
+        return;
+      }
+      const targetPath = pathname ?? "";
+      if (!canAttemptAdminReload(targetPath)) {
+        setState({ kind: "idle" });
+        return;
+      }
+      markAdminReloadAttempt(targetPath);
       void openAndReload();
       return;
     }
@@ -159,6 +224,14 @@ export function useAdminGate() {
             error: null,
           });
           return;
+        }
+
+        const unverified = (factorsData.all ?? []).filter(
+          (factor) => factor.factor_type === "totp" && factor.status !== "verified",
+        );
+        for (const factor of unverified) {
+          await client.auth.mfa.unenroll({ factorId: factor.id });
+          if (cancelled) return;
         }
 
         const enrolled = await client.auth.mfa.enroll({
@@ -186,7 +259,7 @@ export function useAdminGate() {
     return () => {
       cancelled = true;
     };
-  }, [adminPath, linkedReady, whoami.data, openAndReload]);
+  }, [adminPath, linkedReady, pathname, whoami.data, openAndReload]);
 
   const submitCode = useCallback(async (): Promise<boolean> => {
     if (state.kind !== "enrol" && state.kind !== "challenge") return false;
@@ -237,6 +310,8 @@ export function useAdminGate() {
       const accessToken =
         refreshed.data.session?.access_token ??
         (await client.auth.getSession()).data.session?.access_token;
+      clearAdminReloadAttempt();
+      markAdminReloadAttempt(pathname ?? "");
       await openAndReload(accessToken);
       return true;
     } catch {
@@ -247,7 +322,7 @@ export function useAdminGate() {
       );
       return false;
     }
-  }, [code, state, openAndReload]);
+  }, [code, pathname, state, openAndReload]);
 
   return {
     state,

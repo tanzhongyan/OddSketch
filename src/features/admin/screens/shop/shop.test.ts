@@ -36,6 +36,29 @@ describe("admin shop and power-ups helpers", () => {
     }
   });
 
+  it("allows staff to save non-sponsor edits on an existing sponsor item while preserving its tier", () => {
+    const result = buildItemInput(
+      {
+        ...defaultItemFormValues(),
+        id: "goldie",
+        name: "Goldie Deluxe",
+        rarity: "unobtainable",
+        obtain: "sponsor",
+        pricePoints: "",
+        sponsorTier: "sgd-15",
+        description: "Updated description",
+      },
+      false,
+      { obtain: "sponsor", sponsorTier: "sgd-15" },
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.obtain).toBe("sponsor");
+      expect(result.data.sponsorTier).toBe("sgd-15");
+      expect(result.data.name).toBe("Goldie Deluxe");
+    }
+  });
+
   it("enforces power-up price floor for peek and hint", () => {
     expect(validatePowerUpPrice("peek", "70")).toContain("above 70");
     expect(validatePowerUpPrice("hint", "65")).toContain("above 70");

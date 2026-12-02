@@ -26,6 +26,8 @@ export interface UserDetailViewProps {
   onRetry?: () => void;
   sectionPages: UserSummary["sections"];
   loadingSection?: UserSectionName | null;
+  sectionError?: ErrorInfo | null;
+  onRetrySection?: () => void;
   onLoadMoreSection: (section: UserSectionName, cursor: string) => void;
   adjusting?: boolean;
   adjustError?: string | null;
@@ -60,6 +62,8 @@ export function UserDetailView({
   onRetry,
   sectionPages,
   loadingSection = null,
+  sectionError = null,
+  onRetrySection,
   onLoadMoreSection,
   adjusting = false,
   adjustError = null,
@@ -522,6 +526,30 @@ export function UserDetailView({
         </div>
 
         <section aria-label="Player history sections" className="min-w-0">
+          {sectionError ? (
+            <StickerCard variant="dashed" role="alert" className="mb-4 gap-2 py-4">
+              <p className="m-0 text-sm font-bold text-destructive">{sectionError.message}</p>
+              {sectionError.requestId ? (
+                <p className="m-0 font-mono text-xs text-muted-foreground">
+                  Request ID: {sectionError.requestId}
+                </p>
+              ) : null}
+              {onRetrySection ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onRetrySection}
+                    className="min-h-9 border-2 border-border bg-card font-bold"
+                  >
+                    <RefreshCw aria-hidden="true" className="size-3.5" />
+                    <span>Retry loading section</span>
+                  </Button>
+                </div>
+              ) : null}
+            </StickerCard>
+          ) : null}
           <Tabs defaultValue="ledger" className="flex flex-col gap-4">
             <TabsList className="flex h-auto! w-full flex-wrap justify-start gap-1.5 rounded-xl border-2 border-border bg-secondary p-1.5">
               {(Object.keys(SECTION_LABELS) as UserSectionName[]).map((key) => (

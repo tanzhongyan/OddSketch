@@ -175,7 +175,7 @@ export function buildSeedCampaignPayload(
     };
   });
 
-  if (values.imageBase64 && !values.imageAlt.trim()) {
+  if ((values.imageBase64 || values.imagePreviewUrl) && !values.imageAlt.trim()) {
     errors.imageAlt = "Alt text is required when a reference picture is attached.";
   }
 

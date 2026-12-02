@@ -1,7 +1,15 @@
 "use client";
 
 import { Check, Copy, Loader2, ShieldCheck } from "lucide-react";
-import { type FormEvent, type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
@@ -189,7 +197,17 @@ export function AdminStepUpView({
 export function AdminStepUp({ fallback }: { fallback: ReactNode }) {
   const gate = useAdminGate();
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
 
   if (gate.state.kind === "idle") {
     return <>{fallback}</>;
@@ -205,10 +223,19 @@ export function AdminStepUp({ fallback }: { fallback: ReactNode }) {
 
   const handleCopy = (secret: string) => {
     if (typeof navigator === "undefined" || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(secret).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    });
+    void navigator.clipboard
+      .writeText(secret)
+      .then(() => {
+        setCopied(true);
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopied(false);
+        }, 2000);
+      })
+      .catch(() => {});
   };
 
   return (

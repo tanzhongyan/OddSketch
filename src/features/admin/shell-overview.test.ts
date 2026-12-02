@@ -14,6 +14,24 @@ describe("admin shell and overview view-models", () => {
     expect(
       isNavItemActive({ label: "Overview", href: "/admin", exact: true }, "/admin/daily"),
     ).toBe(false);
+
+    const contentGroup = staffGroups.find((g) => g.key === "content");
+    const requestsItem = contentGroup?.items.find((i) => i.href === "/admin/requests");
+    expect(requestsItem).toBeDefined();
+    if (requestsItem) {
+      expect(isNavItemActive(requestsItem, "/admin/requests/new")).toBe(true);
+      expect(isNavItemActive(requestsItem, "/admin/requests/req-1")).toBe(true);
+      expect(isNavItemActive(requestsItem, "/admin/requests/queue")).toBe(false);
+    }
+
+    const moneyGroup = staffGroups.find((g) => g.key === "money");
+    const shopItem = moneyGroup?.items.find((i) => i.href === "/admin/shop");
+    expect(shopItem).toBeDefined();
+    if (shopItem) {
+      expect(isNavItemActive(shopItem, "/admin/shop/new")).toBe(true);
+      expect(isNavItemActive(shopItem, "/admin/shop/gold-spade")).toBe(true);
+      expect(isNavItemActive(shopItem, "/admin/shop/power-ups")).toBe(false);
+    }
   });
 
   it("validates audit reason lengths between 10 and 200 trimmed chars", () => {

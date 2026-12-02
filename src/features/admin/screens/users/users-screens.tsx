@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useTRPC } from "~/trpc/react";
 import { useAdminViewer } from "../../components/admin-shell";
 import { showAuditToast } from "../../components/audit-toast";
-import { extractErrorInfo, formatPoints } from "../../lib/format";
+import { type ErrorInfo, extractErrorInfo, formatPoints } from "../../lib/format";
 import { UserDetailView } from "./user-detail-view";
 import { UsersListView } from "./users-list-view";
 
@@ -58,6 +58,7 @@ export function UsersListScreen() {
       onSearchSubmit={() => {
         setSubmittedQuery(queryText);
         setCursor(undefined);
+        setRows([]);
       }}
       rows={rows}
       loading={query.isLoading && rows.length === 0}
@@ -80,6 +81,11 @@ export function UserDetailScreen({ userId }: { userId: string }) {
 
   const [sectionPages, setSectionPages] = useState<UserSummary["sections"]>(EMPTY_SECTIONS);
   const [loadingSection, setLoadingSection] = useState<UserSectionName | null>(null);
+  const [sectionError, setSectionError] = useState<{
+    section: UserSectionName;
+    cursor: string;
+    info: ErrorInfo;
+  } | null>(null);
   const [adjustError, setAdjustError] = useState<string | null>(null);
   const [banError, setBanError] = useState<string | null>(null);
 
@@ -92,6 +98,7 @@ export function UserDetailScreen({ userId }: { userId: string }) {
   }, [detailQuery.data]);
 
   const loadMoreSection = (section: UserSectionName, cursor: string) => {
+    setSectionError(null);
     setLoadingSection(section);
     void queryClient
       .fetchQuery(trpc.admin.users.section.queryOptions({ userId, section, cursor }))
@@ -103,6 +110,9 @@ export function UserDetailScreen({ userId }: { userId: string }) {
             nextCursor: page.nextCursor,
           },
         }));
+      })
+      .catch((err) => {
+        setSectionError({ section, cursor, info: extractErrorInfo(err) });
       })
       .finally(() => {
         setLoadingSection(null);
@@ -163,6 +173,10 @@ export function UserDetailScreen({ userId }: { userId: string }) {
       onRetry={() => void detailQuery.refetch()}
       sectionPages={sectionPages}
       loadingSection={loadingSection}
+      sectionError={sectionError?.info ?? null}
+      onRetrySection={
+        sectionError ? () => loadMoreSection(sectionError.section, sectionError.cursor) : undefined
+      }
       onLoadMoreSection={loadMoreSection}
       adjusting={adjustMutation.isPending}
       adjustError={adjustError}

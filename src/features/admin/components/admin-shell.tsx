@@ -2,9 +2,10 @@
 
 import type { AdminRole } from "@repo/shared/contract";
 import { LogOut, Shield } from "lucide-react";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
 import { Badge } from "~/shared/components/ui/badge";
 import { Button } from "~/shared/components/ui/button";
+import { clearAdminReloadAttempt } from "../hooks/use-admin-gate";
 import { AdminNavMenu, AdminNavRail } from "./admin-nav";
 
 export interface AdminViewerContextValue {
@@ -49,6 +50,10 @@ export function AdminShell({
 }: AdminShellProps) {
   const [leaving, setLeaving] = useState(false);
   const isSuperAdmin = adminRole === "super_admin";
+
+  useEffect(() => {
+    clearAdminReloadAttempt();
+  }, []);
 
   const handleLeave = async () => {
     setLeaving(true);

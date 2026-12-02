@@ -26,7 +26,9 @@ export interface RequestDetailViewProps {
   onAdvance: () => void;
   updatingDraft?: boolean;
   draftErrors?: RequestFieldErrors;
-  onUpdateDraft: (payload: SeedCampaignInput) => void;
+  onUpdateDraft:
+    | ((payload: SeedCampaignInput) => Promise<boolean>)
+    | ((payload: SeedCampaignInput) => void);
 }
 
 type EntryRow = RequestDetail["entries"][number];
@@ -205,7 +207,9 @@ export function RequestDetailView({
           pending={updatingDraft}
           serverErrors={draftErrors}
           onSubmit={(payload) => {
-            onUpdateDraft(payload);
+            void Promise.resolve(onUpdateDraft(payload)).then((ok) => {
+              if (ok !== false) setEditingDraft(false);
+            });
           }}
           onCancel={() => setEditingDraft(false)}
         />

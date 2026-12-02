@@ -95,7 +95,12 @@ export function ItemForm({
   const artAltId = useId();
 
   const errors: ItemFieldErrors = { ...serverErrors, ...localErrors };
-  const obtainChoices = isSuperAdmin ? SHOP_OBTAIN : SHOP_OBTAIN.filter((o) => o !== "sponsor");
+  const lockedSponsorForStaff =
+    mode === "edit" && !isSuperAdmin && initialValues.obtain === "sponsor";
+  const obtainChoices =
+    isSuperAdmin || lockedSponsorForStaff
+      ? SHOP_OBTAIN
+      : SHOP_OBTAIN.filter((o) => o !== "sponsor");
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -141,7 +146,13 @@ export function ItemForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const built = buildItemInput(values, isSuperAdmin);
+    const built = buildItemInput(
+      values,
+      isSuperAdmin,
+      lockedSponsorForStaff
+        ? { obtain: initialValues.obtain, sponsorTier: initialValues.sponsorTier || null }
+        : undefined,
+    );
     if (!built.ok) {
       setLocalErrors(built.errors);
       return;
@@ -191,12 +202,12 @@ export function ItemForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
-      {errors.form ? (
+      {errors.form || (!isSuperAdmin && errors.sponsorTier) ? (
         <p
           role="alert"
           className="m-0 rounded-lg border-2 border-destructive bg-destructive/10 p-3 text-sm font-bold text-destructive"
         >
-          {errors.form}
+          {errors.form ?? errors.sponsorTier}
         </p>
       ) : null}
 
@@ -333,7 +344,7 @@ export function ItemForm({
               </Label>
               <Select
                 value={values.obtain}
-                disabled={retired}
+                disabled={retired || lockedSponsorForStaff}
                 onValueChange={(v) => {
                   if (v) setValues((p) => ({ ...p, obtain: v as CosmeticObtain }));
                 }}

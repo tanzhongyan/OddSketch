@@ -78,8 +78,22 @@ export function DailyScheduleScreen() {
       saving={overrideMutation.isPending}
       clearing={clearMutation.isPending}
       mutationError={mutationError}
-      onSaveOverride={(date, themeIds) => overrideMutation.mutate({ date, themeIds })}
-      onClearOverride={(date) => clearMutation.mutate({ date })}
+      onSaveOverride={async (date, themeIds) => {
+        try {
+          await overrideMutation.mutateAsync({ date, themeIds });
+          return true;
+        } catch {
+          return false;
+        }
+      }}
+      onClearOverride={async (date) => {
+        try {
+          await clearMutation.mutateAsync({ date });
+          return true;
+        } catch {
+          return false;
+        }
+      }}
     />
   );
 }

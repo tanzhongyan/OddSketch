@@ -59,7 +59,10 @@ export function ShopListScreen() {
     }
   }, [query.data, cursor]);
 
-  const resetPaging = () => setCursor(undefined);
+  const resetPaging = () => {
+    setCursor(undefined);
+    setRows([]);
+  };
 
   return (
     <ShopListView

@@ -132,7 +132,13 @@ export function RevenueView({
           maxNet > 0 ? Math.min(100, Math.round((Math.max(0, row.netMinor) / maxNet) * 100)) : 0;
         return (
           <div className="flex min-w-28 flex-col gap-1 md:items-end">
-            <span className="font-mono font-bold text-success">
+            <span
+              className={
+                row.netMinor < 0
+                  ? "font-mono font-bold text-destructive"
+                  : "font-mono font-bold text-success"
+              }
+            >
               {formatMoney(row.netMinor, row.currency)}
             </span>
             <div
@@ -172,7 +178,13 @@ export function RevenueView({
                   {total.currency}
                 </Badge>
               </div>
-              <p className="m-0 font-pixel text-3xl leading-none font-bold text-success">
+              <p
+                className={
+                  total.netMinor < 0
+                    ? "m-0 font-pixel text-3xl leading-none font-bold text-destructive"
+                    : "m-0 font-pixel text-3xl leading-none font-bold text-success"
+                }
+              >
                 {formatMoney(total.netMinor, total.currency)}
               </p>
               <dl className="m-0 grid grid-cols-3 gap-2 border-t border-border/30 pt-2 text-xs">

@@ -22,6 +22,7 @@ export interface AdminNavItem {
   label: string;
   href: string;
   exact?: boolean;
+  excludePrefixes?: readonly string[];
   superAdminOnly?: boolean;
 }
 
@@ -51,7 +52,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     key: "content",
     label: "Content",
     items: [
-      { label: "Requests", href: "/admin/requests", exact: true },
+      { label: "Requests", href: "/admin/requests", excludePrefixes: ["/admin/requests/queue"] },
       { label: "Moderation queue", href: "/admin/requests/queue" },
     ],
   },
@@ -68,7 +69,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "Money",
     items: [
       { label: "Revenue", href: "/admin/revenue" },
-      { label: "Shop items", href: "/admin/shop", exact: true },
+      { label: "Shop items", href: "/admin/shop", excludePrefixes: ["/admin/shop/power-ups"] },
       { label: "Power-ups", href: "/admin/shop/power-ups" },
     ],
   },
@@ -99,6 +100,11 @@ export function visibleNavGroups(role: AdminRole): AdminNavGroup[] {
 /** Pure: matches an active nav item against the current pathname. */
 export function isNavItemActive(item: AdminNavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.href;
+  if (
+    item.excludePrefixes?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  ) {
+    return false;
+  }
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
