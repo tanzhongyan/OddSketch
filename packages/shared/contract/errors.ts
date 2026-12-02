@@ -20,6 +20,8 @@ export const APP_ERROR_CODES = [
   "public_rooms_full",
   "guest_token_invalid",
   "banned",
+  "vote_cap_reached",
+  "pair_not_issued",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -152,6 +154,14 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
   banned: {
     trpc: "FORBIDDEN",
     when: "a banned player calls a protected or linked mutation",
+  },
+  vote_cap_reached: {
+    trpc: "CONFLICT",
+    when: "votes.cast and the voter already has VOTE_CAP_PER_REQUEST votes in the Request",
+  },
+  pair_not_issued: {
+    trpc: "CONFLICT",
+    when: "votes.cast for a pair the server did not issue to the voter, or whose issue expired",
   },
 };
 

@@ -86,6 +86,8 @@ export const limits = {
   vote: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "vote" }),
   adSubmit: rateLimit({ limit: 5, windowMs: 3_600_000, keyPrefix: "ad.submit" }),
   roomCreate: rateLimit({ limit: 10, windowMs: 600_000, keyPrefix: "room.create" }),
+  roomJoin: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "room.join" }),
+  adView: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "ad.view" }),
   read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read" }),
   write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
   shop: rateLimit({ limit: 20, windowMs: 3_600_000, keyPrefix: "shop" }),

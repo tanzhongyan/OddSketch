@@ -27,11 +27,15 @@ export const layerIdSchema = z.enum(LAYER_IDS);
 export const roundSchema = z.number().int().min(1).max(ROUNDS_PER_RUN);
 const metresSchema = z.number().int().min(0);
 
+/** How a round ends: a counted answer, no answer in time, or an answer outside the theme. */
+export const roundOutcomeSchema = z.enum(["confirmed", "timed_out", "off_theme"]);
+
 export const dailyResultSchema = z.strictObject({
   date: dateSchema,
   dayNumber: z.number().int().min(1),
   round: roundSchema,
   valid: z.boolean(),
+  outcome: roundOutcomeSchema,
   label: labelSchema.nullable(),
   tier: tierSchema.nullable(),
   metres: metresSchema,

@@ -4,7 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
-import { cosmetics, inventory } from "~/server/db/schema";
+import { cosmetics, inventory, orders } from "~/server/db/schema";
 import { getPaymentProvider } from "~/server/payments";
 import { PRODUCTS } from "~/server/payments/products";
 import { site } from "~/shared/config/site";
@@ -94,7 +94,7 @@ export async function startSponsorCheckout(
     mode: "payment",
     productName: product.name,
     idempotencyKey: orderId,
-    successUrl: `${site.url}/sponsor?checkout=done`,
+    successUrl: `${site.url}/sponsor?checkout=done&session_id={CHECKOUT_SESSION_ID}`,
     cancelUrl: `${site.url}/sponsor?checkout=cancelled`,
     metadata: {
       orderId,
@@ -103,5 +103,38 @@ export async function startSponsorCheckout(
       productKey: tier.productKey,
     },
   });
+  await db
+    .insert(orders)
+    .values({
+      id: orderId,
+      provider: provider.name,
+      providerRef: result.sessionId,
+      playerId: input.playerId,
+      productKey: tier.productKey,
+      amountMinor: product.amountMinor,
+      currency: product.currency,
+    })
+    .onConflictDoUpdate({
+      target: orders.id,
+      set: { providerRef: result.sessionId, updatedAt: new Date() },
+      setWhere: eq(orders.status, "pending"),
+    });
   return { url: result.checkoutUrl };
+}
+
+/**
+ * What the buyer sees for a checkout session. Reads the Order the webhook confirmed, never the
+ * return URL. An unknown session, or one that belongs to another player, reads as pending.
+ */
+export async function sponsorCheckoutStatus(
+  db: Db,
+  playerId: string,
+  sessionId: string,
+): Promise<{ status: "pending" | "paid" | "failed" }> {
+  const [order] = await db
+    .select({ status: orders.status })
+    .from(orders)
+    .where(and(eq(orders.providerRef, sessionId), eq(orders.playerId, playerId)));
+  if (!order || order.status === "pending") return { status: "pending" };
+  return { status: order.status === "failed" || order.status === "expired" ? "failed" : "paid" };
 }

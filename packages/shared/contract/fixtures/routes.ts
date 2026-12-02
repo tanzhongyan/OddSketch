@@ -89,6 +89,7 @@ const dailyResult = {
   dayNumber: 12,
   round: 1,
   valid: true,
+  outcome: "confirmed",
   label: "hot_dog",
   tier: 3,
   metres: 15,
@@ -174,6 +175,7 @@ export const routeFixtures = {
   },
   "ads.submit": { adId: AD_LEFT, moderationState: "approved" },
   "ads.report": { ok: true },
+  "ads.view": { counted: true },
   "votes.duel": {
     done: false,
     campaignId: CAMPAIGN_ID,
@@ -336,6 +338,7 @@ export const routeFixtures = {
     ],
     open: true,
   },
+  "sponsor.checkoutStatus": { status: "paid" },
   "sponsor.checkout": { url: "https://checkout.example.com/session/cs_test_123" },
   "flags.get": { cosmetics_shop: true, sponsor_page: false },
   "account.mergeGuest": { merged: true, points: 120, items: 1 },

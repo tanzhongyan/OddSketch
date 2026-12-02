@@ -9,7 +9,7 @@ import { appRouter } from "./root";
  * Routes that still answer on their pillar's old shapes. Currently empty: daily, rooms, ads and
  * votes are all on `routeContract`.
  */
-const PENDING: readonly RoutePath[] = [];
+const PENDING: readonly RoutePath[] = ["ads.view"];
 
 /** Old procedures deleted by pillar rewrites. Currently empty. */
 const RETIRING: readonly string[] = [];

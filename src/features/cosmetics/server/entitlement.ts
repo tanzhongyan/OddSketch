@@ -1,8 +1,8 @@
 import { sponsorTierIdSchema } from "@repo/shared/contract";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { balanceOf, earnPoints, spendPoints, type Tx } from "~/features/points";
-import { inventory, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
+import { inventory, orders, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
 import type { NormalizedPaymentEvent } from "~/server/payments/types";
 import { type SponsorTier, sponsorTier } from "../sponsor-tiers";
 import { reequipStarter } from "./service";
@@ -150,6 +150,25 @@ export async function applySponsorEvent(
   }
 }
 
+/** The Order status each sponsor event moves to, and the statuses it may move from (payments-provider-port 3.6). */
+const ORDER_MOVE: Record<SponsorEvent, { to: string; from: string[] }> = {
+  paid: { to: "paid", from: ["pending", "disputed"] },
+  refunded: { to: "refunded", from: ["paid", "partially_refunded"] },
+  partially_refunded: { to: "partially_refunded", from: ["paid"] },
+  dispute_opened: { to: "disputed", from: ["paid", "partially_refunded"] },
+  dispute_won: { to: "paid", from: ["disputed"] },
+  dispute_lost: { to: "refunded", from: ["disputed"] },
+};
+
+/** Moves the Order forward only; a stale or repeated event leaves it as it is. */
+async function moveOrder(tx: Tx, orderId: string, event: SponsorEvent): Promise<void> {
+  const move = ORDER_MOVE[event];
+  await tx
+    .update(orders)
+    .set({ status: move.to, updatedAt: new Date() })
+    .where(and(eq(orders.id, orderId), inArray(orders.status, move.from)));
+}
+
 const sponsorMetadataSchema = z.object({
   orderId: z.uuid(),
   playerId: z.uuid(),
@@ -183,4 +202,5 @@ export async function sponsorPaymentHook(tx: Tx, event: NormalizedPaymentEvent):
   const { orderId, playerId, tier, productKey } = metadata.data;
   if (sponsorTier(tier).productKey !== productKey) return;
   await applySponsorEvent(tx, sponsorEvent, { orderId, playerId, tier });
+  await moveOrder(tx, orderId, sponsorEvent);
 }

@@ -11,7 +11,7 @@ type At<T, P extends string> = P extends `${infer Head}.${infer Rest}`
     : never;
 
 /** Same list as `contract.test.ts`: routes still on their pillar's old shapes. */
-type Pending = never;
+type Pending = "ads.view";
 
 type Checked = Exclude<RoutePath, Pending>;
 

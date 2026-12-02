@@ -309,6 +309,10 @@ async function streakAsOf(txOrDb: Tx | Db, playerId: string, upToDate: string): 
   );
 }
 
+/** The stored row keeps `valid` and `label`; a valid row is confirmed, a null label timed out. */
+const storedOutcome = (row: { valid: boolean; label: string | null }): Result["outcome"] =>
+  row.valid ? "confirmed" : row.label === null ? "timed_out" : "off_theme";
+
 /**
  * Reconstructs a Result from a stored submission row without recomputing tier or depth.
  */
@@ -361,6 +365,7 @@ export async function resultFromRow(
     dayNumber: Math.max(1, dayNumber(row.date)),
     round: row.round,
     valid: row.valid,
+    outcome: storedOutcome(row),
     label: row.label,
     tier: (row.tier as Tier | null) ?? null,
     metres: row.depth,
@@ -545,6 +550,7 @@ export async function getToday(db: Db, now: Date, playerId: string): Promise<Tod
       dayNumber: dayNum,
       round: row.round,
       valid: row.valid,
+      outcome: storedOutcome(row),
       label: row.label,
       tier: (row.tier as Tier | null) ?? null,
       metres: row.depth,

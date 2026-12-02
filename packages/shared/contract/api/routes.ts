@@ -110,6 +110,8 @@ import {
   adsReportInputSchema,
   adsSubmitInputSchema,
   adsSubmitOutputSchema,
+  adsViewInputSchema,
+  adsViewOutputSchema,
   duelSchema,
   votesCastInputSchema,
   votesDuelInputSchema,
@@ -124,6 +126,8 @@ import {
 import {
   sponsorCheckoutInputSchema,
   sponsorCheckoutOutputSchema,
+  sponsorCheckoutStatusInputSchema,
+  sponsorCheckoutStatusOutputSchema,
   sponsorTiersOutputSchema,
 } from "./sponsor";
 
@@ -138,7 +142,9 @@ export type LimitClass =
   | "write"
   | "dailySubmit"
   | "roomCreate"
+  | "roomJoin"
   | "adSubmit"
+  | "adView"
   | "vote"
   | "shop"
   | "admin";
@@ -229,6 +235,13 @@ export const routeContract = {
     input: adsReportInputSchema,
     output: okSchema,
   },
+  "ads.view": {
+    kind: "mutation",
+    level: "public",
+    limit: "adView",
+    input: adsViewInputSchema,
+    output: adsViewOutputSchema,
+  },
   "votes.duel": {
     kind: "query",
     level: "linked",
@@ -312,6 +325,13 @@ export const routeContract = {
     limit: "shop",
     input: sponsorCheckoutInputSchema,
     output: sponsorCheckoutOutputSchema,
+  },
+  "sponsor.checkoutStatus": {
+    kind: "query",
+    level: "protected",
+    limit: "read",
+    input: sponsorCheckoutStatusInputSchema,
+    output: sponsorCheckoutStatusOutputSchema,
   },
   "flags.get": {
     kind: "query",

@@ -30,6 +30,14 @@ export const sponsorCheckoutInputSchema = z.strictObject({
 });
 export const sponsorCheckoutOutputSchema = z.strictObject({ url: z.url() });
 
+/** `session_id` comes back on the success URL; the status is read from the webhook-confirmed Order, never from the URL. */
+export const sponsorCheckoutStatusInputSchema = z.strictObject({
+  sessionId: z.string().min(1).max(256),
+});
+export const sponsorCheckoutStatusOutputSchema = z.strictObject({
+  status: z.enum(["pending", "paid", "failed"]),
+});
+
 export type SponsorTierView = z.infer<typeof sponsorTierViewSchema>;
 export type SponsorTiersOutput = z.infer<typeof sponsorTiersOutputSchema>;
 export type SponsorCheckoutInput = z.infer<typeof sponsorCheckoutInputSchema>;

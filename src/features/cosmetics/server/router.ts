@@ -9,7 +9,7 @@ import {
   publicProcedure,
 } from "~/server/api/trpc";
 import { buyCosmetic, equipCosmetic, listFor } from "./service";
-import { sponsorTiersFor, startSponsorCheckout } from "./sponsor";
+import { sponsorCheckoutStatus, sponsorTiersFor, startSponsorCheckout } from "./sponsor";
 
 const utcToday = () => new Date().toISOString().slice(0, 10);
 
@@ -50,6 +50,12 @@ export const sponsorRouter = createTRPCRouter({
       const view = await sponsorTiersFor(ctx.db, ctx.session?.id ?? null);
       return { ...view, open: view.open && currentFlags().sponsor_page };
     }),
+
+  checkoutStatus: protectedProcedure
+    .use(limits.read)
+    .input(routeContract["sponsor.checkoutStatus"].input)
+    .output(routeContract["sponsor.checkoutStatus"].output)
+    .query(({ ctx, input }) => sponsorCheckoutStatus(ctx.db, ctx.ownerId, input.sessionId)),
 
   checkout: linkedProcedure
     .use(limits.shop)

@@ -154,6 +154,13 @@ export const votesCastInputSchema = z
     path: ["loserId"],
   });
 
+/** One counted view of a drawing in an ad slot. `counted` is false for a repeat view inside the hour. */
+export const adsViewInputSchema = z.strictObject({
+  slotId: z.string().min(1).max(64),
+  adEntryId: uuidSchema,
+});
+export const adsViewOutputSchema = z.strictObject({ counted: z.boolean() });
+
 export type RequestPrizes = z.infer<typeof requestPrizesSchema>;
 export type ReferenceImage = z.infer<typeof referenceImageSchema>;
 export type DoodleRequest = z.infer<typeof requestSchema>;

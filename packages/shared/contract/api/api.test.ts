@@ -480,3 +480,40 @@ describe("admin console contract rules", () => {
     expect(input.safeParse({ id: "peek", pricePoints: 10_001, enabled: true }).success).toBe(false);
   });
 });
+
+describe("vote, ad view and checkout status contract", () => {
+  it("raises the voting refusals as app codes on a conflict", () => {
+    expect(APP_ERROR_TABLE.vote_cap_reached.trpc).toBe("CONFLICT");
+    expect(APP_ERROR_TABLE.pair_not_issued.trpc).toBe("CONFLICT");
+  });
+
+  it("counts an ad view by slot and drawing, on its own limit class", () => {
+    const spec = routeContract["ads.view"];
+    expect(spec.limit).toBe("adView");
+    expect(spec.output.safeParse({ counted: false }).success).toBe(true);
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(spec.input.safeParse({ slotId: "home-top", adEntryId: id }).success).toBe(true);
+    expect(spec.input.safeParse({ slotId: "", adEntryId: id }).success).toBe(false);
+    expect(spec.input.safeParse({ slotId: "home-top", adEntryId: "x" }).success).toBe(false);
+  });
+
+  it("reads checkout status by session id with three states", () => {
+    const spec = routeContract["sponsor.checkoutStatus"];
+    expect(spec.level).toBe("protected");
+    expect(spec.input.safeParse({ sessionId: "cs_test_1" }).success).toBe(true);
+    expect(spec.input.safeParse({ sessionId: "" }).success).toBe(false);
+    for (const status of ["pending", "paid", "failed"]) {
+      expect(spec.output.safeParse({ status }).success, status).toBe(true);
+    }
+    expect(spec.output.safeParse({ status: "refunded" }).success).toBe(false);
+  });
+
+  it("returns the round outcome on a daily result", () => {
+    const output = routeContract["daily.submit"].output;
+    const fixture = routeFixtures["daily.submit"];
+    expect(output.safeParse(fixture).success).toBe(true);
+    expect(output.safeParse({ ...fixture, outcome: "nope" }).success).toBe(false);
+    const { outcome: _omitted, ...without } = fixture;
+    expect(output.safeParse(without).success).toBe(false);
+  });
+});

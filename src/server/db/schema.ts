@@ -643,3 +643,97 @@ export const itemArt = pgTable(
     ),
   ],
 ).enableRLS();
+
+/** A vote pair the server showed a voter. `votes.cast` accepts only an issued pair. */
+export const voteIssuances = pgTable(
+  "vote_issuances",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    voterId: d
+      .uuid("voter_id")
+      .notNull()
+      .references(() => players.id, { onDelete: "cascade" }),
+    campaignId: d
+      .uuid("campaign_id")
+      .notNull()
+      .references(() => campaigns.id, { onDelete: "cascade" }),
+    leftAdId: d
+      .uuid("left_ad_id")
+      .notNull()
+      .references(() => adEntries.id, { onDelete: "cascade" }),
+    rightAdId: d
+      .uuid("right_ad_id")
+      .notNull()
+      .references(() => adEntries.id, { onDelete: "cascade" }),
+    issuedAt: d.timestamp("issued_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [index("vote_issuances_voter_campaign_idx").on(t.voterId, t.campaignId)],
+).enableRLS();
+
+/** One counted ad view per slot, drawing, viewer and hour. The drawing id stays for per-drawing counts. */
+export const adImpressions = pgTable(
+  "ad_impressions",
+  (d) => ({
+    id: d.bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    slotId: d.varchar("slot_id", { length: 64 }).notNull(),
+    adEntryId: d
+      .uuid("ad_entry_id")
+      .notNull()
+      .references(() => adEntries.id, { onDelete: "cascade" }),
+    viewerKey: d.varchar("viewer_key", { length: 128 }).notNull(),
+    hourBucket: d.timestamp("hour_bucket", { withTimezone: true }).notNull(),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    unique("ad_impressions_slot_ad_viewer_hour_uniq").on(
+      t.slotId,
+      t.adEntryId,
+      t.viewerKey,
+      t.hourBucket,
+    ),
+    index("ad_impressions_ad_idx").on(t.adEntryId),
+  ],
+).enableRLS();
+
+/** A payment checkout (payments-provider-port). Amounts are integer minor units; no card data. */
+export const orders = pgTable(
+  "orders",
+  (d) => ({
+    id: d.uuid("id").primaryKey(),
+    provider: d.varchar("provider", { length: 32 }).notNull(),
+    /** The provider's checkout session or payment link id. Set once the checkout exists. */
+    providerRef: d.varchar("provider_ref", { length: 256 }),
+    playerId: d
+      .uuid("player_id")
+      .notNull()
+      .references(() => players.id),
+    productKey: d.varchar("product_key", { length: 64 }).notNull(),
+    amountMinor: d.integer("amount_minor").notNull(),
+    currency: d.char("currency", { length: 3 }).notNull(),
+    status: d.varchar("status", { length: 24 }).notNull().default("pending"),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: d.timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    unique("orders_provider_ref_uniq").on(t.provider, t.providerRef),
+    index("orders_player_idx").on(t.playerId),
+    index("orders_status_created_idx").on(t.status, t.createdAt),
+    check("orders_amount_positive", sql`${t.amountMinor} > 0`),
+    check("orders_currency_format", sql`${t.currency} ~ '^[A-Z]{3}$'`),
+    check(
+      "orders_status_values",
+      sql`${t.status} in ('pending', 'paid', 'failed', 'expired', 'refunded', 'partially_refunded', 'disputed')`,
+    ),
+  ],
+).enableRLS();
+
+/** Fixed-window counters shared by every server instance. `key` is `<class>:<ip>:<user>`. */
+export const rateLimits = pgTable(
+  "rate_limits",
+  (d) => ({
+    key: d.varchar("key", { length: 256 }).notNull(),
+    windowStart: d.timestamp("window_start", { withTimezone: true }).notNull(),
+    count: d.integer("count").notNull().default(0),
+  }),
+  (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+).enableRLS();

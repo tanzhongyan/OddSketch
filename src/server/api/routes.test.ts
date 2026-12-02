@@ -23,10 +23,12 @@ const routes: Route[] = Object.entries(routeContract).map(([path, spec]) => ({
 const playerRoutes = routes.filter((r) => ["public", "protected", "linked"].includes(r.spec.level));
 
 /** Contract routes whose owning spec has not built them yet. Each pillar removes its own. */
-const unbuilt: string[] = [];
+const unbuilt: string[] = ["ads.view"];
 
 /** A valid input for an unbuilt route that takes one, so the call reaches its body. */
-const stubInputs: Record<string, unknown> = {};
+const stubInputs: Record<string, unknown> = {
+  "ads.view": { slotId: "home-top", adEntryId: "11111111-1111-4111-8111-111111111111" },
+};
 
 /** Old routes retired by pillar rewrites. Currently empty. */
 const retiring: string[] = [];
