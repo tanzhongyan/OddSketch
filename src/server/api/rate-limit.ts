@@ -1,6 +1,10 @@
 import { TRPCError } from "@trpc/server";
+import { lt, sql } from "drizzle-orm";
+import type { Db } from "~/server/db";
+import { rateLimits } from "~/server/db/schema";
+import { logError } from "~/server/log";
 import { env } from "~/shared/config/env";
-import { createMemoryRateLimiter, type RateLimitResult } from "./memory-limiter";
+import type { RateLimitResult } from "./memory-limiter";
 import { middleware, RateLimitError } from "./trpc";
 
 export interface ClientIpOptions {
@@ -60,15 +64,92 @@ export function clientIpFrom(headers: Headers, options: number | ClientIpOptions
   return realIpFallback || "unknown";
 }
 
+/** An address may spend this many times a class's per-user limit, so a new guest account does not reset it. */
+export const IP_LIMIT_FACTOR = 5;
+
+/** Chance per call that old counter rows are deleted. */
+const PURGE_CHANCE = 0.01;
+const PURGE_AFTER_MS = 24 * 3_600_000;
+
+export interface ConsumeSpec {
+  /** Class name; part of every key. */
+  class: string;
+  limit: number;
+  windowMs: number;
+  userId: string | null;
+  ip: string | null;
+}
+
 /**
- * Middleware enforcing a sliding-window rate limit keyed by caller id or client IP.
- * Compose after the auth procedure so the key is the player id: `.use(rateLimit(...))`.
+ * Counts one call in the shared `rate_limits` table, so the limit holds across server instances.
+ * Fixed windows: the count restarts at each multiple of `windowMs`. A caller with a session is
+ * counted under its id and under its address (at `IP_LIMIT_FACTOR` times the limit); a caller with
+ * no session only under its address. An address of "unknown" is never pooled when a session exists.
+ * Fails open: if the store cannot be reached the call is allowed and the error is logged.
  */
-function rateLimit(opts: { limit: number; windowMs: number; keyPrefix?: string }) {
-  const limiter = createMemoryRateLimiter({ limit: opts.limit, windowMs: opts.windowMs });
-  return middleware(({ ctx, path, next }) => {
-    const identity = ctx.ownerId ?? clientIpFrom(ctx.headers);
-    const result = limiter.check(`${opts.keyPrefix ?? path}:${identity}`);
+export async function consumeRateLimit(db: Db, spec: ConsumeSpec): Promise<RateLimitResult> {
+  const nowMs = Date.now();
+  const windowStartMs = Math.floor(nowMs / spec.windowMs) * spec.windowMs;
+  const resetAtMs = windowStartMs + spec.windowMs;
+  const buckets: { key: string; limit: number }[] = [];
+  if (spec.userId) buckets.push({ key: `${spec.class}:u:${spec.userId}`, limit: spec.limit });
+  if (spec.ip && (!spec.userId || spec.ip !== "unknown")) {
+    buckets.push({
+      key: `${spec.class}:ip:${spec.ip}`,
+      limit: spec.userId ? spec.limit * IP_LIMIT_FACTOR : spec.limit,
+    });
+  }
+  if (buckets.length === 0) buckets.push({ key: `${spec.class}:unknown`, limit: spec.limit });
+  // One statement, keys in a fixed order, so concurrent calls cannot deadlock on a shared address row.
+  buckets.sort((a, b) => (a.key < b.key ? -1 : 1));
+  try {
+    const windowStart = new Date(windowStartMs);
+    const rows = await db
+      .insert(rateLimits)
+      .values(buckets.map(({ key }) => ({ key, windowStart, count: 1 })))
+      .onConflictDoUpdate({
+        target: [rateLimits.key, rateLimits.windowStart],
+        set: { count: sql`${rateLimits.count} + 1` },
+      })
+      .returning({ key: rateLimits.key, count: rateLimits.count });
+    if (Math.random() < PURGE_CHANCE) {
+      void db
+        .delete(rateLimits)
+        .where(lt(rateLimits.windowStart, new Date(nowMs - PURGE_AFTER_MS)))
+        .catch(() => undefined);
+    }
+    const remaining = Math.min(
+      ...buckets.map(({ key, limit }) => limit - (rows.find((row) => row.key === key)?.count ?? 0)),
+    );
+    return {
+      allowed: remaining >= 0,
+      remaining: Math.max(0, remaining),
+      resetAtMs,
+      retryAfterSeconds: remaining >= 0 ? 0 : Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000)),
+    };
+  } catch (error) {
+    logError({
+      requestId: "rate-limit",
+      event: "rate_limit.store_failed",
+      error: error instanceof Error ? error.message : "store error",
+    });
+    return { allowed: true, remaining: spec.limit, resetAtMs, retryAfterSeconds: 0 };
+  }
+}
+
+/**
+ * Middleware enforcing a shared-store rate limit. Compose after the auth procedure so the caller's
+ * id is known: `.use(limits.<class>)`.
+ */
+function rateLimit(opts: { limit: number; windowMs: number; keyPrefix: string }) {
+  return middleware(async ({ ctx, next }) => {
+    const result = await consumeRateLimit(ctx.db, {
+      class: opts.keyPrefix,
+      limit: opts.limit,
+      windowMs: opts.windowMs,
+      userId: ctx.ownerId,
+      ip: clientIpFrom(ctx.headers),
+    });
     if (!result.allowed) {
       throw new TRPCError({
         code: "TOO_MANY_REQUESTS",

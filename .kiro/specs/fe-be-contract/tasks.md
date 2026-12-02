@@ -161,7 +161,7 @@
   - Each sub-task runs once per spec. Its owner records the result in `.kiro/log.md` and the status in `.kiro/specs/TRACKER.md`. A failing checkpoint blocks new tickets in that spec until its owner fixes it.
   - _Requirements: 5.3, 5.4, 5.5, 6.1, 6.2_
 
-- [ ] 13.1 (Both) C1 contract merged
+- [x] 13.1 (Both) C1 contract merged
   - Files: `.kiro/log.md`, `.kiro/specs/TRACKER.md`
   - Produces: the spec's schemas and fixtures on `main`, with the fixture tests green; run by the contract pull request's author
   - Proof: `bun run test:unit packages/shared/contract`
@@ -173,7 +173,7 @@
   - Proof: `make stories-build e2e`
   - _Requirements: 5.4, 6.1, 6.2_
 
-- [ ] 13.3 (Both) C3 backend on the contract
+- [x] 13.3 (Both) C3 backend on the contract
   - Files: `.kiro/log.md`, `.kiro/specs/TRACKER.md`
   - Produces: routes and `workers/` pass the contract tests; run by the Backend_Owner for routes and the Room_Owner for `workers/`
   - Proof: `make verify`

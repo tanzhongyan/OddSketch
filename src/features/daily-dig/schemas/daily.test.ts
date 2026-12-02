@@ -107,6 +107,7 @@ describe("daily schemas", () => {
       dayNumber: 1,
       round: 1,
       valid: true,
+      outcome: "confirmed",
       label: "cat",
       tier: 3,
       metres: 15,

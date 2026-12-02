@@ -6,7 +6,7 @@ const payments = vi.hoisted(() => ({
   configured: true,
   createCheckout: vi.fn(async (_params: unknown) => ({
     checkoutUrl: "https://checkout.example.com/session/cs_test_1",
-    sessionId: "cs_test_1",
+    sessionId: `cs_test_${crypto.randomUUID()}`,
   })),
 }));
 vi.mock("~/server/payments", () => ({

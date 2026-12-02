@@ -28,6 +28,12 @@ describe("flags.get", () => {
     await expect(call()).resolves.toEqual({ cosmetics_shop: false, sponsor_page: false });
   });
 
+  it("answers both flags off outside production when nothing is set", async () => {
+    flagEnv.FEATURE_FLAGS_OVERRIDE = undefined;
+    flagEnv.NODE_ENV = "development";
+    await expect(call()).resolves.toEqual({ cosmetics_shop: false, sponsor_page: false });
+  });
+
   it("reads each flag from the override", async () => {
     flagEnv.FEATURE_FLAGS_OVERRIDE = '{"cosmetics_shop":true,"sponsor_page":false}';
     flagEnv.NODE_ENV = "production";
@@ -39,7 +45,7 @@ describe("flags.get", () => {
     flagEnv.NODE_ENV = "development";
     const flags = await call();
     expect(routeContract["flags.get"].output.parse(flags)).toEqual({
-      cosmetics_shop: true,
+      cosmetics_shop: false,
       sponsor_page: true,
     });
   });

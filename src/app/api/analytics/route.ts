@@ -1,15 +1,15 @@
 import { clientAnalyticsPayloadSchema } from "@repo/shared/analytics";
+import { like } from "drizzle-orm";
 import { trackServer } from "~/server/analytics";
-import { createMemoryRateLimiter } from "~/server/api/memory-limiter";
 import { parseJsonBody } from "~/server/api/parse";
-import { clientIpFrom, rateLimitResponse } from "~/server/api/rate-limit";
+import { clientIpFrom, consumeRateLimit, rateLimitResponse } from "~/server/api/rate-limit";
 import { getServerSession } from "~/server/auth";
 import { db } from "~/server/db";
-import { logRequest, requestIdFrom } from "~/server/log";
+import { rateLimits } from "~/server/db/schema";
+import { logError, logRequest, requestIdFrom } from "~/server/log";
 import { recordProductEvent } from "~/server/product-events";
 import { env } from "~/shared/config/env";
 
-const analyticsLimiter = createMemoryRateLimiter({ limit: 60, windowMs: 60_000 });
 const ANON_COOKIE_NAME = "anon_id";
 const ANON_ID_RE = /^anon_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,19 +26,25 @@ function readAnonCookie(headers: Headers): string | null {
   return null;
 }
 
-/** Reset the analytics route rate limiter in unit tests. */
-export function __resetAnalyticsRateLimitForTests(): void {
-  analyticsLimiter.reset();
+/** Clear the analytics counters in tests, since they now live in the database. */
+export async function __resetAnalyticsRateLimitForTests(): Promise<void> {
+  await db.delete(rateLimits).where(like(rateLimits.key, "analytics:%"));
 }
 
 /**
- * Client event intake. Rate-limits by IP, validates against the client-only
+ * Client event intake. Rate-limits by IP in the shared store, validates against the client-only
  * taxonomy, derives a per-session or per-visitor anonymous id server-side, and
  * forwards via trackServer().
  */
 export async function POST(request: Request) {
   const requestId = requestIdFrom(request.headers);
-  const limit = analyticsLimiter.check(clientIpFrom(request.headers));
+  const limit = await consumeRateLimit(db, {
+    class: "analytics",
+    limit: 60,
+    windowMs: 60_000,
+    userId: null,
+    ip: clientIpFrom(request.headers),
+  });
   if (!limit.allowed) {
     return rateLimitResponse(limit, requestId);
   }
@@ -53,11 +59,20 @@ export async function POST(request: Request) {
 
   const rawSlot = parsed.properties?.slot;
   const slot = typeof rawSlot === "string" && rawSlot.length > 0 ? rawSlot : null;
-  await recordProductEvent(db, {
-    event: parsed.event,
-    playerId: session?.id ?? null,
-    slot,
-  });
+  // Fail open: losing an analytics row must not fail the visitor's request.
+  try {
+    await recordProductEvent(db, {
+      event: parsed.event,
+      playerId: session?.id ?? null,
+      slot,
+    });
+  } catch (error) {
+    logError({
+      requestId,
+      event: "analytics.store_failed",
+      error: error instanceof Error ? error.message : "store error",
+    });
+  }
 
   const { tracked } = await trackServer({
     event: parsed.event,

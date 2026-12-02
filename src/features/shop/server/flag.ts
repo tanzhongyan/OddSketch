@@ -9,14 +9,19 @@ export interface FlagWithSource {
   source: FlagSource;
 }
 
-/**
- * Resolves every flag with its safe default and value source (`env_override` or `default`).
- */
-export function readFlagsWithSource(input: {
+export interface FlagInput {
   override: string | undefined;
-  production: boolean;
-}): FlagWithSource[] {
-  const fallback = !input.production;
+  /** Kept so callers compile; a flag with no value is off in every environment. */
+  production?: boolean;
+  /** Values read from the flag store, when one is connected. The override wins over them. */
+  edge?: Record<string, unknown>;
+}
+
+/**
+ * Resolves every flag with its safe default and value source. The `FEATURE_FLAGS_OVERRIDE` JSON
+ * wins, then the flag store; a missing or unreadable value is off (`default`).
+ */
+export function readFlagsWithSource(input: FlagInput): FlagWithSource[] {
   let parsed: unknown = null;
   try {
     parsed = input.override ? JSON.parse(input.override) : null;
@@ -29,22 +34,24 @@ export function readFlagsWithSource(input: {
       : {};
   return FLAG_NAMES.map((name) => {
     const raw = values[name];
-    const fromOverride = typeof raw === "boolean";
+    const stored = input.edge?.[name];
+    const source: FlagSource =
+      typeof raw === "boolean"
+        ? "env_override"
+        : typeof stored === "boolean"
+          ? "global_config"
+          : "default";
     return {
       name,
-      value: fromOverride ? raw : fallback,
+      value: typeof raw === "boolean" ? raw : typeof stored === "boolean" ? stored : false,
       safeDefault: FLAG_REGISTRY[name].safeDefault,
-      source: fromOverride ? "env_override" : "default",
+      source,
     };
   });
 }
 
-/**
- * The kill switches, read from the `FEATURE_FLAGS_OVERRIDE` JSON until the flag reader of the
- * `feature-flags` spec exists (task F8 swaps this for `isFeatureEnabled`). A missing or unreadable
- * value follows the fallback: off in production, on elsewhere so fixture work needs no setup.
- */
-export function readFlags(input: { override: string | undefined; production: boolean }): Flags {
+/** The kill switches. A missing or unreadable value is off everywhere. */
+export function readFlags(input: FlagInput): Flags {
   const flags = {} as Flags;
   for (const row of readFlagsWithSource(input)) {
     flags[row.name] = row.value;
@@ -52,10 +59,7 @@ export function readFlags(input: { override: string | undefined; production: boo
   return flags;
 }
 
-export function isShopEnabled(input: {
-  override: string | undefined;
-  production: boolean;
-}): boolean {
+export function isShopEnabled(input: FlagInput): boolean {
   return readFlags(input).cosmetics_shop;
 }
 

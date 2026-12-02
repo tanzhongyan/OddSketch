@@ -87,6 +87,8 @@ export const env = createEnv({
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
     /** JSON object of feature flag values, read while no flag store is connected (`feature-flags` spec). */
     FEATURE_FLAGS_OVERRIDE: z.string().min(1).optional(),
+    /** Vercel Edge Config connection string for the optional flag store (`feature-flags` spec). */
+    EDGE_CONFIG: z.string().min(1).optional(),
     /** HTTP base of the realtime Worker the server calls (`http://127.0.0.1:8787` locally). */
     WORKER_URL: z.string().url().optional(),
   },
@@ -111,8 +113,11 @@ export const env = createEnv({
     NEXT_PUBLIC_POSTHOG_REPLAY: z.stringbool().default(false),
     /** Enables PostHog click heatmaps when NEXT_PUBLIC_POSTHOG_KEY is set. */
     NEXT_PUBLIC_POSTHOG_HEATMAPS: z.stringbool().default(false),
-    /** Reads the in-memory fixture ports for e2e runs on fakes; ignored in production. */
-    NEXT_PUBLIC_FIXTURE_PORTS: z.stringbool().default(false),
+    /** Reads the in-memory fixture ports for e2e runs on fakes. Always false in production. */
+    NEXT_PUBLIC_FIXTURE_PORTS: z
+      .stringbool()
+      .default(false)
+      .transform((on) => on && process.env.NODE_ENV !== "production"),
     /** Supabase API URL (local CLI default: http://127.0.0.1:54321). */
     NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
     /** Supabase anon (publishable) key; safe in the browser because RLS guards the data. */
@@ -151,6 +156,7 @@ export const env = createEnv({
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
     FEATURE_FLAGS_OVERRIDE: process.env.FEATURE_FLAGS_OVERRIDE,
+    EDGE_CONFIG: process.env.EDGE_CONFIG,
     WORKER_URL: process.env.WORKER_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL:

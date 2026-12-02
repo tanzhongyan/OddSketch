@@ -5,7 +5,7 @@ import {
 } from "@repo/shared/analytics";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { __setAnalyticsAdapterForTests, getFeatureFlag, trackServer } from "~/server/analytics";
-import { __resetAnalyticsRateLimitForTests, POST } from "./route";
+import { POST } from "./route";
 
 vi.mock("~/server/auth", () => ({
   getServerSession: async (headers: Headers) => {
@@ -14,8 +14,31 @@ vi.mock("~/server/auth", () => ({
   },
 }));
 
+const store = vi.hoisted(() => ({
+  counts: new Map<string, number>(),
+  failEvents: false,
+}));
+
 vi.mock("~/server/product-events", () => ({
-  recordProductEvent: async () => true,
+  recordProductEvent: async () => {
+    if (store.failEvents) throw new Error("db down");
+    return true;
+  },
+}));
+
+// The shared store needs a database; this unit test counts in memory with the same contract.
+vi.mock("~/server/api/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/server/api/rate-limit")>()),
+  consumeRateLimit: async (_db: unknown, spec: { ip: string | null; limit: number }) => {
+    const count = (store.counts.get(spec.ip ?? "") ?? 0) + 1;
+    store.counts.set(spec.ip ?? "", count);
+    return {
+      allowed: count <= spec.limit,
+      remaining: Math.max(0, spec.limit - count),
+      resetAtMs: Date.now() + 60_000,
+      retryAfterSeconds: count <= spec.limit ? 0 : 60,
+    };
+  },
 }));
 
 const post = (body: unknown, headers: Record<string, string> = {}) =>
@@ -30,7 +53,8 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
 describe("analytics route", () => {
   afterEach(() => {
     __setAnalyticsAdapterForTests(null);
-    __resetAnalyticsRateLimitForTests();
+    store.counts.clear();
+    store.failEvents = false;
   });
 
   it("splits client and server taxonomy events cleanly", () => {
@@ -145,6 +169,17 @@ describe("analytics route", () => {
       expect(blocked.headers.get("Retry-After")).toBeTruthy();
     } finally {
       infoSpy.mockRestore();
+    }
+  });
+
+  it("still answers 200 when storing the product event fails", async () => {
+    store.failEvents = true;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const response = await post({ event: "activated" });
+      expect(response.status).toBe(200);
+    } finally {
+      errorSpy.mockRestore();
     }
   });
 

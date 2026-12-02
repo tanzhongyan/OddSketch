@@ -7,7 +7,8 @@ const bypassHeader = process.env.BYPASS_HEADER_NAME ?? "x-vercel-protection-bypa
 /**
  * Preview and local E2E. Against a branch preview, PREVIEW_URL and
  * PREVIEW_BYPASS come from the preview-checks workflow; locally, start
- * make dev and run make e2e.
+ * make dev and run make e2e. Start `make dev` with FEATURE_FLAGS_OVERRIDE set (see .env.example):
+ * the shop and sponsor flags are off when it is unset.
  */
 export default defineConfig({
   testDir: "./e2e",

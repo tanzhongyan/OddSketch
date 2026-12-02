@@ -20,6 +20,8 @@ const LIMITS = {
   vote: 30,
   adSubmit: 5,
   roomCreate: 10,
+  roomJoin: 30,
+  adView: 60,
   read: 120,
   write: 30,
   shop: 20,
@@ -51,8 +53,12 @@ const refusedWithin = async (promise: Promise<unknown>) =>
     (error: unknown) => (error as TRPCError).code === "TOO_MANY_REQUESTS",
   );
 
+// A fixed mid-hour in the current hour, so the 24-hour purge of old counters never touches the test rows.
 beforeEach(() => {
-  vi.useFakeTimers({ now: new Date("2026-12-01T00:00:00Z") });
+  vi.useFakeTimers({
+    now: new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000 - 1_800_000),
+    toFake: ["Date"],
+  });
 });
 
 afterEach(() => {
@@ -98,7 +104,9 @@ describe("shared rate-limit classes", () => {
 
   it("the limit runs after auth, so the key is the player id", async () => {
     const { router } = routerFor("dailySubmit");
-    const headers = new Headers({ "x-forwarded-for": "203.0.113.5" });
+    const headers = new Headers({
+      "x-forwarded-for": `203.0.113.${1 + Math.floor(Math.random() * 250)}`,
+    });
     const callerFor = (id: string) =>
       createCallerFactory(router)({
         db,
@@ -197,7 +205,9 @@ describe("P8: each class counts exactly", () => {
       .constantFrom(...(Object.keys(LIMITS) as ClassName[]))
       .chain((name) => fc.integer({ min: 1, max: LIMITS[name] + 5 }).map((n) => ({ name, n })));
     await fc.assert(
-      fc.asyncProperty(cases, fc.uuid(), async ({ name, n }, callerId) => {
+      fc.asyncProperty(cases, async ({ name, n }) => {
+        // Counters persist in the database, so every case needs a caller no earlier case used.
+        const callerId = randomUUID();
         const { router } = routerFor(name);
         const caller = callerAs(session(callerId), router);
         let succeeded = 0;

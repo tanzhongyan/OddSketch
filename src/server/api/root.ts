@@ -1,5 +1,3 @@
-import { routeContract } from "@repo/shared/contract";
-import { TRPCError } from "@trpc/server";
 import { exampleRouter } from "~/features/_example/server/router";
 import { adsRouter } from "~/features/ad-bounties/server/ads-router";
 import { votesRouter } from "~/features/ad-bounties/server/votes-router";
@@ -13,7 +11,7 @@ import { pointsRouter } from "~/features/points/server/router";
 import { powerUpsRouter } from "~/features/power-ups/server/router";
 import { profileRouter } from "~/features/profile/server/router";
 import { flagsRouter } from "~/features/shop/server/flags-router";
-import { createCallerFactory, createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
 
 /**
  * This is the primary router for your server.
@@ -27,16 +25,7 @@ export const appRouter = createTRPCRouter({
   points: pointsRouter,
   daily: dailyRouter,
   rooms: roomsRouter,
-  // Stub until the Requests builder adds `view` to adsRouter; then delete this spread and the stub.
-  ads: createTRPCRouter({
-    ...adsRouter._def.record,
-    view: publicProcedure
-      .input(routeContract["ads.view"].input)
-      .output(routeContract["ads.view"].output)
-      .mutation(() => {
-        throw new TRPCError({ code: "NOT_IMPLEMENTED" });
-      }),
-  }),
+  ads: adsRouter,
   votes: votesRouter,
   admin: adminRouter,
   flags: flagsRouter,

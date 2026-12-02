@@ -391,7 +391,7 @@ describe("core schema", () => {
     await expectPgError(db.insert(pointsLedger).values(row), "23505");
   });
 
-  it("creates no chat table and keeps the template tables", async () => {
+  it("pins the exact set of public tables (no chat table, template tables kept)", async () => {
     const tables = await db.execute<{ table_name: string }>(sql`
       select table_name from information_schema.tables
       where table_schema = 'public' and table_type = 'BASE TABLE'
@@ -399,6 +399,7 @@ describe("core schema", () => {
     expect(tables.map((row) => row.table_name).sort()).toEqual(
       [
         "ad_entries",
+        "ad_impressions",
         "ad_reports",
         "admin_allowlist",
         "admin_audit",
@@ -413,6 +414,7 @@ describe("core schema", () => {
         "inventory",
         "item_art",
         "match_results",
+        "orders",
         "player_bans",
         "player_equipped",
         "players",
@@ -421,8 +423,10 @@ describe("core schema", () => {
         "power_up_uses",
         "power_ups",
         "product_events",
+        "rate_limits",
         "rooms",
         "sponsor_revocations",
+        "vote_issuances",
         "votes",
         "webhook_events",
       ].sort(),
