@@ -121,6 +121,7 @@ describe("admin.staff", () => {
         userId: target,
         totpAtMs,
         expiresAtMs: totpAtMs + ADMIN_SESSION_MS,
+        role: "staff",
       });
       return { get: (name: string) => (name === ADMIN_COOKIE ? { value } : undefined) };
     };

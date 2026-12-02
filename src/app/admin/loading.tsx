@@ -1,4 +1,4 @@
-// Owner routes sit outside this group: a loading boundary flushes a 200 before their notFound() can answer 404.
+// Owner-only pages get their 404 from Proxy (src/proxy.ts), before this loading screen can flush a 200.
 import { Skeleton } from "~/shared/components/ui/skeleton";
 
 export default function AdminLoading() {

@@ -23,6 +23,7 @@ export async function POST(request: Request) {
     userId: session.id,
     totpAtMs: session.totpAt,
     expiresAtMs: session.totpAt + ADMIN_SESSION_MS,
+    role: access.role,
   };
   return new Response(null, {
     status: 204,

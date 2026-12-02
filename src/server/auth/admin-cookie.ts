@@ -1,54 +1,18 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
 import type { AdminRole } from "@repo/shared/contract";
 import { notFound } from "next/navigation";
 import { db } from "~/server/db";
-import { env } from "~/shared/config/env";
 import { roleOfUser } from "./admin";
+import {
+  ADMIN_COOKIE,
+  type AdminCookie,
+  readAdminCookie,
+  signAdminCookie,
+} from "./admin-cookie-token";
 
-export const ADMIN_COOKIE = "__Host-os_admin";
+export { ADMIN_COOKIE, type AdminCookie, readAdminCookie, signAdminCookie };
 
 interface CookieReader {
   get(name: string): { value: string } | undefined;
-}
-
-export interface AdminCookie {
-  userId: string;
-  /** When the TOTP verification behind this cookie happened. */
-  totpAtMs: number;
-  expiresAtMs: number;
-}
-
-const mac = (payload: string, secret: string) =>
-  createHmac("sha256", secret).update(payload).digest("base64url");
-
-/** `base64url(userId.totpAtMs.expiresAtMs).hmac`, signed with `ADMIN_SESSION_SECRET`. */
-export function signAdminCookie(cookie: AdminCookie, secret = env.ADMIN_SESSION_SECRET): string {
-  if (!secret) throw new Error("ADMIN_SESSION_SECRET is not set");
-  const payload = Buffer.from(`${cookie.userId}.${cookie.totpAtMs}.${cookie.expiresAtMs}`).toString(
-    "base64url",
-  );
-  return `${payload}.${mac(payload, secret)}`;
-}
-
-/** The signed cookie, or null when it is missing, tampered or expired. */
-export function readAdminCookie(
-  store: CookieReader,
-  now = Date.now(),
-  secret = env.ADMIN_SESSION_SECRET,
-): AdminCookie | null {
-  const raw = store.get(ADMIN_COOKIE)?.value;
-  if (!raw || !secret) return null;
-  const [payload, signature, extra] = raw.split(".");
-  if (!payload || !signature || extra !== undefined) return null;
-  const expected = Buffer.from(mac(payload, secret));
-  const given = Buffer.from(signature);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
-  const [userId, totpAt, expires, rest] = Buffer.from(payload, "base64url").toString().split(".");
-  const totpAtMs = Number(totpAt);
-  const expiresAtMs = Number(expires);
-  if (!userId || rest !== undefined) return null;
-  if (!Number.isSafeInteger(totpAtMs) || !Number.isSafeInteger(expiresAtMs)) return null;
-  return expiresAtMs > now ? { userId, totpAtMs, expiresAtMs } : null;
 }
 
 /** `Set-Cookie` value for the admin cookie, valid until the admin session ends. */

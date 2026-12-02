@@ -34,6 +34,7 @@ describe("POST /api/admin/session", () => {
       userId: staff.id,
       totpAtMs: staff.totpAt,
       expiresAtMs: (staff.totpAt ?? 0) + ADMIN_SESSION_MS,
+      role: "staff",
     });
   });
 
