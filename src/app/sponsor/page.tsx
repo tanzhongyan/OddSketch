@@ -24,8 +24,10 @@ export default async function Sponsor({ searchParams }: { searchParams: Query })
   if (!open) return <SponsorClosed />;
   return (
     <SponsorPage
-      scenario={production ? undefined : parseSponsorScenario(first(query.scenario))}
-      checkoutDone={first(query.checkout) === "done"}
+      scenario={
+        production || !query.scenario ? undefined : parseSponsorScenario(first(query.scenario))
+      }
+      sessionId={first(query.checkout) === "done" ? (first(query.session_id) ?? null) : null}
     />
   );
 }

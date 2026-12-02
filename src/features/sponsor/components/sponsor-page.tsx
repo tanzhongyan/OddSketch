@@ -18,7 +18,10 @@ import {
 } from "~/shared/components/ui/dialog";
 import { Label } from "~/shared/components/ui/label";
 import { Skeleton } from "~/shared/components/ui/skeleton";
+import { useTRPCClient } from "~/trpc/react";
+import { checkoutBanner, nextPollMs } from "../checkout-status";
 import { createFixtureSponsorPort, type SponsorPort, type SponsorScenario } from "../fixtures";
+import { createTrpcSponsorPort } from "../trpc-port";
 import { TierCard } from "./tier-card";
 
 const SKELETON_IDS = ["a", "b", "c"];
@@ -86,22 +89,27 @@ function SponsorLinkBody() {
 }
 
 export interface SponsorPageProps {
+  /** A fixture scenario for dev and stories; without it the page uses the real routes. */
   scenario?: SponsorScenario;
-  checkoutDone?: boolean;
+  /** The Checkout session id from the return URL. The page asks the server what became of it. */
+  sessionId?: string | null;
   port?: SponsorPort;
   onNavigate?: (url: string) => void;
 }
 
 /** The /sponsor screen: one-off real-money tiers with age confirmation and hosted checkout. */
 export function SponsorPage({
-  scenario = "ok",
-  checkoutDone = false,
+  scenario,
+  sessionId = null,
   port: injectedPort,
   onNavigate,
 }: SponsorPageProps) {
+  const client = useTRPCClient();
   const port = useMemo(
-    () => injectedPort ?? createFixtureSponsorPort(scenario),
-    [injectedPort, scenario],
+    () =>
+      injectedPort ??
+      (scenario ? createFixtureSponsorPort(scenario) : createTrpcSponsorPort(client)),
+    [injectedPort, scenario, client],
   );
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -117,6 +125,24 @@ export function SponsorPage({
     queryKey: ["sponsor", "linked", scenario],
     queryFn: () => port.isLinked(),
     retry: 1,
+  });
+
+  const [polls, setPolls] = useState(0);
+  const statusQuery = useQuery({
+    queryKey: ["sponsor", "checkout-status", sessionId],
+    queryFn: () => {
+      setPolls((n) => n + 1);
+      return port.checkoutStatus({ sessionId: sessionId ?? "" });
+    },
+    enabled: sessionId !== null,
+    retry: 1,
+    refetchInterval: (query) => nextPollMs(query.state.data?.status, query.state.dataUpdateCount),
+  });
+  const banner = checkoutBanner({
+    sessionId,
+    status: statusQuery.data?.status,
+    errored: statusQuery.isError,
+    polls,
   });
 
   const checkout = useMutation({
@@ -168,12 +194,33 @@ export function SponsorPage({
         </p>
       </header>
 
-      {checkoutDone ? (
+      {banner === "paid" ? (
         <StickerCard
           role="status"
           className="border-sponsor-gold bg-card py-3.5 text-card-foreground"
         >
           <p className="m-0 font-heading text-2xl">Thanks. Your gold is already digging.</p>
+        </StickerCard>
+      ) : null}
+      {banner === "checking" ? (
+        <StickerCard role="status" variant="dashed" className="py-3.5">
+          <p className="m-0 font-bold">Checking your payment. This takes a few seconds.</p>
+        </StickerCard>
+      ) : null}
+      {banner === "unconfirmed" ? (
+        <StickerCard role="status" variant="dashed" className="py-3.5">
+          <p className="m-0 font-bold">
+            We have not heard back about your payment yet. If you were charged, your gold arrives
+            shortly. Refresh this page in a minute.
+          </p>
+        </StickerCard>
+      ) : null}
+      {banner === "failed" ? (
+        <StickerCard role="alert" className="border-error py-3">
+          <p className="m-0 font-bold text-error">
+            The payment did not go through, and you were not charged. You can pick a tier to try
+            again.
+          </p>
         </StickerCard>
       ) : null}
 

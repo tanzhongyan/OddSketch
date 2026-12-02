@@ -44,6 +44,8 @@ export interface SponsorPort {
   tiers(): Promise<SponsorTiersOutput>;
   checkout(input: SponsorCheckoutInput): Promise<{ url: string }>;
   isLinked(): Promise<boolean>;
+  /** The webhook-confirmed state of the order behind a Checkout session. */
+  checkoutStatus(input: { sessionId: string }): Promise<{ status: "pending" | "paid" | "failed" }>;
 }
 
 /** Fixture adapter for local development, Storybook and Playwright without a payment gateway. */
@@ -65,10 +67,13 @@ export function createFixtureSponsorPort(scenario: SponsorScenario = "ok"): Spon
       if (input.ageConfirmed !== true) {
         throw new Error("Age confirmation is required");
       }
-      return { url: `/sponsor?checkout=done&tier=${encodeURIComponent(input.tier)}` };
+      return { url: `/sponsor?checkout=done&session_id=fixture-${encodeURIComponent(input.tier)}` };
     },
     async isLinked(): Promise<boolean> {
       return scenario !== "guest";
+    },
+    async checkoutStatus() {
+      return { status: scenario === "error" ? ("failed" as const) : ("paid" as const) };
     },
   };
 }

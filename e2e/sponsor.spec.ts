@@ -26,7 +26,7 @@ test("guest presses Start on SGD 5 and sees the link prompt with no RedeemDialog
 test("linked player sees Start disabled until age checkbox is ticked via keyboard, then reaches checkout", async ({
   page,
 }) => {
-  await page.goto("/sponsor");
+  await page.goto("/sponsor?scenario=ok");
   const startSgd5 = page.getByRole("button", { name: /Start SGD 5\b/ });
   const startSgd15 = page.getByRole("button", { name: /Start SGD 15/ });
   const startSgd50 = page.getByRole("button", { name: /Start SGD 50/ });
@@ -49,8 +49,19 @@ test("linked player sees Start disabled until age checkbox is ticked via keyboar
   await expect(startSgd50).toBeEnabled();
 
   await startSgd5.click();
-  await expect(page).toHaveURL(/\/sponsor\?checkout=done&tier=sgd-5/);
+  await expect(page).toHaveURL(/\/sponsor\?checkout=done&session_id=fixture-sgd-5/);
   await expect(page.getByText("Thanks. Your gold is already digging.")).toBeVisible();
+});
+
+test("the thank-you card needs the server to confirm the session, not the query string", async ({
+  page,
+}) => {
+  await page.goto("/sponsor?scenario=ok&checkout=done");
+  await expect(page.getByText("Thanks. Your gold is already digging.")).toHaveCount(0);
+  await page.goto("/sponsor?scenario=ok&checkout=done&session_id=fixture-sgd-5");
+  await expect(page.getByText("Thanks. Your gold is already digging.")).toBeVisible();
+  await page.goto("/sponsor?scenario=error&checkout=done&session_id=fixture-sgd-5");
+  await expect(page.getByText(/payment did not go through/)).toBeVisible();
 });
 
 test("owned tier displays Owned instead of Start", async ({ page }) => {
@@ -70,7 +81,7 @@ test("closed flag renders the sponsor closed page with a link home", async ({ pa
 });
 
 for (const path of [
-  "/sponsor",
+  "/sponsor?scenario=ok",
   "/sponsor?scenario=guest",
   "/sponsor?scenario=owned",
   "/sponsor?flag=off",
