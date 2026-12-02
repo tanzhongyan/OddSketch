@@ -64,6 +64,16 @@ export {
 } from "./screens/daily/daily-schedule-view";
 export { DailyScheduleScreen, ThemesScreen } from "./screens/daily/daily-screens";
 export { ThemesView, type ThemesViewProps } from "./screens/daily/themes-view";
+export { FeedbackScreen } from "./screens/feedback/feedback-screen";
+export {
+  buildFeedbackListInput,
+  canOpenFeedbackSender,
+  type FeedbackCounts,
+  type FeedbackHandledFilter,
+  type FeedbackKind,
+  FeedbackView,
+  type FeedbackViewProps,
+} from "./screens/feedback/feedback-view";
 export { OverviewScreen } from "./screens/overview/overview-screen";
 export {
   OVERVIEW_METRICS,
