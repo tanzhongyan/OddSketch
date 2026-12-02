@@ -203,7 +203,9 @@ Drizzle owns tables, columns, indexes, checks, foreign keys, and `.enableRLS()`.
 
 ### Production deploy order and backward-compatible migrations
 
-`.github/workflows/deploy.yml` runs only after the CI workflow succeeds on `main`, for the commit CI checked. It then migrates the production database, deploys the Worker, and deploys the app, in that order. A manual `workflow_dispatch` run skips the CI wait, so use it only to redeploy a commit that already passed CI.
+`.github/workflows/deploy.yml` runs only after the CI workflow succeeds on `main`, for the commit CI checked. A `gate` job first checks that the CI run was a `push` (not a pull request) from this repository on `main`, and that its commit is still the latest commit on `main`; otherwise nothing is deployed. It then migrates the production database, deploys the Worker, and deploys the app, in that order. A manual `workflow_dispatch` run skips the CI wait, so use it only to redeploy a commit that already passed CI.
+
+`SKIP_ENV_VALIDATION=1` is ignored on a production server (`VERCEL_ENV=production`, or `NODE_ENV=production` outside the browser). The one exception is `next build` (`NEXT_BUILDING=1`), so `SKIP_ENV_VALIDATION=1 bun run build` works without a `DATABASE_URL`, except when `VERCEL_ENV=production`.
 
 Because the migration runs before the new app is live, the old app keeps serving traffic against the new schema for a while. **Every migration must be backward compatible with the app that is running when it applies.** Expand first, contract later:
 

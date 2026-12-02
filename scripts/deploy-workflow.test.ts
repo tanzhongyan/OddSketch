@@ -45,9 +45,35 @@ describe("production deploy workflow", () => {
     expect(deployYml).toMatch(/branches:\s*\[main\]/);
     // A direct push trigger would migrate before checks pass.
     expect(deployYml).not.toMatch(/^on:\s*\n\s+push:/m);
-    for (const job of Object.values(jobs)) {
-      expect(job).toContain("github.event.workflow_run.conclusion == 'success'");
+    // The gate is the only place that reads the workflow_run trust conditions.
+    expect(jobs.gate).toContain("github.event.workflow_run.conclusion == 'success'");
+  });
+
+  it("gates on a same-repo push to main, never a fork PR, and skips a stale head_sha", () => {
+    const gate = jobs.gate ?? "";
+    expect(gate).toContain("github.event_name == 'workflow_dispatch'");
+    expect(gate).toContain("github.event.workflow_run.event == 'push'");
+    expect(gate).toContain("github.event.workflow_run.head_branch == 'main'");
+    expect(gate).toContain(
+      "github.event.workflow_run.head_repository.full_name == github.repository",
+    );
+    expect(gate).toMatch(/outputs:\s*\n\s+deploy:/);
+    // Stale run: head_sha must equal the current tip of origin/main.
+    expect(gate).toContain("git rev-parse origin/main");
+    expect(gate).toContain("github.event.workflow_run.head_sha");
+  });
+
+  it("makes every deploy job depend on the gate and its output", () => {
+    for (const name of ["migrate", "deploy-worker", "deploy-app"]) {
+      const job = jobs[name] ?? "";
+      expect(job, name).toMatch(/needs:\s*\[[^\]]*\bgate\b[^\]]*\]/);
+      expect(job, name).toContain("needs.gate.outputs.deploy == 'true'");
+      // No job re-implements the trust check on its own.
+      expect(job, name).not.toContain("workflow_run.conclusion");
     }
+    // The gate has no secrets and no environment.
+    expect(jobs.gate).not.toMatch(/environment:/);
+    expect(jobs.gate).not.toContain("secrets.");
   });
 
   it("deploys the exact commit CI checked, not the branch tip", () => {
@@ -63,18 +89,18 @@ describe("production deploy workflow", () => {
   });
 
   it("chains migrate -> deploy-worker -> deploy-app in environment production", () => {
-    expect(Object.keys(jobs)).toEqual(["migrate", "deploy-worker", "deploy-app"]);
+    expect(Object.keys(jobs)).toEqual(["gate", "migrate", "deploy-worker", "deploy-app"]);
 
     expect(jobs.migrate).toMatch(/environment:\s*production/);
     expect(jobs.migrate).toContain("DATABASE_DIRECT_URL");
     expect(jobs.migrate).toContain("make db-migrate");
 
-    expect(jobs["deploy-worker"]).toMatch(/needs:\s*\[migrate\]/);
+    expect(jobs["deploy-worker"]).toMatch(/needs:\s*\[gate, migrate\]/);
     expect(jobs["deploy-worker"]).toMatch(/environment:\s*production/);
     expect(jobs["deploy-worker"]).toMatch(/working-directory:\s*workers/);
     expect(jobs["deploy-worker"]).toContain("wrangler deploy --env production");
 
-    expect(jobs["deploy-app"]).toMatch(/needs:\s*\[deploy-worker\]/);
+    expect(jobs["deploy-app"]).toMatch(/needs:\s*\[gate, deploy-worker\]/);
     expect(jobs["deploy-app"]).toMatch(/environment:\s*production/);
     expect(jobs["deploy-app"]).toMatch(/bunx vercel@\d+\.\d+\.\d+ deploy --prod/);
   });

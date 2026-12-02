@@ -118,6 +118,7 @@ describe("env guard: SKIP_ENV_VALIDATION and the service role key", () => {
     return import("../src/shared/config/env.js");
   };
   const ID = "11111111-1111-4111-8111-111111111111";
+  const INVALID_OR_MISSING = /Invalid environment variables|must be set in production/;
   const PRODUCTION_ENV: Record<string, string> = {
     NODE_ENV: "production",
     VERCEL_ENV: "production",
@@ -173,12 +174,71 @@ describe("env guard: SKIP_ENV_VALIDATION and the service role key", () => {
         VERCEL_ENV: "production",
         SKIP_ENV_VALIDATION: "1",
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(INVALID_OR_MISSING);
   });
 
   it("ignores SKIP_ENV_VALIDATION when NODE_ENV=production", async () => {
     await expect(
       loadEnv({ ...cleared, NODE_ENV: "production", SKIP_ENV_VALIDATION: "1" }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(INVALID_OR_MISSING);
+  });
+
+  it("skips validation for `next build` (NEXT_BUILDING=1) with SKIP_ENV_VALIDATION and no DATABASE_URL", async () => {
+    await expect(
+      loadEnv({
+        ...cleared,
+        DATABASE_URL: undefined,
+        NODE_ENV: "production",
+        SKIP_ENV_VALIDATION: "1",
+        NEXT_BUILDING: "1",
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("does not skip on NEXT_BUILDING=1 without SKIP_ENV_VALIDATION", async () => {
+    await expect(
+      loadEnv({
+        ...cleared,
+        DATABASE_URL: undefined,
+        NODE_ENV: "production",
+        NEXT_BUILDING: "1",
+      }),
+    ).rejects.toThrow(/Invalid environment variables/);
+  });
+
+  it("never skips on NEXT_BUILDING=1 when VERCEL_ENV=production", async () => {
+    await expect(
+      loadEnv({
+        ...cleared,
+        DATABASE_URL: undefined,
+        NODE_ENV: "production",
+        VERCEL_ENV: "production",
+        SKIP_ENV_VALIDATION: "1",
+        NEXT_BUILDING: "1",
+      }),
+    ).rejects.toThrow(/Invalid environment variables/);
+  });
+
+  it("keeps skipping in the browser (window defined) with NODE_ENV=production, as Storybook does", async () => {
+    vi.stubGlobal("window", {});
+    try {
+      await expect(
+        loadEnv({ ...cleared, NODE_ENV: "production", SKIP_ENV_VALIDATION: "1" }),
+      ).resolves.toBeDefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not require SUPABASE_SERVICE_ROLE_KEY in preview", async () => {
+    await expect(
+      loadEnv({
+        ...PRODUCTION_ENV,
+        NODE_ENV: "production",
+        VERCEL_ENV: "preview",
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+        NEXT_PUBLIC_SITE_URL: undefined,
+      }),
+    ).resolves.toBeDefined();
   });
 });

@@ -9,7 +9,6 @@ const LOCAL_HOSTS = new Set([
   "localhost",
   "127.0.0.1",
   "[::1]",
-  "::1",
   "postgres",
   "host.docker.internal",
 ]);
@@ -27,7 +26,12 @@ export function assertSeedTarget(
 ): void {
   let host: string;
   try {
-    host = new URL(env.DATABASE_URL ?? "").hostname;
+    const url = new URL(env.DATABASE_URL ?? "");
+    // postgres.js lets ?host= / ?hostaddr= override the URL host, so judge the host it would use.
+    host = url.searchParams.get("host") ?? url.hostname;
+    // hostaddr is a second override, so it must be local too.
+    const addr = url.searchParams.get("hostaddr");
+    if (addr !== null && !LOCAL_HOSTS.has(addr.toLowerCase())) host = addr;
   } catch {
     throw new Error("DATABASE_URL must be set to a valid URL before seeding.");
   }

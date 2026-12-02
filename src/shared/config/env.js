@@ -19,14 +19,20 @@ export const splitIdList = (value) =>
       ];
 
 /**
- * `SKIP_ENV_VALIDATION` is for tooling (Storybook, knip) only. It is ignored on a production
- * server: VERCEL_ENV=production, or NODE_ENV=production outside the browser.
+ * `SKIP_ENV_VALIDATION` is for tooling (Storybook, knip, `next build`) only. It is ignored on a
+ * production server: VERCEL_ENV=production, or NODE_ENV=production outside the browser. The one
+ * exception is `next build` (NEXT_BUILDING=1), which runs with NODE_ENV=production but is never
+ * a running server; VERCEL_ENV=production still wins over it.
  * shortcut: the browser bundle of `build-storybook` runs with NODE_ENV=production and must keep skipping, so the NODE_ENV check is server-only.
  */
 const skipValidation =
   !!process.env.SKIP_ENV_VALIDATION &&
   process.env.VERCEL_ENV !== "production" &&
-  !(process.env.NODE_ENV === "production" && typeof window === "undefined");
+  !(
+    process.env.NODE_ENV === "production" &&
+    typeof window === "undefined" &&
+    process.env.NEXT_BUILDING !== "1"
+  );
 
 export const env = createEnv({
   /**

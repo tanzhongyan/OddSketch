@@ -22,10 +22,47 @@ permissions:
   contents: read
 
 jobs:
+  # The only job that reads the trigger. It holds no secrets and no environment, and runs no
+  # code from the checked-out commit. Every deploy job needs it and its `deploy` output.
+  gate:
+    name: Check the deploy is allowed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      # Checks out the default branch (main), never the workflow_run commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          ALLOWED: >-
+            ${{ github.event_name == 'workflow_dispatch' || (
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.event == 'push' &&
+            github.event.workflow_run.head_branch == 'main' &&
+            github.event.workflow_run.head_repository.full_name == github.repository) }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$ALLOWED" != "true" ]; then
+            echo "Not a successful same-repo push CI run on main: skipping the deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "workflow_run" ] && [ "$HEAD_SHA" != "$(git rev-parse origin/main)" ]; then
+            echo "$HEAD_SHA is not the tip of origin/main: skipping a stale deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
   migrate:
     name: Migrate production database
+    needs: [gate]
     environment: production
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -50,9 +87,9 @@ jobs:
 
   deploy-worker:
     name: Deploy production Worker
-    needs: [migrate]
+    needs: [gate, migrate]
     environment: production
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: needs.gate.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,10 +115,10 @@ jobs:
 
   deploy-app:
     name: Deploy production app
-    needs: [deploy-worker]
+    needs: [gate, deploy-worker]
     environment: production
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: needs.gate.outputs.deploy == 'true'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
