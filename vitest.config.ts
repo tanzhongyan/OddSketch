@@ -43,8 +43,9 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["**/*.db.test.ts", "**/*.db.test.tsx"],
-          // One shared Postgres: seed and unseed tests assert global counts, so files run one at a time.
-          fileParallelism: false,
+          // Every file gets its own database cloned from a migrated template, so files run in parallel.
+          globalSetup: ["scripts/test-db-global.ts"],
+          setupFiles: ["scripts/test-db-setup.ts"],
           exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**", "workers/**"],
         },
       },

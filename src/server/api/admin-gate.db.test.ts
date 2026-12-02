@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { routeContract } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SUPER_ADMIN_ID = vi.hoisted(() => {
   const id = "5a5a5a5a-5a5a-4a5a-8a5a-5a5a5a5a5a5a";
@@ -15,6 +15,10 @@ import { db } from "~/server/db";
 import { adminAllowlist, adminAudit } from "~/server/db/schema";
 import { appRouter } from "./root";
 import { aal2Session, callerAs, grantStaffForTest } from "./test-session";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 type Caller = ReturnType<typeof callerAs>;
 type Procedure = (input?: unknown) => Promise<unknown>;
@@ -176,6 +180,7 @@ describe("admin gate over routeContract", () => {
   });
 
   it("stops auditing a user's refused probes once they pass 120 a minute", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // keep the burst in one rate-limit window
     const atAal1 = await staffAtAal1();
     const caller = callerAs(atAal1);
     for (let call = 0; call < 125; call++) await expectNotFound(caller, "admin.reviewReports");
@@ -183,6 +188,7 @@ describe("admin gate over routeContract", () => {
   });
 
   it("limits admin routes to 60 a minute per user", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // keep the burst in one rate-limit window
     const staff = aal2Session(randomUUID());
     await grantStaffForTest(staff.id);
     const caller = callerAs(staff);

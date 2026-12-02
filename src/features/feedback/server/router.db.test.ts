@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { callerAs } from "~/server/api/test-session";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("feedback router", () => {
   // Session ids are Supabase user ids (uuid), so each test name maps to one random uuid.
@@ -53,6 +57,7 @@ describe("feedback router", () => {
   });
 
   it("rate-limits feedback submissions per caller with the write class", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // keep the burst in one rate-limit window
     const caller = callerFor(`feedback-ratelimit-${Date.now()}`);
     for (let i = 0; i < 30; i++) {
       await caller.feedback.submit({ kind: "idea", body: `item ${i}`, page: "/" });

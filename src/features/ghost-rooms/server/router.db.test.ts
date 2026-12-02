@@ -14,6 +14,10 @@ import {
 } from "~/server/worker-client";
 import { createRoomsRouter as buildRouter } from "./router";
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 /** A Worker stand-in that records init calls, tracks live rooms, and answers from `answers`, then ok. */
 function fakeWorker(
   answers: (InitRoomResult | "down")[] = [],
@@ -145,6 +149,7 @@ describe("rooms router db tests", () => {
   });
 
   it("11th create in 10 minutes is TOO_MANY_REQUESTS whose cause carries retryAfterSeconds, and the 10th passes", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // keep the burst in one rate-limit window
     const caller = callerAs(guest(randomUUID()), createRoomsRouter());
     const settings = defaultSettings(FIXTURE_THEME_POOL);
 

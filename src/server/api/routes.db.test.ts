@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type RouteSpec, routeContract } from "@repo/shared/contract";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "~/server/auth";
 
 vi.mock("~/server/auth/players", () => ({
@@ -12,6 +12,10 @@ vi.mock("~/server/auth/bans", () => ({
 
 import { appRouter } from "./root";
 import { callerAs } from "./test-session";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 type Route = { path: string; spec: RouteSpec; toString(): string };
 
@@ -113,6 +117,7 @@ describe("tRPC routes against routeContract", () => {
   }
 
   it("the limit applies before the body, and read routes share one bucket", async () => {
+    vi.useFakeTimers({ now: new Date(), toFake: ["Date"] }); // keep the burst in one rate-limit window
     const caller = callerAs(linked(randomUUID()));
     for (let i = 0; i < 120; i++) {
       expect((await errorOf(caller, "ads.list", { campaignId: "not-a-uuid" }))?.code).toBe(

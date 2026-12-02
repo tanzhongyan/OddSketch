@@ -122,6 +122,7 @@ Set the callback URL to `http://127.0.0.1:54321/auth/v1/callback` in each OAuth 
 
 - `make test-unit` and `make db-check` need no database.
 - `make test` (`*.db.test.ts`) always targets compose Postgres from `compose.yaml` (`postgresql://postgres:password@127.0.0.1:5432/OddSketch`), never local Supabase.
+  It only uses that server: the `db` project migrates a template database (`oddsketch_tmpl_<hash of drizzle/>`, reused until migrations change) and clones a fresh database for every test file, so DB test files run in parallel and in any order and never touch the `OddSketch` database itself. Each file's database is dropped when it ends.
 - `make dev-all` and `make smoke-rls` target local Supabase Postgres (`127.0.0.1:54322`).
 
 ## Environments

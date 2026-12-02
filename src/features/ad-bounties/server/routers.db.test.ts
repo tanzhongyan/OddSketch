@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RouteInput, SeedCampaignInput } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { appCodeOf } from "~/server/api/app-error";
@@ -27,8 +27,13 @@ const fakeStrokes = (seed: number): SubmitStrokes =>
   makeFakeDrawing(seed) as unknown as SubmitStrokes;
 
 afterEach(async () => {
+  vi.useRealTimers();
   await rows.cleanup();
 });
+
+// Rate limits count in fixed windows. Freezing Date keeps a burst inside one window, so a run that
+// crosses a minute or hour boundary cannot split it across two buckets.
+const freezeClock = () => vi.useFakeTimers({ now: new Date(), toFake: ["Date"] });
 
 const guest = (id: string): SessionUser => ({
   id,
@@ -210,6 +215,7 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("the 6th ads.submit in an hour is TOO_MANY_REQUESTS and stores nothing", async () => {
+    freezeClock();
     const playerId = await rows.player();
     const caller = callerAs(linked(playerId));
 
@@ -245,6 +251,7 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("the 31st votes.cast in a minute is TOO_MANY_REQUESTS", async () => {
+    freezeClock();
     const voterId = await rows.player();
     const votingCampaign = await rows.campaign({ status: "voting" });
     const adsList = [];
@@ -287,6 +294,7 @@ describe("ad-bounties routers db tests", () => {
   });
 
   it("ads.list and votes.duel share one read bucket", async () => {
+    freezeClock();
     const playerId = await rows.player();
     const votingCampaign = await rows.campaign({ status: "voting" });
     const caller = callerAs(linked(playerId));
