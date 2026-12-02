@@ -59,3 +59,5 @@
   - Step 2: run `make check` on a migrated local database; expected exit 0.
   - Step 3: run `make e2e`; expected exit 0.
   - _Requirements: 2.1, 3.1, 4.1, 4.2_
+
+> Review fixes (review-admin-owner-gate.md findings 1, 3, 5): owner paths are matched after percent-decoding and slash collapsing, with a malformed escape treated as an owner route; the 404 rewrite carries the request headers.
