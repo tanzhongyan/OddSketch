@@ -45,8 +45,12 @@ describe("ad-bounties public barrel", () => {
     const marker = "// UI exports";
     expect(content).toContain(marker);
 
-    // No line above marker re-exports from ./components/ or ./hooks/
-    const beforeMarker = content.split(marker)[0] ?? "";
+    // Pure exports sit above the UI exports marker, UI exports sit below it
+    const [beforeMarker = "", afterMarker = ""] = content.split(marker);
+    expect(beforeMarker).toMatch(/from\s+["']\.\/lib\//);
+    expect(beforeMarker).toMatch(/from\s+["']\.\/schemas\//);
     expect(beforeMarker).not.toMatch(/from\s+["']\.\/(components|hooks)/);
+    expect(afterMarker).toMatch(/from\s+["']\.\/components\//);
+    expect(afterMarker).not.toMatch(/from\s+["']\.\/(lib|schemas)\//);
   });
 });

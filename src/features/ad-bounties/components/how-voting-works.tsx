@@ -2,19 +2,12 @@
 
 import { VOTE_MIN_DUELS, VOTE_POINTS, VOTE_POINTS_DAILY_MAX } from "@repo/shared/contract";
 import { ChevronDown, ChevronUp, Info } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
 
 const HOW_VOTING_WORKS_STORAGE_KEY = "oddsketch.howVotingWorks.seen";
-
-/**
- * Tracks whether this page load was the player's first visit, so React Strict Mode's effect
- * double-invocation and in-page re-mounts do not collapse the note before the player reads it.
- * A full page reload resets this flag and sees the stored key, starting collapsed.
- */
-let markedSeenThisLoad = false;
 
 export interface HowVotingWorksProps {
   /** Override initial state (used by Storybook stories to inspect open/collapsed states). */
@@ -28,15 +21,17 @@ export interface HowVotingWorksProps {
  */
 export function HowVotingWorks({ defaultOpen, className }: HowVotingWorksProps) {
   const [open, setOpen] = useState(defaultOpen ?? true);
+  const checkedRef = useRef(false);
 
   useEffect(() => {
     if (defaultOpen !== undefined) return;
+    if (checkedRef.current) return;
+    checkedRef.current = true;
     try {
       const seen = window.localStorage.getItem(HOW_VOTING_WORKS_STORAGE_KEY);
-      if (seen === "1" && !markedSeenThisLoad) {
+      if (seen === "1") {
         setOpen(false);
       } else {
-        markedSeenThisLoad = true;
         window.localStorage.setItem(HOW_VOTING_WORKS_STORAGE_KEY, "1");
       }
     } catch {
@@ -50,7 +45,7 @@ export function HowVotingWorks({ defaultOpen, className }: HowVotingWorksProps) 
         type="button"
         variant="ghost"
         aria-expanded={open}
-        aria-controls="how-voting-works-body"
+        aria-controls={open ? "how-voting-works-body" : undefined}
         onClick={() => setOpen((current) => !current)}
         className="flex h-auto min-h-12 w-full items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-left text-base font-bold text-foreground hover:bg-card/60"
       >

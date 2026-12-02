@@ -45,9 +45,7 @@ export function RequestCard({ request, className }: RequestCardProps) {
   const href = `/board/${request.id}`;
   return (
     <StickerCard className={cn("flex h-full flex-col gap-3 p-4", className)}>
-      <Link href={href} tabIndex={-1} aria-hidden="true" className="block">
-        <ReferencePicture image={request.referenceImage} size="large" />
-      </Link>
+      <ReferencePicture image={request.referenceImage} size="large" />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Badge

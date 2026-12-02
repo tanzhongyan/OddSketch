@@ -1,12 +1,5 @@
-// UI exports
-export { AdminAdQueueView } from "./components/admin-ad-queue-view";
-export { BillboardGridSkeleton } from "./components/billboard-grid";
-export { BillboardView } from "./components/billboard-view";
-export { CampaignView } from "./components/campaign-view";
-export { DrawAdScreen } from "./components/draw-ad-screen";
-export { LinkRequiredNotice } from "./components/link-required-notice";
-export { RequestScreen } from "./components/request-screen";
-export { VoteDuelView } from "./components/vote-duel-view";
+// biome-ignore-all assist/source/organizeImports: keep pure exports above the UI exports marker
+
 export type { ModerationVerdict, PrizeCatalogueEntry } from "./lib/client-rules";
 export {
   appendSkipKey,
@@ -34,3 +27,13 @@ export type {
   RequestPrizes,
   SubmitAdResult,
 } from "./types";
+
+// UI exports
+export { AdminAdQueueView } from "./components/admin-ad-queue-view";
+export { BillboardGridSkeleton } from "./components/billboard-grid";
+export { BillboardView } from "./components/billboard-view";
+export { CampaignView } from "./components/campaign-view";
+export { DrawAdScreen } from "./components/draw-ad-screen";
+export { LinkRequiredNotice } from "./components/link-required-notice";
+export { RequestScreen } from "./components/request-screen";
+export { VoteDuelView } from "./components/vote-duel-view";

@@ -32,7 +32,7 @@ export function BillboardGrid({ ads, drawHref }: BillboardGridProps) {
     );
   }
   return (
-    <ul className="m-0 grid list-none grid-flow-dense grid-cols-1 gap-4 p-0 min-[700px]:grid-cols-4">
+    <ul className="m-0 grid list-none grid-flow-dense grid-cols-1 gap-x-4 gap-y-6 p-0 min-[700px]:grid-cols-2 min-[1024px]:grid-cols-12">
       {ranked.map((ad) => (
         <li key={ad.id} className="contents">
           <BillboardSlot ad={ad} />
@@ -48,12 +48,12 @@ export function BillboardGridSkeleton() {
     <div
       role="status"
       aria-label="Loading the board"
-      className="grid grid-cols-2 gap-4 min-[700px]:grid-cols-4"
+      className="grid grid-cols-1 gap-x-4 gap-y-6 min-[700px]:grid-cols-2 min-[1024px]:grid-cols-12"
     >
-      <Skeleton className="col-span-2 row-span-2 aspect-4/3" />
-      <Skeleton className="col-span-2 aspect-4/3" />
-      <Skeleton className="aspect-4/3" />
-      <Skeleton className="aspect-4/3" />
+      <Skeleton className="aspect-4/3 min-[700px]:col-span-2 min-[1024px]:col-span-8 min-[1024px]:row-span-2" />
+      <Skeleton className="aspect-4/3 min-[700px]:col-span-1 min-[1024px]:col-span-4" />
+      <Skeleton className="aspect-4/3 min-[700px]:col-span-1 min-[1024px]:col-span-4" />
+      <Skeleton className="aspect-4/3 min-[700px]:col-span-1 min-[1024px]:col-span-3" />
     </div>
   );
 }

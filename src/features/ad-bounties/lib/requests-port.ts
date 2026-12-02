@@ -1,6 +1,7 @@
 import type { AppErrorCode } from "@repo/shared/contract";
 import type { Drawing } from "~/features/canvas-engine";
 import type { AdsListOutput, Duel, ReportedAd, SubmitAdResult } from "../types";
+import { castOutcome } from "./client-rules";
 
 /**
  * Everything the Doodle Requests screens need from a server. The screens use the fixture port
@@ -57,4 +58,17 @@ export function isLinkRequired(error: unknown): boolean {
 /** True when a Request is outside its draw or voting window. */
 export function isRequestNotOpen(error: unknown): boolean {
   return appErrorCode(error) === "request_not_open";
+}
+
+/** True when a vote cast error means the voter already voted that pair and can advance silently. */
+export function isHandledCastError(error: unknown): boolean {
+  const code = errorCode(error);
+  return Boolean(
+    error && code !== undefined && !isRequestNotOpen(error) && castOutcome(code) === "next",
+  );
+}
+
+/** Returns the error to display on the duel screen, suppressing handled duplicate-vote conflicts. */
+export function visibleDuelError(queryError: Error | null, castError: Error | null): Error | null {
+  return queryError ?? (isHandledCastError(castError) ? null : castError);
 }

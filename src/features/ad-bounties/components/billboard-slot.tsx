@@ -11,9 +11,9 @@ import type { PinnedDrawing } from "../types";
 import { RequesterLine } from "./requester-line";
 
 const sizeClasses = {
-  "1x1": "",
-  "2x1": "min-[700px]:col-span-2",
-  "2x2": "min-[700px]:col-span-2 min-[700px]:row-span-2",
+  "1x1": "min-[700px]:col-span-1 min-[1024px]:col-span-3",
+  "2x1": "min-[700px]:col-span-1 min-[1024px]:col-span-4",
+  "2x2": "min-[700px]:col-span-2 min-[1024px]:col-span-8 min-[1024px]:row-span-2",
 } as const;
 
 const placeStyles: Record<number, { label: string; className: string }> = {
@@ -56,7 +56,7 @@ export function BillboardSlot({
     >
       <StickerCard
         className={cn(
-          "relative flex flex-col gap-2.5 p-3 pt-4",
+          "relative flex h-full flex-col gap-2.5 p-3 pt-4",
           "before:absolute before:top-[-6px] before:left-1/2 before:z-[1] before:-ml-[5px] before:size-[11px] before:rounded-full before:border-2 before:border-shadow before:bg-house-red before:content-['']",
         )}
       >
@@ -72,7 +72,9 @@ export function BillboardSlot({
             {ribbon.label}
           </span>
         ) : null}
-        <ReplayCanvas strokes={ad.strokes} playing={hovered || focused} />
+        <div className="my-auto w-full">
+          <ReplayCanvas strokes={ad.strokes} playing={hovered || focused} />
+        </div>
         <figcaption className="flex flex-wrap items-start gap-2">
           <LabelTag tilt={ad.rank % 2 === 0 ? "right" : "left"} className="text-base">
             <span className="font-bold">{ad.artistHandle}</span>

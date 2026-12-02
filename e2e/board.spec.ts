@@ -12,6 +12,7 @@ test("the board leads with open Requests, prize lists, and the cork pinned wall"
   await expect(page.getByRole("link", { name: /very large cup of cocoa/ })).toBeVisible();
   await expect(page.getByText("50 points for every approved drawing").first()).toBeVisible();
   await expect(page.getByText("1st: Espresso Auger + 300 points")).toBeVisible();
+  await expect(page.getByRole("img", { name: /smiling crayon ghost/i })).toBeVisible();
   await expect(page.locator("[data-reference-picture='empty']")).toBeVisible();
   await expect(page.locator("[data-cork-board]")).toBeVisible();
   await expect(page.locator("[data-place-ribbon='1']")).toContainText("1st place");
@@ -77,6 +78,9 @@ test("phone draw screen collapses the picture to a thumbnail with Show picture a
     "true",
   );
   await expect(page.locator("#draw-reference-expanded")).toBeVisible();
+  await expect(page.locator("#draw-reference-expanded")).toContainText(
+    "Draw a ghost enjoying a very large cup of cocoa.",
+  );
   await page.getByRole("button", { name: "Hide picture" }).click();
   await expect(page.locator("#draw-reference-expanded")).toHaveCount(0);
 });
@@ -127,7 +131,16 @@ test("the vote screen shows How voting works on first visit, judges 10 duels wit
     await expect(page.getByText(`${i + 1} judged`)).toBeVisible();
   }
 
-  // Reload: "How voting works" starts collapsed on return visits
+  // SPA return navigation: "How voting works" starts collapsed on revisit
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002$/);
+  await page.getByRole("link", { name: "Vote" }).click();
+  await expect(page.getByRole("button", { name: "How voting works" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+
+  // Reload: "How voting works" also starts collapsed after a full reload
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.getByRole("button", { name: "How voting works" })).toHaveAttribute(
     "aria-expanded",

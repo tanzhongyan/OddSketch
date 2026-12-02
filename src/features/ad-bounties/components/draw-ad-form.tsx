@@ -106,7 +106,7 @@ export function DrawAdForm({
                 type="button"
                 variant="outline"
                 aria-expanded={pictureOpen}
-                aria-controls="draw-reference-expanded"
+                aria-controls={pictureOpen ? "draw-reference-expanded" : undefined}
                 onClick={() => setPictureOpen((open) => !open)}
                 className="h-auto min-h-11 shrink-0 px-3 text-sm font-bold"
               >
@@ -146,6 +146,9 @@ export function DrawAdForm({
           <div id="draw-reference-expanded" className="min-[640px]:hidden">
             <StickerCard className="gap-2 p-3">
               <ReferencePicture image={referenceImage} size="large" />
+              <p className="m-0 text-sm font-bold text-pretty wrap-break-word text-foreground">
+                {description}
+              </p>
               <RequesterLine name={requesterName} link={requesterLink} />
             </StickerCard>
           </div>

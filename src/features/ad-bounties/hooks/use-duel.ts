@@ -1,10 +1,10 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { appendSkipKey, castOutcome } from "../lib/client-rules";
+import { useRef, useState } from "react";
+import { appendSkipKey } from "../lib/client-rules";
 import { pairKey } from "../lib/pairing";
-import { errorCode, isRequestNotOpen } from "../lib/requests-port";
+import { isHandledCastError, visibleDuelError } from "../lib/requests-port";
 import type { Duel } from "../types";
 import { useRequestsPort } from "./use-requests-port";
 
@@ -18,6 +18,7 @@ export function useDuel(campaignId: string) {
   const [voted, setVoted] = useState(0);
   // Every vote or skip changes the key, so the next pair is fetched fresh.
   const [round, setRound] = useState(0);
+  const submittedRoundRef = useRef<number | null>(null);
 
   const query = useQuery<Duel>({
     queryKey: ["requests", "duel", campaignId, round],
@@ -31,10 +32,16 @@ export function useDuel(campaignId: string) {
   const cast = useMutation<{ ok: true }, Error, { winnerId: string; loserId: string }>({
     mutationFn: (input) => port.cast({ campaignId, ...input }),
     onSettled: (_data, error, input) => {
-      if (!isRequestNotOpen(error) && castOutcome(errorCode(error ?? undefined)) === "next") {
-        if (!error) setVoted((n) => n + 1);
+      if (!error || isHandledCastError(error)) {
+        if (error) {
+          cast.reset();
+        } else {
+          setVoted((n) => n + 1);
+        }
         setSkipKeys((keys) => appendSkipKey(keys, pairKey(input.winnerId, input.loserId)));
         setRound((n) => n + 1);
+      } else {
+        submittedRoundRef.current = null;
       }
     },
   });
@@ -46,23 +53,30 @@ export function useDuel(campaignId: string) {
   return {
     duel,
     isLoading: query.isLoading,
-    error: query.error ?? cast.error,
+    error: visibleDuelError(query.error, cast.error),
     voted,
     isCasting: busy,
     pick(winnerId: string) {
-      if (!current || busy) return;
+      if (!current || busy || submittedRoundRef.current === round) return;
+      submittedRoundRef.current = round;
       const loserId = winnerId === current.left.adId ? current.right.adId : current.left.adId;
       cast.mutate({ winnerId, loserId });
     },
     skip() {
-      if (!current || busy) return;
+      if (!current || busy || submittedRoundRef.current === round) return;
+      submittedRoundRef.current = round;
       setSkipKeys((keys) => appendSkipKey(keys, pairKey(current.left.adId, current.right.adId)));
       setRound((n) => n + 1);
     },
     /** Moves on after a drawing was reported, without a vote. */
     next() {
+      submittedRoundRef.current = null;
       setRound((n) => n + 1);
     },
-    refetch: () => void query.refetch(),
+    refetch: () => {
+      submittedRoundRef.current = null;
+      cast.reset();
+      void query.refetch();
+    },
   };
 }
