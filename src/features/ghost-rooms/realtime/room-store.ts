@@ -5,7 +5,13 @@ import type {
   RoomChannel,
   RoomSettings,
 } from "@repo/shared/contract";
-import { CHAT_MIN_INTERVAL_MS, GUESS_BROADCAST_MS, STROKE_BATCH_MS } from "@repo/shared/contract";
+import {
+  CHAT_MIN_INTERVAL_MS,
+  GUESS_BROADCAST_MS,
+  STROKE_BATCH_MS,
+  STROKE_OPS_MAX,
+  SYNC_MIN_INTERVAL_MS,
+} from "@repo/shared/contract";
 import type { CanvasOp } from "~/features/canvas-engine";
 import type { Clock } from "./clock";
 import { initialRoomState, type RoomEvent, type RoomState, roomReducer } from "./room-state";
@@ -33,6 +39,11 @@ export interface RoomStore {
  * One room session: folds channel messages into `RoomState` and sends intent. It owns the
  * drawer-side rate limits (stroke batches, guess throttle, chat interval) so no screen has to.
  */
+/** The Room object keeps at most this many ops; a longer log could never be replayed whole. */
+const OP_LOG_MAX = 4000;
+/** A resend stays under the server's 30 messages a second; 20 leaves room for live traffic. */
+const RESEND_PER_SECOND = 20;
+
 export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
   let state = initialRoomState();
   const listeners = new Set<() => void>();
@@ -43,13 +54,66 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
   let cancelGuess: (() => void) | null = null;
   let lastSentGuess: string | null = null;
   let lastChatAt = Number.NEGATIVE_INFINITY;
+  /** Every op the holder drew this turn, kept so a reconnect or room restart can send it all again. */
+  let opLog: CanvasOp[] = [];
+  let logTurnId: string | null = null;
+  let cancelResend: (() => void) | null = null;
+  let cancelSyncRetry: (() => void) | null = null;
+
+  const sendSync = () => {
+    cancelSyncRetry = null;
+    if (!state.syncPending) return;
+    channel.send({ type: "sync_request", fromSeq: state.remote.nextSeq });
+    // The Room object ignores a request made under 2 s after the last one; ask again until a snapshot lands.
+    cancelSyncRetry = clock.setTimeout(sendSync, SYNC_MIN_INTERVAL_MS);
+  };
+
+  const resend = (id: string, from = 0) => {
+    cancelResend?.();
+    cancelResend = null;
+    let at = from;
+    let sentThisSecond = 0;
+    const step = () => {
+      cancelResend = null;
+      sentThisSecond = 0;
+      while (at < opLog.length && sentThisSecond < RESEND_PER_SECOND) {
+        const ops = opLog.slice(at, at + STROKE_OPS_MAX);
+        at += ops.length;
+        sentThisSecond++;
+        const wire = ops as MessageOf<ClientMessage, "stroke">["ops"];
+        channel.send({ type: "stroke", turnId: id, seq: ops[0]?.seq ?? 0, ops: wire });
+      }
+      if (at < opLog.length) cancelResend = clock.setTimeout(step, 1000);
+    };
+    step();
+  };
 
   const dispatch = (event: RoomEvent) => {
     const before = state;
     state = roomReducer(state, event);
     if (state === before) return;
-    if (state.syncPending && !before.syncPending) {
-      channel.send({ type: "sync_request", fromSeq: state.remote.nextSeq });
+    if (state.turn?.turnId !== logTurnId) {
+      logTurnId = state.turn?.turnId ?? null;
+      opLog = [];
+      opBuffer = [];
+    }
+    const holding = state.turn !== null && state.turn.holderId === state.selfId;
+    const reopened = state.status === "open" && before.status === "reconnecting";
+    const restarted =
+      event.kind === "message" &&
+      event.message.type === "turn_start" &&
+      before.turn?.turnId === state.turn?.turnId;
+    if (holding && state.turn && (reopened || restarted)) {
+      // Ops sent while the socket was down, or before a room restart, never reached the viewers.
+      cancelFlush?.();
+      cancelFlush = null;
+      opBuffer = [];
+      resend(state.turn.turnId);
+    }
+    if (state.syncPending && !before.syncPending) sendSync();
+    if (!state.syncPending && before.syncPending) {
+      cancelSyncRetry?.();
+      cancelSyncRetry = null;
     }
     for (const listener of [...listeners]) listener();
   };
@@ -113,6 +177,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
       if (id && proof.length > 0) channel.send({ type: "power_up", turnId: id, proof });
     },
     pushOp(op) {
+      if (opLog.length < OP_LOG_MAX) opLog.push(op);
       opBuffer.push(op);
       cancelFlush ??= clock.setTimeout(flushOps, STROKE_BATCH_MS);
     },
@@ -137,6 +202,8 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     dispose() {
       cancelFlush?.();
       cancelGuess?.();
+      cancelResend?.();
+      cancelSyncRetry?.();
       offMessage();
       offStatus();
       listeners.clear();

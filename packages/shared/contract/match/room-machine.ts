@@ -526,7 +526,10 @@ class Run {
         if (!turn || turn.decided || turn.turnId !== message.turnId || turn.holderId !== from)
           return;
         if (message.type === "stroke" && this.s.ops.length < OPS_KEPT_MAX) {
-          this.s = { ...this.s, ops: [...this.s.ops, ...message.ops] };
+          // The holder resends its whole drawing after a reconnect; keep only ops past the last stored one.
+          const last = this.s.ops.at(-1)?.seq ?? -1;
+          const fresh = message.ops.filter((op) => op.seq > last);
+          if (fresh.length > 0) this.s = { ...this.s, ops: [...this.s.ops, ...fresh] };
         }
         this.broadcast(message, conn);
         return;

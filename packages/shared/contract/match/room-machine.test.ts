@@ -398,6 +398,20 @@ describe("a match", () => {
     expect(off.last("a", "chat")).toBeUndefined();
   });
 
+  it("keeps each op once in the replay buffer when the holder resends its whole drawing", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    const turn = h.startMatch("b");
+    const turnId = turn?.turnId ?? "";
+    const ends = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => ({ op: "end" as const, seq: from + i }));
+    h.send("a", { type: "stroke", turnId, seq: 0, ops: ends(0, 3) });
+    // Ops 3 to 5 were lost on the way; the holder reconnects and sends everything again.
+    h.send("a", { type: "stroke", turnId, seq: 0, ops: ends(0, 8) });
+    expect(h.state.ops.map((o) => o.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
   it("restarts a turn with a full fuse and a blank canvas", () => {
     const h = harness();
     h.join("a", A);

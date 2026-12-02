@@ -4,7 +4,12 @@ import type {
   RoomChannel,
   ServerMessage,
 } from "@repo/shared/contract";
-import { GUESS_BROADCAST_MS, STROKE_BATCH_MS } from "@repo/shared/contract";
+import {
+  GUESS_BROADCAST_MS,
+  STROKE_BATCH_MS,
+  STROKE_OPS_MAX,
+  SYNC_MIN_INTERVAL_MS,
+} from "@repo/shared/contract";
 import { describe, expect, it } from "vitest";
 import { createFakeClock } from "../testing/fake-clock";
 import { helloFor, ids, makeSnapshot, makeTurn } from "../testing/room-fixtures";
@@ -32,6 +37,9 @@ function fakeChannel() {
     sent,
     push: (m: ServerMessage) => {
       for (const l of msgs) l(m);
+    },
+    status: (s: ChannelStatus) => {
+      for (const l of stats) l(s);
     },
     closed: () => closed,
   };
@@ -94,6 +102,68 @@ describe("createRoomStore", () => {
     ch.push(gap);
     ch.push(gap);
     expect(ch.sent.filter((m) => m.type === "sync_request")).toHaveLength(1);
+  });
+
+  it("asks again every 2 seconds while a sync is still pending", () => {
+    const { clock, ch } = playing();
+    ch.push({ type: "stroke", turnId: "t1", seq: 3, ops: [op(3)] });
+    const requests = () => ch.sent.filter((m) => m.type === "sync_request").length;
+    expect(requests()).toBe(1);
+    clock.advance(SYNC_MIN_INTERVAL_MS);
+    expect(requests()).toBe(2);
+    ch.push({ type: "snapshot", ...makeSnapshot() });
+    clock.advance(SYNC_MIN_INTERVAL_MS * 3);
+    expect(requests()).toBe(2);
+  });
+
+  it("resends the whole drawing once when the holder's socket reopens", () => {
+    const { clock, ch, store } = playing();
+    store.pushOp(op(0));
+    store.pushOp(op(1));
+    clock.advance(STROKE_BATCH_MS);
+    ch.status("reconnecting");
+    store.pushOp(op(2));
+    clock.advance(STROKE_BATCH_MS);
+    ch.sent.length = 0;
+    ch.status("open");
+    expect(ch.sent).toEqual([{ type: "stroke", turnId: "t1", seq: 0, ops: [op(0), op(1), op(2)] }]);
+  });
+
+  it("resends the drawing when the same turn starts again after a room restart", () => {
+    const { ch, store } = playing();
+    store.pushOp(op(0));
+    ch.sent.length = 0;
+    ch.push({ type: "turn_start", ...makeTurn() });
+    expect(ch.sent.map((m) => m.type)).toEqual(["stroke"]);
+    ch.sent.length = 0;
+    ch.push({ type: "turn_start", ...makeTurn({ turnId: "t2" }) });
+    ch.status("reconnecting");
+    ch.status("open");
+    expect(ch.sent).toEqual([]);
+  });
+
+  it("does not resend when the player is not the holder", () => {
+    const { ch, store } = playing();
+    ch.push({ type: "turn_start", ...makeTurn({ holderId: ids.u2 }) });
+    store.pushOp(op(0));
+    ch.sent.length = 0;
+    ch.status("reconnecting");
+    ch.status("open");
+    expect(ch.sent).toEqual([]);
+  });
+
+  it("paces a long resend so it stays under the per-second message cap", () => {
+    const { clock, ch, store } = playing();
+    const total = STROKE_OPS_MAX * 25;
+    for (let i = 0; i < total; i++) store.pushOp(op(i));
+    clock.advance(STROKE_BATCH_MS);
+    ch.sent.length = 0;
+    ch.status("reconnecting");
+    ch.status("open");
+    expect(ch.sent).toHaveLength(20);
+    clock.advance(1000);
+    expect(ch.sent).toHaveLength(25);
+    expect(ch.sent.flatMap((m) => (m.type === "stroke" ? m.ops : []))).toHaveLength(total);
   });
 
   it("submits for the running turn and reports changes to subscribers", () => {
