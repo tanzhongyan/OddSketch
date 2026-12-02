@@ -70,7 +70,12 @@ export function VoteDuelView({ campaignId }: { campaignId: string }) {
     return (
       <div className="flex max-w-2xl flex-col gap-4">
         <StickerCard role="status" className="gap-3 p-5">
-          <h2 className="m-0 font-heading text-3xl">Nice session</h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="m-0 font-heading text-3xl">Nice session</h2>
+            <p className="m-0 rounded-[10px_4px_10px_4px] border-2 border-border bg-secondary px-3 py-1 font-pixel text-lg font-bold text-foreground">
+              {voted} judged
+            </p>
+          </div>
           <p className="m-0 text-base">
             You judged {voted} duels. Thanks for helping pick the winners.
           </p>
