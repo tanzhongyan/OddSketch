@@ -107,7 +107,7 @@ describe("createSocketChannel", () => {
     expect(t.sockets).toHaveLength(2);
   });
 
-  it.each([4003, 4010, 4401])("stops for good after the server closes with %i", async (code) => {
+  it.each([4003, 4010])("stops for good after the server closes with %i", async (code) => {
     const t = setup();
     await tick();
     t.sockets[0]?.onopen?.();
@@ -116,6 +116,17 @@ describe("createSocketChannel", () => {
     await tick();
     expect(t.sockets).toHaveLength(1);
     expect(t.statuses.at(-1)).toBe("closed");
+  });
+
+  it.each([1006, 1001, 4401])("reconnects after the socket closes with %i", async (code) => {
+    const t = setup();
+    await tick();
+    t.sockets[0]?.onopen?.();
+    t.sockets[0]?.onclose?.({ code });
+    expect(t.statuses.at(-1)).toBe("reconnecting");
+    t.clock.advance(60_000);
+    await tick();
+    expect(t.sockets).toHaveLength(2);
   });
 
   it("close stops reconnecting", async () => {

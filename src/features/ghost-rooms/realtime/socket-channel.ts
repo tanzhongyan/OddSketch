@@ -9,11 +9,9 @@ import type { z } from "zod";
 import type { Clock } from "./clock";
 import { backoffMs } from "./reconnect";
 
-const FINAL_CLOSE_CODES = new Set<number>([
-  CLOSE_CODES.kicked,
-  CLOSE_CODES.room_closed,
-  CLOSE_CODES.unauthorized,
-]);
+// The Worker refuses a bad token with HTTP 401 before the upgrade, so the browser sees 1006 and the
+// token refresh in afterClose handles it; it never sends close code 4401.
+const FINAL_CLOSE_CODES = new Set<number>([CLOSE_CODES.kicked, CLOSE_CODES.room_closed]);
 
 /** The slice of the browser WebSocket the transport uses, so tests can pass a fake. */
 export interface SocketLike {
