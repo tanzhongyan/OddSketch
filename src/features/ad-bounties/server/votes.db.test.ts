@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { duelSchema, ONE_SIDED_MIN_VOTES, VOTE_MIN_DUELS } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
 import fc from "fast-check";
+import type postgres from "postgres";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { __setAnalyticsAdapterForTests } from "~/server/analytics";
 import { appCodeOf } from "~/server/api/app-error";
 import { db } from "~/server/db";
+import * as schema from "~/server/db/schema";
 import { adEntries, votes } from "~/server/db/schema";
 import { canonicalPair, duelSides, pairKey } from "../lib/pairing";
 import { rateDuel, START_RATING } from "../lib/ratings";
@@ -615,5 +618,37 @@ describe("castVote", () => {
     expect(outcomes.every((o) => o.ok)).toBe(true);
     const stored = await db.select().from(votes).where(eq(votes.campaignId, campaign.id));
     expect(stored).toHaveLength(12);
+  });
+});
+
+describe("getDuel query shape", () => {
+  it("loads drawing strokes only for the two chosen entries and never reads the vote rows of the whole Request", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const ads = await Promise.all(Array.from({ length: 4 }, () => rows.ad(campaign.id)));
+    const voter = await rows.player();
+    const other = await rows.player();
+    const [a, b] = ads;
+    if (!a || !b) throw new Error("expected ads");
+    await rows.vote(campaign.id, other, a.id, b.id);
+
+    const statements: string[] = [];
+    const conn = (globalThis as unknown as { conn: postgres.Sql }).conn;
+    const logged = drizzle(conn, {
+      schema,
+      logger: { logQuery: (query) => statements.push(query) },
+    });
+    const duel = await getDuel(logged, voter, { campaignId: campaign.id }, () => 0.1);
+
+    expect(duel.done).toBe(false);
+    const strokeQueries = statements.filter((statement) => statement.includes('"strokes"'));
+    expect(strokeQueries).toHaveLength(1);
+    expect(strokeQueries[0]).toContain('"ad_entries"."id" in');
+    const voteReads = statements.filter((statement) => statement.includes('from "votes"'));
+    expect(voteReads.length).toBeGreaterThan(0);
+    for (const statement of voteReads) {
+      expect(statement.includes("group by") || statement.includes('"votes"."voter_id" = $')).toBe(
+        true,
+      );
+    }
   });
 });

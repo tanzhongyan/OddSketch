@@ -1,6 +1,6 @@
-import { type Duel, VOTE_MIN_DUELS } from "@repo/shared/contract";
+import { type Duel, ONE_SIDED_MIN_VOTES, VOTE_MIN_DUELS } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, gte, inArray, notInArray } from "drizzle-orm";
 import type { Tx } from "~/features/points";
 import { trackServer } from "~/server/analytics";
 import { appError } from "~/server/api/app-error";
@@ -9,7 +9,6 @@ import { isUniqueViolation } from "~/server/db/errors";
 import { adEntries, campaignImages, campaigns, votes } from "~/server/db/schema";
 import { canonicalPair, duelSides, pairKey, pickDuel } from "../lib/pairing";
 import { rateDuel } from "../lib/ratings";
-import { countedDuels, oneSidedVoters, type SidedVote } from "../lib/side-bias";
 
 function requireVotingCampaign<T extends { status: string }>(campaign: T | undefined): T {
   if (!campaign) {
@@ -47,41 +46,50 @@ export async function getDuel(
       playerId: adEntries.playerId,
       mu: adEntries.mu,
       sigma: adEntries.sigma,
-      strokes: adEntries.strokes,
     })
     .from(adEntries)
     .where(
       and(eq(adEntries.campaignId, input.campaignId), eq(adEntries.moderationState, "approved")),
     );
+  if (ads.length < 2) {
+    return { done: true };
+  }
 
-  const voteRows = await db
-    .select({
-      voterId: votes.voterId,
-      adLowId: votes.adLowId,
-      adHighId: votes.adHighId,
-      winnerSide: votes.winnerSide,
-    })
+  // Counted duels per drawing, aggregated in SQL: votes from one-sided voters (7.1) are
+  // dropped, and a vote counts only while both drawings are approved.
+  const approvedIds = ads.map((ad) => ad.id);
+  const oneSided = db
+    .select({ voterId: votes.voterId })
     .from(votes)
-    .where(eq(votes.campaignId, input.campaignId));
-
-  const sidedVotes: SidedVote[] = voteRows.map((row) => ({
-    voterId: row.voterId,
-    adLowId: row.adLowId,
-    adHighId: row.adHighId,
-    winnerSide: row.winnerSide as "left" | "right",
-  }));
-
-  const dropped = oneSidedVoters(sidedVotes);
-  const approvedIds = new Set(ads.map((ad) => ad.id));
-  const approvedSidedVotes = sidedVotes.filter(
-    (vote) => approvedIds.has(vote.adLowId) && approvedIds.has(vote.adHighId),
-  );
-  const duels = countedDuels(approvedSidedVotes, dropped);
-  const voted = new Set(
-    sidedVotes
-      .filter((row) => row.voterId === voterId)
-      .map((row) => pairKey(row.adLowId, row.adHighId)),
-  );
+    .where(eq(votes.campaignId, input.campaignId))
+    .groupBy(votes.voterId)
+    .having(and(gte(count(), ONE_SIDED_MIN_VOTES), eq(countDistinct(votes.winnerSide), 1)));
+  const countedBy = (side: typeof votes.adLowId | typeof votes.adHighId) =>
+    db
+      .select({ adId: side, duels: count() })
+      .from(votes)
+      .where(
+        and(
+          eq(votes.campaignId, input.campaignId),
+          inArray(votes.adLowId, approvedIds),
+          inArray(votes.adHighId, approvedIds),
+          notInArray(votes.voterId, oneSided),
+        ),
+      )
+      .groupBy(side);
+  const [lowCounts, highCounts, ownVotes] = await Promise.all([
+    countedBy(votes.adLowId),
+    countedBy(votes.adHighId),
+    db
+      .select({ adLowId: votes.adLowId, adHighId: votes.adHighId })
+      .from(votes)
+      .where(and(eq(votes.campaignId, input.campaignId), eq(votes.voterId, voterId))),
+  ]);
+  const duels = new Map<string, number>();
+  for (const row of [...lowCounts, ...highCounts]) {
+    duels.set(row.adId, (duels.get(row.adId) ?? 0) + row.duels);
+  }
+  const voted = new Set(ownVotes.map((row) => pairKey(row.adLowId, row.adHighId)));
   const skip = new Set(input.skip ?? []);
 
   const entries = ads.map((ad) => ({
@@ -97,7 +105,11 @@ export async function getDuel(
     return { done: true };
   }
 
-  const byId = new Map(ads.map((ad) => [ad.id, ad]));
+  const chosen = await db
+    .select({ id: adEntries.id, strokes: adEntries.strokes })
+    .from(adEntries)
+    .where(inArray(adEntries.id, [pick.left, pick.right]));
+  const byId = new Map(chosen.map((ad) => [ad.id, ad]));
   const leftAd = byId.get(pick.left);
   const rightAd = byId.get(pick.right);
   if (!leftAd || !rightAd) {
