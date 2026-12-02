@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import fc from "fast-check";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Claims } from "~/server/auth";
@@ -8,6 +8,7 @@ const verify = vi.hoisted(() => vi.fn());
 vi.mock("~/server/auth/verify", () => ({ verifyAccessToken: verify }));
 
 import { seedCatalogue } from "~/features/cosmetics/server";
+import { currentStreak } from "~/features/daily-dig";
 import { balanceOf, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
 import {
@@ -49,6 +50,26 @@ async function roundsOf(playerId: string): Promise<string[]> {
     .from(dailySubmissions)
     .where(eq(dailySubmissions.playerId, playerId));
   return rows.map((r) => `${r.date}/${r.round}`).sort();
+}
+
+/** The player's distinct played dates, the input the daily-dig streak is computed from. */
+async function playedDatesOf(playerId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ date: dailySubmissions.date })
+    .from(dailySubmissions)
+    .where(eq(dailySubmissions.playerId, playerId));
+  return rows.map((r) => r.date);
+}
+
+/** Every points_ledger row of a player, as sorted JSON strings, to compare before and after. */
+async function ledgerOf(playerId: string): Promise<string[]> {
+  const rows = await db.select().from(pointsLedger).where(eq(pointsLedger.playerId, playerId));
+  return rows.map((r) => JSON.stringify(r)).sort();
+}
+
+/** Removes the daily_submissions rows the tests inserted for these players. */
+async function clearDaily(...playerIds: string[]): Promise<void> {
+  await db.delete(dailySubmissions).where(inArray(dailySubmissions.playerId, playerIds));
 }
 
 async function newPlayer(points = 0): Promise<string> {
@@ -244,41 +265,70 @@ describe("mergeGuest", () => {
   it("moves the guest's daily rounds on dates the player did not play", async () => {
     const player = await newPlayer();
     const guest = await newGuest(30);
-    await playDaily(guest.id, [dayAt(0), dayAt(1)]);
-    await playDaily(player, [dayAt(2)]);
-    await merge(player, guest.token);
-    expect(await roundsOf(player)).toEqual([`${dayAt(0)}/1`, `${dayAt(1)}/1`, `${dayAt(2)}/1`]);
-    expect(await roundsOf(guest.id)).toEqual([]);
-    const rows = await db.select().from(pointsLedger).where(eq(pointsLedger.playerId, guest.id));
-    expect(rows.some((r) => r.reason === "daily")).toBe(true);
+    try {
+      await playDaily(guest.id, [dayAt(0), dayAt(1)]);
+      await playDaily(player, [dayAt(2)]);
+      await merge(player, guest.token);
+      expect(await roundsOf(player)).toEqual([`${dayAt(0)}/1`, `${dayAt(1)}/1`, `${dayAt(2)}/1`]);
+      expect(await roundsOf(guest.id)).toEqual([]);
+      const rows = await db.select().from(pointsLedger).where(eq(pointsLedger.playerId, guest.id));
+      expect(rows.some((r) => r.reason === "daily")).toBe(true);
+    } finally {
+      await clearDaily(player, guest.id);
+    }
   });
 
   it("keeps the player's rounds on a date both played, and the guest's rounds stay with the guest", async () => {
     const player = await newPlayer();
     const guest = await newGuest();
-    await playDaily(guest.id, [dayAt(0)], 1);
-    await playDaily(guest.id, [dayAt(0)], 2);
-    await playDaily(player, [dayAt(0)], 1);
-    await merge(player, guest.token);
-    expect(await roundsOf(player)).toEqual([`${dayAt(0)}/1`]);
-    expect(await roundsOf(guest.id)).toEqual([`${dayAt(0)}/1`, `${dayAt(0)}/2`]);
+    try {
+      await playDaily(guest.id, [dayAt(0)], 1);
+      await playDaily(guest.id, [dayAt(0)], 2);
+      await playDaily(player, [dayAt(0)], 1);
+      await merge(player, guest.token);
+      expect(await roundsOf(player)).toEqual([`${dayAt(0)}/1`]);
+      expect(await roundsOf(guest.id)).toEqual([`${dayAt(0)}/1`, `${dayAt(0)}/2`]);
+    } finally {
+      await clearDaily(player, guest.id);
+    }
   });
 
   it("writes no daily_streak row when the moved rounds complete a streak", async () => {
     const player = await newPlayer();
     const guest = await newGuest();
-    await playDaily(
-      guest.id,
-      [4, 5, 6, 7, 8, 9].map((n) => dayAt(n)),
-    );
-    await playDaily(player, [dayAt(10)]);
-    await merge(player, guest.token);
-    const streaks = await db
-      .select()
-      .from(pointsLedger)
-      .where(and(eq(pointsLedger.playerId, player), eq(pointsLedger.reason, "daily_streak")));
-    expect(streaks).toHaveLength(0);
-    expect(await roundsOf(player)).toHaveLength(7);
+    try {
+      await playDaily(
+        guest.id,
+        [4, 5, 6, 7, 8, 9].map((n) => dayAt(n)),
+      );
+      await playDaily(player, [dayAt(10)]);
+      const ledgerBefore = await ledgerOf(player);
+      await merge(player, guest.token);
+      expect(await ledgerOf(player)).toEqual(ledgerBefore);
+      const streaks = await db
+        .select()
+        .from(pointsLedger)
+        .where(and(eq(pointsLedger.playerId, player), eq(pointsLedger.reason, "daily_streak")));
+      expect(streaks).toHaveLength(0);
+      expect(await roundsOf(player)).toHaveLength(7);
+    } finally {
+      await clearDaily(player, guest.id);
+    }
+  });
+
+  it("the player's streak after a merge counts the moved days as one run", async () => {
+    const player = await newPlayer();
+    const guest = await newGuest();
+    try {
+      await playDaily(guest.id, [dayAt(0), dayAt(1), dayAt(2)]);
+      await playDaily(player, [dayAt(3), dayAt(4), dayAt(5)]);
+      for (let round = 1; round <= 7; round++) await playDaily(player, [dayAt(6)], round);
+      expect(currentStreak(await playedDatesOf(player), dayAt(6))).toBe(4);
+      await merge(player, guest.token);
+      expect(currentStreak(await playedDatesOf(player), dayAt(6))).toBe(7);
+    } finally {
+      await clearDaily(player, guest.id);
+    }
   });
 
   it("P10: after a merge the player holds the union of both dates and the guest keeps the shared dates", async () => {
@@ -287,13 +337,17 @@ describe("mergeGuest", () => {
       fc.asyncProperty(fc.subarray(dates), fc.subarray(dates), async (guestDates, playerDates) => {
         const player = await newPlayer();
         const guest = await newGuest();
-        await playDaily(guest.id, guestDates);
-        await playDaily(player, playerDates);
-        await merge(player, guest.token);
-        const union = [...new Set([...guestDates, ...playerDates])].sort();
-        const shared = guestDates.filter((d) => playerDates.includes(d)).sort();
-        expect((await roundsOf(player)).map((r) => r.split("/")[0])).toEqual(union);
-        expect((await roundsOf(guest.id)).map((r) => r.split("/")[0])).toEqual(shared);
+        try {
+          await playDaily(guest.id, guestDates);
+          await playDaily(player, playerDates);
+          await merge(player, guest.token);
+          const union = [...new Set([...guestDates, ...playerDates])].sort();
+          const shared = guestDates.filter((d) => playerDates.includes(d)).sort();
+          expect((await roundsOf(player)).map((r) => r.split("/")[0])).toEqual(union);
+          expect((await roundsOf(guest.id)).map((r) => r.split("/")[0])).toEqual(shared);
+        } finally {
+          await clearDaily(player, guest.id);
+        }
       }),
       { numRuns: 12 },
     );
