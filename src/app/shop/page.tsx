@@ -30,7 +30,7 @@ export default async function Shop({ searchParams }: { searchParams: Query }) {
   if (!open) return <ShopClosed />;
   return (
     <ShopScreen
-      scenario={production ? undefined : parseScenario(first(query.scenario))}
+      scenario={production || !query.scenario ? undefined : parseScenario(first(query.scenario))}
       resumeRedeemId={first(query.redeem) ?? null}
     />
   );

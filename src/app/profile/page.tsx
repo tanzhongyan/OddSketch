@@ -22,5 +22,5 @@ export default async function Profile({
   if (!isShopEnabled({ override: env.FEATURE_FLAGS_OVERRIDE, production })) notFound();
   const query = await searchParams;
   const scenario = Array.isArray(query.scenario) ? query.scenario[0] : query.scenario;
-  return <ProfileScreen scenario={production ? undefined : parseScenario(scenario)} />;
+  return <ProfileScreen scenario={production || !scenario ? undefined : parseScenario(scenario)} />;
 }

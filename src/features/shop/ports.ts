@@ -1,12 +1,13 @@
-import type {
-  AppErrorCode,
-  CosmeticsListOutput,
-  DailyHistory,
-  Equipped,
-  InventoryItem,
-  PowerUpId,
-  PowerUpsListOutput,
-  Profile,
+import {
+  APP_ERROR_CODES,
+  type AppErrorCode,
+  type CosmeticsListOutput,
+  type DailyHistory,
+  type Equipped,
+  type InventoryItem,
+  type PowerUpId,
+  type PowerUpsListOutput,
+  type Profile,
 } from "@repo/shared/contract";
 
 export type {
@@ -35,7 +36,10 @@ export class PortError extends Error {
 
 /** The app code of a thrown value, or null when it carries none. */
 export function appCodeOf(error: unknown): AppErrorCode | null {
-  return error instanceof PortError ? error.appCode : null;
+  if (error instanceof PortError) return error.appCode;
+  if (typeof error !== "object" || error === null || !("data" in error)) return null;
+  const appCode = (error as { data?: { appCode?: unknown } }).data?.appCode;
+  return APP_ERROR_CODES.find((code) => code === appCode) ?? null;
 }
 
 export interface BuyInput {
