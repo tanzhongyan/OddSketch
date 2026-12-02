@@ -29,7 +29,6 @@ export type {
 } from "./types";
 
 // UI exports
-export { AdminAdQueueView } from "./components/admin-ad-queue-view";
 export { BillboardGridSkeleton } from "./components/billboard-grid";
 export { BillboardView } from "./components/billboard-view";
 export { CampaignView } from "./components/campaign-view";

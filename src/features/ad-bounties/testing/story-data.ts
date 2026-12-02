@@ -1,5 +1,5 @@
 import { makeFakeDrawing } from "~/features/canvas-engine";
-import type { DoodleRequest, Duel, DuelAd, PinnedDrawing, ReportedAd } from "../types";
+import type { DoodleRequest, Duel, DuelAd, PinnedDrawing } from "../types";
 
 const HOUR = 3_600_000;
 const at = (hours: number) => new Date(Date.UTC(2026, 10, 1, 12) + hours * HOUR).toISOString();
@@ -88,8 +88,4 @@ export function fixtureDuel(
     requesterName: "Bonebreak Bikes",
     ...overrides,
   };
-}
-
-export function fixtureReported(state: ReportedAd["state"], reports: number, seed = 1): ReportedAd {
-  return { adId: `report-${seed}`, reports, state, strokes: makeFakeDrawing(60 + seed) };
 }

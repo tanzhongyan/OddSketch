@@ -49,7 +49,10 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     key: "content",
     label: "Content",
-    items: [],
+    items: [
+      { label: "Requests", href: "/admin/requests", exact: true },
+      { label: "Moderation queue", href: "/admin/requests/queue" },
+    ],
   },
   {
     key: "people",
