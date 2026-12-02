@@ -112,3 +112,6 @@ export {
   ShopListScreen,
   ShopNewScreen,
 } from "./screens/shop/shop-screens";
+export { UserDetailView, type UserDetailViewProps } from "./screens/users/user-detail-view";
+export { UsersListView, type UsersListViewProps } from "./screens/users/users-list-view";
+export { UserDetailScreen, UsersListScreen } from "./screens/users/users-screens";
