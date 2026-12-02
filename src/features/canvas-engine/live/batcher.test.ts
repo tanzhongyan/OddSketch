@@ -42,6 +42,17 @@ describe("live op batcher", () => {
     ]);
   });
 
+  it("flushes the queue when colour or size changes, so each message has one style", () => {
+    const h = setup();
+    h.batcher.point(1, 2, p(1, 2, 0));
+    h.batcher.point(4, 5, p(3, 5, 1));
+    h.fire();
+    expect(h.sent).toEqual([
+      { op: "points", seq: 0, color: 1, size: 2, points: [p(1, 2, 0)] },
+      { op: "points", seq: 1, color: 4, size: 5, points: [p(3, 5, 1)] },
+    ]);
+  });
+
   it("sends nothing for an interval with no new points", () => {
     const h = setup();
     h.fire();

@@ -255,6 +255,7 @@ export function createOpBatcher(opts: {
 - `seq` starts at 0 for a fresh batcher and rises by one per message sent (R9.1, A8).
 - A `points` message carries colour and size (R9.5), at most `LIMITS.maxBatchPoints` points; a longer queue is split into several messages in the same flush.
 - An interval with no queued points sends nothing (R9.2).
+- A colour or size change flushes the queue first, so each `points` message has one style.
 
 ```ts
 // live/receiver.ts

@@ -21,7 +21,8 @@ const TEXT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 export function keyToAction(input: KeyInput): ShortcutAction | null {
   if (input.ctrlKey || input.metaKey || input.altKey || input.repeat) return null;
   const target = input.target;
-  if (target && (TEXT_TAGS.has(target.tagName ?? "") || target.isContentEditable)) return null;
+  if (target && (TEXT_TAGS.has((target.tagName ?? "").toUpperCase()) || target.isContentEditable))
+    return null;
   const key = input.key.toLowerCase();
   if (key === "b") return { type: "tool", tool: "pen" };
   if (key === "e") return { type: "tool", tool: "eraser" };

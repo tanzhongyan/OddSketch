@@ -1,3 +1,4 @@
+import { drawingByteSize } from "@repo/shared/contract";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DrawingRecorder } from "../recorder";
@@ -75,6 +76,7 @@ describe("P3 live messages rebuild the drawing", () => {
             const r = applyOp(state, op);
             expect(r.status).toBe("applied");
             state = r.state;
+            expect(state.bytes).toBe(drawingByteSize(state.strokes));
           }
           expect(state.strokes).toEqual(rec.strokes);
         },

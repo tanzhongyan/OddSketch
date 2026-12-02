@@ -272,7 +272,7 @@ Inputs the spec implies that no single feature test covers, most likely first. E
     ```ts
     it("plays 2500 ms at real speed: duration 2500, and elapsed 1250 shows points with t <= 1250", () => {});
     it("scales a 500 ms drawing up to 2000 and a 9000 ms drawing down to 3000, linearly", () => {
-      /* durations 2000 and 3000; at elapsed 1000 of the 9000 drawing, sourceT is 4500 */
+      /* durations 2000 and 3000; at elapsed 1000 of the 9000 drawing, sourceT is 3000 */
     });
     it("returns every point at elapsed >= duration, so the last frame equals the full drawing", () => {});
     it("drops strokes with no visible points and keeps partially drawn strokes", () => {});

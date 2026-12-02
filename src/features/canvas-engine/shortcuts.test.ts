@@ -20,6 +20,10 @@ describe("keyToAction", () => {
     expect(k("0")).toEqual({ type: "color", index: 10 });
   });
 
+  it("treats a lower-case tagName as a text field too", () => {
+    expect(k("b", { target: { tagName: "input" } })).toBeNull();
+  });
+
   it("returns null in input, textarea, select and contentEditable targets, for every mapped key", () => {
     const targets = [
       { tagName: "INPUT" },
