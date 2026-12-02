@@ -6,6 +6,7 @@ import { Eye, Lightbulb, Timer } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
+import { RatingAsk } from "~/features/feedback";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -245,6 +246,7 @@ function SummaryBody({
             Answer a Doodle Request
           </Link>
           <NextDig nextPromptAt={nextPromptAt} />
+          {!practice && buttonsShown ? <RatingAsk activity="daily" /> : null}
         </div>
         <span role="status" aria-live="polite" className="sr-only">
           {done ? `Reached ${layer.name}, ${summary.totalMetres} metres` : ""}

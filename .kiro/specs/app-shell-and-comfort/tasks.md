@@ -114,7 +114,7 @@
   - Check: at 375 and 1440, in Light and Dark: on `/`, `/rooms`, `/shop`, `/profile` and `/terms` tap the dock, pick Bug, type a note, send it, read the toast and see focus back on the dock; start a Daily round and see the dock gone until the round ends; on `/shop` at 375 pick an item and see the dock above the buy bar; run axe with the dialog open
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9_
 
-- [ ] 9. (FE, Opus 5.5) Rating ask after a session
+- [x] 9. (FE, Opus 5.5) Rating ask after a session
   - Files: create the planned `ask-rules.ts` in `src/features/feedback/` and its test, `src/features/feedback/components/rating-ask.tsx` with a story and a static markup test; modify `src/features/feedback/index.ts`
   - Files, one render call each: `src/features/daily-dig/components/daily-summary.tsx` (after the share button, ranked run only), `src/features/ghost-rooms/components/match-end.tsx` (after the standings), `src/features/ad-bounties/components/vote-duel-view.tsx` (a vote end state after `VOTE_SESSION_SIZE` votes or when no duel is left after one vote)
   - Produces: `RatingAsk`, `askDue`, `utcDay`, `VOTE_SESSION_SIZE`; property P7; the polite announcement; the "Thanks. That helps." state
