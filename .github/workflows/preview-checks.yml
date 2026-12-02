@@ -11,6 +11,10 @@ jobs:
     name: Migrate preview DB and deploy preview Worker
     if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
     environment: preview
+    # Two pull requests share one preview database: migrate one at a time, never cancel a running migration.
+    concurrency:
+      group: preview-database
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

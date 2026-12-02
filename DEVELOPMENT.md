@@ -201,6 +201,19 @@ Drizzle owns tables, columns, indexes, checks, foreign keys, and `.enableRLS()`.
 3. **Apply migration**: Run `make db-migrate` against your target database.
 4. **Drift verification**: Run `make db-check` to verify zero drift between `src/server/db/schema.ts` and `drizzle/`. `make db-check` requires no database and runs in `make verify`, `make check`, and git hooks.
 
+### Production deploy order and backward-compatible migrations
+
+`.github/workflows/deploy.yml` runs only after the CI workflow succeeds on `main`, for the commit CI checked. It then migrates the production database, deploys the Worker, and deploys the app, in that order. A manual `workflow_dispatch` run skips the CI wait, so use it only to redeploy a commit that already passed CI.
+
+Because the migration runs before the new app is live, the old app keeps serving traffic against the new schema for a while. **Every migration must be backward compatible with the app that is running when it applies.** Expand first, contract later:
+
+- Expand (safe in one deploy): add tables, add nullable or defaulted columns, add indexes.
+- Contract (a later deploy, after no running code reads the old shape): drop or rename columns or tables, add `NOT NULL` without a default, tighten constraints.
+
+Never expand and contract in the same deploy. If a change needs both, split it into two pull requests merged in separate deploys.
+
+Preview migrations on the shared preview database are serialised by the `preview-database` concurrency group in `.github/workflows/preview-checks.yml`.
+
 ### Database targets
 
 Different commands target different databases using the same migration commands with different `DATABASE_URL` values:
@@ -285,6 +298,8 @@ Chat and stroke traffic goes over WebSockets to the Cloudflare Worker and Room D
 ## Seed data cleanup
 
 The test and demo data scripts mark generated players and campaigns with `is_seed = true` (delivered in migration `0003_seed_markers.sql`).
+
+Seed and unseed scripts refuse to run unless `DATABASE_URL` points at a local host (`localhost`, `127.0.0.1`, `::1`, `postgres`, `host.docker.internal`). Pass `--allow-remote` to target another host; it is refused when `VERCEL_ENV=production`.
 
 ### Running unseed
 

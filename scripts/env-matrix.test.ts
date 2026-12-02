@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
@@ -108,5 +108,77 @@ describe("environment matrix drift", () => {
 
   it(".env.example does not contain a hard-coded oddsketch.app placeholder", () => {
     expect(envExample.toLowerCase()).not.toContain(["oddsketch", "app"].join("."));
+  });
+});
+
+describe("env guard: SKIP_ENV_VALIDATION and the service role key", () => {
+  const loadEnv = async (overrides: Record<string, string | undefined>) => {
+    vi.resetModules();
+    for (const [key, value] of Object.entries(overrides)) vi.stubEnv(key, value ?? "");
+    return import("../src/shared/config/env.js");
+  };
+  const ID = "11111111-1111-4111-8111-111111111111";
+  const PRODUCTION_ENV: Record<string, string> = {
+    NODE_ENV: "production",
+    VERCEL_ENV: "production",
+    NEXT_BUILDING: "",
+    SKIP_ENV_VALIDATION: "",
+    DATABASE_URL: "postgresql://postgres:password@localhost:5432/OddSketch",
+    NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
+    SUPER_ADMIN_USER_IDS: ID,
+    ADMIN_SESSION_SECRET: "a".repeat(32),
+    WORKER_URL: "https://rooms.example.com",
+    WORKER_SECRET: "w".repeat(32),
+    POWERUP_PROOF_SECRET: "p".repeat(32),
+    NEXT_PUBLIC_ROOMS_URL: "wss://rooms.example.com",
+    OPENAI_API_KEY: "sk-test-openai",
+    STRIPE_SECRET_KEY: "sk_test_123",
+    STRIPE_WEBHOOK_SECRET: "whsec_test_123",
+    CRON_SECRET: "c".repeat(32),
+    NEXT_PUBLIC_SITE_URL: "https://a.example",
+  };
+  const cleared = Object.fromEntries(
+    Object.keys(PRODUCTION_ENV)
+      .filter((k) => k !== "DATABASE_URL")
+      .map((k) => [k, undefined]),
+  );
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("boots in production when everything is set", async () => {
+    await expect(loadEnv(PRODUCTION_ENV)).resolves.toBeDefined();
+  });
+
+  it("requires SUPABASE_SERVICE_ROLE_KEY in production", async () => {
+    await expect(
+      loadEnv({ ...PRODUCTION_ENV, SUPABASE_SERVICE_ROLE_KEY: undefined }),
+    ).rejects.toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
+  });
+
+  it("still honours SKIP_ENV_VALIDATION outside production (Storybook, knip)", async () => {
+    await expect(
+      loadEnv({ ...cleared, NODE_ENV: "development", SKIP_ENV_VALIDATION: "1" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("ignores SKIP_ENV_VALIDATION when VERCEL_ENV=production", async () => {
+    await expect(
+      loadEnv({
+        ...cleared,
+        NODE_ENV: "development",
+        VERCEL_ENV: "production",
+        SKIP_ENV_VALIDATION: "1",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("ignores SKIP_ENV_VALIDATION when NODE_ENV=production", async () => {
+    await expect(
+      loadEnv({ ...cleared, NODE_ENV: "production", SKIP_ENV_VALIDATION: "1" }),
+    ).rejects.toThrow();
   });
 });

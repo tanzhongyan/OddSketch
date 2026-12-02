@@ -4,7 +4,7 @@
  * the recording day, and fake rounds 1 to 7 for the recording day itself.
  * Local and demo databases only; removal is `bun scripts/unseed.ts` (platform).
  *
- * Usage: bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [themeId1 ... themeId7]
+ * Usage: bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [themeId1 ... themeId7] [--allow-remote]
  */
 
 import { ROUNDS_PER_RUN, themeById, themeLabels, tierOf } from "@repo/shared/contract";
@@ -12,6 +12,7 @@ import { TRPCError } from "@trpc/server";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import type { Db } from "~/server/db";
 import { players } from "~/server/db/schema";
+import { assertSeedTarget, positionalArgs } from "./seed-guard";
 import { assertNotProductionEnv } from "./unseed";
 
 export interface SeedDailyDemoOptions {
@@ -238,21 +239,21 @@ export async function seedDailyDemo(
 if ((import.meta as unknown as { main?: boolean }).main) {
   try {
     assertNotProductionEnv(process.env, "seed daily demo");
+    assertSeedTarget(process.env, process.argv.slice(2));
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
   }
 
   const { isValidDateString } = await import("~/features/daily-dig");
-  const recordingDay = process.argv[2];
+  const [recordingDay, ...themeArgs] = positionalArgs(process.argv.slice(2));
   if (!recordingDay || !isValidDateString(recordingDay)) {
     process.stderr.write(
-      "Usage: bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [themeId1 ... themeId7]\n",
+      "Usage: bun scripts/seed-daily-demo.ts <YYYY-MM-DD> [themeId1 ... themeId7] [--allow-remote]\n",
     );
     process.exit(1);
   }
 
-  const themeArgs = process.argv.slice(3);
   const recordingThemeIds = themeArgs.length > 0 ? themeArgs : undefined;
   const { db } = await import("~/server/db");
   const result = await seedDailyDemo(db, { recordingDay, recordingThemeIds });

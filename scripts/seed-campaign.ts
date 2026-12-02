@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import type { Db } from "~/server/db";
 import { adEntries, campaignPlaces, campaigns, players } from "~/server/db/schema";
+import { assertSeedTarget } from "./seed-guard";
 import { assertNotProductionEnv } from "./unseed";
 
 export const SEED_BRAND = "Gloomy Gum";
@@ -123,6 +124,7 @@ if ((import.meta as unknown as { main?: boolean }).main) {
   const { env } = await import("~/shared/config/env");
   try {
     assertSeedAllowed({ nodeEnv: env.NODE_ENV, vercelEnv: env.VERCEL_ENV });
+    assertSeedTarget(process.env, process.argv.slice(2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

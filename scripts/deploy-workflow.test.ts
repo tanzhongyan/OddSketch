@@ -38,9 +38,28 @@ describe("production deploy workflow", () => {
   const deployYml = read(".github/workflows/deploy.yml");
   const jobs = parseJobs(deployYml);
 
-  it("replaces migrate.yml and triggers on push to main", () => {
+  it("replaces migrate.yml and runs only after the CI workflow succeeds on main", () => {
     expect(existsSync(path.join(ROOT, ".github/workflows/migrate.yml"))).toBe(false);
-    expect(deployYml).toMatch(/push:\s*\n\s+branches:\s*\[main\]/);
+    expect(deployYml).toMatch(/workflow_run:\s*\n\s+workflows:\s*\[CI\]/);
+    expect(deployYml).toMatch(/types:\s*\[completed\]/);
+    expect(deployYml).toMatch(/branches:\s*\[main\]/);
+    // A direct push trigger would migrate before checks pass.
+    expect(deployYml).not.toMatch(/^on:\s*\n\s+push:/m);
+    for (const job of Object.values(jobs)) {
+      expect(job).toContain("github.event.workflow_run.conclusion == 'success'");
+    }
+  });
+
+  it("deploys the exact commit CI checked, not the branch tip", () => {
+    expect(deployYml).toMatch(
+      /ref:\s*\$\{\{\s*github\.event\.workflow_run\.head_sha \|\| github\.sha\s*\}\}/,
+    );
+  });
+
+  it("documents the expand-then-contract migration rule", () => {
+    expect(deployYml).toMatch(/backward compatible/i);
+    expect(read("DEVELOPMENT.md")).toMatch(/backward compatible/i);
+    expect(read("DEVELOPMENT.md")).toMatch(/expand/i);
   });
 
   it("chains migrate -> deploy-worker -> deploy-app in environment production", () => {
@@ -96,6 +115,12 @@ describe("preview checks workflow", () => {
 
     expect(jobs.preview).toMatch(/needs:\s*\[prepare-preview\]/);
     expect(jobs.preview).toContain("github.event.deployment.environment == 'Preview'");
+  });
+
+  it("serialises preview migrations in one concurrency group without cancelling", () => {
+    expect(previewYml).toMatch(
+      /prepare-preview:[\s\S]*?concurrency:\s*\n\s+group:\s*preview-database\s*\n\s+cancel-in-progress:\s*false/,
+    );
   });
 
   it("pins every action reference in preview-checks.yml to a 40-char commit SHA", () => {

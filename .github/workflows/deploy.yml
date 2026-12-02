@@ -1,7 +1,16 @@
 name: Deploy
 
+# Runs only after the CI workflow has succeeded on main, for the commit CI checked.
+#
+# Migration rule: the migrate job runs BEFORE the new Worker and app are live, so the old
+# app keeps running against the new schema for a while. Every migration must therefore be
+# backward compatible with the running app: expand first (add columns, tables, nullable or
+# defaulted fields), ship the code that uses them, and contract (drop or rename columns,
+# add NOT NULL without a default) in a LATER deploy. Never expand and contract in one deploy.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -16,11 +25,13 @@ jobs:
   migrate:
     name: Migrate production database
     environment: production
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Set up Bun
@@ -41,11 +52,13 @@ jobs:
     name: Deploy production Worker
     needs: [migrate]
     environment: production
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Set up Bun
@@ -68,10 +81,12 @@ jobs:
     needs: [deploy-worker]
     environment: production
     runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Set up Bun

@@ -30,6 +30,7 @@ import {
   pointsLedger,
   votes,
 } from "~/server/db/schema";
+import { assertSeedTarget } from "./seed-guard";
 
 /**
  * Guard refusing execution in production or preview environments.
@@ -138,6 +139,7 @@ export async function unseed(db: Db): Promise<{ players: number; campaigns: numb
 if ((import.meta as unknown as { main?: boolean }).main) {
   try {
     assertNotProductionEnv(process.env);
+    assertSeedTarget(process.env, process.argv.slice(2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

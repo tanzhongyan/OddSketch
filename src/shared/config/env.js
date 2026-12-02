@@ -18,6 +18,16 @@ export const splitIdList = (value) =>
         ),
       ];
 
+/**
+ * `SKIP_ENV_VALIDATION` is for tooling (Storybook, knip) only. It is ignored on a production
+ * server: VERCEL_ENV=production, or NODE_ENV=production outside the browser.
+ * shortcut: the browser bundle of `build-storybook` runs with NODE_ENV=production and must keep skipping, so the NODE_ENV check is server-only.
+ */
+const skipValidation =
+  !!process.env.SKIP_ENV_VALIDATION &&
+  process.env.VERCEL_ENV !== "production" &&
+  !(process.env.NODE_ENV === "production" && typeof window === "undefined");
+
 export const env = createEnv({
   /**
    * Server-side variables. Reading one that fails validation stops the build and the server.
@@ -148,8 +158,9 @@ export const env = createEnv({
   },
   /**
    * Set `SKIP_ENV_VALIDATION` to skip validation in tooling such as Storybook or knip.
+   * Ignored in production (see `skipValidation` above).
    */
-  skipValidation: !!process.env.SKIP_ENV_VALIDATION,
+  skipValidation,
   /**
    * Treat empty strings as undefined, so `SOME_VAR=''` fails a required variable.
    */
@@ -182,7 +193,7 @@ export const isEnvTrue = (value) => value === true || value === "true";
  * of the environment matrix, production also requires `NEXT_PUBLIC_SITE_URL`, and mail
  * needs a sender when it is on.
  */
-if (typeof window === "undefined" && !process.env.SKIP_ENV_VALIDATION) {
+if (typeof window === "undefined" && !skipValidation) {
   const isBuilding = process.env.NEXT_BUILDING === "1";
   const isPreview = !isBuilding && env.VERCEL_ENV === "preview";
   const isProduction =
@@ -214,6 +225,9 @@ if (typeof window === "undefined" && !process.env.SKIP_ENV_VALIDATION) {
   }
   if (isProduction && !env.NEXT_PUBLIC_SITE_URL) {
     throw new Error("NEXT_PUBLIC_SITE_URL must be set in production environments.");
+  }
+  if (isProduction && !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY must be set in production environments.");
   }
   if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
     throw new Error("EMAIL_FROM is required when RESEND_API_KEY is set.");

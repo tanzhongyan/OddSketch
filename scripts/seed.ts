@@ -10,8 +10,10 @@ import { seedPowerUps } from "../src/features/power-ups/server";
 import { db } from "../src/server/db";
 import { examples, feedback } from "../src/server/db/schema";
 import { assertLocalDev } from "../src/shared/config/dev-guard";
+import { assertSeedTarget } from "./seed-guard";
 
 assertLocalDev();
+assertSeedTarget(process.env, process.argv.slice(2));
 
 /** Mulberry32 with a fixed seed: the same rows on every run. */
 const random = (() => {
