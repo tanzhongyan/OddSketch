@@ -1,12 +1,21 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { lookOf, useMe, useProfilePort, useShop, useStatusRegion } from "~/features/shop";
+import {
+  equippedOf,
+  lookOf,
+  useMe,
+  useProfilePort,
+  useShop,
+  useStatusRegion,
+} from "~/features/shop";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import { statsOf, weekOf } from "../view-model";
+import { historyRows, ownedByKind, statsOf, weekOf } from "../view-model";
 import { RegionError } from "./async-notice";
+import { InventoryGrid } from "./inventory-grid";
+import { PowerUpStock } from "./power-up-stock";
 import { ProfileCard } from "./profile-card";
 import { WeekChart } from "./week-chart";
 
@@ -25,7 +34,9 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <StickerCard className="gap-0.5 px-3.5 py-2.5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="m-0 font-pixel text-3xl leading-tight min-[700px]:text-4xl">{value}</dd>
+      <dd className="m-0 font-pixel text-2xl leading-tight whitespace-nowrap min-[700px]:text-3xl">
+        {value}
+      </dd>
     </StickerCard>
   );
 }
@@ -37,7 +48,7 @@ export function ProfileClient() {
   const { announce, region } = useStatusRegion();
   const port = useProfilePort();
   const me = useMe();
-  const { list } = useShop({ onAnnounce: announce });
+  const { list, powerUps, equip } = useShop({ onAnnounce: announce });
   const history = useQuery({
     queryKey: ["profile", "history", HISTORY_LIMIT],
     queryFn: () => port.history(HISTORY_LIMIT),
@@ -66,6 +77,8 @@ export function ProfileClient() {
     );
   }
 
+  const equipped = shop ? equippedOf(shop.inventory, shop.catalogue) : (profile?.equipped ?? {});
+  const ownedGroups = shop ? ownedByKind(shop.inventory, shop.catalogue, equipped) : [];
   const stats = profile && history.data ? statsOf(history.data, profile) : null;
   const tiles = stats
     ? [
@@ -76,38 +89,28 @@ export function ProfileClient() {
               ? "..."
               : `${streak.data} ${streak.data === 1 ? "day" : "days"}`,
         },
+        { label: "Days played", value: String(stats.daysPlayed) },
         { label: "Total depth", value: metres(stats.totalDepth) },
         { label: "Best dig", value: metres(stats.bestDepth) },
         { label: "Points", value: shop ? shop.balance.toLocaleString("en") : "..." },
-        ...(profile?.linked ? [{ label: "Multiplayer wins", value: String(stats.wins) }] : []),
+        ...(profile?.linked
+          ? [
+              { label: "Multiplayer wins", value: String(stats.wins) },
+              { label: "Room matches", value: String(stats.matches) },
+            ]
+          : []),
       ]
     : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pt-2 pb-8 min-[700px]:min-h-[calc(100dvh-72px)] min-[700px]:px-6">
+    <main className="mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pt-2 pb-24 min-[700px]:min-h-[calc(100dvh-72px)] min-[700px]:px-6 min-[700px]:pb-8">
       {region}
-      <div className="flex flex-col gap-3 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)] min-[700px]:flex-1 min-[700px]:items-stretch min-[700px]:gap-5 min-[1100px]:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        {profile ? (
-          <ProfileCard profile={profile} look={lookOf(shop?.catalogue ?? [], profile.equipped)} />
-        ) : (
-          <ProfileSkeleton />
-        )}
-        <div className="flex min-w-0 flex-col gap-4">
-          {tiles ? (
-            <dl className="m-0 grid grid-cols-2 gap-3 min-[700px]:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] min-[700px]:gap-3.5">
-              {tiles.map((tile) => (
-                <Stat key={tile.label} label={tile.label} value={tile.value} />
-              ))}
-            </dl>
-          ) : history.isError ? null : (
-            <Skeleton className="h-24 w-full" />
-          )}
-          {history.isError ? (
-            <RegionError message="Your digs did not load." onRetry={() => void history.refetch()} />
-          ) : history.data ? (
-            <WeekChart bars={weekOf(history.data)} />
+      <div className="flex flex-col gap-3 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)] min-[700px]:flex-1 min-[700px]:items-start min-[700px]:gap-5 min-[1100px]:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3 min-[700px]:sticky min-[700px]:top-2">
+          {profile ? (
+            <ProfileCard profile={profile} look={lookOf(shop?.catalogue ?? [], equipped)} />
           ) : (
-            <Skeleton className="h-72 w-full" />
+            <ProfileSkeleton />
           )}
           {profile ? (
             profile.linked ? (
@@ -117,14 +120,62 @@ export function ProfileClient() {
                 </p>
               </StickerCard>
             ) : (
-              <StickerCard variant="dashed" className="py-3">
+              <StickerCard variant="dashed" className="gap-1 py-3">
                 <p className="m-0">
                   You are playing as a guest. Sign in at the top right to keep your points,
                   cosmetics and streak.
                 </p>
+                <p className="m-0 text-sm text-muted-foreground">
+                  Room wins are not stored for guests.
+                </p>
               </StickerCard>
             )
           ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          {tiles ? (
+            <dl className="m-0 grid grid-cols-2 gap-3 min-[700px]:grid-cols-[repeat(auto-fit,minmax(145px,1fr))] min-[700px]:gap-3.5">
+              {tiles.map((tile) => (
+                <Stat key={tile.label} label={tile.label} value={tile.value} />
+              ))}
+            </dl>
+          ) : history.isError ? null : (
+            <Skeleton className="h-24 w-full" />
+          )}
+
+          {powerUps.isError ? (
+            <RegionError
+              message="Your power-ups did not load."
+              onRetry={() => void powerUps.refetch()}
+            />
+          ) : powerUps.data ? (
+            <PowerUpStock offers={powerUps.data.powerUps} />
+          ) : (
+            <Skeleton className="h-28 w-full" />
+          )}
+
+          {history.isError ? (
+            <RegionError message="Your digs did not load." onRetry={() => void history.refetch()} />
+          ) : history.data ? (
+            <WeekChart bars={weekOf(history.data)} rows={historyRows(history.data)} />
+          ) : (
+            <Skeleton className="h-72 w-full" />
+          )}
+
+          {list.isError ? (
+            <RegionError
+              message="Your cosmetics did not load."
+              onRetry={() => void list.refetch()}
+            />
+          ) : shop ? (
+            <InventoryGrid
+              groups={ownedGroups}
+              pendingId={equip.isPending ? (equip.variables?.cosmeticId ?? null) : null}
+              onEquip={(item) => equip.mutate({ cosmeticId: item.id, name: item.name })}
+            />
+          ) : (
+            <Skeleton className="h-64 w-full" />
+          )}
         </div>
       </div>
     </main>

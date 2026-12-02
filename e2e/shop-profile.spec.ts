@@ -122,13 +122,64 @@ test("a sold-out answer from the server shows a toast", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the profile shows the avatar, stats and the last seven digs", async ({ page }) => {
+test("the profile shows the avatar, stats, power-ups, assisted history and inventory", async ({
+  page,
+}) => {
   await page.goto("/profile");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Moody Teapot");
   await expect(page.getByText("Linked to Google · progress is saved")).toBeVisible();
   await expect(page.getByText("Multiplayer wins")).toBeVisible();
+  await expect(page.getByText("Room matches")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Last 7 digs" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Clay Cellar" }).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("list", { name: "Daily dig history" })
+      .getByRole("listitem")
+      .filter({ hasText: "18 Nov" })
+      .getByText("Assisted", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Power-ups" }).getByText("1 free today"),
+  ).toBeVisible();
+  const inventory = page.getByRole("region", { name: "Your cosmetics" });
+  await expect(inventory.getByText("Refunded", { exact: true })).toBeVisible();
+  await expect(inventory.getByText("On hold", { exact: true })).toBeVisible();
+});
+
+test("equipping Washi Tape from profile inventory persists after reload and Peek stock shows", async ({
+  page,
+}) => {
+  await page.goto("/shop");
+  await page.getByRole("button", { name: "Redeem for 300 pts: Washi Tape" }).first().click();
+  await page.getByRole("button", { name: "Redeem", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Redeemed Washi Tape");
+
+  await page.getByRole("button", { name: "Redeem for 150 pts: Peek" }).first().click();
+  await page.getByRole("button", { name: "Redeem", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Redeemed Peek");
+
+  await page.goto("/profile");
+  await expect(page.getByRole("region", { name: "Power-ups" }).getByText("1 held")).toBeVisible();
+
+  const inventory = page.getByRole("region", { name: "Your cosmetics" });
+  await inventory.getByRole("button", { name: "Equip: Washi Tape" }).click();
+  await expect(page.getByRole("status")).toHaveText("Equipped Washi Tape");
+
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Frame Washi Tape/ })).toBeVisible();
+});
+
+test("empty profile shows Nothing dug yet link to /daily and No power-ups yet", async ({
+  page,
+}) => {
+  await page.goto("/profile?scenario=empty");
+  await expect(page.getByText("Nothing dug yet")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Play Daily Dig" })).toHaveAttribute(
+    "href",
+    "/daily",
+  );
+  await expect(page.getByText("No power-ups yet.")).toBeVisible();
 });
 
 test("a guest profile points to sign-in at the top right", async ({ page }) => {
@@ -138,6 +189,7 @@ test("a guest profile points to sign-in at the top right", async ({ page }) => {
       "You are playing as a guest. Sign in at the top right to keep your points, cosmetics and streak.",
     ),
   ).toBeVisible();
+  await expect(page.getByText("Room wins are not stored for guests.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Save your bones" })).toHaveCount(0);
 });
 

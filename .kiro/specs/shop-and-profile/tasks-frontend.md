@@ -55,7 +55,7 @@
   - Proof: `bunx playwright test e2e/shop-profile.spec.ts`
   - _Requirements: 1.1 to 1.7, 2.6, 2.7, 3.1 to 3.8, 4.1 to 4.5, 7.1, 8.2, 8.3, 10.2_
 
-- [ ] F4. (FE, Opus 5.5) Profile inventory, power-ups and assisted mark
+- [x] F4. (FE, Opus 5.5) Profile inventory, power-ups and assisted mark
   - Files: `src/features/profile/view-model.ts`, `view-model.test.ts`, create `components/inventory-grid.tsx`, `inventory-grid.stories.tsx`, `components/power-up-stock.tsx`, `power-up-stock.stories.tsx`; `components/profile-client.tsx`; `e2e/shop-profile.spec.ts`
   - Produces: owned cosmetics grouped by kind with Equip, Equipped, Refunded and On hold; held power-ups and free uses; the Assisted tag on history rows
   - Check: at 375 px and 1440 px, Light and Dark: open `/profile`, equip Washi Tape from the inventory, reload and see it equipped on the profile card; see the Peek count; see an Assisted day in history; as a guest see the link card; axe passes
