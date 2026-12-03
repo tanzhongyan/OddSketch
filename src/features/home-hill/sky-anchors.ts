@@ -20,8 +20,10 @@ export interface Size {
 
 /** Wood frame around a board: 3 px border plus 6 px padding. A frame is the board plus this on each side. */
 export const WOOD = 9;
-/** Free space a board keeps from every obstacle. */
+/** Free space a board's whole box keeps from the title, kite, sun, cloud, ghost and the other board. */
 export const SKY_CLEARANCE = 8;
+/** Free space a board's content keeps from signs, buttons, house cards, the "+N more" card and the Round card. */
+export const CONTENT_CLEARANCE = 2;
 /** Search step for a board's top-left corner. */
 const SKY_GRID = 2;
 /** Gap between board A's content and the sign, title or kite it sits beside (the a4acd07 anchor). */
@@ -143,7 +145,11 @@ function anchoredA(layout: SkyLayout): Box | null {
   const frame = frameOf(SKY_A_BOARD);
   const box = { x: left - WOOD, y: top - WOOD, w: frame.w, h: frame.h };
   const inside = box.y >= 0 && box.y + box.h <= area.h;
-  return inside && clears(box, obstacles) && clears(contentOf(box), contentObstacles) ? box : null;
+  return inside &&
+    clears(box, obstacles) &&
+    clears(contentOf(box), contentObstacles, CONTENT_CLEARANCE)
+    ? box
+    : null;
 }
 
 export function skyBoardPositions(layout: SkyLayout): {
@@ -156,7 +162,7 @@ export function skyBoardPositions(layout: SkyLayout): {
   const freeFor =
     (whole: readonly Box[], content: readonly Box[]) =>
     (box: Box): boolean =>
-      clears(box, whole) && clears(contentOf(box), content);
+      clears(box, whole) && clears(contentOf(box), content, CONTENT_CLEARANCE);
 
   const spotA = findFreeSpot(freeFor(obstacles, contentObstacles), area, frameA, {
     x: ghostRooms.x + ghostRooms.w / 2 - frameA.w / 2,
