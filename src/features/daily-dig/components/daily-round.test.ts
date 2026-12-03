@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { liveMessage, ROUND_GRID_COLUMNS } from "./daily-round";
+import { CONTROLS_ROW_CLASS, liveMessage, ROUND_GRID_COLUMNS } from "./daily-round";
 
 describe("ROUND_GRID_COLUMNS", () => {
   it("keeps the drawing widths", () => {
     expect(ROUND_GRID_COLUMNS).toContain("340px");
     expect(ROUND_GRID_COLUMNS).toContain("300px");
     expect(ROUND_GRID_COLUMNS).not.toMatch(/420px|520px/);
+  });
+});
+
+describe("CONTROLS_ROW_CLASS", () => {
+  it("fixes the controls row height from 700 px up, so a wrap cannot resize the canvas", () => {
+    expect(CONTROLS_ROW_CLASS).toMatch(/min-\[700px\]:h-\[\d+px\]/);
+    expect(CONTROLS_ROW_CLASS).toMatch(/min-\[1180px\]:h-\[\d+px\]/);
   });
 });
 

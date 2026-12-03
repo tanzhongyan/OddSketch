@@ -35,3 +35,16 @@ export const LongHandle: Story = {
     ],
   },
 };
+
+/** Test fixture: the roster with a real character on each seat and one unknown id (Blobby). */
+export const Characters: Story = {
+  args: {
+    players: [
+      makePlayer({ id: "c1", handle: "Cloudy", character: "lil-cloud" }),
+      makePlayer({ id: "c2", handle: "Worm", character: "sir-wiggles" }),
+      makePlayer({ id: "c3", handle: "Cat", character: "mewsper" }),
+      makePlayer({ id: "c4", handle: "Mystery", character: "not-a-character" }),
+    ],
+    holderId: null,
+  },
+};

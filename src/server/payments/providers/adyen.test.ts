@@ -169,7 +169,7 @@ describe("adyen createCheckout", () => {
     const provider = createAdyenProvider(config({ fetch: fetchFake as unknown as typeof fetch }));
     const result = await provider.createCheckout({
       orderId: ORDER_ID,
-      productName: "OddSketch sponsor: SGD 5",
+      productName: "OddSketch sponsor: USD 2",
       amountMinor: 500,
       currency: "SGD",
       returnUrl: "https://oddsketch.test/sponsor",

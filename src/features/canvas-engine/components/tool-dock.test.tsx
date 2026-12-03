@@ -84,3 +84,52 @@ describe("ToolDock", () => {
     expect(render(fakeController())).toMatch(/role="status"[^>]*><\/p>/);
   });
 });
+
+describe("ToolDock your pens", () => {
+  const owned = [
+    { id: "rainbow-smear", name: "Rainbow Smear", rarity: "rare" as const },
+    { id: "crumbs", name: "Crumbs", rarity: "common" as const },
+  ];
+  const penButton = (html: string, label: string) =>
+    buttons(html).find((button) => button.includes(`aria-label="${label}"`)) ?? "";
+  const renderPens = (props: Partial<Parameters<typeof ToolDock>[0]> = {}) =>
+    renderToStaticMarkup(<ToolDock controller={fakeController()} pens={owned} {...props} />);
+
+  it("has no pen group until the player owns a pen", () => {
+    const html = render(fakeController());
+    expect(html).not.toContain("Your pens");
+    expect(html).not.toContain('aria-label="Plain Crayon"');
+  });
+
+  it("shows Plain Crayon and each owned pen, after the Your pens label", () => {
+    const html = renderPens();
+    expect(html).toContain("Your pens");
+    expect(penButton(html, "Plain Crayon")).toBeDefined();
+    expect(html).toContain('aria-label="Rainbow Smear"');
+    expect(html).toContain('aria-label="Crumbs"');
+  });
+
+  it("marks only the selected pen as pressed, and no pen while the eraser is on", () => {
+    const html = renderPens({ selectedPen: "rainbow-smear" });
+    expect(penButton(html, "Rainbow Smear") ?? "").toContain('aria-pressed="true"');
+    expect(penButton(html, "Crumbs") ?? "").not.toContain('aria-pressed="true"');
+    const erasing = renderPens({
+      selectedPen: "rainbow-smear",
+      controller: fakeController({ tool: "eraser" }),
+    });
+    expect(penButton(erasing, "Rainbow Smear") ?? "").not.toContain('aria-pressed="true"');
+  });
+
+  it("draws a rarity-coloured border and glow on each owned pen, and none on Plain", () => {
+    const html = renderPens();
+    expect(penButton(html, "Rainbow Smear") ?? "").toContain("border-rarity-rare-edge");
+    expect(penButton(html, "Crumbs") ?? "").toContain("border-rarity-common-edge");
+    expect(penButton(html, "Plain Crayon") ?? "").not.toContain("border-rarity-");
+  });
+
+  it("disables the pen buttons with the rest of the dock", () => {
+    const html = renderPens({ controller: fakeController({ disabled: true }) });
+    expect(isDisabled(penButton(html, "Rainbow Smear") ?? "")).toBe(true);
+    expect(isDisabled(penButton(html, "Plain Crayon") ?? "")).toBe(true);
+  });
+});

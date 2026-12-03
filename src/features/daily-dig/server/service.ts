@@ -2,6 +2,7 @@ import { ROUNDS_PER_RUN, type Tier, themeById, themeLabels, tierOf } from "@repo
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
+import { equippedOf } from "~/features/cosmetics/server";
 import { earnPlayPoints, type Tx } from "~/features/points";
 import { assistedDates, powerUpsByRound } from "~/features/power-ups/server";
 import type { Db } from "~/server/db";
@@ -273,6 +274,9 @@ export async function insertSubmission(
     tier: Tier | null;
     depth: number;
     strokes: Drawing | SubmitInput["drawing"] | null;
+    /** The artist's equipped frame and pen; omitted rows store null (Doodle Box, plain). */
+    frame?: string | null;
+    pen?: string | null;
   },
 ): Promise<{ id: number } | null> {
   const inserted = await txOrDb
@@ -287,6 +291,8 @@ export async function insertSubmission(
       tier: row.tier,
       depth: row.depth,
       strokes: row.strokes,
+      frame: row.frame ?? null,
+      pen: row.pen ?? null,
     })
     .onConflictDoNothing()
     .returning({ id: dailySubmissions.id });
@@ -415,6 +421,7 @@ export async function submitDaily(
       valid && themeId && input.label !== null ? tierOf(themeId, input.label) : null;
     const depth = roundDepth(tier);
 
+    const looks = await equippedOf(tx, playerId);
     const inserted = await insertSubmission(tx, {
       playerId,
       date: input.date,
@@ -425,6 +432,8 @@ export async function submitDaily(
       tier,
       depth,
       strokes: input.drawing,
+      frame: looks.frame,
+      pen: looks.pen,
     });
 
     if (!inserted) {
@@ -445,39 +454,53 @@ export async function submitDaily(
     }
 
     const dayRows = await tx
-      .select({ id: dailySubmissions.id })
+      .select({ id: dailySubmissions.id, depth: dailySubmissions.depth })
       .from(dailySubmissions)
       .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, input.date)));
     const isFirstRound = dayRows.every((r) => r.id >= inserted.id);
+    const totalMetres = totalDepth(dayRows.map((r) => r.depth));
 
     const streak = await streakAsOf(tx, playerId, input.date);
 
-    if (depth > 0) {
-      await earnPlayPoints(tx, {
-        playerId,
-        amount: depth,
-        source: "daily",
-        refKey: `${input.date}#${input.round}`,
-      });
-    }
+    // Points shown are the amounts credited (the daily cap may cut them), as resultFromRow reads them back.
+    const depthPoints =
+      depth > 0
+        ? (
+            await earnPlayPoints(tx, {
+              playerId,
+              amount: depth,
+              source: "daily",
+              refKey: `${input.date}#${input.round}`,
+            })
+          ).credited
+        : 0;
 
-    if (isFirstRound && streakBonusFor(streak) > 0) {
-      await earnPlayPoints(tx, {
-        playerId,
-        amount: STREAK_BONUS,
-        source: "daily_streak",
-        refKey: input.date,
-      });
-    }
+    const streakBonus =
+      isFirstRound && streakBonusFor(streak) > 0
+        ? (
+            await earnPlayPoints(tx, {
+              playerId,
+              amount: STREAK_BONUS,
+              source: "daily_streak",
+              refKey: input.date,
+            })
+          ).credited
+        : 0;
 
-    const [stored] = await tx
-      .select()
-      .from(dailySubmissions)
-      .where(eq(dailySubmissions.id, inserted.id));
-    if (!stored) {
-      throw new Error("Inserted submission row missing");
-    }
-    return await resultFromRow(tx, now, stored);
+    return {
+      date: input.date,
+      dayNumber: Math.max(1, dayNumber(input.date)),
+      round: input.round,
+      valid,
+      outcome: storedOutcome({ valid, label: input.label }),
+      label: input.label,
+      tier,
+      metres: depth,
+      totalMetres,
+      layer: layerOf(totalMetres),
+      streak,
+      points: { depth: depthPoints, streakBonus },
+    };
   });
 }
 
@@ -715,6 +738,8 @@ export async function getSummary(
       tier: (r.tier as Tier | null) ?? null,
       metres: r.depth,
       powerUp: powerUps.get(r.round) ?? null,
+      frame: r.frame ?? null,
+      pen: r.pen ?? null,
     })),
     totalMetres,
     layer,

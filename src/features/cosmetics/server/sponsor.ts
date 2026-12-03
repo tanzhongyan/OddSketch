@@ -44,31 +44,39 @@ export async function sponsorTiersFor(
     .where(
       inArray(
         cosmetics.id,
-        SPONSOR_TIERS.map((tier) => tier.cosmeticId),
+        SPONSOR_TIERS.flatMap((tier) => [...tier.cosmeticIds]),
       ),
     );
   const owned = playerId ? await sponsorItemsOf(db, playerId) : new Set<string>();
   const tiers: SponsorTierView[] = [];
   for (const tier of SPONSOR_TIERS) {
-    const item = items.find((row) => row.id === tier.cosmeticId);
-    if (!item) continue;
     const product = PRODUCTS[tier.productKey];
+    const tierItems = tier.cosmeticIds.flatMap((id) => {
+      const item = items.find((row) => row.id === id);
+      return item ? [{ cosmetic: cosmeticOut(item), owned: owned.has(id) }] : [];
+    });
     tiers.push({
       tier: tier.tier,
       priceMinor: product.amountMinor,
       currency: product.currency,
-      cosmetic: cosmeticOut(item),
+      items: tierItems,
       bonusPoints: tier.bonusPoints,
-      owned: owned.has(tier.cosmeticId),
     });
   }
   return { tiers, open: checkoutOpen() };
 }
 
-/** A uuid fixed by player, product and a 10-minute bucket, so a double click reuses one checkout. */
-export function checkoutOrderId(playerId: string, productKey: string, now: number): string {
+/** A uuid fixed by player, product, picked item and a 10-minute bucket, so a double click reuses one checkout. */
+export function checkoutOrderId(
+  playerId: string,
+  productKey: string,
+  cosmeticId: string,
+  now: number,
+): string {
   const bucket = Math.floor(now / CHECKOUT_BUCKET_MS);
-  const hex = createHash("sha256").update(`${playerId}:${productKey}:${bucket}`).digest("hex");
+  const hex = createHash("sha256")
+    .update(`${playerId}:${productKey}:${cosmeticId}:${bucket}`)
+    .digest("hex");
   const variant = ((Number.parseInt(hex[16] ?? "0", 16) & 0x3) | 0x8).toString(16);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
@@ -76,18 +84,21 @@ export function checkoutOrderId(playerId: string, productKey: string, now: numbe
 /** Starts the hosted checkout for one tier. The webhook later grants the item and bonus. */
 export async function startSponsorCheckout(
   db: Db,
-  input: { playerId: string; tier: SponsorTierId; now: number },
+  input: { playerId: string; tier: SponsorTierId; cosmeticId: string; now: number },
 ): Promise<{ url: string }> {
   const tier = sponsorTier(input.tier);
-  if ((await sponsorItemsOf(db, input.playerId)).has(tier.cosmeticId)) {
-    throw appError("already_owned", "You already have this tier");
+  if (!tier.cosmeticIds.includes(input.cosmeticId)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "That item is not in this price" });
+  }
+  if ((await sponsorItemsOf(db, input.playerId)).has(input.cosmeticId)) {
+    throw appError("already_owned", "You already have this item");
   }
   const provider = getOrderProvider();
   if (!provider?.isConfigured()) {
     throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Checkout is not available" });
   }
   const product = PRODUCTS[tier.productKey];
-  const orderId = checkoutOrderId(input.playerId, tier.productKey, input.now);
+  const orderId = checkoutOrderId(input.playerId, tier.productKey, input.cosmeticId, input.now);
   // The Order exists before the provider is called, so a webhook for it always finds a row.
   await db
     .insert(orders)
@@ -97,6 +108,7 @@ export async function startSponsorCheckout(
       providerRef: null,
       playerId: input.playerId,
       productKey: tier.productKey,
+      cosmeticId: input.cosmeticId,
       amountMinor: product.amountMinor,
       currency: product.currency,
     })
@@ -114,6 +126,7 @@ export async function startSponsorCheckout(
       playerId: input.playerId,
       tier: tier.tier,
       productKey: tier.productKey,
+      cosmeticId: input.cosmeticId,
     },
   });
   await db

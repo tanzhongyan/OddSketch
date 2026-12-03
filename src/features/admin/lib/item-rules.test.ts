@@ -29,7 +29,7 @@ const sponsorItem: ItemInput = {
   rarity: "unobtainable",
   obtain: "sponsor",
   pricePoints: null,
-  sponsorTier: "sgd-15",
+  sponsorTier: "usd-4",
   stock: null,
   endsAt: null,
   grantsPowerUp: null,
@@ -126,7 +126,7 @@ describe("checkItemChange", () => {
     const existingSponsor: ExistingItem = { ...sponsorItem, retiredAt: null };
     const staffTierEdit = checkItemChange(
       existingSponsor,
-      { ...sponsorItem, sponsorTier: "sgd-50" },
+      { ...sponsorItem, sponsorTier: "usd-10" },
       0,
       now,
       "staff",

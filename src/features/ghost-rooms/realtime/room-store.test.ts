@@ -266,3 +266,14 @@ describe("acquireRoomStore", () => {
     expect(created).toBe(2);
   });
 });
+
+describe("leave", () => {
+  it("sends leave, then closes the channel so the socket does not reconnect", () => {
+    const clock = createFakeClock(1000);
+    const ch = fakeChannel(clock.now);
+    const store = createRoomStore(ch.channel, clock);
+    store.leave();
+    expect(ch.sent).toEqual([{ type: "leave" }]);
+    expect(ch.closed()).toBe(1);
+  });
+});

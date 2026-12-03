@@ -148,6 +148,19 @@
         "properties": {
           "type": {
             "type": "string",
+            "const": "leave"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
             "const": "stroke"
           },
           "turnId": {

@@ -90,9 +90,9 @@ One-off payments. A linked account is required. Refunds revoke the item (S32). S
 
 | Tier   | Name              | Kind      | Look                                                                  | Animation                                                                                                                   | Sponsor page copy                                               |
 | ------ | ----------------- | --------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| SGD 5  | Gold Sticker Pack | Frame     | Frame of shiny gold star stickers, each with a white glint            | Glints sweep around the border every few seconds                                                                            | You get a gold star frame that twinkles on your profile.        |
-| SGD 15 | Goldie            | Character | Blobby in a gold-foil sheet and a small paper crown, cheeks sparkling | Idle shimmer. Cheer: crown spins and confetti coins fall                                                                    | You get Goldie, a golden ghost with a crown and a coin shower.  |
-| SGD 50 | The Golden Spoon  | Tool      | Huge gold spoon with a ribbon bow, rainbow wax shine along the bowl   | "Ding-a-ling" on each hit. Blocks turn into gold dust. At the end the spoon bends into a heart and blows a kiss of sparkles | You get The Golden Spoon, the shiniest digger in the graveyard. |
+| USD 2  | Gold Sticker Pack | Frame     | Frame of shiny gold star stickers, each with a white glint            | Glints sweep around the border every few seconds                                                                            | You get a gold star frame that twinkles on your profile.        |
+| USD 4  | Goldie            | Character | Blobby in a gold-foil sheet and a small paper crown, cheeks sparkling | Idle shimmer. Cheer: crown spins and confetti coins fall                                                                    | You get Goldie, a golden ghost with a crown and a coin shower.  |
+| USD 10 | The Golden Spoon  | Tool      | Huge gold spoon with a ribbon bow, rainbow wax shine along the bowl   | "Ding-a-ling" on each hit. Blocks turn into gold dust. At the end the spoon bends into a heart and blows a kiss of sparkles | You get The Golden Spoon, the shiniest digger in the graveyard. |
 
 ### Sponsor page pitch lines
 

@@ -15,6 +15,20 @@
       "when": 1796284662866,
       "tag": "0001_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796302529974,
+      "tag": "0002_ambiguous_master_mold",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796302815573,
+      "tag": "0003_sudden_black_panther",
+      "breakpoints": true
     }
   ]
 }

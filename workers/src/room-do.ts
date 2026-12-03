@@ -27,6 +27,8 @@ interface Attachment {
   userId: string;
   handle: string;
   linked: boolean;
+  character?: string;
+  pen?: string;
 }
 
 export type InitOutcome =
@@ -120,6 +122,8 @@ export class RoomDO extends DurableObject<Env> {
       userId,
       handle: decodeURIComponent(request.headers.get(USER_HEADERS.handle) ?? "Ghost"),
       linked: request.headers.get(USER_HEADERS.linked) === "true",
+      character: request.headers.get(USER_HEADERS.character) ?? undefined,
+      pen: request.headers.get(USER_HEADERS.pen) ?? undefined,
     };
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
@@ -128,7 +132,13 @@ export class RoomDO extends DurableObject<Env> {
     await this.apply({
       kind: "join",
       conn: attachment.conn,
-      user: { id: userId, handle: attachment.handle, linked: attachment.linked },
+      user: {
+        id: userId,
+        handle: attachment.handle,
+        linked: attachment.linked,
+        character: attachment.character,
+        pen: attachment.pen,
+      },
       now: Date.now(),
     });
     return new Response(null, { status: 101, webSocket: client });

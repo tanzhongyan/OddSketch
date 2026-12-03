@@ -281,6 +281,7 @@ export function MatchScreen({
               <>
                 <StaticCanvas
                   strokes={state.remote.strokes}
+                  pen={holder?.pen}
                   fill
                   className="mx-auto min-[1180px]:max-w-[calc((100dvh-440px)*4/3)]"
                 />

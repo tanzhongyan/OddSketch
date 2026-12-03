@@ -87,6 +87,8 @@ export interface OrderRecord {
   providerRef: string | null;
   playerId: string;
   productKey: string;
+  /** The sponsor item the buyer picked at checkout. */
+  cosmeticId: string | null;
   amountMinor: number;
   currency: string;
   status: OrderStatus;

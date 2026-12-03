@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { CATALOGUE_SEED } from "~/features/cosmetics";
 import { fixturePlayers, LONG_HANDLE, makePlayer } from "../testing/room-fixtures";
 import { PlayerSlot } from "./player-slot";
 
@@ -26,3 +27,16 @@ export const LongHandle: Story = {
   args: { player: makePlayer({ id: "y", handle: LONG_HANDLE, ready: true }), isHost: true },
 };
 export const EmojiOnly: Story = { args: { player: makePlayer({ id: "z", handle: "🎃🎃🎃🎃🎃" }) } };
+/** Test fixture: one seat per catalogue character, each with a made-up handle. */
+export const AllCharacters: Story = {
+  render: () => (
+    <ul className="m-0 w-80 list-none space-y-2 p-0">
+      {CATALOGUE_SEED.filter((c) => c.kind === "character").map((c) => (
+        <PlayerSlot key={c.id} player={makePlayer({ id: c.id, handle: c.name, character: c.id })} />
+      ))}
+    </ul>
+  ),
+};
+export const UnknownCharacter: Story = {
+  args: { player: makePlayer({ id: "u", handle: "Nobody", character: "not-a-character" }) },
+};

@@ -22,6 +22,7 @@ import { SoundToggle } from "./sound-toggle";
 import { ThingsThatCount } from "./things-that-count";
 import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
+import { useOwnedPens } from "./use-owned-pens";
 
 export type DailyRoundScreenView = Omit<
   DailyRoundView,
@@ -48,6 +49,13 @@ export interface DailyRoundProps {
 /** Shaft column keeps its drawing-phase width during the dig, so it never outgrows the drawing column. */
 export const ROUND_GRID_COLUMNS =
   "min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]";
+
+/**
+ * The row under the canvas: the guess, the submit button and the power-up slot. From 700 px its
+ * height is fixed, so the canvas above keeps its size when a guess or the status line appears.
+ */
+export const CONTROLS_ROW_CLASS =
+  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:h-[218px] min-[1180px]:h-[176px]";
 
 /** What a screen reader hears: each countdown step, 10 and 5 seconds left, and the end. */
 export function liveMessage(
@@ -243,6 +251,7 @@ export function DailyRound({
     getDesktopServerSnapshot,
   );
   const { phase, round, theme, practice } = view;
+  const owned = useOwnedPens();
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
   const classes = theme?.classes ?? [];
@@ -434,13 +443,14 @@ export function DailyRound({
                   Paused. The clock waits while you pick.
                 </p>
               ) : null}
-              <div className="flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5">
+              <div className={CONTROLS_ROW_CLASS}>
                 <RecognitionControls
                   guess={phase === "paused" ? null : view.guess}
                   canvasEmpty={phase === "paused" || view.guess === null}
                   status="ready"
                   verb="Bury it"
                   offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
+                  reserveGuess
                   onSubmit={() => view.submit()}
                 />
                 {powerUpSlot}
@@ -456,7 +466,12 @@ export function DailyRound({
               </div>
             </div>
           )}
-          <ToolDock controller={view.controller} />
+          <ToolDock
+            controller={view.controller}
+            pens={owned.pens}
+            selectedPen={owned.selectedPen}
+            onPickPen={owned.pickPen}
+          />
           {powerUpDialog}
         </>
       ) : null}

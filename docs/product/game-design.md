@@ -149,7 +149,7 @@ A regular player earns about 200 to 250 points a day: about 100 from the Daily, 
 | Request entry approved           | Entry points, default 50, at most 200                                                       | none of its own                 |
 | Request place (top 3 by default) | Place cosmetic, plus optional place points of at most 500                                   | none of its own                 |
 | Request vote                     | 2 per counted vote (`VOTE_POINTS`), paid when the Request closes                            | 40 a UTC day                    |
-| Sponsor bonus                    | 100 points per SGD (500, 1500, 5000)                                                        | none; not play points           |
+| Sponsor bonus                    | 100 points per USD (200, 500, 1500)                                                         | none; not play points           |
 
 All play points together stop at `DAILY_POINTS_CAP`, 1000 a UTC day (A21). Sponsor bonus points, refunds and a guest merge never count toward a cap. In-match room points (100 plus the rarity bonus, survival points, healing at 300) are gameplay only; the ledger sees the divided credit above.
 

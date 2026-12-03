@@ -24,8 +24,12 @@ export default meta;
 type Story = StoryObj<{ initial: Filters }>;
 
 export const All: Story = {};
-export const Frames: Story = { args: { initial: { kind: "frame", rarities: [] } } };
-export const LimitedAndEpic: Story = {
-  args: { initial: { kind: "all", rarities: ["epic", "limited"] } },
+export const Frames: Story = {
+  args: { initial: { kind: "frame", rarities: [], sort: "sponsor" } },
 };
-export const PowerUps: Story = { args: { initial: { kind: "power-up", rarities: [] } } };
+export const LimitedAndEpic: Story = {
+  args: { initial: { kind: "all", rarities: ["epic", "limited"], sort: "sponsor" } },
+};
+export const PowerUps: Story = {
+  args: { initial: { kind: "power-up", rarities: [], sort: "sponsor" } },
+};

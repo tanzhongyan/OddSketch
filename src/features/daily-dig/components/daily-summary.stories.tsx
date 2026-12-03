@@ -144,3 +144,16 @@ export const Wide1600: Story = {
   ...GoldVein,
   globals: { viewport: { value: "wide1600", isRotated: false } },
 };
+
+/** Test fixture: every round card in a thin frame, one frame per round. */
+export const FramedRounds: Story = {
+  args: {
+    summary: {
+      ...helped,
+      rounds: helped.rounds.map((r, i) => ({
+        ...r,
+        frame: ["washi-tape", "crust-frame", "sticker-sheet", "doodle-box"][i % 4] ?? null,
+      })),
+    },
+  },
+};

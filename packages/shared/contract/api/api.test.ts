@@ -298,7 +298,7 @@ describe("cosmetic rules", () => {
       {
         obtain: "sponsor",
         rarity: "unobtainable",
-        sponsorTier: "sgd-5",
+        sponsorTier: "usd-2",
         stock: null,
         endsAt: null,
       },
@@ -336,10 +336,17 @@ describe("admin audit actions", () => {
 describe("sponsor checkout", () => {
   it("accepts only a ticked age confirmation", () => {
     const input = routeContract["sponsor.checkout"].input;
-    expect(input.safeParse({ tier: "sgd-15", ageConfirmed: true }).success).toBe(true);
-    expect(input.safeParse({ tier: "sgd-15", ageConfirmed: false }).success).toBe(false);
-    expect(input.safeParse({ tier: "sgd-15" }).success).toBe(false);
-    expect(input.safeParse({ tier: "sgd-99", ageConfirmed: true }).success).toBe(false);
+    expect(
+      input.safeParse({ tier: "usd-4", cosmeticId: "goldie", ageConfirmed: true }).success,
+    ).toBe(true);
+    expect(
+      input.safeParse({ tier: "usd-4", cosmeticId: "goldie", ageConfirmed: false }).success,
+    ).toBe(false);
+    expect(input.safeParse({ tier: "usd-4", cosmeticId: "goldie" }).success).toBe(false);
+    expect(input.safeParse({ tier: "usd-4", ageConfirmed: true }).success).toBe(false);
+    expect(
+      input.safeParse({ tier: "usd-99", cosmeticId: "goldie", ageConfirmed: true }).success,
+    ).toBe(false);
   });
 });
 

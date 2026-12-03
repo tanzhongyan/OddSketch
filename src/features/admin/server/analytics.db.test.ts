@@ -207,7 +207,7 @@ describe("admin analytics and revenue routes", () => {
               payment_status: "paid",
               amount_total: 1500,
               currency: "sgd",
-              metadata: { tier: "sgd-15" },
+              metadata: { tier: "usd-4" },
             },
           },
         },
@@ -224,7 +224,7 @@ describe("admin analytics and revenue routes", () => {
               payment_status: "paid",
               amount_total: 1500,
               currency: "sgd",
-              metadata: { tier: "sgd-15" },
+              metadata: { tier: "usd-4" },
             },
           },
         },
@@ -241,7 +241,7 @@ describe("admin analytics and revenue routes", () => {
               payment_status: "unpaid",
               amount_total: 1500,
               currency: "sgd",
-              metadata: { tier: "sgd-15" },
+              metadata: { tier: "usd-4" },
             },
           },
         },
@@ -258,7 +258,7 @@ describe("admin analytics and revenue routes", () => {
               payment_status: "unpaid",
               amount_total: 500,
               currency: "sgd",
-              metadata: { tier: "sgd-5" },
+              metadata: { tier: "usd-2" },
             },
           },
         },
@@ -271,17 +271,17 @@ describe("admin analytics and revenue routes", () => {
         createdAt: at,
         payload: {
           data: {
-            object: { amount_refunded: 1500, currency: "sgd", metadata: { tier: "sgd-15" } },
+            object: { amount_refunded: 1500, currency: "sgd", metadata: { tier: "usd-4" } },
           },
         },
       },
     ]);
 
     const rev = await caller.admin.analytics.revenue({ from: "2028-08-01", to: "2028-08-31" });
-    expect(rev.find((r) => r.month === "2028-08" && r.tier === "sgd-5")).toBeUndefined();
+    expect(rev.find((r) => r.month === "2028-08" && r.tier === "usd-2")).toBeUndefined();
     expect(rev).toContainEqual({
       month: "2028-08",
-      tier: "sgd-15",
+      tier: "usd-4",
       currency: "SGD",
       paidCount: 2,
       paidMinor: 3000,
@@ -315,7 +315,7 @@ describe("admin analytics and revenue routes", () => {
               payment_status: "paid",
               amount_total: 5000,
               currency: "sgd",
-              metadata: { tier: "sgd-50" },
+              metadata: { tier: "usd-10" },
             },
           },
         },
@@ -333,7 +333,7 @@ describe("admin analytics and revenue routes", () => {
               refunded: false,
               amount_refunded: 500,
               currency: "sgd",
-              metadata: { tier: "sgd-50" },
+              metadata: { tier: "usd-10" },
             },
           },
         },
@@ -351,7 +351,7 @@ describe("admin analytics and revenue routes", () => {
               refunded: true,
               amount_refunded: 1500,
               currency: "sgd",
-              metadata: { tier: "sgd-50" },
+              metadata: { tier: "usd-10" },
             },
           },
         },
@@ -361,7 +361,7 @@ describe("admin analytics and revenue routes", () => {
     const rev = await caller.admin.analytics.revenue({ from: "2028-09-01", to: "2028-09-30" });
     expect(rev).toContainEqual({
       month: "2028-09",
-      tier: "sgd-50",
+      tier: "usd-10",
       currency: "SGD",
       paidCount: 1,
       paidMinor: 5000,

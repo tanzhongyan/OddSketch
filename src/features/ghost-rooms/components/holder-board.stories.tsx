@@ -42,6 +42,8 @@ export default meta;
 type Story = StoryObj<typeof HolderBoard>;
 
 export const Blank: Story = {};
+/** The Holder's equipped pen. Shots draw a stroke with the mouse; the effect shows after pen-up. */
+export const WithPen: Story = { args: { pen: "comet-crayon" } };
 export const SubmitRejected: Story = { args: { rejectedCount: 1 } };
 export const WithPowerUp: Story = {
   args: {

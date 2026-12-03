@@ -8,7 +8,7 @@ const sampleRows = [
   ...routeFixtures["admin.analytics.revenue"],
   {
     month: "2026-11",
-    tier: "sgd-50" as const,
+    tier: "usd-10" as const,
     currency: "SGD",
     paidCount: 2,
     paidMinor: 10000,

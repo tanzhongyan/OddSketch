@@ -17,6 +17,7 @@ import { focusOutline } from "~/shared/components/crayon/focus";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/components/ui/popover";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { cn } from "~/shared/lib/utils";
+import { useTRPCClient } from "~/trpc/react";
 import { type AccountView, useAccount, useSessionAccount } from "../use-account";
 import { AccountPanelView, Avatar } from "./account-panel";
 
@@ -28,10 +29,12 @@ const fixtureMerge: MergeGuest = async () => {
   return { merged: true, points: 120, items: 1 };
 };
 
-/** account.mergeGuest is not served yet, so a deployed build keeps the guest's points behind. */
-const unservedMerge: MergeGuest = async () => {
-  throw new Error("account.mergeGuest is not available");
-};
+/** The live merge: account.mergeGuest with the kept guest token. A rejection keeps the points behind. */
+export function liveMerge(
+  mutate: (input: { guestToken: string }) => ReturnType<MergeGuest>,
+): MergeGuest {
+  return (guestToken) => mutate({ guestToken });
+}
 
 /** Holds the Account_Button's width while the session loads, so the header does not shift. */
 export function AccountButtonSkeleton() {
@@ -70,20 +73,23 @@ function AccountButton({ view }: { view: Exclude<AccountView, { status: "loading
 
 function Menu({ fixtures, view }: { fixtures: boolean; view: AccountView }) {
   const client = useQueryClient();
+  const trpc = useTRPCClient();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
   const settle = useMemo<SignInSettle>(
     () => ({
-      mergeGuest: fixtures ? fixtureMerge : unservedMerge,
+      mergeGuest: fixtures
+        ? fixtureMerge
+        : liveMerge((input) => trpc.account.mergeGuest.mutate(input)),
       refresh: async () => {
         await client.invalidateQueries();
         return client.getQueryData<Profile>(PROFILE_KEY)?.handle ?? null;
       },
       onConflict: () => setOpen(true),
     }),
-    [client, fixtures],
+    [client, fixtures, trpc],
   );
   const signIn = useSignIn({ settle });
 

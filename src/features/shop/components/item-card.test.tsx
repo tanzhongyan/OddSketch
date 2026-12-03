@@ -48,6 +48,14 @@ describe("ItemCard", () => {
     expect(out.indexOf("Try on Big Spoon")).toBeLessThan(out.indexOf("Redeem for 300 pts"));
     expect(html("redeemable", {}, { selected: true })).toContain('aria-pressed="true"');
   });
+  it("rings a tried card in ink, not purple", () => {
+    const tried = html("redeemable", {}, { selected: true });
+    expect(tried).toContain("outline-foreground");
+    expect(tried).not.toContain("outline-brand-purple");
+  });
+  it("draws no ink ring on an untried card", () => {
+    expect(html("redeemable")).not.toContain("outline-foreground");
+  });
   it("has no Try on control where nothing can be tried", () => {
     expect(html("owned", {}, { tryOn: false })).not.toContain("Try on");
   });
@@ -75,13 +83,13 @@ describe("ItemCard", () => {
       id: "goldie",
       name: "Goldie",
       pricePoints: null,
-      sponsorTier: "sgd-15",
+      sponsorTier: "usd-4",
       rarity: "unobtainable",
       obtain: "sponsor",
     });
     expect(out).toContain(">Sponsor<");
     expect(out).toContain('href="/sponsor"');
-    expect(out).toContain("Sponsor SGD 15");
+    expect(out).toContain("Sponsor USD 4");
     expect(out).not.toContain(" pts");
   });
   it("marks a Request reward as a Request prize", () => {
@@ -116,7 +124,7 @@ describe("ItemCard rarity edge", () => {
   it("draws the sponsor gold edge on a sponsor card", () => {
     const out = html("sponsor", {
       pricePoints: null,
-      sponsorTier: "sgd-15",
+      sponsorTier: "usd-4",
       rarity: "unobtainable",
       obtain: "sponsor",
     });

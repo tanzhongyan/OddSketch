@@ -126,7 +126,7 @@ export async function getDuel(
   }
 
   const chosen = await db
-    .select({ id: adEntries.id, strokes: adEntries.strokes })
+    .select({ id: adEntries.id, strokes: adEntries.strokes, frame: adEntries.frame })
     .from(adEntries)
     .where(inArray(adEntries.id, [pick.left, pick.right]));
   const byId = new Map(chosen.map((ad) => [ad.id, ad]));
@@ -173,8 +173,12 @@ export async function getDuel(
   return {
     done: false,
     campaignId: campaign.id,
-    left: { adId: leftAd.id, strokes: leftAd.strokes as DuelStrokes },
-    right: { adId: rightAd.id, strokes: rightAd.strokes as DuelStrokes },
+    left: { adId: leftAd.id, strokes: leftAd.strokes as DuelStrokes, frame: leftAd.frame ?? null },
+    right: {
+      adId: rightAd.id,
+      strokes: rightAd.strokes as DuelStrokes,
+      frame: rightAd.frame ?? null,
+    },
     description: campaign.description,
     referenceImage:
       campaign.altText !== null

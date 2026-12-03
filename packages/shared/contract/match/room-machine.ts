@@ -109,7 +109,7 @@ export type RoomInput =
   | {
       kind: "join";
       conn: ConnId;
-      user: { id: string; handle: string; linked: boolean };
+      user: { id: string; handle: string; linked: boolean; character?: string; pen?: string };
       now: number;
     }
   | { kind: "leave"; conn: ConnId; now: number }
@@ -375,7 +375,11 @@ class Run {
 
   // Connections
 
-  join(conn: ConnId, user: { id: string; handle: string; linked: boolean }, now: number) {
+  join(
+    conn: ConnId,
+    user: { id: string; handle: string; linked: boolean; character?: string; pen?: string },
+    now: number,
+  ) {
     if (this.s.kicked.includes(user.id)) {
       this.fx.push({ kind: "close", conn, code: CLOSE_CODES.kicked });
       return;
@@ -409,8 +413,8 @@ class Run {
       const player: Player = {
         id: user.id,
         handle: user.handle,
-        character: DEFAULT_CHARACTER,
-        pen: DEFAULT_PEN,
+        character: user.character ?? DEFAULT_CHARACTER,
+        pen: user.pen ?? DEFAULT_PEN,
         hearts: playing ? 0 : this.s.settings.startingLives,
         points: 0,
         answers: 0,
@@ -443,6 +447,25 @@ class Run {
     const { [conn]: _gone, ...conns } = this.s.conns;
     this.s = { ...this.s, conns };
     this.userGone(c.userId, now);
+  }
+
+  /** Leave room: every socket of the user closes and the seat frees now, with no reconnect grace. */
+  leaveNow(userId: string, now: number) {
+    for (const conn of connsOf(this.s, userId)) this.close(conn, 1000);
+    if (this.s.timers[`grace:${userId}`] !== undefined) this.timer(`grace:${userId}`, null);
+    if (this.s.phase === "lobby") {
+      this.s = { ...this.s, players: this.s.players.filter((p) => p.id !== userId) };
+    } else {
+      this.updatePlayer(userId, (p) => ({ ...p, out: true, connected: false }));
+    }
+    if (userId === this.s.hostId) this.handOverHost();
+    if (Object.keys(this.s.conns).length === 0) {
+      this.timer("empty", now + EMPTY_ROOM_CARD_MS);
+      this.timer("expire", now + EMPTY_ROOM_EXPIRE_MS);
+    }
+    this.presence();
+    this.lobby(now);
+    if (!this.checkEnd(now, false)) this.persist();
   }
 
   /** The user's last socket is gone: drop them from the lobby, or start their grace mid-match. */
@@ -520,6 +543,8 @@ class Run {
         return this.settings(conn, from, message.settings, now);
       case "start":
         return this.start(conn, from, now);
+      case "leave":
+        return this.leaveNow(from, now);
       case "stroke":
       case "guess": {
         const turn = this.s.turn;

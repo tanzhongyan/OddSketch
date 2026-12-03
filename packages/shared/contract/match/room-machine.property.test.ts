@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { CLOSE_CODES } from "../errors";
 import { RECONNECT_GRACE_MS } from "../rates";
 import { defaultSettings } from "../room-settings";
 import { fuseMs } from "./fuse";
@@ -28,7 +29,10 @@ type Action =
   | { kind: "start" }
   | { kind: "submit"; user: number; label: string }
   | { kind: "proof"; user: number; nonce: number }
+  | { kind: "leaveMsg"; user: number }
   | { kind: "wait"; ms: number };
+
+const leaveMsgAction = fc.record({ kind: fc.constant("leaveMsg" as const), user: fc.nat(2) });
 
 const action: fc.Arbitrary<Action> = fc.oneof(
   fc.record({ kind: fc.constant("join" as const), user: fc.nat(2) }),
@@ -63,10 +67,11 @@ const settings = fc
 function run(
   roomSettings: ReturnType<typeof defaultSettings>,
   actions: Action[],
-  check: (state: RoomState, effects: RoomEffect[], now: number) => void,
+  check: (state: RoomState, effects: RoomEffect[], now: number, action: Action | null) => void,
 ) {
   let state = initialRoomState("ABCD", roomSettings, USERS[0], null, 0);
   let now = 1;
+  let current: Action | null = null;
   const conns = new Map<number, string>();
   let connNo = 0;
   const deps = { random: () => 0.5, themes: ROOM_THEMES };
@@ -75,11 +80,15 @@ function run(
     state = result.state;
     for (const e of result.effects)
       if (e.kind === "close") for (const [u, c] of conns) if (c === e.conn) conns.delete(u);
-    check(state, result.effects, now);
+    check(state, result.effects, now, current);
   };
   for (const a of actions) {
+    current = a;
     const conn = "user" in a ? conns.get(a.user) : undefined;
     switch (a.kind) {
+      case "leaveMsg":
+        if (conn) step({ kind: "message", conn, message: { type: "leave" }, now });
+        break;
       case "join": {
         if (conn) break;
         const id = `c${connNo++}`;
@@ -235,5 +244,86 @@ describe("room machine properties", () => {
         expect(after?.out).toBe(away >= RECONNECT_GRACE_MS);
       }),
     );
+  });
+});
+
+/** Seats in use, as the machine counts them: connected now, or inside a reconnect grace. */
+const seated = (state: RoomState) =>
+  state.players.filter((p) => p.connected || state.timers[`grace:${p.id}`] !== undefined).length;
+
+/** Three players in, two ready, match started: every run after this prefix is mid-match. */
+const midMatch: Action[] = [
+  { kind: "join", user: 0 },
+  { kind: "join", user: 1 },
+  { kind: "join", user: 2 },
+  { kind: "ready", user: 1 },
+  { kind: "ready", user: 2 },
+  { kind: "start" },
+];
+
+describe("leave room properties", () => {
+  it("a leave from any player mid-match frees the seat at once, with no grace timer", () => {
+    let exercised = 0;
+    fc.assert(
+      fc.property(
+        settings,
+        fc.array(fc.oneof(action, leaveMsgAction), { maxLength: 60 }),
+        (s, actions) => {
+          let before: RoomState | null = null;
+          run(s, [...midMatch, ...actions], (state, effects, _now, a) => {
+            const prev = before;
+            before = state;
+            if (!prev || a?.kind !== "leaveMsg" || prev.phase !== "playing") return;
+            const leaver = USERS[a.user];
+            if (!prev.players.some((p) => p.id === leaver && p.connected)) return;
+            // A leave that the rate limit cut short is a drop, not a leave.
+            if (effects.some((e) => e.kind === "close" && e.code === CLOSE_CODES.too_many_messages))
+              return;
+            // A leave that ends the match resets the roster, which also clears other players'
+            // graces. That is the end-of-match rule, so only leaves that keep the match count here.
+            if (state.phase !== "playing") return;
+            exercised++;
+            expect(state.timers[`grace:${leaver}`]).toBeUndefined();
+            expect(seated(state)).toBe(seated(prev) - 1);
+          });
+        },
+      ),
+      { numRuns: 200 },
+    );
+    expect(exercised).toBeGreaterThan(0);
+  });
+
+  it("when the host leaves mid-match, the new host is a connected player, or nobody is left", () => {
+    let exercised = 0;
+    fc.assert(
+      fc.property(
+        settings,
+        fc.array(fc.oneof(action, leaveMsgAction), { maxLength: 60 }),
+        (s, actions) => {
+          let before: RoomState | null = null;
+          run(s, [...midMatch, ...actions], (state, effects, _now, a) => {
+            const prev = before;
+            before = state;
+            if (!prev || a?.kind !== "leaveMsg" || prev.phase !== "playing") return;
+            const leaver = USERS[a.user];
+            if (prev.hostId !== leaver) return;
+            if (!prev.players.some((p) => p.id === leaver && p.connected)) return;
+            if (effects.some((e) => e.kind === "close" && e.code === CLOSE_CODES.too_many_messages))
+              return;
+            exercised++;
+            const left = state.players.some((p) => p.connected && p.id !== leaver);
+            const host = state.players.find((p) => p.id === state.hostId);
+            if (left) {
+              expect(host?.connected).toBe(true);
+              expect(state.hostId).not.toBe(leaver);
+            } else {
+              expect(host?.connected ?? false).toBe(false);
+            }
+          });
+        },
+      ),
+      { numRuns: 200 },
+    );
+    expect(exercised).toBeGreaterThan(0);
   });
 });

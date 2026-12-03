@@ -14,12 +14,12 @@ export function parseSponsorScenario(value: unknown): SponsorScenario {
 }
 
 const PRICE_MINOR: Record<SponsorTierId, number> = {
-  "sgd-5": 500,
-  "sgd-15": 1500,
-  "sgd-50": 5000,
+  "usd-2": 200,
+  "usd-4": 400,
+  "usd-10": 1000,
 };
 
-/** Formats an integer minor-unit price (`500`, `"SGD"`) as `"SGD 5"`. */
+/** Formats an integer minor-unit price (`500`, `"USD"`) as `"USD 2"`. */
 export function formatMinorPrice(priceMinor: number, currency: string): string {
   const major = priceMinor / 100;
   const formatted = Number.isInteger(major) ? String(major) : major.toFixed(2);
@@ -27,16 +27,18 @@ export function formatMinorPrice(priceMinor: number, currency: string): string {
 }
 
 /** The three sponsor tiers from the catalogue seed and tier definitions. */
-export const FIXTURE_SPONSOR_TIERS: SponsorTierView[] = SPONSOR_TIERS.map((entry) => {
-  const cosmetic = CATALOGUE_SEED.find((item) => item.id === entry.cosmeticId);
-  if (!cosmetic) throw new Error(`Missing sponsor cosmetic: ${entry.cosmeticId}`);
+const FIXTURE_SPONSOR_TIERS: SponsorTierView[] = SPONSOR_TIERS.map((entry) => {
+  const items = entry.cosmeticIds.map((id) => {
+    const cosmetic = CATALOGUE_SEED.find((item) => item.id === id);
+    if (!cosmetic) throw new Error(`Missing sponsor cosmetic: ${id}`);
+    return { cosmetic, owned: false };
+  });
   return {
     tier: entry.tier,
     priceMinor: PRICE_MINOR[entry.tier],
-    currency: "SGD",
-    cosmetic,
+    currency: "USD",
+    items,
     bonusPoints: entry.bonusPoints,
-    owned: false,
   };
 });
 
@@ -57,7 +59,10 @@ export function createFixtureSponsorPort(scenario: SponsorScenario = "ok"): Spon
       return {
         tiers: FIXTURE_SPONSOR_TIERS.map((entry) => ({
           ...entry,
-          owned: scenario === "owned" && entry.tier === "sgd-5",
+          items: entry.items.map((item) => ({
+            ...item,
+            owned: scenario === "owned" && entry.tier === "usd-2",
+          })),
         })),
         open: true,
       };
@@ -67,7 +72,9 @@ export function createFixtureSponsorPort(scenario: SponsorScenario = "ok"): Spon
       if (input.ageConfirmed !== true) {
         throw new Error("Age confirmation is required");
       }
-      return { url: `/sponsor?checkout=done&session_id=fixture-${encodeURIComponent(input.tier)}` };
+      return {
+        url: `/sponsor?checkout=done&session_id=fixture-${encodeURIComponent(input.tier)}&item=${encodeURIComponent(input.cosmeticId)}`,
+      };
     },
     async isLinked(): Promise<boolean> {
       return scenario !== "guest";

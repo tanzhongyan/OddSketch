@@ -1,0 +1,7 @@
+# Design
+
+- Contract packages/shared/contract/room-messages.ts: add `z.strictObject({ type: z.literal("leave") })` to clientMessageSchema and its size cap (the per-type map near line 188, e.g. leave: 64). Fixture messages (packages/shared/contract/fixtures/messages.ts) if they list every type.
+- Machine packages/shared/contract/match/room-machine.ts `message()`: case "leave" -> `this.leaveNow(from, now)`. leaveNow mirrors kick() without the kicked list: close every conn of the user (normal close code, add `left` to CLOSE_CODES if a code is needed), clear `grace:<id>`, lobby: drop from players; mid-match: out + connected false; handOverHost if host; presence(); lobby(now); checkEnd/persist. The later socket close then finds no conn and does nothing.
+- Worker: no change expected (room-do.ts parses clientMessageSchema and forwards). Confirm with make test-workers.
+- Client src/features/ghost-rooms/realtime/room-store.ts: add `leave()` that sends {type:"leave"} then closes the channel. room-screen.tsx: the "Leave room" link gets onClick -> store.leave() before Next navigates (keep href="/rooms" so it still works with no JS). Only when playing or in the lobby with a live socket.
+- Tests: machine unit + property (leave never starts a grace; seat count drops by one at once; host passes on); contract schema test; room-store test (leave sends then closes); room-screen test (click calls leave); make test-workers.

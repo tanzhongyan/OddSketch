@@ -116,6 +116,7 @@ export const clientMessageFixtures: ByType<ClientMessage> = {
   ready: { type: "ready", ready: true },
   settings: { type: "settings", settings: fixtureRoomSettings },
   start: { type: "start" },
+  leave: { type: "leave" },
   stroke: { type: "stroke", turnId: "turn-7", seq: 41, ops: [{ op: "end", seq: 41 }] },
   guess: { type: "guess", turnId: "turn-7", label: "flower", confidence: 0.62 },
   submit: { type: "submit", turnId: "turn-7", label: "flower", confidence: 0.62 },

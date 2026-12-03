@@ -11,6 +11,7 @@ import { verifyAccessToken } from "./auth";
 import { USER_HEADERS } from "./headers";
 import { LobbyDO } from "./lobby-do";
 import { logLine } from "./log";
+import { fetchLooks, type Looks } from "./looks";
 import { RoomDO } from "./room-do";
 import { hasWorkerSecret } from "./secret";
 
@@ -67,12 +68,19 @@ function handleFrom(url: URL, userId: string): string {
   return raw;
 }
 
-function withUser(request: Request, user: { id: string; linked: boolean }, handle: string) {
+function withUser(
+  request: Request,
+  user: { id: string; linked: boolean },
+  handle: string,
+  looks: Looks,
+) {
   const headers = new Headers(request.headers);
   for (const name of Object.values(USER_HEADERS)) headers.delete(name);
   headers.set(USER_HEADERS.id, user.id);
   headers.set(USER_HEADERS.linked, String(user.linked));
   headers.set(USER_HEADERS.handle, encodeURIComponent(handle));
+  if (looks.character) headers.set(USER_HEADERS.character, looks.character);
+  if (looks.pen) headers.set(USER_HEADERS.pen, looks.pen);
   return new Request(request, { headers });
 }
 
@@ -142,7 +150,8 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json({ error: "not_found" }, 404);
     }
     if (!upgrading) return json({ code: code.data });
-    return room.fetch(withUser(request, user, handleFrom(url, user.id)));
+    const looks = await fetchLooks(user.id, env);
+    return room.fetch(withUser(request, user, handleFrom(url, user.id), looks));
   }
 
   return json({ error: "not_found" }, 404);

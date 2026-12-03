@@ -1,6 +1,7 @@
 "use client";
 
 import { StaticCanvas } from "~/features/canvas-engine";
+import { FramedDrawing } from "~/features/cosmetics";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
@@ -19,7 +20,9 @@ export interface DuelCardProps {
 export function DuelCard({ ad, label, disabled, onPick, onReport }: DuelCardProps) {
   return (
     <StickerCard className="flex min-w-0 flex-1 flex-col gap-3 p-3.5">
-      <StaticCanvas strokes={ad.strokes} fill />
+      <FramedDrawing frame={ad.frame ?? null}>
+        <StaticCanvas strokes={ad.strokes} fill />
+      </FramedDrawing>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CrayonButton
           tone="draw"

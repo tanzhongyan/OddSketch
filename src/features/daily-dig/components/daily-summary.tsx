@@ -2,10 +2,10 @@
 
 import { POWER_UP_DEFS, type PowerUpId } from "@repo/shared/contract";
 import { Eye, Lightbulb, Timer } from "lucide-react";
-
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
+import { FramedDrawing } from "~/features/cosmetics";
 import { RatingAsk } from "~/features/feedback";
 import { AdSlot } from "~/shared/components/ad-slot";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
@@ -208,7 +208,9 @@ function SummaryBody({
         >
           <div className="w-[48px] min-[1180px]:w-[72px]">
             {round.tier !== null && round.drawing ? (
-              <StaticCanvas strokes={round.drawing} fill />
+              <FramedDrawing frame={round.frame ?? null}>
+                <StaticCanvas strokes={round.drawing} fill pen={round.pen ?? "plain-crayon"} />
+              </FramedDrawing>
             ) : (
               <span
                 role="img"

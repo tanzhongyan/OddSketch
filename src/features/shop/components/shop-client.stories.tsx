@@ -22,10 +22,16 @@ type Story = StoryObj<{ scenario: Scenario; initialFilters?: ShopFilters }>;
 
 export const All: Story = {};
 export const Filtered: Story = {
-  args: { initialFilters: { kind: "frame", rarities: ["limited"] } },
+  args: { initialFilters: { kind: "frame", rarities: ["limited"], sort: "sponsor" } },
 };
 export const EmptyFilter: Story = {
-  args: { initialFilters: { kind: "pen", rarities: ["unobtainable"] } },
+  args: { initialFilters: { kind: "pen", rarities: ["unobtainable"], sort: "sponsor" } },
+};
+export const SortedByType: Story = {
+  args: { initialFilters: { kind: "all", rarities: [], sort: "type" } },
+};
+export const SortedByRarity: Story = {
+  args: { initialFilters: { kind: "all", rarities: [], sort: "rarity" } },
 };
 export const Guest: Story = { args: { scenario: "guest" } };
 export const Loading: Story = { args: { scenario: "slow" } };

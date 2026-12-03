@@ -12,6 +12,8 @@ export interface RecognitionControlsProps {
   status: RecognizerStatus;
   verb: "Bury it" | "Pass it";
   offPrompt?: boolean;
+  /** Keep the guess bubble's space while empty, so the controls row never changes height. */
+  reserveGuess?: boolean;
   onSubmit: (guess: Guess) => void;
   className?: string;
 }
@@ -28,6 +30,7 @@ export function RecognitionControls({
   status,
   verb,
   offPrompt,
+  reserveGuess,
   onSubmit,
   className,
 }: RecognitionControlsProps) {
@@ -41,7 +44,7 @@ export function RecognitionControls({
           {notice}
         </p>
       ) : (
-        <GuessBubble guess={canvasEmpty ? null : guess} />
+        <GuessBubble guess={canvasEmpty ? null : guess} reserve={reserveGuess} />
       )}
       <SubmitButton
         guess={canvasEmpty ? null : guess}

@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { DrawingController } from "../hooks/use-drawing-canvas";
 import { makeFakeDrawing } from "../testing/fake-drawing";
+import { DrawingCanvas } from "./drawing-canvas";
 import { ReplayCanvas } from "./replay-canvas";
 import { StaticCanvas } from "./static-canvas";
 
@@ -26,5 +28,45 @@ describe("ReplayCanvas", () => {
     expect(
       renderToStaticMarkup(<ReplayCanvas strokes={strokes} showControl={false} />),
     ).not.toContain(">Replay<");
+  });
+});
+
+describe("pen effect layer", () => {
+  it("adds no second canvas without a pen", () => {
+    const html = renderToStaticMarkup(<StaticCanvas strokes={makeFakeDrawing(1)} />);
+    expect(html.match(/<canvas/g)).toHaveLength(1);
+  });
+
+  it("puts a pointer-transparent effect canvas over the base canvas", () => {
+    const html = renderToStaticMarkup(<StaticCanvas strokes={makeFakeDrawing(1)} pen="crumbs" />);
+    expect(html.match(/<canvas/g)).toHaveLength(2);
+    expect(html).toContain("pointer-events-none");
+    const [base, overlay] = html.split("<canvas").slice(1);
+    expect(base).toContain("touch-action:none");
+    expect(overlay).not.toContain("touch-action");
+    expect(overlay).toContain('aria-hidden="true"');
+  });
+
+  it("passes the pen through a replay", () => {
+    const html = renderToStaticMarkup(
+      <ReplayCanvas strokes={makeFakeDrawing(1)} pen="confetti-pop" />,
+    );
+    expect(html.match(/<canvas/g)).toHaveLength(2);
+  });
+});
+
+describe("DrawingCanvas pen layer", () => {
+  it("keeps the base canvas taking pointer input and the effect layer out of it", () => {
+    const controller = {
+      canvasProps: { style: { touchAction: "none" } },
+      disabled: false,
+      strokes: makeFakeDrawing(2),
+    } as unknown as DrawingController;
+    const html = renderToStaticMarkup(<DrawingCanvas controller={controller} pen="glow-snail" />);
+    expect(html.match(/<canvas/g)).toHaveLength(2);
+    const [base, overlay] = html.split("<canvas").slice(1);
+    expect(base).toContain("cursor-crosshair");
+    expect(base).not.toContain("pointer-events-none");
+    expect(overlay).toContain("pointer-events-none");
   });
 });

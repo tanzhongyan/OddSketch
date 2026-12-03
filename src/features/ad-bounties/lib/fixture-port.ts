@@ -143,6 +143,7 @@ function pinnedDrawings(request: DoodleRequest): PinnedDrawing[] {
     requesterLink: request.requesterLink,
     artistHandle,
     artistCharacter,
+    frame: ["washi-tape", "crust-frame", "sticker-sheet", "doodle-box"][i % 4] ?? null,
   }));
 }
 
@@ -150,6 +151,7 @@ function pinnedDrawings(request: DoodleRequest): PinnedDrawing[] {
 const DUEL_POOL: DuelAd[] = [0, 1, 2, 3, 4, 5].map((i) => ({
   adId: `0b6f1c1e-3c7e-4f0a-9d53-2a2a2a2a000${i + 1}`,
   strokes: fakeStrokes(200 + i),
+  frame: i % 2 === 0 ? "washi-tape" : "crust-frame",
 }));
 
 const REVIEW_SEED: ReportedAd[] = [

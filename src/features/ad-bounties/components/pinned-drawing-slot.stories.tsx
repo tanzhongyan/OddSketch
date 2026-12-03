@@ -45,3 +45,21 @@ export const ImpressionBlockedFallback: Story = {
     onImpression: async () => false,
   },
 };
+
+/** Test fixture: the same slots with a frame around the drawing. */
+export const FramedWide: Story = {
+  args: {
+    slot: "home-billboard",
+    drawing: { ...fixturePinned(1), frame: "crust-frame" },
+    supportHref: "/sponsor",
+    onImpression: async () => true,
+  },
+};
+export const FramedTall: Story = {
+  args: {
+    slot: "daily-side",
+    drawing: { ...fixturePinned(2), frame: "keyhole-frame" },
+    supportHref: "/sponsor",
+    onImpression: async () => true,
+  },
+};

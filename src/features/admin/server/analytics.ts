@@ -7,9 +7,9 @@ import { PRODUCTS } from "~/server/payments/products";
 const consoleRoute = adminProcedure.use(limits.admin);
 
 const TIER_TO_PRODUCT: Record<SponsorTierId, { amountMinor: number; currency: string }> = {
-  "sgd-5": PRODUCTS.sponsor_sgd_5,
-  "sgd-15": PRODUCTS.sponsor_sgd_15,
-  "sgd-50": PRODUCTS.sponsor_sgd_50,
+  "usd-2": PRODUCTS.sponsor_usd_2,
+  "usd-4": PRODUCTS.sponsor_usd_4,
+  "usd-10": PRODUCTS.sponsor_usd_10,
 };
 
 function eachUtcDate(from: string, to: string): string[] {

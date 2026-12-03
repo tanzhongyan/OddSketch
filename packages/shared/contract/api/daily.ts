@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { drawingSchema } from "../drawing";
-import { dateSchema, labelSchema, themeIdSchema, timestampSchema } from "../ids";
+import { cosmeticIdSchema, dateSchema, labelSchema, themeIdSchema, timestampSchema } from "../ids";
 import { powerUpIdSchema } from "../power-ups";
 
 /** Rounds in one ranked run. */
@@ -106,6 +106,10 @@ export const dailySummarySchema = z.strictObject({
         metres: metresSchema,
         /** The power-up used in this round, if any. */
         powerUp: powerUpIdSchema.nullable(),
+        /** The artist's frame when the round was entered; null or absent means Doodle Box. */
+        frame: cosmeticIdSchema.nullish(),
+        /** The pen the round was drawn with; null or absent means Plain Crayon. */
+        pen: cosmeticIdSchema.nullish(),
       }),
     )
     .max(ROUNDS_PER_RUN),

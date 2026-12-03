@@ -8,6 +8,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { PgTransaction } from "drizzle-orm/pg-core";
 import type { Drawing } from "~/features/canvas-engine";
+import { equippedOf } from "~/features/cosmetics/server";
 import { earnPlayPoints, type Tx } from "~/features/points";
 import { appError } from "~/server/api/app-error";
 import type { Db } from "~/server/db";
@@ -103,6 +104,7 @@ export async function submitAd(
     assertRequestOpen(lockedCampaign, now);
 
     try {
+      const looks = await equippedOf(tx, playerId);
       const [row] = await tx
         .insert(adEntries)
         .values({
@@ -110,6 +112,7 @@ export async function submitAd(
           playerId,
           strokes: input.strokes,
           moderationState: verdict,
+          frame: looks.frame,
         })
         .returning({ id: adEntries.id });
 
@@ -225,6 +228,7 @@ async function fetchPinnedDrawings(
       requesterLink: campaigns.link,
       artistHandle: players.handle,
       artistCharacter: players.character,
+      frame: adEntries.frame,
     })
     .from(adEntries)
     .innerJoin(campaigns, eq(adEntries.campaignId, campaigns.id))
@@ -242,6 +246,7 @@ async function fetchPinnedDrawings(
     requesterLink: row.requesterLink,
     artistHandle: row.artistHandle ?? "Unknown ghost",
     artistCharacter: row.artistCharacter ?? "ghost",
+    frame: row.frame ?? null,
   }));
 }
 

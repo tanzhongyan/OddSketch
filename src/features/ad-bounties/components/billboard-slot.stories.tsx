@@ -23,3 +23,11 @@ export const Small: Story = { args: { size: "1x1" } };
 export const DeletedArtist: Story = {
   args: { ad: { ...fixturePinned(2), artistHandle: "Unknown ghost", strokes: fixtureStrokes(7) } },
 };
+
+/** Test fixture: each billboard drawing inside a different frame. */
+export const Framed: Story = {
+  args: { size: "2x2", ad: { ...fixturePinned(1), frame: "washi-tape" } },
+};
+export const FramedSticker: Story = {
+  args: { size: "1x1", ad: { ...fixturePinned(3), frame: "sticker-sheet" } },
+};

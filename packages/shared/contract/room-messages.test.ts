@@ -57,6 +57,7 @@ describe("message unions", () => {
       "ready",
       "settings",
       "start",
+      "leave",
       "stroke",
       "guess",
       "submit",

@@ -1,8 +1,8 @@
 /** The server-side Product catalogue. Clients send a product key only, never an amount. */
 export const PRODUCTS = {
-  sponsor_sgd_5: { amountMinor: 500, currency: "SGD", name: "OddSketch sponsor: SGD 5" },
-  sponsor_sgd_15: { amountMinor: 1500, currency: "SGD", name: "OddSketch sponsor: SGD 15" },
-  sponsor_sgd_50: { amountMinor: 5000, currency: "SGD", name: "OddSketch sponsor: SGD 50" },
+  sponsor_usd_2: { amountMinor: 200, currency: "USD", name: "OddSketch sponsor: USD 2" },
+  sponsor_usd_4: { amountMinor: 400, currency: "USD", name: "OddSketch sponsor: USD 4" },
+  sponsor_usd_10: { amountMinor: 1000, currency: "USD", name: "OddSketch sponsor: USD 10" },
 } as const satisfies Record<string, { amountMinor: number; currency: string; name: string }>;
 
 export type ProductKey = keyof typeof PRODUCTS;

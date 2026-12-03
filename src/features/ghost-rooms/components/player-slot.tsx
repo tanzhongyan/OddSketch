@@ -1,8 +1,14 @@
 import type { Player } from "@repo/shared/contract";
-import { Ghost } from "lucide-react";
+import { CATALOGUE_SEED } from "~/features/cosmetics";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
+
+/** The character's picture; an id not in the catalogue shows Blobby. */
+export function characterSrc(id: string): string {
+  const known = CATALOGUE_SEED.some((c) => c.kind === "character" && c.id === id);
+  return `/cosmetics/${known ? id : "blobby"}.svg`;
+}
 
 export interface PlayerSlotProps {
   player: Player | null;
@@ -33,7 +39,12 @@ export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProp
         className,
       )}
     >
-      <Ghost aria-hidden="true" className="size-6 shrink-0 text-brand-purple-ink" />
+      <img
+        src={characterSrc(player.character)}
+        alt=""
+        aria-hidden="true"
+        className="size-9 shrink-0 object-contain"
+      />
       <span className="min-w-0 flex-1 truncate font-bold" title={player.handle}>
         {clampHandle(player.handle)}
       </span>

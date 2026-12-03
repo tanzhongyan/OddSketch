@@ -99,6 +99,8 @@ export function RoomScreen({ code }: { code: string }) {
       />
     );
   } else if (state.phase === "playing" && store) {
+    // The Holder's pen is the one equipped when they joined the room (room-machine adds it to playerSchema).
+    const holderPen = state.players.find((p) => p.id === state.turn?.holderId)?.pen;
     body = (
       <>
         <MatchScreen
@@ -120,6 +122,7 @@ export function RoomScreen({ code }: { code: string }) {
                 key={state.turn.turnId}
                 store={store}
                 turn={state.turn}
+                pen={holderPen}
                 tombstones={state.tombstones}
                 rejectedCount={state.rejectedCount}
                 powerUpSlot={
@@ -162,7 +165,15 @@ export function RoomScreen({ code }: { code: string }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 pb-10">
+    <main
+      className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 pb-10"
+      onClickCapture={(event) => {
+        // "Leave room" is a link to /rooms. Tell the room first, so the seat frees at once and
+        // the link still works without JavaScript.
+        const target = event.target instanceof Element ? event.target : null;
+        if (playing && target?.closest('a[href="/rooms"]')) store?.leave();
+      }}
+    >
       <ModeHeader
         mode="multiplayer"
         title="Ghost Rooms"

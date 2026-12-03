@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import { DrawingCanvas, ToolDock, useDrawingCanvas } from "~/features/canvas-engine";
 import { RecognitionControls, useRecognizer } from "~/features/doodle-recognition";
 import { cn } from "~/shared/lib/utils";
+import { useOwnedPens } from "../hooks/use-owned-pens";
 import type { TurnView } from "../realtime/room-state";
 import type { RoomStore } from "../realtime/room-store";
 
@@ -20,6 +21,8 @@ export interface HolderBoardProps {
   /** Rejection notice when a Purchase_Proof is refused by the Room_DO. */
   powerUpAlert?: string | null;
   className?: string;
+  /** The Holder's equipped pen; its effect is drawn over the strokes. */
+  pen?: string;
 }
 
 /**
@@ -35,8 +38,10 @@ export function HolderBoard({
   powerUpPanel,
   powerUpAlert,
   className,
+  pen,
 }: HolderBoardProps) {
   const controller = useDrawingCanvas({ onOp: store.pushOp });
+  const owned = useOwnedPens();
   const { guess, status } = useRecognizer(controller.recognitionSource);
   const empty = controller.strokes.length === 0;
   const shown = empty ? null : guess;
@@ -56,6 +61,7 @@ export function HolderBoard({
         ) : null}
         <DrawingCanvas
           controller={controller}
+          pen={pen}
           className="min-w-0 min-[700px]:order-1 min-[700px]:flex-1 min-[1180px]:aspect-auto min-[1180px]:h-[calc(100dvh-440px)] min-[1180px]:min-h-[300px] [&>div]:outline-4 [&>div]:outline-offset-2 [&>div]:outline-brand-purple [&>div]:outline-solid"
         />
       </div>
@@ -92,7 +98,12 @@ export function HolderBoard({
           That one is off the prompt or already buried. Keep drawing.
         </p>
       ) : null}
-      <ToolDock controller={controller} />
+      <ToolDock
+        controller={controller}
+        pens={owned.pens}
+        selectedPen={owned.selectedPen}
+        onPickPen={owned.pickPen}
+      />
     </div>
   );
 }

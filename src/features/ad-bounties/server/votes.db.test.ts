@@ -75,8 +75,8 @@ describe("getDuel", () => {
       "requesterName",
       "right",
     ]);
-    expect(Object.keys(duel.left).sort()).toEqual(["adId", "strokes"]);
-    expect(Object.keys(duel.right).sort()).toEqual(["adId", "strokes"]);
+    expect(Object.keys(duel.left).sort()).toEqual(["adId", "frame", "strokes"]);
+    expect(Object.keys(duel.right).sort()).toEqual(["adId", "frame", "strokes"]);
     expect(duel.campaignId).toBe(campaign.id);
     expect(duel.description).toBe("Draw a glowing bottle");
     expect(duel.requesterName).toBe("Moonlight Soda");

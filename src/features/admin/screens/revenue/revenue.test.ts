@@ -8,8 +8,8 @@ describe("revenue screen helpers", () => {
       ...routeFixtures["admin.analytics.revenue"],
       {
         month: "2026-11",
-        tier: "sgd-5",
-        currency: "SGD",
+        tier: "usd-2",
+        currency: "USD",
         paidCount: 3,
         paidMinor: 1500,
         refundedCount: 0,
@@ -21,7 +21,7 @@ describe("revenue screen helpers", () => {
     ]);
     expect(totals).toEqual([
       {
-        currency: "SGD",
+        currency: "USD",
         paidCount: 7,
         paidMinor: 7500,
         refundedCount: 1,
