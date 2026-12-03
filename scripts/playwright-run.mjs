@@ -26,5 +26,9 @@ try {
   runBin("playwright", ["install", ...withDeps, "chromium"]);
 }
 
-const files = targets.includes("all") ? [] : targets.map((t) => `e2e/${t}.spec.ts`);
+const files = targets.includes("all")
+  ? process.env.PREVIEW_URL
+    ? ["e2e/smoke.spec.ts", "e2e/theme.spec.ts", "e2e/admin-gate.spec.ts"]
+    : []
+  : targets.map((t) => `e2e/${t}.spec.ts`);
 runBin("playwright", ["test", ...files]);

@@ -121,7 +121,8 @@ a11y:
 lighthouse:
 	node scripts/lighthouse.mjs
 
-static-routes: build
+static-routes:
+	node scripts/run-env.mjs SKIP_ENV_VALIDATION?=1 NEXT_BUILDING=1 -- next build
 	node scripts/static-routes.mjs
 
 # Fast gate for hooks: no database, no build.

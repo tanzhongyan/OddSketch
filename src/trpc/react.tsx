@@ -59,7 +59,11 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
         httpBatchStreamLink({
           transformer: SuperJSON,
           url: `${getBaseUrl()}/api/trpc`,
-          headers: () => buildTrpcHeaders(getAccessToken),
+          headers: () =>
+            buildTrpcHeaders(async () => {
+              await ensureGuestSession();
+              return getAccessToken();
+            }),
         }),
       ],
     }),

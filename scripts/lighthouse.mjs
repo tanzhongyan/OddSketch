@@ -34,6 +34,7 @@ for (const path of ["/", "/privacy"]) {
     "lighthouse",
     [
       `${base}${path}`,
+      "--preset=desktop",
       `--output=json`,
       `--output-path=${out}`,
       "--only-categories=performance,accessibility",

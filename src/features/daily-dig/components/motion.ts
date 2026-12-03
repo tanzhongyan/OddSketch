@@ -70,5 +70,4 @@ export const SUMMARY = {
   buttonsMs: 200,
 } as const;
 export const SUMMARY_TOTAL_MS = 3200;
-export const SUMMARY_CARD_PX = 48;
 export const SUMMARY_CARD_TILT_DEG = 3;

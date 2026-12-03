@@ -1,7 +1,7 @@
 import { getAccessToken, getSupabaseBrowserClient } from "./client";
 
 /** The shortest password Supabase accepts for this project (`minimum_password_length`). */
-export const MIN_PASSWORD_LENGTH = 6;
+const MIN_PASSWORD_LENGTH = 6;
 
 export type EmailErrorCode =
   | "email_taken"
