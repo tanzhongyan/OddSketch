@@ -35,6 +35,7 @@ export function DigCrumbs({
     <div
       key={hit}
       ref={ref}
+      data-dig-crumbs=""
       aria-hidden="true"
       className="pointer-events-none absolute left-0 top-0"
     >

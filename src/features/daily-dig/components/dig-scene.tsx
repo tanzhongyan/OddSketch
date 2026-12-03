@@ -1,7 +1,7 @@
 "use client";
 
 import { seededRandom } from "@repo/shared/contract";
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { StaticCanvas, type Stroke } from "~/features/canvas-engine";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
@@ -89,22 +89,23 @@ export function DigScene({
   const shares = useMemo(() => metresPerHit(plan), [plan]);
   const { progress, done, skip } = useTimedProgress(plan.durationMs, reduced);
   const onDoneRef = useRef(onDone);
-  const skippedRef = useRef(false);
+  // A tap that skips the dig. State, not a ref, so the render reads it.
+  const [skipped, setSkipped] = useState(false);
   useEffect(() => {
     onDoneRef.current = onDone;
   });
 
   useEffect(() => {
     if (!done) return;
-    const hold = reduced ? RM_FADE_MS : skippedRef.current ? DIG_SKIP_HOLD_MS : DIG_HOLD_MS;
+    const hold = reduced ? RM_FADE_MS : skipped ? DIG_SKIP_HOLD_MS : DIG_HOLD_MS;
     const timer = setTimeout(() => onDoneRef.current(), hold);
     return () => clearTimeout(timer);
-  }, [done, reduced]);
+  }, [done, reduced, skipped]);
 
   // One tap skips to the end state, a second moves on (R15.6).
   const tap = () => {
     if (!done) {
-      skippedRef.current = true;
+      setSkipped(true);
       skip();
     } else {
       onDoneRef.current();
@@ -113,7 +114,6 @@ export function DigScene({
 
   const { metres, blocksBroken } = digAt(plan, progress);
   // A skip stops the remaining hit effects; reduced motion has none (R7.2).
-  const skipped = skippedRef.current;
   const live = !reduced && !skipped;
   const hitNow = live ? blocksBroken : 0;
   const total = plan.toMetres - plan.fromMetres;
@@ -136,10 +136,10 @@ export function DigScene({
   }, [crossed]);
   // A skip plays no end sound (R7.1); reduced motion still plays sound.
   useEffect(() => {
-    if (!done || skippedRef.current) return;
+    if (!done || skipped) return;
     if (plan.kind === "fail") digSound.bonk();
     else if (result.tier !== null) digSound.ding(TIERS.indexOf(result.tier));
-  }, [done, plan, result.tier]);
+  }, [done, plan, result.tier, skipped]);
   const layerIndex = LAYERS.indexOf(layerById(layerOf(metres))) + 1;
   const tilt = (seededRandom(`${seed}:${result.round}`)() - 0.5) * 2 * BADGE_TILT_DEG;
   const failLine = FAIL_LINES[result.round % FAIL_LINES.length];

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { MoveStyle } from "./dig-fx";
+import { digToolFor } from "./dig-tools";
 import { SWING_MS, TOOL_PX } from "./motion";
 
 const MOVES: Record<MoveStyle, Keyframe[]> = {
@@ -59,7 +60,7 @@ export function DigToolSprite({
       {/* biome-ignore lint/performance/noImgElement: fixed vector art served from /public, animated by ref */}
       <img
         ref={ref}
-        src={`/cosmetics/${tool.id}.svg`}
+        src={`/cosmetics/${digToolFor(tool.id).id}.svg`}
         alt=""
         height={TOOL_PX}
         className="block"

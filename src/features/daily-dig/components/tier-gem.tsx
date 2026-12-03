@@ -46,6 +46,7 @@ export function TierGem({ tier, reduced }: { tier: Tier; reduced: boolean }) {
 
   return (
     <div
+      data-dig-gem=""
       className={cn(
         "pointer-events-none absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2",
         reduced && "animate-in fade-in",

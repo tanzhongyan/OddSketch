@@ -2,6 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { SAMPLE_DATE, sampleResult } from "../run/fixtures";
 import { DigScene } from "./dig-scene";
+import { digSound } from "./dig-sound";
+
+// Storybook-only seam: the dig-juice browser checks wrap these sound calls to count them.
+if (typeof window !== "undefined") Object.assign(window, { __digSound: digSound });
 
 const spade = {
   id: "wobble-spade",
@@ -119,6 +123,50 @@ export const MoveTruck: Story = {
       id: "chonk-digger",
       name: "Chonk Digger",
       breakQuirk: "the wheel pops off and wobbles away",
+    },
+  },
+};
+
+/**
+ * The real phone layout: daily-round stacks the shaft over the panel in one column. The browser
+ * check runs this at a 320px viewport, inside the Storybook preview frame (24px padding a side).
+ */
+export const PhoneStacked320: Story = {
+  args: {
+    result: sampleResult(2, "pebble", {}, 20),
+    previousTotal: 10,
+    layout: ({ shaft, panel }) => (
+      <div className="flex w-full flex-col gap-3">
+        <div className="flex h-[min(58vh,460px)] flex-col">{shaft}</div>
+        {panel}
+      </div>
+    ),
+  },
+};
+
+/** A tool id that is not in the catalogue must draw the Wobble Spade (R1.2). */
+export const UnknownToolId: Story = {
+  args: {
+    result: sampleResult(1, "nugget"),
+    tool: { id: "no-such-tool", name: "Mystery Spade", breakQuirk: "it vanishes" },
+  },
+};
+/** A character id is not a tool either: it draws the Wobble Spade. */
+export const CharacterToolId: Story = {
+  args: {
+    result: sampleResult(1, "nugget"),
+    tool: { id: "blobby", name: "Blobby", breakQuirk: "Blobby wobbles off" },
+  },
+};
+
+/** Moonstone runs to the 3000 ms cap; the done marker is set when onDone fires. */
+export const FinishesInTime: Story = {
+  args: {
+    result: sampleResult(1, "moonstone"),
+    onDone: () => {
+      document.documentElement.dataset.digDone = String(
+        Number(document.documentElement.dataset.digDone ?? 0) + 1,
+      );
     },
   },
 };
