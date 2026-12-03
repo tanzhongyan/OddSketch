@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { linkProvider } from "~/features/auth";
+import { SoundToggle } from "~/features/daily-dig";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
@@ -167,6 +168,9 @@ export function RoomScreen({ code }: { code: string }) {
         backHref="/rooms"
         backLabel={playing ? "Leave room" : "All rooms"}
       />
+      <div className="flex justify-end px-2.5 min-[700px]:px-6">
+        <SoundToggle label="Sound" />
+      </div>
       <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
         {state.error &&
