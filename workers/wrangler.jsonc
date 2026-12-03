@@ -25,8 +25,8 @@
         ]
       },
       "vars": {
-        "SUPABASE_URL": "https://example-preview.supabase.co",
-        "APP_URL": "https://preview.oddsketch.example"
+        "SUPABASE_URL": "",
+        "APP_URL": ""
       }
     },
     "production": {
@@ -38,8 +38,8 @@
         ]
       },
       "vars": {
-        "SUPABASE_URL": "https://example.supabase.co",
-        "APP_URL": "https://oddsketch.example"
+        "SUPABASE_URL": "",
+        "APP_URL": ""
       }
     }
   }

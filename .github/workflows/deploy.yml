@@ -111,7 +111,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bunx wrangler deploy --env production
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: bunx wrangler deploy --env production --var "SUPABASE_URL:$SUPABASE_URL" --var "APP_URL:$APP_URL"
 
   deploy-app:
     name: Deploy production app
