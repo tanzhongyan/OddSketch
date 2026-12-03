@@ -42,20 +42,16 @@ describe("resolveSiteUrl", () => {
 
 describe("resolveContactEmails", () => {
   it("uses NEXT_PUBLIC_CONTACT_EMAIL when provided", () => {
-    expect(
-      resolveContactEmails({ contactEmail: "hello@example.com", siteHost: "app.vercel.app" }),
-    ).toEqual({
+    expect(resolveContactEmails({ contactEmail: "hello@example.com" })).toEqual({
       contactEmail: "hello@example.com",
       supportEmail: "hello@example.com",
-      ownerEmail: "hello@example.com",
     });
   });
 
-  it("derives role addresses from siteHost when contactEmail is unset", () => {
-    expect(resolveContactEmails({ siteHost: "example.com" })).toEqual({
-      contactEmail: "privacy@example.com",
-      supportEmail: "support@example.com",
-      ownerEmail: "owner@example.com",
+  it("falls back to support@oddsketch.io when contactEmail is unset", () => {
+    expect(resolveContactEmails({})).toEqual({
+      contactEmail: "support@oddsketch.io",
+      supportEmail: "support@oddsketch.io",
     });
   });
 });
@@ -69,13 +65,16 @@ describe("site", () => {
     expect(site.host).toBe(new URL(site.url).host);
   });
 
+  it("lists the two owner addresses", () => {
+    expect(site.ownerEmails).toEqual(["zhongyan@oddsketch.io", "weishen@oddsketch.io"]);
+  });
+
   it("uses NEXT_PUBLIC_CONTACT_EMAIL on legal and refund copy when set", async () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "team@example.com");
     const { site: configured } = await import("./site");
     expect(configured.legal.contactEmail).toBe("team@example.com");
     expect(configured.legal.supportEmail).toBe("team@example.com");
-    expect(configured.ownerEmail).toBe("team@example.com");
     expect(configured.legal.privacy.flatMap((s) => s.body).join(" ")).toContain("team@example.com");
     expect(configured.legal.refund.flatMap((s) => s.body).join(" ")).toContain("team@example.com");
   });
