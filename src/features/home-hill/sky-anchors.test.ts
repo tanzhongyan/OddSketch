@@ -1,69 +1,117 @@
 import { describe, expect, it } from "vitest";
-import { skyBoardPositions } from "./sky-anchors";
+import {
+  type Box,
+  clears,
+  contentOf,
+  findFreeSpot,
+  SKY_A_BOARD,
+  SKY_B_BOARD,
+  type SkyLayout,
+  skyBoardPositions,
+  WOOD,
+} from "./sky-anchors";
+import { SKY_STATES } from "./sky-layouts.fixture";
 
-// Sign, title and kite boxes measured at 1440px with live rooms (CSS px, relative to the page).
-const at1440WithRooms = {
-  ghostRooms: { x: 543, y: 136, w: 479, h: 141 },
-  daily: { x: 39, y: 275, w: 482, h: 143 },
-  doodle: { x: 1041, y: 114, w: 355, h: 160 },
-  title: { x: 116, y: 36, w: 636, h: 42 },
-  kite: { x: 831, y: 28, w: 96, h: 136 },
-};
+/** The whole board box (wood frame included) for a placed board. */
+function frameOf(pos: { left: number; top: number }, board: { w: number; h: number }): Box {
+  return { x: pos.left, y: pos.top, w: board.w + 2 * WOOD, h: board.h + 2 * WOOD };
+}
 
-// Positions are wrapper positions: the board sits 9 px in (3 px border + 6 px wood padding).
+/** Every placed board must clear the whole obstacles and the content-only obstacles, and never touch the other board. */
+function expectValid(layout: SkyLayout, a: Box | null, b: Box | null) {
+  const boxes = [a, b].filter((x): x is Box => x !== null);
+  for (const frame of boxes) {
+    expect(clears(frame, layout.obstacles)).toBe(true);
+    expect(clears(contentOf(frame), layout.contentObstacles)).toBe(true);
+    expect(frame.y).toBeGreaterThanOrEqual(0);
+    expect(frame.y + frame.h).toBeLessThanOrEqual(layout.area.h);
+  }
+  if (a && b) {
+    expect(clears(b, [contentOf(a)])).toBe(true);
+    expect(clears(contentOf(b), [a])).toBe(true);
+  }
+}
+
+describe("findFreeSpot", () => {
+  it("returns the nearest spot that clears every obstacle by 8 px", () => {
+    const wall: Box = { x: 0, y: 0, w: 100, h: 100 };
+    const spot = findFreeSpot(
+      (box) => clears(box, [wall]),
+      { w: 400, h: 400 },
+      { w: 50, h: 50 },
+      { x: 0, y: 0 },
+    );
+    // The wall plus 8 px clearance covers x,y < 108, so the nearest 2 px grid spot is 108.
+    expect(spot).toEqual({ x: 108, y: 0 });
+  });
+
+  it("keeps the box inside the area", () => {
+    const spot = findFreeSpot(() => true, { w: 100, h: 100 }, { w: 60, h: 60 }, { x: 500, y: 500 });
+    expect(spot).toEqual({ x: 40, y: 40 });
+  });
+
+  it("returns null when no spot is free", () => {
+    const full: Box[] = [{ x: 0, y: 0, w: 300, h: 300 }];
+    expect(
+      findFreeSpot(
+        (box) => clears(box, full),
+        { w: 300, h: 300 },
+        { w: 40, h: 40 },
+        { x: 0, y: 0 },
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("skyBoardPositions", () => {
-  it("puts board A left of the Ghost Rooms sign and above the Daily Dig sign", () => {
-    const { a } = skyBoardPositions(at1440WithRooms);
-    // Board 320 x 160, 15 px clear of each sign.
-    expect(a.left).toBe(543 - 15 - 320 - 9);
-    expect(a.top).toBe(275 - 15 - 160 - 9);
+  // A sky with the title, Ghost Rooms and Doodle Requests signs and nothing else.
+  const open: SkyLayout = {
+    obstacles: [{ x: 116, y: 36, w: 636, h: 70 }],
+    contentObstacles: [
+      { x: 543, y: 358, w: 479, h: 141 },
+      { x: 1041, y: 114, w: 355, h: 160 },
+    ],
+    area: { w: 1440, h: 300 },
+    ghostRooms: { x: 543, y: 358, w: 479, h: 141 },
+    doodle: { x: 1041, y: 114, w: 355, h: 160 },
+    title: { x: 116, y: 36, w: 636, h: 70 },
+    daily: { x: 43, y: 274, w: 480, h: 147 },
+  };
+
+  it("places A and B in a sky with room, both valid", () => {
+    const { a, b } = skyBoardPositions(open);
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    if (!a || !b) return;
+    expectValid(open, frameOf(a, SKY_A_BOARD), frameOf(b, SKY_B_BOARD));
   });
 
-  it("moves board A right of the Daily Dig sign when the title would otherwise clip it", () => {
-    const at1700NoRooms = {
-      ghostRooms: { x: 597, y: 275, w: 517, h: 146 },
-      daily: { x: 47, y: 191, w: 518, h: 147 },
-      doodle: { x: 1213, y: 120, w: 440, h: 143 },
-      title: { x: 116, y: 36, w: 636, h: 48 },
-      kite: { x: 1000, y: 28, w: 96, h: 136 },
+  it("returns null for both boards when the sky is full", () => {
+    const full: SkyLayout = {
+      ...open,
+      obstacles: [{ x: 0, y: 0, w: 1440, h: 300 }],
     };
-    const { a } = skyBoardPositions(at1700NoRooms);
-    // Top clamps to 15 px under the title (84 + 15 = 99).
-    expect(a.top).toBe(99 - 9);
-    // Board is clear of the Daily Dig sign's right edge (47 + 518 + 15 = 580).
-    expect(a.left).toBe(580 - 9);
+    expect(skyBoardPositions(full)).toEqual({ a: null, b: null });
   });
+});
 
-  it("keeps board A in place when only its bottom edge sits under the Daily Dig sign", () => {
-    const at1440NoRooms = {
-      ghostRooms: { x: 543, y: 358, w: 479, h: 141 },
-      daily: { x: 43, y: 274, w: 482, h: 143 },
-      doodle: { x: 1041, y: 114, w: 355, h: 160 },
-      title: { x: 116, y: 36, w: 636, h: 74 },
-      kite: { x: 831, y: 28, w: 96, h: 136 },
-    };
-    const { a } = skyBoardPositions(at1440NoRooms);
-    // The drawing (15 px in, 29 px down) ends above the Daily Dig sign, so A keeps its left edge.
-    expect(a.left).toBe(543 - 15 - 320 - 9);
-  });
-
-  it("puts board B right of the Kite, above the first sign on the right", () => {
-    const { b } = skyBoardPositions(at1440WithRooms);
-    expect(b.left).toBe(831 + 96 + 15 - 9);
-    // Drawing sits 9 px into the board and ends 105 px down, so it clears the higher sign top (113)
-    // by the 107 px offset.
-    expect(b.top).toBe(Math.min(136, 114) - 107 - 9);
-  });
-
-  it("moves with the signs when they move", () => {
-    const moved = {
-      ...at1440WithRooms,
-      ghostRooms: { ...at1440WithRooms.ghostRooms, x: 600, y: 325 },
-      daily: { ...at1440WithRooms.daily, y: 460 },
-    };
-    const { a, b } = skyBoardPositions(moved);
-    expect(a.left).toBe(600 - 15 - 320 - 9);
-    expect(a.top).toBe(460 - 15 - 160 - 9);
-    expect(b.top).toBe(Math.min(325, 114) - 107 - 9);
-  });
+describe("skyBoardPositions on measured layouts (1180, 1440, 1700 x 0, 3, 20 rooms)", () => {
+  // Measured result: both boards are null at these states, so neither is shown there.
+  const NULL_STATES = new Set(["1440-3", "1440-20", "1700-0", "1700-3", "1700-20"]);
+  for (const state of SKY_STATES) {
+    const key = `${state.width}-${state.rooms}`;
+    it(`${key}: placed boards are valid, and null only where measured`, () => {
+      const { a, b } = skyBoardPositions(state.layout);
+      const boxA = a ? frameOf(a, SKY_A_BOARD) : null;
+      const boxB = b ? frameOf(b, SKY_B_BOARD) : null;
+      expect(boxA === null).toBe(NULL_STATES.has(key));
+      expect(boxB === null).toBe(NULL_STATES.has(key));
+      expectValid(state.layout, boxA, boxB);
+      if (boxA) {
+        for (const sign of [state.layout.ghostRooms, state.layout.doodle, state.layout.daily]) {
+          expect(clears(contentOf(boxA), [sign])).toBe(true);
+        }
+      }
+    });
+  }
 });

@@ -168,6 +168,7 @@ function DigTag({ daily }: { daily: HomeDaily }) {
   return (
     <LabelTag
       data-no-scribble=""
+      data-sky-content-obstacle=""
       tilt="none"
       className="grid w-full max-w-[190px] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 text-[15px] min-[700px]:w-[188px]"
     >
@@ -250,15 +251,15 @@ export function HomeModes({
       <Cloud className="pointer-events-none absolute top-3.5 right-[180px] hidden h-14 w-[150px] min-[700px]:block min-[1180px]:right-auto min-[1180px]:left-[38%]" />
       <Cloud className="pointer-events-none absolute top-24 right-[18%] hidden h-[42px] w-[110px] min-[1180px]:block" />
       <Kite className="pointer-events-none absolute top-1 left-[58%] hidden h-[136px] w-24 min-[1180px]:block" />
-      {wideSky && skyAt ? (
-        <>
-          <SkyBillboard postsPx={56} style={{ left: skyAt.a.left, top: skyAt.a.top }}>
-            {skyA ?? <AdSlot slot="home-sky-a" drawing={null} supportHref={supportHref} />}
-          </SkyBillboard>
-          <SkyBillboard postsPx={40} style={{ left: skyAt.b.left, top: skyAt.b.top }}>
-            {skyB ?? <AdSlot slot="home-sky-b" drawing={null} supportHref={supportHref} />}
-          </SkyBillboard>
-        </>
+      {wideSky && skyAt?.a ? (
+        <SkyBillboard postsPx={56} style={{ left: skyAt.a.left, top: skyAt.a.top }}>
+          {skyA ?? <AdSlot slot="home-sky-a" drawing={null} supportHref={supportHref} />}
+        </SkyBillboard>
+      ) : null}
+      {wideSky && skyAt?.b ? (
+        <SkyBillboard postsPx={40} style={{ left: skyAt.b.left, top: skyAt.b.top }}>
+          {skyB ?? <AdSlot slot="home-sky-b" drawing={null} supportHref={supportHref} />}
+        </SkyBillboard>
       ) : null}
 
       <div className="relative z-[2] flex flex-col gap-0.5 pt-2 pr-24 pl-3.5 min-[700px]:pt-2.5 min-[700px]:pr-6 min-[700px]:pl-[92px] min-[1180px]:max-w-[min(60%,760px)] min-[1180px]:pt-3 min-[1180px]:pr-8">

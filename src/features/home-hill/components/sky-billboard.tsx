@@ -38,7 +38,12 @@ export function SkyBillboard({
   style: CSSProperties;
 }) {
   return (
-    <div data-no-scribble="" className="absolute z-[1] hidden min-[1180px]:block" style={style}>
+    <div
+      data-no-scribble=""
+      data-sky-board=""
+      className="absolute z-[1] hidden min-[1180px]:block"
+      style={style}
+    >
       <div className="rounded-[4px] border-[3px] border-shadow bg-wood p-1.5 shadow-[3px_4px_0_var(--color-shadow)]">
         {children}
       </div>

@@ -36,6 +36,7 @@ export function SunMoon({ className }: { className?: string }) {
       viewBox="0 0 120 120"
       aria-hidden="true"
       focusable="false"
+      data-sky-obstacle=""
       className={className}
       strokeLinecap="round"
       strokeWidth="2.6"
@@ -63,7 +64,13 @@ export function SunMoon({ className }: { className?: string }) {
 /** A puffy cloud by day; a few stars by night. */
 export function Cloud({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 150 56" aria-hidden="true" focusable="false" className={className}>
+    <svg
+      viewBox="0 0 150 56"
+      aria-hidden="true"
+      focusable="false"
+      data-sky-obstacle=""
+      className={className}
+    >
       <path
         d="M14 48q-12-2-8-14 4-10 18-8 6-18 28-14 12-10 30-2 18-6 26 8 18 0 18 14 0 12-16 16z"
         className={cn("fill-house-white dark:hidden", INK)}
@@ -82,7 +89,13 @@ export function Cloud({ className }: { className?: string }) {
 /** A diamond kite on a dashed string. */
 export function Kite({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 120 170" aria-hidden="true" focusable="false" className={className}>
+    <svg
+      viewBox="0 0 120 170"
+      aria-hidden="true"
+      focusable="false"
+      data-sky-obstacle=""
+      className={className}
+    >
       <path
         d="M44 62q-10 40 6 64t-22 44"
         fill="none"
@@ -113,6 +126,7 @@ export function DigSite({ dug, className }: { dug: boolean; className?: string }
       viewBox="0 0 260 130"
       aria-hidden="true"
       focusable="false"
+      data-sky-obstacle=""
       className={cn("block h-auto w-full overflow-visible", className)}
       strokeLinejoin="round"
       strokeLinecap="round"
