@@ -68,6 +68,7 @@ const unavailableStore: RoomStore = {
   ready() {},
   updateSettings() {},
   start() {},
+  leave() {},
   chat: () => false,
   submit() {},
   sendPowerUp() {},

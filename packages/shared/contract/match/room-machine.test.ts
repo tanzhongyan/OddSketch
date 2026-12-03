@@ -669,3 +669,61 @@ describe("checkProof", () => {
     });
   });
 });
+
+describe("leave room", () => {
+  it("frees a mid-match seat at once: out, no grace timer, the socket closes", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    h.startMatch("b", "c");
+    h.send("b", { type: "leave" });
+    expect(h.state.players.find((p) => p.id === B)).toMatchObject({ out: true, connected: false });
+    expect(h.state.timers[`grace:${B}`]).toBeUndefined();
+    expect(h.of("timer").filter((e) => e.timer.startsWith("grace:"))).toEqual([]);
+    expect(h.of("close")).toContainEqual({ kind: "close", conn: "b", code: 1000 });
+    expect(h.state.phase).toBe("playing");
+  });
+
+  it("passes the host on when the host leaves mid-match", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    h.startMatch("b", "c");
+    h.send("a", { type: "leave" });
+    expect(h.state.hostId).not.toBe(A);
+    expect(h.state.players.find((p) => p.id === A)).toMatchObject({ out: true, connected: false });
+  });
+
+  it("removes a lobby player at once", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.send("b", { type: "leave" });
+    expect(h.state.players.map((p) => p.id)).toEqual([A]);
+    expect(h.of("close")).toContainEqual({ kind: "close", conn: "b", code: 1000 });
+  });
+
+  it("lets a player who left join again, not on the kicked list", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.send("b", { type: "leave" });
+    h.join("b2", B);
+    expect(h.state.kicked).toEqual([]);
+    expect(h.state.players.map((p) => p.id)).toEqual([A, B]);
+    expect(h.state.players.find((p) => p.id === B)).toMatchObject({ connected: true });
+  });
+
+  it("still gives a socket drop without leave the 20 s grace", () => {
+    const h = harness();
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    h.startMatch("b", "c");
+    h.step({ kind: "leave", conn: "b", now: h.now });
+    expect(h.state.timers[`grace:${B}`]).toBe(h.now + 20_000);
+    expect(h.state.players.find((p) => p.id === B)).toMatchObject({ out: false, connected: false });
+  });
+});

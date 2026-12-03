@@ -59,6 +59,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("ready"), ready: z.boolean() }),
   z.strictObject({ type: z.literal("settings"), settings: roomSettingsSchema }),
   z.strictObject({ type: z.literal("start") }),
+  z.strictObject({ type: z.literal("leave") }),
   z.strictObject(strokeBody),
   guessMessageSchema,
   z.strictObject({
@@ -182,6 +183,7 @@ export const MESSAGE_SIZE_CAPS = {
   ready: 256,
   settings: 2048,
   start: 256,
+  leave: 256,
   stroke: 8192,
   guess: 512,
   submit: 512,

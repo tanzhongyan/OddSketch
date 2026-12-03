@@ -449,6 +449,25 @@ class Run {
     this.userGone(c.userId, now);
   }
 
+  /** Leave room: every socket of the user closes and the seat frees now, with no reconnect grace. */
+  leaveNow(userId: string, now: number) {
+    for (const conn of connsOf(this.s, userId)) this.close(conn, 1000);
+    if (this.s.timers[`grace:${userId}`] !== undefined) this.timer(`grace:${userId}`, null);
+    if (this.s.phase === "lobby") {
+      this.s = { ...this.s, players: this.s.players.filter((p) => p.id !== userId) };
+    } else {
+      this.updatePlayer(userId, (p) => ({ ...p, out: true, connected: false }));
+    }
+    if (userId === this.s.hostId) this.handOverHost();
+    if (Object.keys(this.s.conns).length === 0) {
+      this.timer("empty", now + EMPTY_ROOM_CARD_MS);
+      this.timer("expire", now + EMPTY_ROOM_EXPIRE_MS);
+    }
+    this.presence();
+    this.lobby(now);
+    if (!this.checkEnd(now, false)) this.persist();
+  }
+
   /** The user's last socket is gone: drop them from the lobby, or start their grace mid-match. */
   userGone(userId: string, now: number) {
     if (connsOf(this.s, userId).length > 0) return;
@@ -524,6 +543,8 @@ class Run {
         return this.settings(conn, from, message.settings, now);
       case "start":
         return this.start(conn, from, now);
+      case "leave":
+        return this.leaveNow(from, now);
       case "stroke":
       case "guess": {
         const turn = this.s.turn;

@@ -22,6 +22,8 @@ export interface RoomStore {
   ready(ready: boolean): void;
   updateSettings(settings: RoomSettings): void;
   start(): void;
+  /** Leave room: tells the room the player is gone, then closes the socket so it does not reconnect. */
+  leave(): void;
   /** Returns false when the chat interval has not passed or chat is off, so the caller keeps the text. */
   chat(text: string): boolean;
   /** Submits the Holder's current top-1 guess for the running turn. */
@@ -189,6 +191,10 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     ready: (ready) => channel.send({ type: "ready", ready }),
     updateSettings: (settings) => channel.send({ type: "settings", settings }),
     start: () => channel.send({ type: "start" }),
+    leave() {
+      channel.send({ type: "leave" });
+      channel.close();
+    },
     chat(text) {
       const trimmed = text.trim();
       const now = clock.now();
