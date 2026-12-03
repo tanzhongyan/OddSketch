@@ -45,7 +45,7 @@ describe("crownDropPx", () => {
   it("overshoots its place once on the way down (the bounce), then stays settled", () => {
     const values = Array.from({ length: 31 }, (_, i) => crownDropPx(i * 10));
     expect(Math.max(...values)).toBeGreaterThan(0);
-    expect(values.filter((v, i) => i > 0 && v > 0 && values[i - 1] <= 0)).toHaveLength(1);
+    expect(values.filter((v, i) => i > 0 && v > 0 && (values[i - 1] ?? 0) <= 0)).toHaveLength(1);
     expect(values[values.length - 1]).toBeCloseTo(0);
   });
 });

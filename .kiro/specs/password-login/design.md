@@ -3,6 +3,7 @@
 Checked against Supabase docs on 2026-12-03: [Convert an anonymous user](https://supabase.com/docs/guides/auth/auth-anonymous/convert), [Password-based Auth](https://supabase.com/docs/guides/auth/passwords).
 
 ## How Supabase does it (facts the plan rests on)
+
 - A guest becomes permanent with `updateUser({ email })`. Supabase sends an email-change confirm link. The password can only be set after that link is clicked: `updateUser({ password })`. Needs manual linking on (`enable_manual_linking = true`, already on locally).
 - After linking, call `refreshSession()`: the old session JWT still says `is_anonymous: true` until refreshed, and the server's `linked` check (`src/server/auth/index.ts:38`) reads that claim.
 - The browser client is `createClient` from `@supabase/supabase-js` (implicit flow, as the Google return already uses). Confirm and reset links come back with the session in the URL; no `/auth/confirm` server route is needed.
@@ -10,6 +11,7 @@ Checked against Supabase docs on 2026-12-03: [Convert an anonymous user](https:/
 - Error codes to map: `email_exists` (and `user_already_exists`), `invalid_credentials`, `email_not_confirmed`, `weak_password`, `over_email_send_rate_limit`.
 
 ## Files
+
 - Flag: add `password_login` to `FLAG_REGISTRY` and `flagsSchema` in `packages/shared/contract/api/flags.ts`, and to every fixture and test that lists all flags (`packages/shared/contract/fixtures/routes.ts`, `api.test.ts`, the shop flag tests, `src/features/admin/server/owner.db.test.ts`). The client reads it through the existing `flags.get` route.
 - Provider: `packages/shared/contract/api/profile.ts` provider enum becomes `["google", "email"]`; `providerOf` in `src/features/profile/server/router.ts` keeps `"email"`; the account panel says "Signed in with email".
 - `src/features/auth/email.ts` (new): `startEmailSignUp(email)` (`updateUser({ email }, { emailRedirectTo: <origin>/account/password })`), `logInWithPassword(email, password)` (stores the guest-merge key first, the same way the Google path does, then `signInWithPassword`), `sendPasswordReset(email)` (redirect to `/account/password`), `setPassword(password)` (`updateUser({ password })` then `refreshSession()`), `resendConfirm(email)` (`resend({ type: "email_change", email })`). Each returns `{ ok: true } | { ok: false; code: "email_taken" | "bad_login" | "not_confirmed" | "weak_password" | "rate_limited" | "failed" }`. Nothing logs the password.

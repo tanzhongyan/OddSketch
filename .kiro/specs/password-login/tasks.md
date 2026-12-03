@@ -9,12 +9,14 @@
 **Spec:** `.kiro/specs/password-login/requirements.md` and `design.md` (design lists the Supabase doc facts).
 
 ## Global Constraints
+
 - Flag `password_login`, safe default false; flag off means no email UI anywhere.
 - Passwords at least 6 characters; never logged or stored by the app.
 - Same player id after sign-up (guest data kept); `refreshSession()` after setting the password.
 - Do not edit files owned by the other plans (anything under `src/features/daily-dig/` or `src/features/home-hill/`, `src/shared/components/ad-slot*`).
 
 ## Review Focus
+
 - Sign up with an email another player already uses: message shown, the guest is unchanged.
 - The confirm or reset link opened in another browser or after it expired: the password page says so and offers a new link.
 - A guest with points logs into an existing email player: the guest merge runs and the toast says what came along.
