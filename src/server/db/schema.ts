@@ -105,6 +105,9 @@ export const dailySubmissions = pgTable(
     tier: d.smallint("tier"),
     depth: d.integer("depth").notNull(),
     strokes: d.jsonb("strokes"),
+    /** The artist's equipped frame and pen when the drawing was entered; null means Doodle Box and plain. */
+    frame: d.varchar("frame", { length: 64 }),
+    pen: d.varchar("pen", { length: 64 }),
     createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   }),
   (t) => [
@@ -254,6 +257,8 @@ export const adEntries = pgTable(
       .notNull()
       .references(() => players.id),
     strokes: d.jsonb("strokes").notNull(),
+    /** The artist's equipped frame when the entry was made; null means Doodle Box. */
+    frame: d.varchar("frame", { length: 64 }),
     moderationState: d.varchar("moderation_state", { length: 16 }).notNull().default("pending"),
     /** OpenSkill rating cache for pairing; the close step replaces it with the replayed rating. */
     // ast-grep-ignore: no-float-money
