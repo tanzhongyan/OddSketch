@@ -134,7 +134,7 @@ export function EmptyVillagePlot() {
 }
 
 /**
- * The desktop village (1180 px and up): one doodle house and label for the first 3 public rooms in
+ * The desktop village (1180 px and up): one doodle house and label for the first 6 public rooms in
  * `sortRoomCards` order, then a "+N more rooms" link to /rooms.
  */
 export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
@@ -295,7 +295,7 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
 }
 
 /**
- * The village below 1180 px: the first 3 public rooms as tags in a grid (2 columns from 360 px,
+ * The village below 1180 px: the first 6 public rooms as tags in a grid (2 columns from 360 px,
  * 1 column below), over their houses, then a "+N more rooms" link to /rooms.
  */
 export function StackedVillage({ rooms }: { rooms: readonly LobbyCard[] }) {
