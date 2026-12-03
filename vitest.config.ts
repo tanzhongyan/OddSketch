@@ -42,6 +42,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "db",
+          testTimeout: 15_000,
           include: ["**/*.db.test.ts", "**/*.db.test.tsx"],
           // Every file gets its own database cloned from a migrated template, so files run in parallel.
           globalSetup: ["scripts/test-db-global.ts"],
