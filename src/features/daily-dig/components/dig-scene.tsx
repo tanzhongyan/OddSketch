@@ -10,11 +10,12 @@ import { Button } from "~/shared/components/ui/button";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { cn } from "~/shared/lib/utils";
 import { LAYERS, layerById, layerOf } from "../layers";
-import type { RunResult } from "../run/model";
+import { type RunResult, TIERS } from "../run/model";
 import { FAIL_LINES, resultAnnouncement } from "../run/view";
 import { DigCrumbs } from "./dig-crumbs";
 import { metresPerHit, moveStyleOf } from "./dig-fx";
 import { digAt, planDig } from "./dig-plan";
+import { digSound } from "./dig-sound";
 import { DigToolSprite } from "./dig-tool";
 import {
   BADGE_TILT_DEG,
@@ -125,6 +126,20 @@ export function DigScene({
       ? (shares[hitNow - 1] ?? null)
       : null;
   const popLayer = live && plan.crossings.some((c) => progress >= c.at);
+  const crossed = live ? plan.crossings.filter((c) => progress >= c.at).length : 0;
+  const voice = tool.id === "duck-scoop" ? "duck" : moveStyleOf(tool.id);
+  useEffect(() => {
+    if (hitNow) digSound.hit(voice);
+  }, [hitNow, voice]);
+  useEffect(() => {
+    if (crossed) digSound.clink();
+  }, [crossed]);
+  // A skip plays no end sound (R7.1); reduced motion still plays sound.
+  useEffect(() => {
+    if (!done || skippedRef.current) return;
+    if (plan.kind === "fail") digSound.bonk();
+    else if (result.tier !== null) digSound.ding(TIERS.indexOf(result.tier));
+  }, [done, plan, result.tier]);
   const layerIndex = LAYERS.indexOf(layerById(layerOf(metres))) + 1;
   const tilt = (seededRandom(`${seed}:${result.round}`)() - 0.5) * 2 * BADGE_TILT_DEG;
   const failLine = FAIL_LINES[result.round % FAIL_LINES.length];

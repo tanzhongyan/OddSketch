@@ -18,6 +18,7 @@ import { DigScene, type DigTool } from "./dig-scene";
 import { DigToolSprite } from "./dig-tool";
 import { OthersDrew } from "./others-drew";
 import { DepthStrip, ShaftColumn, ShaftView } from "./shaft-column";
+import { SoundToggle } from "./sound-toggle";
 import { ThingsThatCount } from "./things-that-count";
 import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
@@ -331,6 +332,7 @@ export function DailyRound({
   const shaftColumn = (body: ReactNode, phoneHidden: boolean) => (
     <ShaftColumn
       metres={digging && last ? last.totalMetres : total}
+      headerSlot={<SoundToggle />}
       className={cn(
         "h-[min(58vh,460px)] min-[700px]:h-auto",
         phoneHidden && "hidden min-[700px]:flex",
