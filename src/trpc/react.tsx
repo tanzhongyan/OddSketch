@@ -7,7 +7,7 @@ import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { useEffect, useState } from "react";
 import SuperJSON from "superjson";
 
-import { ensureGuestSession, getAccessToken } from "~/features/auth";
+import { ensureGuestSession, getAccessToken } from "~/features/auth/client";
 import type { AppRouter } from "~/server/api/root";
 import { buildTrpcHeaders } from "./headers";
 import { createQueryClient } from "./query-client";
