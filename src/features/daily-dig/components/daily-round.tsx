@@ -22,6 +22,7 @@ import { SoundToggle } from "./sound-toggle";
 import { ThingsThatCount } from "./things-that-count";
 import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
+import { useOwnedPens } from "./use-owned-pens";
 
 export type DailyRoundScreenView = Omit<
   DailyRoundView,
@@ -243,6 +244,7 @@ export function DailyRound({
     getDesktopServerSnapshot,
   );
   const { phase, round, theme, practice } = view;
+  const owned = useOwnedPens();
   const last = view.lastResult;
   const roundLabel = practice ? "Practice round" : `Round ${round} of ${ROUNDS_PER_RUN}`;
   const classes = theme?.classes ?? [];
@@ -456,7 +458,12 @@ export function DailyRound({
               </div>
             </div>
           )}
-          <ToolDock controller={view.controller} />
+          <ToolDock
+            controller={view.controller}
+            pens={owned.pens}
+            selectedPen={owned.selectedPen}
+            onPickPen={owned.pickPen}
+          />
           {powerUpDialog}
         </>
       ) : null}

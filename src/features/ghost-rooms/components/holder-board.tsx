@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import { DrawingCanvas, ToolDock, useDrawingCanvas } from "~/features/canvas-engine";
 import { RecognitionControls, useRecognizer } from "~/features/doodle-recognition";
 import { cn } from "~/shared/lib/utils";
+import { useOwnedPens } from "../hooks/use-owned-pens";
 import type { TurnView } from "../realtime/room-state";
 import type { RoomStore } from "../realtime/room-store";
 
@@ -40,6 +41,7 @@ export function HolderBoard({
   pen,
 }: HolderBoardProps) {
   const controller = useDrawingCanvas({ onOp: store.pushOp });
+  const owned = useOwnedPens();
   const { guess, status } = useRecognizer(controller.recognitionSource);
   const empty = controller.strokes.length === 0;
   const shown = empty ? null : guess;
@@ -96,7 +98,12 @@ export function HolderBoard({
           That one is off the prompt or already buried. Keep drawing.
         </p>
       ) : null}
-      <ToolDock controller={controller} />
+      <ToolDock
+        controller={controller}
+        pens={owned.pens}
+        selectedPen={owned.selectedPen}
+        onPickPen={owned.pickPen}
+      />
     </div>
   );
 }

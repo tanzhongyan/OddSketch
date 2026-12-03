@@ -8,6 +8,7 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
+import { useOwnedPens } from "../hooks/use-owned-pens";
 import { AD_ROUND_MS } from "../schemas/ad-bounties";
 import type { ReferenceImage, SubmitAdResult } from "../types";
 import { LinkPrompt } from "./link-required-notice";
@@ -60,6 +61,7 @@ export function DrawAdForm({
   linkNeeded = false,
   submitted,
 }: DrawAdFormProps) {
+  const owned = useOwnedPens();
   const [pictureOpen, setPictureOpen] = useState(false);
   const timeUp = started && msLeft <= 0;
   const canSubmit = started && controller.strokes.length > 0 && !isSubmitting;
@@ -159,7 +161,12 @@ export function DrawAdForm({
           className="min-w-0 min-[1180px]:aspect-auto min-[1180px]:h-[calc(100dvh-420px)] min-[1180px]:min-h-[340px]"
         />
 
-        <ToolDock controller={controller} />
+        <ToolDock
+          controller={controller}
+          pens={owned.pens}
+          selectedPen={owned.selectedPen}
+          onPickPen={owned.pickPen}
+        />
 
         {linkNeeded ? <LinkPrompt note="Sending a drawing needs a linked account." /> : null}
         {error ? (
