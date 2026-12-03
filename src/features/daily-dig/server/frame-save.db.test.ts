@@ -11,6 +11,7 @@ const createdPlayers: string[] = [];
 
 afterEach(async () => {
   for (const id of createdPlayers.splice(0)) {
+    await db.delete(dailySubmissions).where(eq(dailySubmissions.playerId, id));
     await db.delete(players).where(eq(players.id, id));
   }
 });

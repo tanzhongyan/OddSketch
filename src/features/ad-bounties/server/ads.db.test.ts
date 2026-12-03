@@ -476,6 +476,7 @@ describe("listBillboard", () => {
       rank: 1,
       place: 1,
       strokes: strokes1,
+      frame: null,
       requesterName: "Mothball Laundromat",
       requesterLink: "https://example.com/mothball",
       artistHandle: "ink-artist",

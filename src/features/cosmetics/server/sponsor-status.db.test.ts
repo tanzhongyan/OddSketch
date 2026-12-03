@@ -66,8 +66,8 @@ const event = (
   orderId: order.id,
   rawType: "test.event",
   payload: {},
-  amountMinor: 1500,
-  currency: "SGD",
+  amountMinor: 400,
+  currency: "USD",
   ...over,
 });
 
@@ -84,7 +84,7 @@ beforeAll(async () => {
 describe("sponsor.checkoutStatus", () => {
   it("stores a pending Order at checkout and reports pending", async () => {
     const { caller, order, sessionId } = await checkedOut();
-    expect(order).toMatchObject({ status: "pending", amountMinor: 1500, currency: "SGD" });
+    expect(order).toMatchObject({ status: "pending", amountMinor: 400, currency: "USD" });
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "pending" });
   });
 
@@ -99,13 +99,13 @@ describe("sponsor.checkoutStatus", () => {
     const { caller, order, sessionId } = await checkedOut();
     await apply(event(order, {}));
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "paid" });
-    await apply(event(order, { type: "payment.refunded", refundedTotalMinor: 500 }));
+    await apply(event(order, { type: "payment.refunded", refundedTotalMinor: 100 }));
     expect(await caller.sponsor.checkoutStatus({ sessionId })).toEqual({ status: "paid" });
   });
 
   it("ignores a refund on a pending order, since pending cannot be refunded", async () => {
     const { order } = await checkedOut();
-    await apply(event(order, { type: "payment.refunded", refundedTotalMinor: 1500 }));
+    await apply(event(order, { type: "payment.refunded", refundedTotalMinor: 400 }));
     const [row] = await db.select().from(orders).where(eq(orders.id, order.id));
     expect(row?.status).toBe("pending");
   });

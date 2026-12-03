@@ -85,7 +85,7 @@ describe("sponsor entitlement hook", () => {
     await apply("paid", order);
     await apply("paid", order);
     expect(await goldieRow(id)).toMatchObject({ source: "sponsor", orderId: order.orderId });
-    expect((await caller.points.balance()).balance).toBe(1500);
+    expect((await caller.points.balance()).balance).toBe(500);
     expect(await ledgerRows(id, "sponsor_bonus")).toHaveLength(1);
   });
 
@@ -95,7 +95,7 @@ describe("sponsor entitlement hook", () => {
     await apply("paid", order);
     await caller.cosmetics.equip({ cosmeticId: "goldie" });
     await db.transaction((tx) =>
-      spendPoints(tx, { playerId: id, cost: 1000, reason: "shop_purchase" }),
+      spendPoints(tx, { playerId: id, cost: 200, reason: "shop_purchase" }),
     );
     await apply("refunded", order);
     await apply("refunded", order);
@@ -103,7 +103,7 @@ describe("sponsor entitlement hook", () => {
     expect(await equippedCharacter(id)).toBe("blobby");
     expect((await caller.points.balance()).balance).toBe(0);
     const taken = await ledgerRows(id, "sponsor_bonus_revoke");
-    expect(taken.map((row) => row.delta)).toEqual([-500]);
+    expect(taken.map((row) => row.delta)).toEqual([-300]);
   });
 
   it("a refund with a full balance takes back exactly the bonus", async () => {
@@ -125,7 +125,7 @@ describe("sponsor entitlement hook", () => {
     await apply("dispute_opened", order);
     expect((await goldieRow(id))?.suspendedAt).not.toBeNull();
     expect(await equippedCharacter(id)).toBe("blobby");
-    expect((await caller.points.balance()).balance).toBe(1500);
+    expect((await caller.points.balance()).balance).toBe(500);
     await expect(caller.cosmetics.equip({ cosmeticId: "goldie" })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
@@ -153,7 +153,7 @@ describe("sponsor entitlement hook", () => {
     const order = { orderId: randomUUID(), playerId: id };
     await apply("paid", order);
     await db.transaction((tx) =>
-      spendPoints(tx, { playerId: id, cost: 1500, reason: "shop_purchase" }),
+      spendPoints(tx, { playerId: id, cost: 500, reason: "shop_purchase" }),
     );
     await apply("refunded", order);
     await apply("paid", order);
@@ -177,7 +177,7 @@ describe("sponsor entitlement hook", () => {
     await apply("paid", order);
     await apply("partially_refunded", order);
     expect((await goldieRow(id))?.revokedAt).toBeNull();
-    expect((await caller.points.balance()).balance).toBe(1500);
+    expect((await caller.points.balance()).balance).toBe(500);
   });
 });
 
