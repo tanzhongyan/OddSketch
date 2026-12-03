@@ -3,8 +3,9 @@
 // UI exports
 export { ProfilePortrait, sceneOf } from "./components/cosmetic-scene";
 export { ItemThumb } from "./components/item-art";
-export { ItemCard } from "./components/item-card";
+export { ItemCard, ShopCardShell, TryOnTitle } from "./components/item-card";
 export { PointsPill } from "./components/points-pill";
+export { RarityTag } from "./components/rarity-tag";
 export { ShopSkeleton } from "./components/shop-client";
 export { ShopClosed } from "./components/shop-closed";
 export { ShopScreen } from "./components/shop-screen";

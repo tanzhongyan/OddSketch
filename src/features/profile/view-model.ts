@@ -8,6 +8,7 @@ import {
   type ItemState,
   itemState,
   KIND_LABEL,
+  lookOf,
   type Profile,
   sortItems,
 } from "~/features/shop";
@@ -155,4 +156,72 @@ export function shortDate(date: string): string {
 export function providerLabel(provider: Profile["provider"]): string {
   if (provider === "email") return "email";
   return provider === "google" ? "Google" : "";
+}
+
+export interface Slot {
+  kind: CosmeticKind;
+  label: string;
+  /** The equipped item of the kind, or its starter item when nothing is equipped. */
+  item: Cosmetic | null;
+  /** The shown item came with the starter set. */
+  starter: boolean;
+}
+
+/** The four "Your cosmetics" slots, always in kind order. */
+export function slotsOf(
+  catalogue: readonly Cosmetic[],
+  inventory: readonly InventoryItem[],
+  equipped: Partial<Record<CosmeticKind, string>>,
+): Slot[] {
+  const looks = lookOf(catalogue, equipped);
+  return COSMETIC_KINDS.map((kind) => {
+    const item = looks[kind];
+    return {
+      kind,
+      label: KIND_LABEL[kind],
+      item,
+      starter:
+        item !== null && inventory.some((e) => e.cosmeticId === item.id && e.source === "starter"),
+    };
+  });
+}
+
+export interface PickerTile {
+  item: Cosmetic;
+  owned: boolean;
+  equipped: boolean;
+  /** `1,100 pts`, `Sponsor` for a sponsor item, null for an owned item. */
+  priceLabel: string | null;
+}
+
+/** The picker of one kind: owned items first, then the locked items on sale, each in shop order. */
+export function pickerOf(
+  kind: CosmeticKind,
+  catalogue: readonly Cosmetic[],
+  inventory: readonly InventoryItem[],
+  equipped: Partial<Record<CosmeticKind, string>>,
+  today: string,
+): { owned: PickerTile[]; locked: PickerTile[] } {
+  const context = { inventory, equipped, balance: 0, isLinked: true, today };
+  const items = sortItems(
+    catalogue.filter((item) => item.kind === kind).map(cosmeticEntry),
+  ).flatMap((entry) => (entry.type === "cosmetic" ? [entry.item] : []));
+  const owned: PickerTile[] = [];
+  const locked: PickerTile[] = [];
+  for (const item of items) {
+    const state = itemState(item, context);
+    if (state === "owned" || state === "equipped") {
+      owned.push({ item, owned: true, equipped: state === "equipped", priceLabel: null });
+    } else if (state === "sponsor") {
+      locked.push({ item, owned: false, equipped: false, priceLabel: "Sponsor" });
+    } else if (state === "redeemable" || state === "too-poor" || state === "guest-redeem") {
+      locked.push({
+        item,
+        owned: false,
+        equipped: false,
+        priceLabel: `${(item.pricePoints ?? 0).toLocaleString("en")} pts`,
+      });
+    }
+  }
+  return { owned, locked };
 }

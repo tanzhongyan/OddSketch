@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { STARTER_SET } from "~/features/cosmetics";
 import { FIXTURE_CATALOGUE, type InventoryItem } from "~/features/shop";
-import { ownedByKind } from "../view-model";
+import { slotsOf } from "../view-model";
 import { InventoryGrid } from "./inventory-grid";
 
 const starters: InventoryItem[] = Object.values(STARTER_SET).map((id) => ({
@@ -59,8 +59,8 @@ const meta: Meta<typeof InventoryGrid> = {
   title: "Profile/InventoryGrid",
   component: InventoryGrid,
   args: {
-    groups: ownedByKind(starters, FIXTURE_CATALOGUE, STARTER_SET),
-    onEquip: () => {},
+    slots: slotsOf(FIXTURE_CATALOGUE, starters, STARTER_SET),
+    onOpen: () => {},
   },
 };
 export default meta;
@@ -68,8 +68,8 @@ type Story = StoryObj<typeof InventoryGrid>;
 
 export const StarterOnly: Story = {};
 export const Full: Story = {
-  args: { groups: ownedByKind(full, FIXTURE_CATALOGUE, STARTER_SET) },
+  args: { slots: slotsOf(FIXTURE_CATALOGUE, full, STARTER_SET) },
 };
 export const WithRefunded: Story = {
-  args: { groups: ownedByKind(withRefunded, FIXTURE_CATALOGUE, STARTER_SET) },
+  args: { slots: slotsOf(FIXTURE_CATALOGUE, withRefunded, STARTER_SET) },
 };

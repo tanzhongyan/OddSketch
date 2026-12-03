@@ -1,7 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import {
+  type CosmeticKind,
   equippedOf,
   lookOf,
   useMe,
@@ -12,8 +14,9 @@ import {
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
-import { historyRows, ownedByKind, statsOf, weekOf } from "../view-model";
+import { historyRows, pickerOf, slotsOf, statsOf, weekOf } from "../view-model";
 import { RegionError } from "./async-notice";
+import { CosmeticPicker } from "./cosmetic-picker";
 import { InventoryGrid } from "./inventory-grid";
 import { PowerUpStock } from "./power-up-stock";
 import { ProfileCard } from "./profile-card";
@@ -49,6 +52,7 @@ export function ProfileClient() {
   const port = useProfilePort();
   const me = useMe();
   const { list, powerUps, equip } = useShop({ onAnnounce: announce });
+  const [pickerKind, setPickerKind] = useState<CosmeticKind | null>(null);
   const history = useQuery({
     queryKey: ["profile", "history", HISTORY_LIMIT],
     queryFn: () => port.history(HISTORY_LIMIT),
@@ -78,7 +82,17 @@ export function ProfileClient() {
   }
 
   const equipped = shop ? equippedOf(shop.inventory, shop.catalogue) : (profile?.equipped ?? {});
-  const ownedGroups = shop ? ownedByKind(shop.inventory, shop.catalogue, equipped) : [];
+  const slots = shop ? slotsOf(shop.catalogue, shop.inventory, equipped) : [];
+  const picker =
+    shop && pickerKind
+      ? pickerOf(
+          pickerKind,
+          shop.catalogue,
+          shop.inventory,
+          equipped,
+          new Date().toISOString().slice(0, 10),
+        )
+      : { owned: [], locked: [] };
   const stats = profile && history.data ? statsOf(history.data, profile) : null;
   const tiles = stats
     ? [
@@ -168,11 +182,19 @@ export function ProfileClient() {
               onRetry={() => void list.refetch()}
             />
           ) : shop ? (
-            <InventoryGrid
-              groups={ownedGroups}
-              pendingId={equip.isPending ? (equip.variables?.cosmeticId ?? null) : null}
-              onEquip={(item) => equip.mutate({ cosmeticId: item.id, name: item.name })}
-            />
+            <>
+              <InventoryGrid slots={slots} onOpen={setPickerKind} />
+              <CosmeticPicker
+                kind={pickerKind ?? "tool"}
+                open={pickerKind !== null}
+                onOpenChange={(open) => {
+                  if (!open) setPickerKind(null);
+                }}
+                tiles={picker}
+                pendingId={equip.isPending ? (equip.variables?.cosmeticId ?? null) : null}
+                onEquip={(item) => equip.mutate({ cosmeticId: item.id, name: item.name })}
+              />
+            </>
           ) : (
             <Skeleton className="h-64 w-full" />
           )}

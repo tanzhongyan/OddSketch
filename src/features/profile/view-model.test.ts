@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { STARTER_SET } from "~/features/cosmetics";
 import { FIXTURE_CATALOGUE, type InventoryItem } from "~/features/shop";
 import {
   historyRows,
   layerLabel,
   ownedByKind,
+  pickerOf,
   providerLabel,
   shortDate,
+  slotsOf,
   statsOf,
   weekOf,
 } from "./view-model";
@@ -164,5 +167,74 @@ describe("providerLabel", () => {
     expect(providerLabel("google")).toBe("Google");
     expect(providerLabel("email")).toBe("email");
     expect(providerLabel(null)).toBe("");
+  });
+});
+
+describe("slotsOf and pickerOf", () => {
+  const starters: InventoryItem[] = Object.values(STARTER_SET).map((cosmeticId) => ({
+    cosmeticId,
+    source: "starter",
+    equipped: true,
+    revoked: false,
+    suspended: false,
+  }));
+  const today = "2026-12-01";
+
+  it("always gives four slots in kind order, each showing the equipped item", () => {
+    const slots = slotsOf(FIXTURE_CATALOGUE, starters, STARTER_SET);
+    expect(slots.map((slot) => slot.kind)).toEqual(["tool", "character", "pen", "frame"]);
+    for (const slot of slots) {
+      expect(slot.item?.id).toBe(STARTER_SET[slot.kind]);
+      expect(slot.starter).toBe(true);
+    }
+  });
+
+  it("falls back to the starter item when nothing is equipped", () => {
+    const slots = slotsOf(FIXTURE_CATALOGUE, [], {});
+    expect(slots.map((slot) => slot.item?.id)).toEqual([
+      STARTER_SET.tool,
+      STARTER_SET.character,
+      STARTER_SET.pen,
+      STARTER_SET.frame,
+    ]);
+  });
+
+  it("lists owned items of the kind as owned and marks the equipped one", () => {
+    const picker = pickerOf("tool", FIXTURE_CATALOGUE, starters, STARTER_SET, today);
+    expect(picker.owned.length).toBeGreaterThan(0);
+    expect(picker.owned.every((tile) => tile.item.kind === "tool")).toBe(true);
+    const equipped = picker.owned.filter((tile) => tile.equipped);
+    expect(equipped.map((tile) => tile.item.id)).toEqual([STARTER_SET.tool]);
+  });
+
+  it("lists locked items of the kind on sale, with price or Sponsor", () => {
+    const picker = pickerOf("tool", FIXTURE_CATALOGUE, starters, STARTER_SET, today);
+    expect(picker.locked.length).toBeGreaterThan(0);
+    for (const tile of picker.locked) {
+      expect(tile.item.kind).toBe("tool");
+      expect(tile.owned).toBe(false);
+      expect(tile.priceLabel).toMatch(/ pts$|^Sponsor$/);
+    }
+    const spoon = picker.locked.find((tile) => tile.item.id === "golden-spoon");
+    expect(spoon?.priceLabel).toBe("Sponsor");
+  });
+
+  it("hides ended and sold-out items from the locked list", () => {
+    for (const kind of ["tool", "character", "pen", "frame"] as const) {
+      const ids = pickerOf(kind, FIXTURE_CATALOGUE, starters, STARTER_SET, today).locked.map(
+        (tile) => tile.item.id,
+      );
+      expect(ids).not.toContain("moon-rock-pick");
+      expect(ids).not.toContain("candy-corn-pick");
+    }
+  });
+
+  it("leaves a revoked item out of both lists", () => {
+    const inventory = starters.map((entry) =>
+      entry.cosmeticId === STARTER_SET.tool ? { ...entry, revoked: true } : entry,
+    );
+    const picker = pickerOf("tool", FIXTURE_CATALOGUE, inventory, STARTER_SET, today);
+    expect(picker.owned.map((tile) => tile.item.id)).not.toContain(STARTER_SET.tool);
+    expect(picker.locked.map((tile) => tile.item.id)).not.toContain(STARTER_SET.tool);
   });
 });
