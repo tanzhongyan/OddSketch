@@ -33,6 +33,20 @@ describe("RecognitionControls", () => {
     expect(html).not.toContain("Ghost says");
   });
 
+  it("keeps the empty bubble's space when reserveGuess is set", () => {
+    const html = renderToStaticMarkup(
+      <RecognitionControls
+        guess={null}
+        canvasEmpty={false}
+        status="ready"
+        verb="Bury it"
+        reserveGuess
+        onSubmit={noop}
+      />,
+    );
+    expect(html).toMatch(/<p[^>]*invisible/);
+  });
+
   it.each([
     ["loading", "Waking the Ghost"],
     ["error", "could not wake up"],

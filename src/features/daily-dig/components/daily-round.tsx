@@ -50,6 +50,13 @@ export interface DailyRoundProps {
 export const ROUND_GRID_COLUMNS =
   "min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]";
 
+/**
+ * The row under the canvas: the guess, the submit button and the power-up slot. From 700 px its
+ * height is fixed, so the canvas above keeps its size when a guess or the status line appears.
+ */
+export const CONTROLS_ROW_CLASS =
+  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:h-[180px]";
+
 /** What a screen reader hears: each countdown step, 10 and 5 seconds left, and the end. */
 export function liveMessage(
   view: Pick<DailyRoundScreenView, "phase" | "countdownStep" | "secondsLeft">,
@@ -436,13 +443,14 @@ export function DailyRound({
                   Paused. The clock waits while you pick.
                 </p>
               ) : null}
-              <div className="flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5">
+              <div className={CONTROLS_ROW_CLASS}>
                 <RecognitionControls
                   guess={phase === "paused" ? null : view.guess}
                   canvasEmpty={phase === "paused" || view.guess === null}
                   status="ready"
                   verb="Bury it"
                   offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
+                  reserveGuess
                   onSubmit={() => view.submit()}
                 />
                 {powerUpSlot}
