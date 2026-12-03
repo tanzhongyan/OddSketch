@@ -18,6 +18,7 @@ export function ReplayCanvas({
   onDone,
   showControl = true,
   className,
+  pen,
 }: {
   strokes: readonly Stroke[];
   playing?: boolean;
@@ -25,11 +26,13 @@ export function ReplayCanvas({
   /** Shows the "Replay" button under the canvas, on by default. */
   showControl?: boolean;
   className?: string;
+  /** The pen the drawing was made with; its effect plays with the strokes. */
+  pen?: string;
 }) {
   const { frame, replay } = useReplay(strokes, { playing, onDone });
   return (
     <div className="flex w-full flex-col items-center gap-2">
-      <StaticCanvas strokes={frame} fill className={className} />
+      <StaticCanvas strokes={frame} fill className={className} pen={pen} />
       {showControl ? (
         <Button
           type="button"

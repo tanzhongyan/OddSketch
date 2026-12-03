@@ -9,7 +9,7 @@ export const canvasClassName = "block bg-card";
 
 /** The paper sticker around a canvas: 3 px outline, uneven corners and a hard offset shadow. */
 const frameClassName =
-  "overflow-hidden rounded-[6px_10px_6px_12px] border-3 border-border bg-card leading-none shadow-[4px_5px_0_var(--color-shadow)]";
+  "relative overflow-hidden rounded-[6px_10px_6px_12px] border-3 border-border bg-card leading-none shadow-[4px_5px_0_var(--color-shadow)]";
 
 /** Outline on both sides plus the shadow offset, so the framed canvas still fits its box. */
 const FRAME_INSET_PX = 11;

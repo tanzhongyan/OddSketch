@@ -1,5 +1,6 @@
 "use client";
 
+import type { Cosmetic } from "@repo/shared/contract";
 import { Eraser, PenLine, Trash2, Undo2 } from "lucide-react";
 import type * as React from "react";
 import { focusOutline } from "~/shared/components/crayon/focus";
@@ -14,6 +15,19 @@ const LIMIT_MESSAGES: Record<LimitHit, string> = {
   points: "That stroke is full: start a new one",
   strokes: "Drawing is full: undo or clear",
   size: "Drawing is full: undo or clear",
+};
+
+const PLAIN_PEN = "plain-crayon";
+
+/** An owned pen shown in the toolbar. */
+type OwnedPen = { id: string; name: string; rarity: Cosmetic["rarity"] };
+
+/** The shop's rarity colours as a border and soft glow, so a pen stands out from the plain colours. */
+const PEN_EDGE: Partial<Record<Cosmetic["rarity"], string>> = {
+  common: "border-rarity-common-edge shadow-[0_0_6px_var(--color-rarity-common-edge)]",
+  rare: "border-rarity-rare-edge shadow-[0_0_6px_var(--color-rarity-rare-edge)]",
+  epic: "border-rarity-epic-edge shadow-[0_0_6px_var(--color-rarity-epic-edge)]",
+  limited: "border-rarity-limited-edge shadow-[0_0_6px_var(--color-rarity-limited-edge)]",
 };
 
 // Index 0 is the eraser's paper colour, so the pens are 1 to 15.
@@ -46,11 +60,24 @@ const toolClassName = cn(
 export function ToolDock({
   controller,
   className,
+  pens = [],
+  selectedPen = PLAIN_PEN,
+  onPickPen,
 }: {
   controller: DrawingController;
   className?: string;
+  /** The owned pens other than the starter. Plain Crayon is always added; no group without any. */
+  pens?: readonly OwnedPen[];
+  /** The equipped pen, drawn pressed. */
+  selectedPen?: string;
+  onPickPen?: (id: string) => void;
 }) {
   const { disabled } = controller;
+  const penChoices = [
+    { id: PLAIN_PEN, name: "Plain Crayon", edge: "" },
+    ...pens.map(({ id, name, rarity }) => ({ id, name, edge: PEN_EDGE[rarity] ?? "" })),
+  ];
+  const swatchHex = PALETTE[controller.color]?.hex;
   const pen = controller.tool === "pen";
   const sizes = [
     { label: "Thin", value: PEN_SIZES.thin, icon: <PenLine aria-hidden="true" /> },
@@ -89,6 +116,36 @@ export function ToolDock({
             </Button>
           ))}
         </fieldset>
+        {pens.length > 0 ? (
+          <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
+            <legend className="text-sm font-bold text-foreground">Your pens</legend>
+            {penChoices.map(({ id, name, edge }) => (
+              <Button
+                key={id}
+                type="button"
+                aria-label={name}
+                aria-pressed={controller.tool === "pen" && selectedPen === id}
+                disabled={disabled}
+                onClick={() => {
+                  controller.setTool("pen");
+                  onPickPen?.(id);
+                }}
+                className={cn(
+                  "size-11 min-w-11 rounded-full border-[2.5px] bg-card p-0 hover:bg-card",
+                  edge || "border-border",
+                  "aria-pressed:outline-3 aria-pressed:outline-offset-1 aria-pressed:outline-brand-purple-ink aria-pressed:outline-solid",
+                  focusOutline,
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: swatchHex }}
+                  className="block size-4 rounded-full"
+                />
+              </Button>
+            ))}
+          </fieldset>
+        ) : null}
         <div className="grid grid-cols-5 gap-1 min-[700px]:flex min-[700px]:flex-wrap min-[700px]:gap-1.5">
           {sizes.map(({ label, value, icon }) => (
             <Button
