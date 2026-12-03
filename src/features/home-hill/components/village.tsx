@@ -97,7 +97,7 @@ function MoreRoomsLink({ count }: { count: number }) {
         focusOutline,
       )}
     >
-      {`+${count} more rooms`}
+      {`+${count} more ${count === 1 ? "room" : "rooms"}`}
     </Link>
   );
 }

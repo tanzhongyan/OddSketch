@@ -105,7 +105,7 @@ describe("home hill", () => {
     for (const room of DEMO_ROOMS.filter((r) => !shown.includes(r))) {
       expect(hrefs).not.toContain(`/rooms/${room.code}`);
     }
-    expect(html).toContain(`+${more} more rooms`);
+    expect(html).toContain(`>+${more} more ${more === 1 ? "room" : "rooms"}</a>`);
     for (const path of ["/privacy", "/terms", "/refund"]) expect(hrefs).toContain(path);
     expect(html).toContain(`alt="${DEMO_REQUEST.referenceImage?.alt}"`);
     expect(html).toContain("Everyone who takes part earns 50 points.");

@@ -43,7 +43,9 @@ describe.each(Object.entries(renderers))("%s home cap", (_name, Component) => {
       expect(html).not.toContain("more rooms");
       expect(hrefs).not.toContain("/rooms");
     } else {
-      expect(html).toContain(`+${more} more rooms`);
+      const label = more === 1 ? "+1 more room" : `+${more} more rooms`;
+      expect(html).toContain(`>${label}</a>`);
+      if (more === 1) expect(html).not.toContain("more rooms");
       expect(hrefs.filter((h) => h === "/rooms")).toHaveLength(1);
     }
   });
