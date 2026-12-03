@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Button } from "~/shared/components/ui/button";
 import { ModeHeader } from "./mode-header";
 
 const html = renderToStaticMarkup(
@@ -19,6 +20,26 @@ describe("ModeHeader", () => {
     const headings = [...html.matchAll(/<h([1-6])\b[^>]*>(.*?)<\/h\1>/g)];
     expect(headings).toHaveLength(1);
     expect(textOf(headings[0]?.[2] ?? "")).toBe("Daily Dig");
+  });
+
+  it("renders extra just before the back link", () => {
+    const withExtra = renderToStaticMarkup(
+      <ModeHeader
+        mode="multiplayer"
+        title="Ghost Rooms"
+        line="Live room"
+        backHref="/rooms"
+        backLabel="Leave room"
+        extra={<Button>Sound</Button>}
+      />,
+    );
+    const extraAt = withExtra.indexOf("<button");
+    expect(extraAt).toBeGreaterThan(-1);
+    expect(extraAt).toBeLessThan(withExtra.indexOf("<a "));
+  });
+
+  it("renders no extra markup when extra is not passed", () => {
+    expect(html).not.toContain("<button");
   });
 
   it("names the back link with backLabel and points it at backHref", () => {

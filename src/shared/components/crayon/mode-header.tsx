@@ -12,10 +12,20 @@ export interface ModeHeaderProps {
   backHref: string;
   backLabel: string;
   className?: string;
+  /** Optional control drawn just before the back link. */
+  extra?: React.ReactNode;
 }
 
 /** First row of a mode screen: the mode tape, one short line and a link back. */
-export function ModeHeader({ mode, title, line, backHref, backLabel, className }: ModeHeaderProps) {
+export function ModeHeader({
+  mode,
+  title,
+  line,
+  backHref,
+  backLabel,
+  className,
+  extra,
+}: ModeHeaderProps) {
   return (
     <div
       className={cn(
@@ -29,6 +39,7 @@ export function ModeHeader({ mode, title, line, backHref, backLabel, className }
       <p className="order-last m-0 min-w-0 basis-full text-base text-pretty wrap-break-word text-muted-foreground min-[700px]:order-none min-[700px]:truncate min-[700px]:flex-1 min-[700px]:basis-auto">
         {line}
       </p>
+      {extra}
       <Link
         href={backHref}
         className={cn(

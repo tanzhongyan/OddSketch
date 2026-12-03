@@ -164,6 +164,7 @@ export function FuseBalloon({
                 opacity="0.5"
               />
               <Face stage={stage} popped={popped} />
+              <path d="M50 88q-6 8 2 10" fill="none" stroke="currentColor" strokeWidth="2" />
               {CRACK_PATHS.slice(0, cracks).map((d) => (
                 <path
                   key={d}

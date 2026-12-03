@@ -167,10 +167,8 @@ export function RoomScreen({ code }: { code: string }) {
         }
         backHref="/rooms"
         backLabel={playing ? "Leave room" : "All rooms"}
+        extra={<SoundToggle label="Sound" />}
       />
-      <div className="flex justify-end px-2.5 min-[700px]:px-6">
-        <SoundToggle label="Sound" />
-      </div>
       <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}
         {state.error &&
