@@ -257,7 +257,7 @@ function SummaryBody({
         )}
         style={{ height: `min(${SUMMARY_VIEW_MAX_PX}px, 60svh)` }}
       >
-        <div style={{ transform: done ? undefined : `translateY(-${cameraPct}%)` }}>
+        <div style={{ transform: `translateY(-${cameraPct}%)` }}>
           <Shaft
             className="max-w-none"
             totalMetres={summary.totalMetres}

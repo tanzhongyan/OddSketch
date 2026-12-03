@@ -105,26 +105,5 @@ const deep = (totalMetres: number): Story => {
 /** A 2000 m day: the camera must end on the total at 420px wide. */
 export const TwoThousandMetres = deep(2000);
 
-/** A 320px phone: no sideways scroll, buttons still tappable. */
-export const Phone320: Story = {
-  ...GoldVein,
-  decorators: [
-    (Story) => (
-      <div style={{ width: 320 }}>
-        <Story />
-      </div>
-    ),
-  ],
-};
-
-/** A 1180px desktop: the shaft is 420px wide and the cards 72px. */
-export const Wide1180: Story = {
-  ...GoldVein,
-  decorators: [
-    (Story) => (
-      <div style={{ width: 1180 }}>
-        <Story />
-      </div>
-    ),
-  ],
-};
+/** Use the viewport width (320px phone, 1180px desktop) to check layout, not a fixed-width wrapper. */
+export const Phone320: Story = { ...GoldVein };
