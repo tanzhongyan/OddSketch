@@ -61,7 +61,7 @@ Every screen has Storybook stories, so you can see them without a database. Run 
 ## Learn more
 
 - [DEVELOPMENT.md](DEVELOPMENT.md): run the game locally, commands, environment variables, database workflow.
-- [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md): how to propose and land a change.
-- [ARCHITECTURE.md](ARCHITECTURE.md) and [RUNBOOK.md](RUNBOOK.md): code map and operations.
+- [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md): how to propose and land a change.
+- [ARCHITECTURE.md](ARCHITECTURE.md) and [runbook](docs/runbook.md): code map and operations.
 - [docs/](docs/README.md): product docs, design notes and decisions.
 - [SECURITY.md](.github/SECURITY.md) and [LICENSE](LICENSE).

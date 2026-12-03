@@ -3,12 +3,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const runbook = readFileSync(path.join(ROOT, "RUNBOOK.md"), "utf8");
+const runbook = readFileSync(path.join(ROOT, "docs/runbook.md"), "utf8");
 
 function sectionOf(doc: string, heading: string): string {
   const marker = `## ${heading}`;
   const start = doc.indexOf(marker);
-  if (start === -1) throw new Error(`Missing section "${marker}" in RUNBOOK.md`);
+  if (start === -1) throw new Error(`Missing section "${marker}" in docs/runbook.md`);
   const rest = doc.slice(start + marker.length);
   const next = rest.search(/\n## /);
   return next === -1 ? rest : rest.slice(0, next);
@@ -33,10 +33,9 @@ const EXPECTED_CHECKS = [
   "No hard-coded domain",
   "Cloudflare spend policies",
   "Spike S2 on production",
-  "Restore drill",
 ];
 
-describe("RUNBOOK.md", () => {
+describe("docs/runbook.md", () => {
   it("contains no Docker references", () => {
     expect(runbook).not.toMatch(/docker/i);
   });

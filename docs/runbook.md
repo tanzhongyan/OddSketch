@@ -45,10 +45,11 @@ Operations for this product. Fill the bracketed slots when you go live.
 
 ## Restore
 
-1. Download the latest custom-format `pg_dump` from backups.
-2. Run `BACKUP_FILE=./latest.dump make restore-drill`. It restores into a scratch database, verifies counts in `feedback` and `webhook_events`, and drops the scratch database.
-3. For a real restore, target a fresh database, verify row counts, then swap `DATABASE_URL` / `DATABASE_DIRECT_URL`.
-4. Test restores quarterly and before launch.
+Hosted Supabase takes the database backups.
+
+1. In the Supabase dashboard, open Database > Backups and restore the backup you need into a new project.
+2. Point `DATABASE_URL` and `DATABASE_DIRECT_URL` at the new project.
+3. Test restores quarterly and before launch.
 
 Last drill: [date, by whom, result].
 
@@ -91,7 +92,6 @@ Do not launch if any check fails. `$SITE` is the canonical production site URL (
 | No hard-coded domain        | `bun run test:unit src/shared/config`                                                                                                                                                                              | exit 0                                                                  |
 | Cloudflare spend policies   | `cf billing spend-policies list`                                                                                                                                                                                   | one enabled limit and one alert for `workers` and for `durable_objects` |
 | Spike S2 on production      | `bun workers/scripts/load.ts --url "wss://$ROOMS" --minutes 5`                                                                                                                                                     | exit 0 (median under 150 ms)                                            |
-| Restore drill               | `BACKUP_FILE=./latest.dump make restore-drill`                                                                                                                                                                     | exit 0                                                                  |
 
 ## OAuth launch checklist (Google)
 

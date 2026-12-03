@@ -58,7 +58,7 @@ The two maintainers (`@weishenl` for the backend and `@tanzhongyan` for the fron
 
 ## Code of conduct
 
-Everyone who takes part in this project follows the [code of conduct](../CODE_OF_CONDUCT.md).
+Everyone who takes part in this project follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Where docs go
 

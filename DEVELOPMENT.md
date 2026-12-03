@@ -1,6 +1,6 @@
 # Development
 
-Setup, commands, configuration and the database workflow for developers. Repo rules and gates are in [AGENTS.md](AGENTS.md); the code map is in [ARCHITECTURE.md](ARCHITECTURE.md); operations are in [RUNBOOK.md](RUNBOOK.md).
+Setup, commands, configuration and the database workflow for developers. Repo rules and gates are in [AGENTS.md](AGENTS.md); the code map is in [ARCHITECTURE.md](ARCHITECTURE.md); operations are in [runbook](docs/runbook.md).
 
 ## Local setup
 
@@ -313,7 +313,7 @@ Chat and stroke traffic goes over WebSockets to the Cloudflare Worker and Room D
 
 ## Seed data cleanup
 
-The test and demo data scripts mark generated players and campaigns with `is_seed = true` (delivered in migration `0003_seed_markers.sql`).
+The test and demo data scripts mark generated players and campaigns with `is_seed = true` (the column is defined in `drizzle/0000_schema.sql`).
 
 Seed and unseed scripts refuse to run unless `DATABASE_URL` points at a local host (`localhost`, `127.0.0.1`, `::1`, `postgres`, `host.docker.internal`). Pass `--allow-remote` to target another host; it is refused when `VERCEL_ENV=production`.
 
@@ -335,7 +335,7 @@ bun scripts/unseed.ts
 
 To permanently remove the `is_seed` marker:
 
-1. Remove `isSeed` from `players` and `campaigns` in `src/server/db/schema.ts`, and generate a migration to drop the columns (or delete `drizzle/0003_seed_markers.sql` if unapplied to shared environments).
+1. Remove `isSeed` from `players` and `campaigns` in `src/server/db/schema.ts`, then run `make db-generate` to create a migration that drops the columns.
 2. Delete `scripts/unseed.ts`.
 3. Remove `is_seed: true` writes from seed scripts (such as campaign seed scripts in `scripts/`).
 
@@ -387,7 +387,6 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 | `make brand-check`   | Verify brand wiring and list `TEMPLATE-BRAND` slots                                         |
 | `make licenses`      | License gate; generates `NOTICE`                                                            |
 | `make security`      | Audit, pin hygiene, and 14-day new-dependency age check                                     |
-| `make restore-drill` | Restore `BACKUP_FILE` into a scratch database                                               |
 | `make seed`          | Seed deterministic demo data for two tenants                                                |
 | `make stories`       | Start Storybook                                                                             |
 | `make stories-build` | Build static Storybook bundle                                                               |
@@ -416,4 +415,4 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 | `.storybook/`            | Storybook configuration and mock tRPC/theme providers       |
 | `docs/`                  | ADRs, dependency ledger, and copy-paste integration recipes |
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the code map and [RUNBOOK.md](RUNBOOK.md) for operations.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the code map and [runbook](docs/runbook.md) for operations.

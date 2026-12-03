@@ -27,7 +27,7 @@ This code applies in the repository (issues, pull requests, reviews and discussi
 
 ## Reporting and enforcement
 
-Report a problem to the maintainers, `@weishenl` and `@tanzhongyan`, on GitHub. Do not post the report in a public issue. For a private report, use the repository's private reporting form described in [SECURITY.md](.github/SECURITY.md) and say that it is a conduct report. Reports are handled in confidence.
+Report a problem to the maintainers, `@weishenl` and `@tanzhongyan`, on GitHub. Do not post the report in a public issue. For a private report, use the repository's private reporting form described in [SECURITY.md](SECURITY.md) and say that it is a conduct report. Reports are handled in confidence.
 
 Maintainers decide the response, from a private reminder to a warning, a temporary ban or a permanent ban, following the [Contributor Covenant enforcement guidelines](https://www.contributor-covenant.org/version/2/1/code_of_conduct/#enforcement-guidelines).
 
