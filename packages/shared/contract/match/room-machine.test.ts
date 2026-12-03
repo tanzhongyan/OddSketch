@@ -64,8 +64,13 @@ function harness(over: Partial<RoomSettings> = {}, name: string | null = null) {
     effects.push(...result.effects);
     return result.effects;
   };
-  const join = (conn: string, id: string, handle = conn, linked = true) =>
-    step({ kind: "join", conn, user: { id, handle, linked }, now });
+  const join = (
+    conn: string,
+    id: string,
+    handle = conn,
+    linked = true,
+    looks: { character?: string; pen?: string } = {},
+  ) => step({ kind: "join", conn, user: { id, handle, linked, ...looks }, now });
   const send = (conn: string, message: ClientMessage) =>
     step({ kind: "message", conn, message, now });
   const advance = (ms: number) => {
@@ -137,6 +142,20 @@ const proofFor = (
 });
 
 describe("joining", () => {
+  it("seats a player with the looks the Worker passes, and the defaults without them", () => {
+    const h = harness();
+    h.join("a", A, "Ada", true, { character: "lil-cloud", pen: "comet-crayon" });
+    h.join("b", B, "Bo");
+    expect(h.state.players.find((p) => p.id === A)).toMatchObject({
+      character: "lil-cloud",
+      pen: "comet-crayon",
+    });
+    expect(h.state.players.find((p) => p.id === B)).toMatchObject({
+      character: "ghost",
+      pen: "plain-crayon",
+    });
+  });
+
   it("greets with hello then a snapshot, and broadcasts presence", () => {
     const h = harness();
     h.join("a", A, "Ada");

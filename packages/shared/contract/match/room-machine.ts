@@ -109,7 +109,7 @@ export type RoomInput =
   | {
       kind: "join";
       conn: ConnId;
-      user: { id: string; handle: string; linked: boolean };
+      user: { id: string; handle: string; linked: boolean; character?: string; pen?: string };
       now: number;
     }
   | { kind: "leave"; conn: ConnId; now: number }
@@ -375,7 +375,11 @@ class Run {
 
   // Connections
 
-  join(conn: ConnId, user: { id: string; handle: string; linked: boolean }, now: number) {
+  join(
+    conn: ConnId,
+    user: { id: string; handle: string; linked: boolean; character?: string; pen?: string },
+    now: number,
+  ) {
     if (this.s.kicked.includes(user.id)) {
       this.fx.push({ kind: "close", conn, code: CLOSE_CODES.kicked });
       return;
@@ -409,8 +413,8 @@ class Run {
       const player: Player = {
         id: user.id,
         handle: user.handle,
-        character: DEFAULT_CHARACTER,
-        pen: DEFAULT_PEN,
+        character: user.character ?? DEFAULT_CHARACTER,
+        pen: user.pen ?? DEFAULT_PEN,
         hearts: playing ? 0 : this.s.settings.startingLives,
         points: 0,
         answers: 0,
