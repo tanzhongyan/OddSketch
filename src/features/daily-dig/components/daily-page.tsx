@@ -17,16 +17,10 @@ import { DailySummary } from "./daily-summary";
 import { NextDigCountdown } from "./next-dig-countdown";
 import { RecognizerBridge } from "./recognizer-bridge";
 import { useDailyPowerUp, useDailyRound } from "./use-daily-round";
+import { useEquippedTool } from "./use-equipped-tool";
 
 /** The Doodle Requests board. */
 const DRAW_HREF = "/board";
-
-/** The starter tool. The equipped tool replaces it once the cosmetics read exists. */
-const STARTER_TOOL = {
-  id: "wobble-spade",
-  name: "Wobble Spade",
-  breakQuirk: "the blade chips into three crumbs",
-};
 
 const subscribeNoop = () => () => {};
 const getHydrated = () => true;
@@ -56,6 +50,7 @@ export function DailyPage({
   );
   const view = useDailyRound({ today: initialToday, port, syncOnMount: true });
   const powerUp = useDailyPowerUp(view, initialToday.date);
+  const tool = useEquippedTool();
   const powerUpButtonRef = useRef<HTMLButtonElement>(null);
   const nextPromptAt = useMemo(() => new Date(initialToday.nextPromptAt), [initialToday]);
   const summaryPhase = view.phase === "summary";
@@ -106,7 +101,7 @@ export function DailyPage({
           <DailyRound
             view={view}
             today={initialToday}
-            tool={STARTER_TOOL}
+            tool={tool}
             supportHref={supportHref}
             powerUpSlot={
               <PowerUpButton
