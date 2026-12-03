@@ -16,10 +16,10 @@ export function WobbleFilter() {
         <filter
           id="home-wob-land"
           filterUnits="userSpaceOnUse"
-          x="-100"
-          y="-100"
-          width="5000"
-          height="2000"
+          x="-80"
+          y="-60"
+          width="1600"
+          height="760"
         >
           <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5" />
           <feDisplacementMap in="SourceGraphic" scale="4" />
@@ -90,17 +90,19 @@ export function Kite({ className }: { className?: string }) {
         strokeWidth="2"
         strokeDasharray="5 4"
       />
-      <g
-        filter={WOBBLE}
-        className={cn(INK, "origin-[20%_90%] motion-safe:animate-kite")}
-        strokeWidth="2.6"
-        strokeLinejoin="round"
-      >
-        <path d="M44 8l26 26-26 28-20-28z" className="fill-house-red" />
-        <path d="M44 8v54M24 34h46" fill="none" />
-        <path d="M44 8l26 26-26 0z" className="fill-mode-daily" />
-        <path d="M44 62q6 8 0 14t4 12" fill="none" className="stroke-house-blue" strokeWidth="3" />
-        <path d="M40 70l8 4-8 4zM44 84l8 4-8 4z" className="fill-mode-draw" strokeWidth="1.8" />
+      <g className="origin-[20%_90%] motion-safe:animate-kite">
+        <g filter={WOBBLE} className={INK} strokeWidth="2.6" strokeLinejoin="round">
+          <path d="M44 8l26 26-26 28-20-28z" className="fill-house-red" />
+          <path d="M44 8v54M24 34h46" fill="none" />
+          <path d="M44 8l26 26-26 0z" className="fill-mode-daily" />
+          <path
+            d="M44 62q6 8 0 14t4 12"
+            fill="none"
+            className="stroke-house-blue"
+            strokeWidth="3"
+          />
+          <path d="M40 70l8 4-8 4zM44 84l8 4-8 4z" className="fill-mode-draw" strokeWidth="1.8" />
+        </g>
       </g>
     </svg>
   );
