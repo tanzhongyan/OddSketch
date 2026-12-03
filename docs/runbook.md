@@ -55,7 +55,7 @@ Last drill: [date, by whom, result].
 
 ## Rotate secrets
 
-1. Generate the new secret (at least 32 random bytes for `ADMIN_SESSION_SECRET`, `WORKER_SECRET`, and `POWERUP_PROOF_SECRET`, distinct from each other and distinct between preview and production; or generate at the provider for `CRON_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SECRET_KEY`, `OPENAI_API_KEY`, `RESEND_API_KEY`, `POSTHOG_API_KEY`, `SENTRY_DSN`).
+1. Generate the new secret (at least 32 random bytes for `ADMIN_SESSION_SECRET`, `WORKER_SECRET`, and `POWERUP_PROOF_SECRET`, distinct from each other and distinct between preview and production; or generate at the provider for `CRON_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SECRET_KEY`, `RESEND_API_KEY`, `POSTHOG_API_KEY`, `SENTRY_DSN`).
 2. Update the value in Vercel (`production`, then `preview`). Stripe webhooks support multiple active `v1` signatures during rotation.
 3. Rotate `WORKER_SECRET` and `POWERUP_PROOF_SECRET` in the app and the Cloudflare Worker together so both hold the same value in each environment: run `cd workers && bunx wrangler secret put WORKER_SECRET --env <env>` and `cd workers && bunx wrangler secret put POWERUP_PROOF_SECRET --env <env>` alongside updating Vercel.
 4. Redeploy and confirm `/api/health`, Worker `/health`, room creation, and a test webhook succeed.

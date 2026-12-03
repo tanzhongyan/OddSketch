@@ -30,7 +30,6 @@ const PREVIEW_REQUIRED: Record<string, string> = {
   WORKER_SECRET: "w".repeat(32),
   POWERUP_PROOF_SECRET: "p".repeat(32),
   NEXT_PUBLIC_ROOMS_URL: "wss://rooms.example.com",
-  OPENAI_API_KEY: "sk-test-openai",
   STRIPE_SECRET_KEY: "sk_test_123",
   STRIPE_WEBHOOK_SECRET: "whsec_test_123",
   CRON_SECRET: "c".repeat(32),
