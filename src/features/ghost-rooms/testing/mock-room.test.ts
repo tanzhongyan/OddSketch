@@ -70,7 +70,7 @@ describe("createMockRoom", () => {
     t.clock.advance(2500);
     expect(t.last("a", "turn_result")).toMatchObject({
       outcome: "confirmed",
-      tombstone: "mushroom",
+      tombstone: "cat",
     });
   });
 

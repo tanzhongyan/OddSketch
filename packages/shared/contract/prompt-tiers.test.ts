@@ -125,8 +125,8 @@ describe("prompt data", () => {
 
 describe("lookups", () => {
   it("tierOf reads the stored tier and is null for an unknown theme or label", () => {
-    expect(tierOf("spk-storm", "moon")).toBe(1);
-    expect(tierOf("spk-storm", "tree")).toBe(6);
+    expect(tierOf("spk-storm", "lightning")).toBe(1);
+    expect(tierOf("spk-storm", "tree")).toBe(4);
     expect(tierOf("spk-storm", "cat")).toBeNull();
     expect(tierOf("no-such-theme", "moon")).toBeNull();
   });
