@@ -55,7 +55,7 @@ export const ROUND_GRID_COLUMNS =
  * height is fixed, so the canvas above keeps its size when a guess or the status line appears.
  */
 export const CONTROLS_ROW_CLASS =
-  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:h-[180px]";
+  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:h-[218px] min-[1180px]:h-[176px]";
 
 /** What a screen reader hears: each countdown step, 10 and 5 seconds left, and the end. */
 export function liveMessage(

@@ -12,6 +12,7 @@ describe("ROUND_GRID_COLUMNS", () => {
 describe("CONTROLS_ROW_CLASS", () => {
   it("fixes the controls row height from 700 px up, so a wrap cannot resize the canvas", () => {
     expect(CONTROLS_ROW_CLASS).toMatch(/min-\[700px\]:h-\[\d+px\]/);
+    expect(CONTROLS_ROW_CLASS).toMatch(/min-\[1180px\]:h-\[\d+px\]/);
   });
 });
 
