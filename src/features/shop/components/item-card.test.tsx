@@ -48,6 +48,14 @@ describe("ItemCard", () => {
     expect(out.indexOf("Try on Big Spoon")).toBeLessThan(out.indexOf("Redeem for 300 pts"));
     expect(html("redeemable", {}, { selected: true })).toContain('aria-pressed="true"');
   });
+  it("rings a tried card in ink, not purple", () => {
+    const tried = html("redeemable", {}, { selected: true });
+    expect(tried).toContain("outline-foreground");
+    expect(tried).not.toContain("outline-brand-purple");
+  });
+  it("draws no ink ring on an untried card", () => {
+    expect(html("redeemable")).not.toContain("outline-foreground");
+  });
   it("has no Try on control where nothing can be tried", () => {
     expect(html("owned", {}, { tryOn: false })).not.toContain("Try on");
   });

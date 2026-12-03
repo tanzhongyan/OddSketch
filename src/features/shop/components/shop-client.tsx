@@ -56,6 +56,26 @@ export function ShopSkeleton() {
   );
 }
 
+/** Kind order of the filter bar: Tools first, so an equipped tool wins over starter characters. */
+const OPENING_KIND_ORDER = ["tool", "character", "pen", "frame"] as const;
+
+/**
+ * The card Try it on opens on before anyone taps one: the equipped item of the first kind in
+ * OPENING_KIND_ORDER that is shown, else the first shown card. `shown` already has the kind filter
+ * applied, so an equipped pen only wins while Pens is on.
+ */
+export function openingEntry(
+  shown: readonly ShopEntry[],
+  equipped: ReturnType<typeof equippedOf>,
+): ShopEntry | undefined {
+  for (const kind of OPENING_KIND_ORDER) {
+    const id = equipped[kind];
+    const entry = shown.find((e) => e.type === "cosmetic" && e.item.id === id);
+    if (entry) return entry;
+  }
+  return shown[0];
+}
+
 type ShopSection = { key: string; label: string; entries: ShopEntry[] };
 
 /**
@@ -249,7 +269,7 @@ export function ShopClient({
   const selectedEntry =
     shown.find((entry) => keyOf(entry) === pickedKey) ??
     allEntries.find((entry) => keyOf(entry) === pickedKey) ??
-    shown[0] ??
+    openingEntry(shown, equipped) ??
     null;
 
   const selectedState = selectedEntry

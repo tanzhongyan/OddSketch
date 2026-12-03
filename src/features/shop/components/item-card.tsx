@@ -167,7 +167,7 @@ export function ShopCardShell({
       className={cn(
         "relative h-full gap-2 px-3 py-3",
         rarity && !sponsor && edgeClasses[rarity],
-        tried && "outline-3 outline-offset-3 outline-brand-purple",
+        tried && "outline-3 outline-offset-3 outline-foreground",
         sponsor && "border-4 border-sponsor-gold",
         state === "revoked" && "border-dashed",
         className,

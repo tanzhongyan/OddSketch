@@ -19,6 +19,22 @@ const goldie: Cosmetic = {
 };
 
 describe("ItemCard wide", () => {
+  it("rings a tried sponsor card in ink, not purple", () => {
+    const out = renderToStaticMarkup(
+      <ItemCard
+        wide
+        selected
+        item={goldie}
+        state="sponsor"
+        balance={0}
+        onAct={() => undefined}
+        action={<span>Sponsor USD 4</span>}
+      />,
+    );
+    expect(out).toContain("outline-foreground");
+    expect(out).not.toContain("outline-brand-purple");
+  });
+
   it("lays the picture on the left and the text and the caller's action on the right", () => {
     const out = renderToStaticMarkup(
       <ItemCard
