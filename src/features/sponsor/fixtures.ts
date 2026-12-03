@@ -59,9 +59,9 @@ export function createFixtureSponsorPort(scenario: SponsorScenario = "ok"): Spon
       return {
         tiers: FIXTURE_SPONSOR_TIERS.map((entry) => ({
           ...entry,
-          items: entry.items.map((item, index) => ({
+          items: entry.items.map((item) => ({
             ...item,
-            owned: scenario === "owned" && entry.tier === "usd-2" && index === 0,
+            owned: scenario === "owned" && entry.tier === "usd-2",
           })),
         })),
         open: true,

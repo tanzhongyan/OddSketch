@@ -66,10 +66,24 @@ test("the thank-you card needs the server to confirm the session, not the query 
 
 test("owned tier displays Owned instead of Start", async ({ page }) => {
   await page.goto("/sponsor?scenario=owned");
-  const sgd5Card = page.locator('[data-tier="usd-2"]');
-  await expect(sgd5Card.getByText("Owned", { exact: true })).toBeVisible();
-  await expect(sgd5Card.getByRole("button", { name: /Start/ })).toHaveCount(0);
+  const usd2Card = page.locator('[data-tier="usd-2"]');
+  await expect(usd2Card.locator("p", { hasText: /^Owned$/ })).toBeVisible();
+  await expect(usd2Card.getByRole("button", { name: /Start/ })).toHaveCount(0);
+  await expect(usd2Card.getByRole("button", { name: /Gold Leaf Crayon, owned/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: /Start USD 4/ })).toBeVisible();
+});
+
+test("picking a tile changes the preview, its line and the Start label", async ({ page }) => {
+  await page.goto("/sponsor?scenario=ok");
+  const usd4Card = page.locator('[data-tier="usd-4"]');
+  await expect(usd4Card.getByRole("button", { name: "Start USD 4: Goldie" })).toBeVisible();
+  await usd4Card.getByRole("button", { name: "Count Boo", exact: true }).click();
+  await expect(usd4Card.getByRole("button", { name: "Count Boo", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(usd4Card.getByRole("heading", { name: "Count Boo" })).toBeVisible();
+  await expect(usd4Card.getByRole("button", { name: "Start USD 4: Count Boo" })).toBeVisible();
 });
 
 test("closed flag renders the sponsor closed page with a link home", async ({ page }) => {
