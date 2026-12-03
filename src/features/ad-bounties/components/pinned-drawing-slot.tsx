@@ -31,6 +31,44 @@ function PinnedDrawingContent({ drawing, shape }: { drawing: PinnedDrawing; shap
   const [replayNonce, setReplayNonce] = useState(0);
   const active = hovered || focused || replayNonce > 0;
 
+  if (shape === "sky-small") {
+    // 180x140 board: drawing on top at 4:3, artist line under it. Shortcut: fixed size, upgrade if the board size changes.
+    return (
+      <figure
+        aria-label={`Pinned drawing by ${drawing.artistHandle}`}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+        }}
+        className="m-0 flex h-full w-full flex-col items-center justify-between gap-0.5 overflow-hidden p-1.5"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => setReplayNonce((n) => n + 1)}
+          aria-label={`Replay drawing by ${drawing.artistHandle}`}
+          className={cn(
+            "h-[96px] w-[128px] shrink-0 overflow-hidden rounded-md border-2 border-border bg-card p-0 shadow-[2px_3px_0_var(--color-shadow)] hover:bg-card",
+            focusOutline,
+          )}
+        >
+          <ReplayCanvas
+            key={replayNonce}
+            strokes={drawing.strokes}
+            playing={active}
+            showControl={false}
+            className="h-[96px] w-[128px] border-0 shadow-none"
+          />
+        </Button>
+        <figcaption className="m-0 w-full min-w-0 truncate text-center text-xs leading-4 text-card-foreground">
+          <span className="font-bold">{drawing.artistHandle}</span>
+        </figcaption>
+      </figure>
+    );
+  }
+
   if (shape !== "tall") {
     return (
       <figure

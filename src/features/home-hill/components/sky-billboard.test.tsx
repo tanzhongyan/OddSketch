@@ -9,7 +9,7 @@ function WideProbe() {
 describe("SkyBillboard", () => {
   it("is hidden below 1180px and skipped by scribbling", () => {
     const html = renderToStaticMarkup(
-      <SkyBillboard postsPx={40}>
+      <SkyBillboard postsPx={40} style={{ left: 0, top: 0 }}>
         <span>board</span>
       </SkyBillboard>,
     );

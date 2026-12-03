@@ -2,6 +2,7 @@ import type { LobbyCard } from "@repo/shared/contract";
 import { CalendarDays, Clock, type LucideIcon, Pencil, Shovel, User, Users } from "lucide-react";
 import Link from "next/link";
 import type * as React from "react";
+import { useRef } from "react";
 import { AdSlot } from "~/shared/components/ad-slot";
 import { CrayonButton, crayonButtonClassName } from "~/shared/components/crayon/crayon-button";
 import { focusOutline } from "~/shared/components/crayon/focus";
@@ -11,6 +12,7 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { site } from "~/shared/config/site";
 import { cn } from "~/shared/lib/utils";
 import { dailyCopy, HOME_COPY, type HomeDaily, type HomeRequest, roomsLine } from "../copy";
+import { useSkyPositions } from "../sky-anchors";
 import { ResetCountdown } from "./countdown";
 import { DesktopLand, StackedGround } from "./land";
 import { Cloud, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
@@ -218,6 +220,8 @@ export function HomeModes({
   onRetryRooms,
 }: HomeModesProps) {
   const wideSky = useWideSky();
+  const mainRef = useRef<HTMLElement>(null);
+  const skyAt = useSkyPositions(mainRef);
   const dCopy = dailyCopy(daily);
   const live = roomsLine(rooms);
   const sky = cn("relative z-[2] flex min-w-0 flex-col justify-end gap-4", "min-[1180px]:pt-3");
@@ -232,7 +236,11 @@ export function HomeModes({
   );
 
   return (
-    <main data-paper="" className="relative isolate flex flex-1 flex-col overflow-x-clip">
+    <main
+      ref={mainRef}
+      data-paper=""
+      className="relative isolate flex flex-1 flex-col overflow-x-clip"
+    >
       <ScribbleLayer />
       <WobbleFilter />
       <DesktopLand
@@ -241,13 +249,13 @@ export function HomeModes({
       <SunMoon className="pointer-events-none absolute top-1.5 right-2 size-[76px] min-[700px]:top-2.5 min-[700px]:right-[3%] min-[700px]:size-[clamp(88px,8vw,140px)]" />
       <Cloud className="pointer-events-none absolute top-3.5 right-[180px] hidden h-14 w-[150px] min-[700px]:block min-[1180px]:right-auto min-[1180px]:left-[38%]" />
       <Cloud className="pointer-events-none absolute top-24 right-[18%] hidden h-[42px] w-[110px] min-[1180px]:block" />
-      <Kite className="pointer-events-none absolute top-1 left-[62%] hidden h-[113px] w-20 min-[1180px]:block" />
-      {wideSky ? (
+      <Kite className="pointer-events-none absolute top-1 left-[58%] hidden h-[136px] w-24 min-[1180px]:block" />
+      {wideSky && skyAt ? (
         <>
-          <SkyBillboard postsPx={56} className="top-[120px] left-[43%]">
+          <SkyBillboard postsPx={56} style={{ left: skyAt.a.left, top: skyAt.a.top }}>
             {skyA ?? <AdSlot slot="home-sky-a" drawing={null} supportHref={supportHref} />}
           </SkyBillboard>
-          <SkyBillboard postsPx={40} className="top-[120px] left-[72%]">
+          <SkyBillboard postsPx={40} style={{ left: skyAt.b.left, top: skyAt.b.top }}>
             {skyB ?? <AdSlot slot="home-sky-b" drawing={null} supportHref={supportHref} />}
           </SkyBillboard>
         </>

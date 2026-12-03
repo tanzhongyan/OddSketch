@@ -1,7 +1,6 @@
 "use client";
 
-import { type ReactNode, useSyncExternalStore } from "react";
-import { cn } from "~/shared/lib/utils";
+import { type CSSProperties, type ReactNode, useSyncExternalStore } from "react";
 
 const WIDE_SKY_QUERY = "(min-width: 1180px)";
 
@@ -30,15 +29,16 @@ export function useWideSky(): boolean {
 export function SkyBillboard({
   children,
   postsPx,
-  className,
+  style,
 }: {
   children: ReactNode;
   /** Post length below the board, in px. Shortcut: fixed per board, upgrade if a board size changes. */
   postsPx: number;
-  className?: string;
+  /** Measured position from `skyBoardPositions`. */
+  style: CSSProperties;
 }) {
   return (
-    <div data-no-scribble="" className={cn("absolute z-[1] hidden min-[1180px]:block", className)}>
+    <div data-no-scribble="" className="absolute z-[1] hidden min-[1180px]:block" style={style}>
       <div className="rounded-[4px] border-[3px] border-shadow bg-wood p-1.5 shadow-[3px_4px_0_var(--color-shadow)]">
         {children}
       </div>
