@@ -1,7 +1,6 @@
 {
   "layout": {
     "allow": [
-      ".agents",
       ".ast-grep",
       ".claude",
       ".gemini",
@@ -34,7 +33,6 @@
       "docs/plans/**",
       "docs/specs/**",
       "docs/archive/**",
-      ".agents/**",
       ".kiro/log.md",
       ".kiro/specs/**",
       ".kiro/skills/**",

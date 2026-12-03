@@ -6,7 +6,7 @@
  *   node scripts/visual-capture.mjs [proto|built|all] [outDir]
  *
  * Needs `next dev` on :3000 and `make mock-rooms` on :8788 for the built half.
- * Output defaults to .agents/tasks/task-fe-prototype-parity/shots/{proto,before}; set SHOTS_BUILT=after
+ * Output defaults to test-results/visual-capture/{proto,before}; set SHOTS_BUILT=after
  * to write the built half to shots/after, SHOTS_ONLY=daily to capture only matching states, and
  * SHOTS_MOTION=1 to keep animations on in the built half.
  */
@@ -17,7 +17,7 @@ import { chromium } from "@playwright/test";
 
 const which = process.argv[2] ?? "all";
 const root = resolve(import.meta.dirname, "..");
-const shotsDir = process.argv[3] ?? resolve(root, ".agents/tasks/task-fe-prototype-parity/shots");
+const shotsDir = process.argv[3] ?? resolve(root, "test-results/visual-capture");
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const builtDir = process.env.SHOTS_BUILT ?? "before";
 /** Only states whose label contains this text, e.g. SHOTS_ONLY=daily. */
