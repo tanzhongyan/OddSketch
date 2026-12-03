@@ -208,7 +208,7 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
 
   it("admin.flags.list returns every registered flag with its safeDefault and source", async () => {
     const flags = await superCaller().admin.flags.list();
-    expect(flags.map((f) => f.name)).toEqual(["cosmetics_shop", "sponsor_page"]);
+    expect(flags.map((f) => f.name)).toEqual(["cosmetics_shop", "sponsor_page", "password_login"]);
     for (const flag of flags) {
       expect(flag.safeDefault).toBe(false);
       expect(["global_config", "env_override", "default"]).toContain(flag.source);

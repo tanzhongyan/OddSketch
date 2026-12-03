@@ -7,6 +7,10 @@ export const FLAG_REGISTRY = {
     safeDefault: false,
   },
   sponsor_page: { description: "The sponsor page and sponsor checkout", safeDefault: false },
+  password_login: {
+    description: "Email and password sign-in, shown under the Google sign-in",
+    safeDefault: false,
+  },
 } as const satisfies Record<string, { description: string; safeDefault: boolean }>;
 
 export type FlagName = keyof typeof FLAG_REGISTRY;
@@ -15,5 +19,6 @@ export const FLAG_NAMES = Object.keys(FLAG_REGISTRY) as FlagName[];
 export const flagsSchema = z.strictObject({
   cosmetics_shop: z.boolean(),
   sponsor_page: z.boolean(),
+  password_login: z.boolean(),
 });
 export type Flags = z.infer<typeof flagsSchema>;

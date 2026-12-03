@@ -45,6 +45,13 @@ describe("accountFromUser", () => {
     expect(view).toEqual({ status: "guest", balance: null });
   });
 
+  it("shows a linked email player from the session", () => {
+    const view = accountFromUser(
+      user({ is_anonymous: false, app_metadata: { providers: ["email"] } }),
+    );
+    expect(view).toMatchObject({ status: "linked", provider: "email" });
+  });
+
   it("never shows a fixture handle", () => {
     const view = accountFromUser(
       user({ is_anonymous: false, app_metadata: { providers: ["google"] } }),

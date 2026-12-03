@@ -340,7 +340,7 @@ export const routeFixtures = {
   },
   "sponsor.checkoutStatus": { status: "paid" },
   "sponsor.checkout": { url: "https://checkout.example.com/session/cs_test_123" },
-  "flags.get": { cosmetics_shop: true, sponsor_page: false },
+  "flags.get": { cosmetics_shop: true, sponsor_page: false, password_login: false },
   "account.mergeGuest": { merged: true, points: 120, items: 1 },
   "admin.whoami": { step: "ready", role: "staff" },
   "admin.hideAd": { ok: true },
@@ -840,6 +840,7 @@ export const routeFixtures = {
   "admin.flags.list": [
     { name: "cosmetics_shop", value: false, safeDefault: false, source: "default" },
     { name: "sponsor_page", value: false, safeDefault: false, source: "default" },
+    { name: "password_login", value: false, safeDefault: false, source: "default" },
   ],
   "feedback.submit": { success: true, id: 1 },
   "feedback.listMine": [

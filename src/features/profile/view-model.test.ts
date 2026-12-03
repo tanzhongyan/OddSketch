@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_CATALOGUE, type InventoryItem } from "~/features/shop";
-import { historyRows, layerLabel, ownedByKind, shortDate, statsOf, weekOf } from "./view-model";
+import {
+  historyRows,
+  layerLabel,
+  ownedByKind,
+  providerLabel,
+  shortDate,
+  statsOf,
+  weekOf,
+} from "./view-model";
 
 const history = [
   { date: "2026-11-18", totalMetres: 180, layer: "clay-cellar", roundsPlayed: 7, assisted: true },
@@ -148,5 +156,13 @@ describe("profile view model", () => {
   it("formats layers and dates", () => {
     expect(layerLabel("clay-cellar")).toBe("Clay Cellar");
     expect(shortDate("2026-11-20")).toBe("20 Nov");
+  });
+});
+
+describe("providerLabel", () => {
+  it("names the sign-in provider a player used", () => {
+    expect(providerLabel("google")).toBe("Google");
+    expect(providerLabel("email")).toBe("email");
+    expect(providerLabel(null)).toBe("");
   });
 });

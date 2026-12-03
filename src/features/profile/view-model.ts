@@ -153,5 +153,6 @@ export function shortDate(date: string): string {
 }
 
 export function providerLabel(provider: Profile["provider"]): string {
+  if (provider === "email") return "email";
   return provider === "google" ? "Google" : "";
 }

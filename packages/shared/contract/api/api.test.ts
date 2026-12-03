@@ -344,8 +344,8 @@ describe("sponsor checkout", () => {
 });
 
 describe("flags", () => {
-  it("registers the two kill switches, both safe-off, and flags.get returns exactly them", () => {
-    expect(FLAG_NAMES).toEqual(["cosmetics_shop", "sponsor_page"]);
+  it("registers the three kill switches, all safe-off, and flags.get returns exactly them", () => {
+    expect(FLAG_NAMES).toEqual(["cosmetics_shop", "sponsor_page", "password_login"]);
     for (const name of FLAG_NAMES) expect(FLAG_REGISTRY[name].safeDefault).toBe(false);
     expect(Object.keys(flagsSchema.shape)).toEqual(FLAG_NAMES);
   });

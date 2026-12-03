@@ -25,19 +25,32 @@ describe("flags.get", () => {
   it("answers a caller with no session with both flags off in production by default", async () => {
     flagEnv.FEATURE_FLAGS_OVERRIDE = undefined;
     flagEnv.NODE_ENV = "production";
-    await expect(call()).resolves.toEqual({ cosmetics_shop: false, sponsor_page: false });
+    await expect(call()).resolves.toEqual({
+      cosmetics_shop: false,
+      sponsor_page: false,
+      password_login: false,
+    });
   });
 
-  it("answers both flags off outside production when nothing is set", async () => {
+  it("answers every flag off outside production when nothing is set", async () => {
     flagEnv.FEATURE_FLAGS_OVERRIDE = undefined;
     flagEnv.NODE_ENV = "development";
-    await expect(call()).resolves.toEqual({ cosmetics_shop: false, sponsor_page: false });
+    await expect(call()).resolves.toEqual({
+      cosmetics_shop: false,
+      sponsor_page: false,
+      password_login: false,
+    });
   });
 
   it("reads each flag from the override", async () => {
-    flagEnv.FEATURE_FLAGS_OVERRIDE = '{"cosmetics_shop":true,"sponsor_page":false}';
+    flagEnv.FEATURE_FLAGS_OVERRIDE =
+      '{"cosmetics_shop":true,"sponsor_page":false,"password_login":true}';
     flagEnv.NODE_ENV = "production";
-    await expect(call()).resolves.toEqual({ cosmetics_shop: true, sponsor_page: false });
+    await expect(call()).resolves.toEqual({
+      cosmetics_shop: true,
+      sponsor_page: false,
+      password_login: true,
+    });
   });
 
   it("returns exactly the contract shape", async () => {
@@ -47,6 +60,7 @@ describe("flags.get", () => {
     expect(routeContract["flags.get"].output.parse(flags)).toEqual({
       cosmetics_shop: false,
       sponsor_page: true,
+      password_login: false,
     });
   });
 });
