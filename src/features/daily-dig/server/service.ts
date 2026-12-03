@@ -454,39 +454,53 @@ export async function submitDaily(
     }
 
     const dayRows = await tx
-      .select({ id: dailySubmissions.id })
+      .select({ id: dailySubmissions.id, depth: dailySubmissions.depth })
       .from(dailySubmissions)
       .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, input.date)));
     const isFirstRound = dayRows.every((r) => r.id >= inserted.id);
+    const totalMetres = totalDepth(dayRows.map((r) => r.depth));
 
     const streak = await streakAsOf(tx, playerId, input.date);
 
-    if (depth > 0) {
-      await earnPlayPoints(tx, {
-        playerId,
-        amount: depth,
-        source: "daily",
-        refKey: `${input.date}#${input.round}`,
-      });
-    }
+    // Points shown are the amounts credited (the daily cap may cut them), as resultFromRow reads them back.
+    const depthPoints =
+      depth > 0
+        ? (
+            await earnPlayPoints(tx, {
+              playerId,
+              amount: depth,
+              source: "daily",
+              refKey: `${input.date}#${input.round}`,
+            })
+          ).credited
+        : 0;
 
-    if (isFirstRound && streakBonusFor(streak) > 0) {
-      await earnPlayPoints(tx, {
-        playerId,
-        amount: STREAK_BONUS,
-        source: "daily_streak",
-        refKey: input.date,
-      });
-    }
+    const streakBonus =
+      isFirstRound && streakBonusFor(streak) > 0
+        ? (
+            await earnPlayPoints(tx, {
+              playerId,
+              amount: STREAK_BONUS,
+              source: "daily_streak",
+              refKey: input.date,
+            })
+          ).credited
+        : 0;
 
-    const [stored] = await tx
-      .select()
-      .from(dailySubmissions)
-      .where(eq(dailySubmissions.id, inserted.id));
-    if (!stored) {
-      throw new Error("Inserted submission row missing");
-    }
-    return await resultFromRow(tx, now, stored);
+    return {
+      date: input.date,
+      dayNumber: Math.max(1, dayNumber(input.date)),
+      round: input.round,
+      valid,
+      outcome: storedOutcome({ valid, label: input.label }),
+      label: input.label,
+      tier,
+      metres: depth,
+      totalMetres,
+      layer: layerOf(totalMetres),
+      streak,
+      points: { depth: depthPoints, streakBonus },
+    };
   });
 }
 

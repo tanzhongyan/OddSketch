@@ -4,7 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
-import { balanceOf, earnPlayPoints } from "~/features/points";
+import { balanceOf, earnPlayPoints, type Tx } from "~/features/points";
 import { type Db, db } from "~/server/db";
 import {
   dailyPrompts,
@@ -1055,6 +1055,212 @@ describe("submit service", { timeout: 30_000 }, () => {
 
     const today = await getToday(db, now, playerId);
     expect(today.rounds[0]?.points).toEqual(result.points);
+  });
+});
+
+/** Wraps a transaction so each select from daily_submissions made through it calls onRead. */
+const countSubmissionReads = (tx: Tx, onRead: () => void): Tx =>
+  new Proxy(tx, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (prop !== "select" && prop !== "selectDistinct") {
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (...args: unknown[]) => {
+        const builder = value.apply(target, args);
+        return new Proxy(builder, {
+          get(query, queryProp) {
+            const queryValue = Reflect.get(query, queryProp, query);
+            if (queryProp !== "from") {
+              return typeof queryValue === "function" ? queryValue.bind(query) : queryValue;
+            }
+            return (table: unknown) => {
+              if (table === dailySubmissions) onRead();
+              return queryValue.call(query, table);
+            };
+          },
+        });
+      };
+    },
+  });
+
+/** Runs submitDaily and counts the daily_submissions reads it makes. */
+const submitCounted = async (now: Date, playerId: string, input: SubmitInput) => {
+  let reads = 0;
+  const countingDb = {
+    transaction: (fn: (tx: Tx) => Promise<unknown>) =>
+      db.transaction((tx) =>
+        fn(
+          countSubmissionReads(tx, () => {
+            reads += 1;
+          }),
+        ),
+      ),
+  } as unknown as Db;
+  const result = await submitDaily(countingDb, now, playerId, input);
+  return { result, reads };
+};
+
+const storedResult = async (now: Date, playerId: string, date: string, round: number) => {
+  const [row] = await db
+    .select()
+    .from(dailySubmissions)
+    .where(
+      and(
+        eq(dailySubmissions.playerId, playerId),
+        eq(dailySubmissions.date, date),
+        eq(dailySubmissions.round, round),
+      ),
+    );
+  if (!row) throw new Error("stored row missing");
+  return resultFromRow(db, now, row);
+};
+
+describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
+  it("a normal round reads daily_submissions twice (day rows, streak) and returns resultFromRow of the stored row", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 3);
+
+    const { result, reads } = await submitCounted(now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+
+    expect(reads).toBe(2);
+    expect(result).toEqual(await storedResult(now, playerId, date, 1));
+  });
+
+  it("a first round with a streak bonus returns resultFromRow of the stored row, bonus included", async () => {
+    const playerId = await newPlayer();
+    const d7 = trackPrompt(freshDate());
+    for (let offset = -6; offset <= -1; offset++) {
+      await insertSubmission(db, {
+        playerId,
+        date: addDays(d7, offset),
+        round: 1,
+        label: null,
+        confidence: 0,
+        valid: false,
+        tier: null,
+        depth: 0,
+        strokes: null,
+      });
+    }
+    const now = new Date(`${d7}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, d7);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 1);
+
+    const { result, reads } = await submitCounted(now, playerId, {
+      date: d7,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+
+    expect(reads).toBe(2);
+    expect(result.points).toEqual({ depth: 4, streakBonus: 50 });
+    expect(result).toEqual(await storedResult(now, playerId, d7, 1));
+  });
+
+  it("a capped round (credited below depth) shows the credited points and matches resultFromRow", async () => {
+    const playerId = await newPlayer();
+    const now = new Date();
+    const date = utcDate(now);
+    const prompt = await ensurePrompt(db, date);
+    const moonstone = pickClass(prompt.themeIds[0] ?? "", 6);
+
+    await db.transaction(async (tx) => {
+      await earnPlayPoints(tx, {
+        playerId,
+        source: "ad_approved",
+        amount: DAILY_POINTS_CAP - 10,
+        refKey: `pre-cap-read:${playerId}`,
+      });
+    });
+
+    const { result, reads } = await submitCounted(now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: moonstone.label,
+      confidence: 0.9,
+    });
+
+    expect(reads).toBe(2);
+    expect(result.metres).toBe(70);
+    expect(result.points).toEqual({ depth: 10, streakBonus: 0 });
+    expect(result).toEqual(await storedResult(now, playerId, date, 1));
+  });
+
+  it("an off-theme round (depth 0) matches resultFromRow of the stored row", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    const { result, reads } = await submitCounted(now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: "completely-off-category-label-xyz",
+      confidence: 0.99,
+    });
+
+    expect(reads).toBe(2);
+    expect(result.points).toEqual({ depth: 0, streakBonus: 0 });
+    expect(result).toEqual(await storedResult(now, playerId, date, 1));
+  });
+
+  it("a timed-out round (null label, depth 0) matches resultFromRow of the stored row", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    await ensurePrompt(db, date);
+
+    const { result, reads } = await submitCounted(now, playerId, {
+      date,
+      round: 1,
+      drawing: [],
+      label: null,
+      confidence: 0,
+    });
+
+    expect(reads).toBe(2);
+    expect(result.outcome).toBe("timed_out");
+    expect(result).toEqual(await storedResult(now, playerId, date, 1));
+  });
+
+  it("a repeat send returns the stored round's result, not the new input", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, date);
+    const cls = pickClass(prompt.themeIds[0] ?? "", 2);
+
+    const first = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: cls.label,
+      confidence: 0.9,
+    });
+    const repeat = await submitDaily(db, now, playerId, {
+      date,
+      round: 1,
+      drawing: fakeInputDrawing(2),
+      label: "another-label",
+      confidence: 0.2,
+    });
+
+    expect(repeat).toEqual(first);
+    expect(repeat).toEqual(await storedResult(now, playerId, date, 1));
   });
 });
 
