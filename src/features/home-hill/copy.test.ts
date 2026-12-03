@@ -121,7 +121,8 @@ describe("home hill", () => {
   it("shows the empty plot, empty board prompt and fresh dig with no live data", () => {
     const html = emptyHtml();
     expect(html).toContain("No rooms live yet");
-    expect(html).toContain("Build a room");
+    expect(html).toContain("For sale");
+    expect(html).toContain("Empty plot");
     expect(html).toContain("Start today&#x27;s dig");
     expect(html).toContain(HOME_COPY.draw.emptyBoard);
     expect(html).not.toContain("Reference picture");

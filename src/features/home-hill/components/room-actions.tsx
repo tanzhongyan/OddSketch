@@ -1,5 +1,6 @@
 "use client";
 
+import type { LobbyCard } from "@repo/shared/contract";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,12 +10,13 @@ import { focusOutline } from "~/shared/components/crayon/focus";
 import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
 import { HOME_COPY } from "../copy";
+import { quickJoinHref } from "../quick-join";
 
 const plank =
   "relative flex h-auto min-h-[46px] items-center justify-center rounded-[4px_16px_18px_5px/5px_20px_20px_4px] border-[2.5px] border-shadow bg-wood px-3.5 pt-0.5 pb-1 text-center font-heading text-xl leading-[1.05] font-normal text-wood-ink shadow-[2px_3px_0_var(--color-shadow)] transition-transform duration-100 hover:bg-wood motion-reduce:transition-none min-[700px]:text-[22px]";
 
 /** The signpost (Create room, Join by code) and the Quick join button under the village. */
-export function RoomActions() {
+export function RoomActions({ rooms }: { rooms: readonly LobbyCard[] }) {
   const copy = HOME_COPY.multiplayer;
   const router = useRouter();
   const [joining, setJoining] = useState(false);
@@ -42,7 +44,10 @@ export function RoomActions() {
             {copy.join}
           </Button>
         </div>
-        <Link href={copy.href} className={cn(crayonButtonClassName("multiplayer"), "mb-6")}>
+        <Link
+          href={quickJoinHref(rooms, copy.href)}
+          className={cn(crayonButtonClassName("multiplayer"), "mb-6")}
+        >
           {copy.quick}
         </Link>
       </div>

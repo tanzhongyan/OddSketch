@@ -347,12 +347,12 @@ export function HomeModes({
                 </div>
               </>
             ) : (
-              <EmptyVillagePlot href={HOME_COPY.multiplayer.href} />
+              <EmptyVillagePlot />
             )}
           </div>
           <div data-paper="" className={ground}>
             <StackedGround id="home-g-rooms" river className={cn(groundBand, "-bottom-[46px]")} />
-            <RoomActions />
+            <RoomActions rooms={rooms} />
           </div>
         </section>
 

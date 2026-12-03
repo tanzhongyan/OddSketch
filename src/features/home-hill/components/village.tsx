@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { type RoomState, roomCardState, sortRoomCards } from "~/features/ghost-rooms";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { cn } from "~/shared/lib/utils";
+import { HOME_COPY } from "../copy";
 import { layoutVillage, villageColumns } from "../village-layout";
 import { HouseArt } from "./landmarks";
 
@@ -85,8 +86,8 @@ function RoomLabelBody({
   );
 }
 
-/** Empty fenced plot with the "For sale: Build a room" wooden sign when 0 public rooms exist. */
-export function EmptyVillagePlot({ href }: { href: string }) {
+/** Empty fenced plot with a "For sale" paper notice when 0 public rooms exist. */
+export function EmptyVillagePlot() {
   return (
     <div data-no-scribble="" className="flex flex-col items-start gap-2">
       <div className="flex items-end gap-3">
@@ -111,18 +112,17 @@ export function EmptyVillagePlot({ href }: { href: string }) {
             />
           ))}
         </svg>
-        <Link
-          href={href}
-          className={cn(
-            "flex w-fit -rotate-3 flex-col items-start rounded-[4px_16px_18px_5px/5px_20px_20px_4px] border-[2.5px] border-shadow bg-wood px-3.5 pt-[5px] pb-[7px] font-heading text-[22px] leading-[1.05] text-wood-ink shadow-[2px_3px_0_var(--color-shadow)] transition-transform duration-100 hover:-translate-y-0.5 hover:-rotate-1 motion-reduce:transition-none motion-reduce:hover:translate-none",
-            focusOutline,
-          )}
+        {/* A picture only: a paper notice nailed to the fence, not a link or button. */}
+        <div
+          aria-hidden="true"
+          className="relative flex w-fit rotate-2 flex-col items-start rounded-[3px] border-2 border-border bg-card px-3 pt-1.5 pb-2 shadow-[2px_3px_0_var(--color-shadow)]"
         >
-          For sale
-          <b className="text-[28px] font-normal underline decoration-house-red decoration-[3px] underline-offset-[3px]">
-            Build a room
-          </b>
-        </Link>
+          <span className="absolute top-1.5 left-1/2 size-2 -translate-x-1/2 rounded-full border border-border bg-house-red" />
+          <span className="mt-2 font-heading text-lg leading-tight text-card-foreground">
+            {HOME_COPY.multiplayer.forSale}
+          </span>
+          <span className="text-sm text-muted-foreground">{HOME_COPY.multiplayer.emptyPlot}</span>
+        </div>
       </div>
     </div>
   );
