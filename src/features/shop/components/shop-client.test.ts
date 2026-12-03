@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Cosmetic } from "../ports";
 import { cosmeticEntry, type ShopEntry } from "../view-model";
-import { openingEntry } from "./shop-client";
+import { openingEntry, splitSponsor } from "./shop-client";
 
 const cosmetic = (id: string, kind: Cosmetic["kind"], name: string): Cosmetic => ({
   id,
@@ -49,5 +49,23 @@ describe("openingEntry", () => {
 
   it("returns nothing when no card is shown", () => {
     expect(openingEntry([], { tool: "wobble-spade" })).toBeUndefined();
+  });
+});
+
+describe("splitSponsor", () => {
+  const sponsored = (id: string): ShopEntry =>
+    cosmeticEntry({ ...cosmetic(id, "tool", id), obtain: "sponsor", sponsorTier: "usd-2" });
+
+  it("keeps sponsor items in their own list, in their existing order", () => {
+    const bat = sponsored("bat-trail");
+    const cobweb = sponsored("cobweb-corner");
+    const { sponsor, rest } = splitSponsor([spoon, bat, spade, cobweb, quill]);
+    expect(sponsor).toEqual([bat, cobweb]);
+    expect(rest).toEqual([spoon, spade, quill]);
+  });
+
+  it("never puts a regular item in the sponsor list", () => {
+    const { sponsor } = splitSponsor([spoon, spade, quill]);
+    expect(sponsor).toEqual([]);
   });
 });

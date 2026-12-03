@@ -100,6 +100,20 @@ function shopSections(entries: ShopEntry[], sort: ShopSort): ShopSection[] {
   return sections;
 }
 
+/** A group's sponsor items and the rest, each keeping the order sortShop gave it. */
+export function splitSponsor(entries: ShopEntry[]): {
+  sponsor: ShopEntry[];
+  rest: ShopEntry[];
+} {
+  const sponsor: ShopEntry[] = [];
+  const rest: ShopEntry[] = [];
+  for (const entry of entries) {
+    if (entry.type === "cosmetic" && entry.item.obtain === "sponsor") sponsor.push(entry);
+    else rest.push(entry);
+  }
+  return { sponsor, rest };
+}
+
 function mergeFilterSearch(current: string, next: Filters): string {
   const merged = new URLSearchParams(current);
   merged.delete("kind");
@@ -318,6 +332,41 @@ export function ShopClient({
   const isEmptyCatalogue = !list.isPending && !list.isError && !hasAnything;
   const isEmptyFilter = !list.isPending && hasAnything && shown.length === 0;
 
+  const renderEntry = (entry: ShopEntry) => {
+    const entryKey = keyOf(entry);
+    const selected = selectedEntry ? keyOf(selectedEntry) === entryKey : false;
+    if (entry.type === "offer") {
+      return (
+        <li key={entryKey} className="min-w-0">
+          <OfferCard
+            offer={entry.offer}
+            state={itemState(entry.offer, context)}
+            balance={context.balance}
+            selected={selected}
+            onTryOn={() => setPickedKey(entryKey)}
+            onAct={(_offer, action) => onActEntry(entry, action)}
+          />
+        </li>
+      );
+    }
+    const sponsor = entry.item.obtain === "sponsor";
+    return (
+      <li key={entryKey} className="min-w-0">
+        <ItemCard
+          wide={sponsor}
+          item={entry.item}
+          state={itemState(entry.item, context)}
+          balance={context.balance}
+          starter={starters.has(entry.item.id)}
+          selected={selected}
+          pending={equip.isPending && equip.variables?.cosmeticId === entry.item.id}
+          onTryOn={() => setPickedKey(entryKey)}
+          onAct={(_item, action) => onActEntry(entry, action)}
+        />
+      </li>
+    );
+  };
+
   return (
     <main className="mx-auto flex w-full max-w-[1600px] flex-col px-2.5 pt-2 pb-24 min-[700px]:px-6 min-[700px]:pb-8">
       {region}
@@ -394,58 +443,40 @@ export function ShopClient({
           <h2 id="shop-grid-heading" className="sr-only">
             Shop items
           </h2>
-          {groups.map((group, index) => (
-            <section
-              key={group.key}
-              aria-labelledby={group.label ? `shop-group-${group.key}` : "shop-grid-heading"}
-              className={cn(index > 0 && "mt-6 border-t-2 border-dashed border-border pt-4")}
-            >
-              {group.label ? (
-                <h3
-                  id={`shop-group-${group.key}`}
-                  className="mb-3 font-heading text-3xl leading-none"
-                >
-                  {group.label}
-                </h3>
-              ) : null}
-              <ul className="m-0 grid list-none grid-flow-dense grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] min-[700px]:gap-4">
-                {group.entries.map((entry) => {
-                  const entryKey = keyOf(entry);
-                  const selected = selectedEntry ? keyOf(selectedEntry) === entryKey : false;
-                  const sponsor = entry.type === "cosmetic" && entry.item.obtain === "sponsor";
-                  if (entry.type === "offer") {
-                    return (
-                      <li key={entryKey} className="min-w-0">
-                        <OfferCard
-                          offer={entry.offer}
-                          state={itemState(entry.offer, context)}
-                          balance={context.balance}
-                          selected={selected}
-                          onTryOn={() => setPickedKey(entryKey)}
-                          onAct={(_offer, action) => onActEntry(entry, action)}
-                        />
-                      </li>
-                    );
-                  }
-                  return (
-                    <li key={entryKey} className={cn("min-w-0", sponsor && "col-span-2")}>
-                      <ItemCard
-                        wide={sponsor}
-                        item={entry.item}
-                        state={itemState(entry.item, context)}
-                        balance={context.balance}
-                        starter={starters.has(entry.item.id)}
-                        selected={selected}
-                        pending={equip.isPending && equip.variables?.cosmeticId === entry.item.id}
-                        onTryOn={() => setPickedKey(entryKey)}
-                        onAct={(_item, action) => onActEntry(entry, action)}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
+          {groups.map((group, index) => {
+            const { sponsor, rest } = splitSponsor(group.entries);
+            return (
+              <section
+                key={group.key}
+                aria-labelledby={group.label ? `shop-group-${group.key}` : "shop-grid-heading"}
+                className={cn(index > 0 && "mt-6 border-t-2 border-dashed border-border pt-4")}
+              >
+                {group.label ? (
+                  <h3
+                    id={`shop-group-${group.key}`}
+                    className="mb-3 font-heading text-3xl leading-none"
+                  >
+                    {group.label}
+                  </h3>
+                ) : null}
+                {sponsor.length > 0 ? (
+                  <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] min-[700px]:gap-4">
+                    {sponsor.map(renderEntry)}
+                  </ul>
+                ) : null}
+                {rest.length > 0 ? (
+                  <ul
+                    className={cn(
+                      "m-0 grid list-none grid-flow-dense grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] min-[700px]:gap-4",
+                      sponsor.length > 0 && "mt-3 min-[700px]:mt-4",
+                    )}
+                  >
+                    {rest.map(renderEntry)}
+                  </ul>
+                ) : null}
+              </section>
+            );
+          })}
         </div>
       </div>
       <RedeemDialog
