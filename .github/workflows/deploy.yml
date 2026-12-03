@@ -8,6 +8,7 @@ name: Deploy
 # defaulted fields), ship the code that uses them, and contract (drop or rename columns,
 # add NOT NULL without a default) in a LATER deploy. Never expand and contract in one deploy.
 on:
+  # zizmor: ignore[dangerous-triggers] -- gated in secretless `gate` job checking same-repo push to main and origin/main HEAD SHA.
   workflow_run:
     workflows: [CI]
     types: [completed]
