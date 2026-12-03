@@ -134,7 +134,7 @@ describe("preview checks workflow", () => {
     const prepare = jobs["prepare-preview"] ?? "";
     expect(prepare).toContain("github.event.deployment.environment == 'Preview'");
     expect(prepare).toContain(
-      "github.event.check_run.pull_requests[0].head.repo.full_name == github.repository",
+      "format('{0}', github.event.check_run.pull_requests[0].head.repo.id) == github.repository_id",
     );
     expect(prepare).toMatch(/environment:\s*preview/);
     expect(prepare).toMatch(
