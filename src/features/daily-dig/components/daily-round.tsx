@@ -13,7 +13,9 @@ import { useDockHidden } from "~/shared/hooks/use-floating-dock";
 import { cn } from "~/shared/lib/utils";
 import { ROUND_MS } from "../round";
 import { ROUNDS_PER_RUN, type RunResult, type RunTheme, type RunToday } from "../run/model";
+import { moveStyleOf } from "./dig-fx";
 import { DigScene, type DigTool } from "./dig-scene";
+import { DigToolSprite } from "./dig-tool";
 import { OthersDrew } from "./others-drew";
 import { DepthStrip, ShaftColumn, ShaftView } from "./shaft-column";
 import { ThingsThatCount } from "./things-that-count";
@@ -358,7 +360,14 @@ export function DailyRound({
     );
   }
 
-  const staticShaft = shaftColumn(<ShaftView metres={total} seed={today.date} />, true);
+  const staticShaft = shaftColumn(
+    <ShaftView
+      metres={total}
+      seed={today.date}
+      tool={<DigToolSprite tool={tool} style={moveStyleOf(tool.id)} />}
+    />,
+    true,
+  );
 
   return grid(
     staticShaft,

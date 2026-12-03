@@ -88,6 +88,52 @@ export const Skipped: Story = { args: { result: sampleResult(1, "relic") } };
 export const ReducedMotion: Story = {
   args: { result: sampleResult(1, "crystal"), reduceMotion: true },
 };
+
+/** One story per move style (R5): pick arc, drill spin, hammer shakes and truck bounce. */
+export const MovePick: Story = {
+  args: {
+    result: sampleResult(1, "nugget"),
+    tool: { id: "pointy-pete", name: "Pointy Pete", breakQuirk: "Pete's face goes cross-eyed" },
+  },
+};
+export const MoveDrill: Story = {
+  args: {
+    result: sampleResult(1, "nugget"),
+    tool: {
+      id: "twirly-drill",
+      name: "Twirly Drill",
+      breakQuirk: "the swirl unwinds like a ribbon",
+    },
+  },
+};
+export const MoveHammer: Story = {
+  args: {
+    result: sampleResult(1, "nugget"),
+    tool: { id: "brrrt-hammer", name: "Brrrt Hammer", breakQuirk: "it brrrts itself to a stop" },
+  },
+};
+export const MoveTruck: Story = {
+  args: {
+    result: sampleResult(1, "nugget"),
+    tool: {
+      id: "chonk-digger",
+      name: "Chonk Digger",
+      breakQuirk: "the wheel pops off and wobbles away",
+    },
+  },
+};
+
+/** A 320px phone: the tool, crumbs and "+N m" must stay inside the shaft with no sideways scroll. */
+export const Phone320: Story = {
+  args: { result: sampleResult(2, "pebble", {}, 20), previousTotal: 10 },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
 export const ReducedMotionFail: Story = {
   args: { result: sampleResult(1, null), reduceMotion: true },
 };

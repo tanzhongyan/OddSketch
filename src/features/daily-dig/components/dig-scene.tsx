@@ -1,7 +1,6 @@
 "use client";
 
 import { seededRandom } from "@repo/shared/contract";
-import { Shovel } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { StaticCanvas, type Stroke } from "~/features/canvas-engine";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
@@ -10,20 +9,28 @@ import { guessText } from "~/shared/components/crayon/submit-state";
 import { Button } from "~/shared/components/ui/button";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { cn } from "~/shared/lib/utils";
+import { LAYERS, layerById, layerOf } from "../layers";
 import type { RunResult } from "../run/model";
 import { FAIL_LINES, resultAnnouncement } from "../run/view";
+import { DigCrumbs } from "./dig-crumbs";
+import { metresPerHit, moveStyleOf } from "./dig-fx";
 import { digAt, planDig } from "./dig-plan";
+import { DigToolSprite } from "./dig-tool";
 import {
   BADGE_TILT_DEG,
   DIG_HOLD_MS,
   DIG_SKIP_HOLD_MS,
   FAIL_SHAKE_PX,
   FAIL_SHAKE_PX_PHONE,
+  METRE_POP_MS,
   RM_FADE_MS,
   RM_SHAFT_FADE_MS,
+  TOOL_PX,
 } from "./motion";
+import { stratumFill } from "./shaft";
 import { ShaftView } from "./shaft-column";
 import { TierBadge } from "./tier-badge";
+import { TierGem } from "./tier-gem";
 import { useTimedProgress } from "./use-timed-progress";
 
 export interface DigTool {
@@ -78,6 +85,7 @@ export function DigScene({
   const system = usePrefersReducedMotion();
   const reduced = reduceMotion ?? system;
   const plan = useMemo(() => planDig(result, previousTotal), [result, previousTotal]);
+  const shares = useMemo(() => metresPerHit(plan), [plan]);
   const { progress, done, skip } = useTimedProgress(plan.durationMs, reduced);
   const onDoneRef = useRef(onDone);
   const skippedRef = useRef(false);
@@ -103,6 +111,21 @@ export function DigScene({
   };
 
   const { metres, blocksBroken } = digAt(plan, progress);
+  // A skip stops the remaining hit effects; reduced motion has none (R7.2).
+  const skipped = skippedRef.current;
+  const live = !reduced && !skipped;
+  const hitNow = live ? blocksBroken : 0;
+  const total = plan.toMetres - plan.fromMetres;
+  // Reduced motion shows the round's metres once, fading in; otherwise each hit shows its share.
+  const metreLabel = reduced
+    ? done && plan.kind === "dig"
+      ? total
+      : null
+    : hitNow > 0
+      ? (shares[hitNow - 1] ?? null)
+      : null;
+  const popLayer = live && plan.crossings.some((c) => progress >= c.at);
+  const layerIndex = LAYERS.indexOf(layerById(layerOf(metres))) + 1;
   const tilt = (seededRandom(`${seed}:${result.round}`)() - 0.5) * 2 * BADGE_TILT_DEG;
   const failLine = FAIL_LINES[result.round % FAIL_LINES.length];
   const shakeX =
@@ -117,11 +140,38 @@ export function DigScene({
       <span className="rotate-45">🔨</span>
     </span>
   ) : (
-    <Shovel
-      className="size-10"
-      strokeWidth={2.5}
-      style={{ rotate: `${135 + (blocksBroken % 2 === 0 ? 0 : 20)}deg` }}
-    />
+    <DigToolSprite tool={tool} style={moveStyleOf(tool.id)} hit={hitNow} reduced={reduced} />
+  );
+
+  const overlay = (
+    <>
+      <DigCrumbs
+        seed={`${seed}:${result.round}`}
+        hit={hitNow}
+        colour={stratumFill(layerIndex)}
+        reduced={reduced}
+      />
+      {metreLabel !== null ? (
+        <span
+          key={hitNow}
+          className={
+            reduced
+              ? "pointer-events-none absolute whitespace-nowrap font-pixel text-xl animate-in fade-in"
+              : "pointer-events-none absolute whitespace-nowrap font-pixel text-xl animate-in fade-in slide-in-from-bottom-2"
+          }
+          style={{
+            left: TOOL_PX / 2 + 6,
+            top: -TOOL_PX / 2 - 8,
+            animationDuration: `${METRE_POP_MS}ms`,
+          }}
+        >
+          +{metreLabel} m
+        </span>
+      ) : null}
+      {done && result.tier !== null ? (
+        <TierGem tier={result.tier} reduced={reduced || skipped} />
+      ) : null}
+    </>
   );
 
   const shaft = (
@@ -137,6 +187,9 @@ export function DigScene({
         targetMetres={result.totalMetres}
         seed={seed}
         tool={faceTool}
+        hit={hitNow}
+        popLayer={popLayer}
+        overlay={overlay}
         cameraTransitionMs={reduced ? RM_SHAFT_FADE_MS : undefined}
       />
       {plan.kind === "fail" && done ? (

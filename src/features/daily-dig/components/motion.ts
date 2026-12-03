@@ -27,6 +27,17 @@ export const RM_SHAFT_FADE_MS = 200;
 export const LAYER_SWIPE_MS = 120;
 export const BADGE_TILT_DEG = 4;
 
+/** Hit effects (dig juice). Reduced motion turns all of them off. */
+export const SWING_MS = 180;
+export const HIT_BUMP_PX = 6;
+export const HIT_FLASH_MS = 80;
+export const GEM_SPARKS = 20;
+export const CRUMB_MS = 500;
+export const METRE_POP_MS = 500;
+export const LAYER_POP_MS = 300;
+/** Height of the equipped tool drawn at the dig face. */
+export const TOOL_PX = 56;
+
 export const BLOCKS_BY_TIER: Record<Tier, number> = {
   crumb: 2,
   pebble: 3,
