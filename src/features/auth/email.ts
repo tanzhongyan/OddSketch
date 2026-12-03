@@ -44,8 +44,25 @@ function failure(error: { code?: string }, codes: Record<string, EmailErrorCode>
   return { ok: false as const, code: mapped };
 }
 
+/** The copy the player reads for each error code. */
+export const EMAIL_ERROR_COPY: Record<EmailErrorCode, string> = {
+  email_taken: "That email already has a player. Log in instead.",
+  bad_login: "Email or password is wrong.",
+  not_confirmed: "Confirm your email first. Send the link again?",
+  weak_password: "Use at least 6 characters for your password.",
+  rate_limited: "Too many emails. Try again in a few minutes.",
+  failed: "Something went wrong. Try again.",
+};
+
 /** The password is checked here so a short one never reaches Supabase. */
 const tooShort = (password: string) => password.length < MIN_PASSWORD_LENGTH;
+
+/** The sentence to show for a new password and its repeat, or null when both are fine. */
+export function passwordProblem(password: string, again: string): string | null {
+  if (tooShort(password)) return EMAIL_ERROR_COPY.weak_password;
+  if (password !== again) return "The two passwords do not match.";
+  return null;
+}
 
 /** Where the confirm and reset links return: the page where the player sets a password. */
 const passwordPageUrl = () => `${window.location.origin}/account/password`;

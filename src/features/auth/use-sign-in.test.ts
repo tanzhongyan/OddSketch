@@ -2,7 +2,38 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("~/shared/config/env", () => ({ env: {} }));
 
-import { signInToast } from "./use-sign-in";
+const flags = vi.hoisted(() => ({ password_login: false as boolean | undefined }));
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: () => ({ data: flags.password_login === undefined ? undefined : flags }),
+}));
+vi.mock("~/trpc/react", () => ({
+  useTRPC: () => ({ flags: { get: { queryOptions: () => ({}) } } }),
+}));
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { signInToast, useSignIn } from "./use-sign-in";
+
+function EmailSlot() {
+  return createElement("div", null, useSignIn().belowProviders ?? null);
+}
+
+describe("useSignIn belowProviders", () => {
+  it("renders no email UI while password_login is off", () => {
+    flags.password_login = false;
+    expect(renderToStaticMarkup(createElement(EmailSlot))).toBe("<div></div>");
+  });
+
+  it("renders no email UI before the flags have loaded", () => {
+    flags.password_login = undefined;
+    expect(renderToStaticMarkup(createElement(EmailSlot))).toBe("<div></div>");
+  });
+
+  it("renders the email sign-in under the providers while password_login is on", () => {
+    flags.password_login = true;
+    expect(renderToStaticMarkup(createElement(EmailSlot))).toContain("or use email");
+  });
+});
 
 describe("signInToast", () => {
   it("names the player on a plain link", () => {

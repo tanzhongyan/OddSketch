@@ -110,3 +110,17 @@ Do not launch if any check fails. `$SITE` is the canonical production site URL (
 | Public API                 | Rate-limiting enabled on public routes via `src/server/api/rate-limit.ts`                                                                                                                                                                                |
 
 Benchmark the primary read/write paths at 10x expected peak against a staging/preview environment before launch: [date, p95 latency, verdict].
+
+## Turning on email sign-in
+
+Email and password sign-in sits behind the `password_login` flag, off by default. Do these cloud steps before turning the flag on for players. Owner only; the app does not change these settings.
+
+1. Authentication > Providers: turn on the Email provider.
+2. Authentication > Sign In / Providers > Email: turn on "Confirm email".
+3. Authentication > Sign In / Providers: turn on manual linking, so a guest keeps the same player id after sign-up.
+4. Minimum password length: 6 (matches `minimum_password_length` in `supabase/config.toml`).
+5. Authentication > URL Configuration: site URL is the production origin. Add `https://<site>/account/password` and `https://<site>/**` to the redirect URLs.
+6. Authentication > Emails > SMTP: set a custom SMTP sender before real players use it. The built-in mailer sends only a few emails an hour.
+7. Set `password_login` to true in the flag store, then check that the account panel shows "or use email" under the Google button.
+
+Rollback: set `password_login` back to false. The form hides at the next flag read, and existing email players keep their accounts.

@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { createElement, type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useTRPC } from "~/trpc/react";
 import {
   clearAuthReturn,
   clearLinkAttempt,
@@ -12,6 +14,7 @@ import {
   settleAuthReturn,
   signInWithProvider,
 } from "./client";
+import { EmailSignIn } from "./email-sign-in";
 
 const PROVIDER_LABEL: Record<LinkProvider, string> = { google: "Google" };
 
@@ -47,6 +50,8 @@ export interface SignInState {
   pending: LinkProvider | null;
   error: string | null;
   conflict: LinkProvider | null;
+  /** The email sign-in under the Google button, or null while `password_login` is off. */
+  belowProviders?: ReactNode;
   onLink: (provider: LinkProvider) => void;
   onSwitch: () => void;
   onStay: () => void;
@@ -120,5 +125,35 @@ export function useSignIn(options?: { redirectTo?: string; settle?: SignInSettle
     clearLinkAttempt();
   }, []);
 
-  return { pending, error, conflict, onLink, onSwitch, onStay };
+  // Only the account menu passes `settle`, so only it can move a kept guest's points.
+  // shortcut: other callers keep guest points behind after an email log-in, upgrade when every caller passes settle.
+  const onEmailSignedIn = useCallback(
+    async (guestToken: string | null) => {
+      if (!settle) return;
+      const handle = await settle.refresh();
+      if (!guestToken) return;
+      let merged = false;
+      try {
+        merged = (await settle.mergeGuest(guestToken)).merged;
+      } catch {
+        merged = false;
+      }
+      const who = `Signed in as ${handle ?? "your player"}.`;
+      toast.success(
+        merged
+          ? `${who} Your guest points and items came with you.`
+          : `${who} Your guest points stayed behind.`,
+      );
+    },
+    [settle],
+  );
+
+  const trpc = useTRPC();
+  const flags = useQuery(trpc.flags.get.queryOptions());
+  const belowProviders: ReactNode =
+    flags.data?.password_login === true
+      ? createElement(EmailSignIn, { onSignedIn: onEmailSignedIn })
+      : null;
+
+  return { pending, error, conflict, onLink, onSwitch, onStay, belowProviders };
 }

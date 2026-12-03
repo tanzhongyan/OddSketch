@@ -60,3 +60,18 @@ describe("LinkCtaView", () => {
     expect(render()).toContain('data-variant="dashed"');
   });
 });
+
+describe("LinkCtaView belowProviders", () => {
+  it("puts the email slot under the Google button", () => {
+    const html = renderToStaticMarkup(<LinkCtaView {...base} belowProviders={<p>EMAIL SLOT</p>} />);
+    expect(text(html)).toContain("Sign in with Google");
+    expect(text(html).indexOf("EMAIL SLOT")).toBeGreaterThan(text(html).indexOf("Google"));
+  });
+
+  it("drops the email slot in the conflict step, which has no Google button", () => {
+    const html = renderToStaticMarkup(
+      <LinkCtaView {...base} conflict="google" belowProviders={<p>EMAIL SLOT</p>} />,
+    );
+    expect(text(html)).not.toContain("EMAIL SLOT");
+  });
+});

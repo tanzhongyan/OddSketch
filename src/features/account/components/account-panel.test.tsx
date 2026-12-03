@@ -36,6 +36,10 @@ const render = (props: Partial<AccountPanelViewProps>) =>
     .replace(/<[^>]+>/g, "");
 
 describe("AccountPanelView", () => {
+  it("says a player who signed in by email is signed in with email", () => {
+    expect(render({ view: { ...linked, provider: "email" } })).toContain("Signed in with email");
+  });
+
   it("offers a guest Google only, the points and the theme", () => {
     const text = render({});
     expect(text).toContain("Save your bones");

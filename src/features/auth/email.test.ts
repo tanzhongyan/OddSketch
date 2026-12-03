@@ -16,6 +16,7 @@ vi.mock("~/shared/config/env", () => ({
 
 import {
   logInWithPassword,
+  passwordProblem,
   resendConfirm,
   sendPasswordReset,
   setPassword,
@@ -128,5 +129,19 @@ describe("resendConfirm", () => {
     auth.resend.mockResolvedValue({ error: null });
     await expect(resendConfirm("kim@example.com")).resolves.toEqual({ ok: true });
     expect(auth.resend).toHaveBeenCalledWith({ type: "email_change", email: "kim@example.com" });
+  });
+});
+
+describe("passwordProblem", () => {
+  it("accepts a password of 6 characters or more that matches its repeat", () => {
+    expect(passwordProblem("secret", "secret")).toBeNull();
+  });
+
+  it("rejects a password under 6 characters", () => {
+    expect(passwordProblem("12345", "12345")).toBe("Use at least 6 characters for your password.");
+  });
+
+  it("rejects a repeat that does not match", () => {
+    expect(passwordProblem("secret1", "secret2")).toBe("The two passwords do not match.");
   });
 });

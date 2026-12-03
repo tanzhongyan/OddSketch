@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "~/shared/lib/utils";
 import { CrayonButton } from "./crayon-button";
 import { StickerCard } from "./sticker-card";
@@ -18,6 +19,8 @@ export interface LinkCtaViewProps {
   onStay: () => void;
   /** Extra line under the intro, for example why this action needs a linked account. */
   note?: string;
+  /** Shown under the provider buttons, for example the email sign-in. */
+  belowProviders?: ReactNode;
   headingLevel?: 2 | 3;
   /** `card` is a dashed sticker card; `compact` sits inside a panel that has its own card. */
   density?: "card" | "compact";
@@ -33,6 +36,7 @@ export function LinkCtaView({
   onSwitch,
   onStay,
   note,
+  belowProviders,
   headingLevel = 2,
   density = "card",
   className,
@@ -90,6 +94,7 @@ export function LinkCtaView({
           ))}
         </div>
       )}
+      {conflict ? null : belowProviders}
       {error ? (
         <p role="alert" className="m-0 font-bold text-error">
           {error}
