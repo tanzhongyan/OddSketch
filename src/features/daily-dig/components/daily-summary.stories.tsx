@@ -80,3 +80,51 @@ export const Loading: Story = { args: { status: "pending", summary: undefined } 
 export const LoadFailed: Story = { args: { status: "error", summary: undefined } };
 export const Practice: Story = { args: { ...BoneAttic.args, practice: true } };
 export const ReducedMotion: Story = { args: { ...GoldVein.args, reduceMotion: true } };
+
+const deep = (totalMetres: number): Story => {
+  const { summary } = sampleRun([
+    "relic",
+    "crystal",
+    "nugget",
+    "relic",
+    "crystal",
+    "nugget",
+    "relic",
+  ]);
+  const scale = totalMetres / summary.totalMetres;
+  return {
+    args: {
+      summary: {
+        ...summary,
+        totalMetres,
+        rounds: summary.rounds.map((r) => ({ ...r, metres: Math.round(r.metres * scale) })),
+      },
+    },
+  };
+};
+/** A 2000 m day: the camera must end on the total at 420px wide. */
+export const TwoThousandMetres = deep(2000);
+
+/** A 320px phone: no sideways scroll, buttons still tappable. */
+export const Phone320: Story = {
+  ...GoldVein,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 320 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/** A 1180px desktop: the shaft is 420px wide and the cards 72px. */
+export const Wide1180: Story = {
+  ...GoldVein,
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1180 }}>
+        <Story />
+      </div>
+    ),
+  ],
+};

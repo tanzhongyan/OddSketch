@@ -4,7 +4,7 @@ import { POWER_UP_DEFS, type PowerUpId } from "@repo/shared/contract";
 import { Eye, Lightbulb, Timer } from "lucide-react";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
 import { RatingAsk } from "~/features/feedback";
 import { AdSlot } from "~/shared/components/ad-slot";
@@ -19,17 +19,20 @@ import { cn } from "~/shared/lib/utils";
 import { layerById } from "../layers";
 import type { LoadStatus, RunSummary } from "../run/model";
 import { bestRound, cumulativeDepths, tierToken } from "../run/view";
-import {
-  RM_FADE_MS,
-  SHAFT_EXTRA_METRES,
-  SUMMARY,
-  SUMMARY_CARD_PX,
-  SUMMARY_CARD_TILT_DEG,
-  SUMMARY_TOTAL_MS,
-} from "./motion";
+import { ConfettiBurst } from "./confetti-burst";
+import { SHAFT_EXTRA_METRES, SUMMARY, SUMMARY_CARD_TILT_DEG, SUMMARY_TOTAL_MS } from "./motion";
 import { NextDigCountdown } from "./next-dig-countdown";
 import { Shaft, type ShaftMarker } from "./shaft";
 import { ShareButton } from "./share-button";
+import {
+  cardPopScale,
+  confettiCount,
+  crownDropPx,
+  SUMMARY_SLAM_AT_MS,
+  SUMMARY_VIEW_MAX_PX,
+  shakeOffsetPx,
+  slamScale,
+} from "./summary-motion";
 import { tierDot } from "./tier-badge";
 import { useTimedProgress } from "./use-timed-progress";
 
@@ -50,8 +53,12 @@ export interface DailySummaryProps {
   className?: string;
 }
 
-const VIEWPORT_PX = 480;
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+// Shaft draws 3 units per metre in a 300 unit wide view, so at width W one metre is W / 100 px.
+// The fallbacks apply only before the first measurement.
+const FALLBACK_WIDTH_PX = 320;
+const FALLBACK_VIEW_PX = 480;
 
 const POWER_UP_ICON = { peek: Eye, hint: Lightbulb, extra_time: Timer } as const;
 
@@ -76,6 +83,22 @@ function PowerUpMark({ id }: { id: PowerUpId }) {
       <Icon aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
     </span>
   );
+}
+
+/** Measures an element's inner width and height, and follows its resizes. */
+function useBox() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, ...size };
 }
 
 /** The end-of-day screen: shaft with the seven drawings, total, layer, streak, share and practice. */
@@ -119,39 +142,61 @@ function SummaryBody({
   const system = usePrefersReducedMotion();
   const reduced = reduceMotion ?? system;
   const { progress, done, skip } = useTimedProgress(SUMMARY_TOTAL_MS, reduced);
+  const [skipped, setSkipped] = useState(false);
   const ms = progress * SUMMARY_TOTAL_MS;
+  const box = useBox();
 
   const layer = layerById(summary.layer);
   const depths = useMemo(() => cumulativeDepths(summary.rounds), [summary.rounds]);
   const best = bestRound(summary.rounds);
-  const shaftHeight = (summary.totalMetres + SHAFT_EXTRA_METRES) * 3.2;
+
+  // The shaft fills the window: ground grows below the total until the window is full.
+  const width = box.width || FALLBACK_WIDTH_PX;
+  const viewPx = box.height || FALLBACK_VIEW_PX;
+  const pxPerMetre = width / 100;
+  const floorMetres = Math.max(
+    summary.totalMetres + SHAFT_EXTRA_METRES,
+    Math.ceil(viewPx / pxPerMetre),
+  );
+  const shaftPx = floorMetres * pxPerMetre;
 
   const descend = reduced ? 1 : clamp01((ms - SUMMARY.cameraTopMs) / SUMMARY.descendMs);
   const totalShown = reduced
     ? summary.totalMetres
     : Math.round(summary.totalMetres * clamp01((ms - 2100) / SUMMARY.totalMs));
-  const crownShown = done || ms >= 2700;
+  const crownShown = done || ms >= SUMMARY_SLAM_AT_MS;
   const buttonsShown = done || ms >= 3000;
-  const cameraPct = Math.max(0, 1 - VIEWPORT_PX / shaftHeight) * descend * 100;
+  const cameraPct = Math.max(0, 1 - viewPx / shaftPx) * descend * 100;
+
+  // The slam, shake and confetti run only when the count-up ends on its own.
+  const hit = !reduced && !skipped && summary.totalMetres > 0 && ms >= SUMMARY_SLAM_AT_MS;
+  const msSinceSlam = ms - SUMMARY_SLAM_AT_MS;
+  const slam = hit ? slamScale(msSinceSlam) : 1;
+  const shake = hit ? shakeOffsetPx(msSinceSlam) : 0;
 
   const markers: ShaftMarker[] = summary.rounds.map((round, i) => {
     const depth = depths[i] ?? 0;
     const shown = done || descend * summary.totalMetres >= depth;
+    // The camera reaches this card at a fixed time, so the pop can be timed from there.
+    const shownAt =
+      summary.totalMetres > 0
+        ? SUMMARY.cameraTopMs + (depth / summary.totalMetres) * SUMMARY.descendMs
+        : SUMMARY.cameraTopMs;
+    const pop = done ? 1 : cardPopScale(ms - shownAt);
     const tilt = ((i % 3) - 1) * SUMMARY_CARD_TILT_DEG;
     return {
       metres: depth,
       node: (
         <div
-          className="flex items-center gap-1 transition-[opacity,scale] duration-150 motion-reduce:transition-none"
+          className="flex items-center gap-1"
           style={{
             opacity: shown ? 1 : 0,
-            scale: shown ? 1 : 0.6,
-            transitionDuration: reduced ? `${RM_FADE_MS}ms` : undefined,
+            scale: reduced ? (shown ? 1 : 0.6) : pop,
             translate: `${i % 2 === 0 ? -48 : 48}px 0`,
             rotate: `${tilt}deg`,
           }}
         >
-          <div style={{ width: SUMMARY_CARD_PX }}>
+          <div className="w-[48px] min-[1180px]:w-[72px]">
             {round.tier !== null && round.drawing ? (
               <StaticCanvas strokes={round.drawing} fill />
             ) : (
@@ -173,9 +218,11 @@ function SummaryBody({
           ) : null}
           {round.powerUp ? <PowerUpMark id={round.powerUp} /> : null}
           {best === round && crownShown ? (
-            <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs">
-              👑 Best find
-            </LabelTag>
+            <span style={{ translate: `0 ${done ? 0 : crownDropPx(ms - SUMMARY_SLAM_AT_MS)}px` }}>
+              <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs">
+                👑 Best find
+              </LabelTag>
+            </span>
           ) : null}
           <span className="sr-only">
             Round {round.round}: {round.label ? guessText(round.label) : "nothing dug up"},{" "}
@@ -190,40 +237,53 @@ function SummaryBody({
     // biome-ignore lint/a11y/noStaticElementInteractions: a tap anywhere skips the sequence (R15.6)
     // biome-ignore lint/a11y/useKeyWithClickEvents: the buttons below are the keyboard path
     <div
-      onClick={() => !done && skip()}
-      className={cn("flex flex-col gap-6 min-[700px]:flex-row min-[700px]:items-start", className)}
+      onClick={() => {
+        if (!done) {
+          setSkipped(true);
+          skip();
+        }
+      }}
+      style={{ translate: `${shake}px 0` }}
+      className={cn(
+        "mx-auto flex w-full max-w-[1180px] flex-col gap-6 overflow-x-clip min-[700px]:flex-row min-[700px]:items-start",
+        className,
+      )}
     >
       <div
+        ref={box.ref}
         className={cn(
-          "relative w-full max-w-xs shrink-0 rounded-[10px_16px_10px_14px] border-3 border-border bg-background",
+          "relative w-full shrink-0 rounded-[10px_16px_10px_14px] border-3 border-border bg-background min-[700px]:w-[320px] min-[1180px]:w-[420px]",
           done ? "overflow-y-auto" : "overflow-hidden",
         )}
-        style={{ height: Math.min(VIEWPORT_PX, shaftHeight) }}
+        style={{ height: `min(${SUMMARY_VIEW_MAX_PX}px, 60svh)` }}
       >
         <div style={{ transform: done ? undefined : `translateY(-${cameraPct}%)` }}>
           <Shaft
+            className="max-w-none"
             totalMetres={summary.totalMetres}
             seed={summary.date}
             markers={markers}
+            floorMetres={floorMetres}
             showScale
           />
         </div>
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="relative flex min-w-0 flex-1 flex-col gap-3">
+        <ConfettiBurst seed={summary.date} count={confettiCount(summary)} play={hit} />
         {practice ? (
           <LabelTag tilt="left" className="font-heading text-xl">
             Practice, unranked
           </LabelTag>
         ) : null}
         <p
-          className="m-0 font-pixel text-7xl leading-none tabular-nums"
-          style={{ color: `var(--color-${tierToken(best?.tier ?? null)})` }}
+          className="m-0 font-pixel text-7xl leading-none tabular-nums min-[700px]:text-8xl"
+          style={{ color: `var(--color-${tierToken(best?.tier ?? null)})`, scale: slam }}
         >
           {totalShown} m
         </p>
         {summary.assisted ? <HelpTag /> : null}
-        <p className="m-0 font-heading text-3xl">Reached {layer.name}</p>
+        <p className="m-0 font-heading text-3xl min-[700px]:text-4xl">Reached {layer.name}</p>
         <p className="m-0 text-lg">
           {summary.streak > 0 ? `${summary.streak}-day streak` : "Streak starts tomorrow"}
         </p>
