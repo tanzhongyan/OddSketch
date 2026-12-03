@@ -6,7 +6,7 @@
 
 ## Tasks
 
-- [ ] 1. One grid for every phase
+- [x] 1. One grid for every phase
   - Files: modify `src/features/daily-dig/components/daily-round.tsx`; test `src/features/daily-dig/components/daily-round.test.ts`; may add a dig story to `src/features/daily-dig/components/daily-round.stories.tsx`
   - Step 1: write the failing test `ROUND_GRID_COLUMNS keeps the drawing widths`:
 
