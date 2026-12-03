@@ -27,7 +27,7 @@ export function formatMinorPrice(priceMinor: number, currency: string): string {
 }
 
 /** The three sponsor tiers from the catalogue seed and tier definitions. */
-export const FIXTURE_SPONSOR_TIERS: SponsorTierView[] = SPONSOR_TIERS.map((entry) => {
+const FIXTURE_SPONSOR_TIERS: SponsorTierView[] = SPONSOR_TIERS.map((entry) => {
   const items = entry.cosmeticIds.map((id) => {
     const cosmetic = CATALOGUE_SEED.find((item) => item.id === id);
     if (!cosmetic) throw new Error(`Missing sponsor cosmetic: ${id}`);
