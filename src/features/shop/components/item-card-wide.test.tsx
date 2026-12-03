@@ -27,7 +27,7 @@ describe("ItemCard wide", () => {
         state="sponsor"
         balance={0}
         onAct={() => undefined}
-        action={<button type="button">Sponsor USD 4</button>}
+        action={<span>Sponsor USD 4</span>}
       />,
     );
     expect(out).toContain("grid-cols-[minmax(0,2fr)_minmax(0,3fr)]");
@@ -48,5 +48,6 @@ describe("ItemCard wide", () => {
     );
     expect(out).toContain("Owned");
     expect(out).not.toContain("<button");
+    expect(out).not.toContain("Sponsor USD");
   });
 });
