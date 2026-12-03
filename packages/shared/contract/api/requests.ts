@@ -135,7 +135,12 @@ export const votesDuelInputSchema = z.strictObject({
   campaignId: uuidSchema,
   skip: z.array(z.string().regex(skipKeyRegex)).max(MAX_SKIP_KEYS).optional(),
 });
-const duelDrawingSchema = z.strictObject({ adId: uuidSchema, strokes: drawingSchema });
+const duelDrawingSchema = z.strictObject({
+  adId: uuidSchema,
+  strokes: drawingSchema,
+  /** The artist's frame when the drawing was entered; null or absent means Doodle Box. */
+  frame: cosmeticIdSchema.nullish(),
+});
 export const duelSchema = z.discriminatedUnion("done", [
   z.strictObject({ done: z.literal(true) }),
   z.strictObject({

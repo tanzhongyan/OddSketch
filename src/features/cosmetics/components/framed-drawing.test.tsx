@@ -22,6 +22,11 @@ describe("FramedDrawing", () => {
     expect(out).toContain('data-drawing="yes"');
   });
 
+  it("pads each frame by its own measured inset, so a heavy frame keeps the drawing clear", () => {
+    expect(html("keyhole-frame")).toContain("padding:41%");
+    expect(html("washi-tape")).toContain("padding:24%");
+  });
+
   it("shows the Doodle Box starter as a plain border with no frame art", () => {
     const out = html("doodle-box");
     expect(out).not.toContain("<img");
