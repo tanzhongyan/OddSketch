@@ -31,4 +31,15 @@ describe("quickJoinHref", () => {
     const rooms = [room("AAAA", 2), room("BBBB", 5), room("CCCC", 7, { phase: "playing" })];
     expect(quickJoinHref(rooms, FALLBACK)).toBe("/rooms/BBBB");
   });
+
+  it("reads the full list, not only the 3 houses shown", () => {
+    const rooms = [
+      room("AAAA", 8),
+      room("BBBB", 8),
+      room("CCCC", 8),
+      room("DDDD", 8),
+      room("EEEE", 1),
+    ];
+    expect(quickJoinHref(rooms, FALLBACK)).toBe("/rooms/EEEE");
+  });
 });

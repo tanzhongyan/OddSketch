@@ -172,14 +172,14 @@ describe("Village and StackedVillage markup", () => {
     expect(accessible).toContain("Moon Pie Club, 8 of 8 players, full");
   });
 
-  it("renders all 20 rooms without a cap in both Village and StackedVillage", () => {
+  it("shows the first 3 of 20 rooms and a +17 more link in both Village and StackedVillage", () => {
     const twenty = Array.from({ length: 20 }, (_, i) => sampleCard(i + 1));
     const desktopHtml = renderToStaticMarkup(createElement(Village, { rooms: twenty }));
     const stackedHtml = renderToStaticMarkup(createElement(StackedVillage, { rooms: twenty }));
-    for (const room of twenty) {
-      expect(desktopHtml).toContain(room.name);
-      expect(stackedHtml).toContain(room.name);
+    for (const html of [desktopHtml, stackedHtml]) {
+      expect(html).toContain("+17 more rooms");
+      expect(html).not.toContain("See all");
     }
-    expect(stackedHtml).not.toContain("See all");
+    expect(stackedHtml.match(/data-room-state=/g)).toHaveLength(3);
   });
 });

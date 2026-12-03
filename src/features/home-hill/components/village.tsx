@@ -1,12 +1,13 @@
 "use client";
 
-import { type LobbyCard, PUBLIC_ROOMS_MAX } from "@repo/shared/contract";
+import type { LobbyCard } from "@repo/shared/contract";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { type RoomState, roomCardState, sortRoomCards } from "~/features/ghost-rooms";
+import { type RoomState, roomCardState } from "~/features/ghost-rooms";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { cn } from "~/shared/lib/utils";
 import { HOME_COPY } from "../copy";
+import { homeRoomCap } from "../room-cap";
 import { layoutVillage, villageColumns } from "../village-layout";
 import { HouseArt } from "./landmarks";
 
@@ -86,6 +87,22 @@ function RoomLabelBody({
   );
 }
 
+/** The "+N more rooms" card under the houses. The full list is on /rooms. */
+function MoreRoomsLink({ count }: { count: number }) {
+  return (
+    <Link
+      href="/rooms"
+      className={cn(
+        tagCardClass,
+        "min-h-11 self-start px-3 font-bold text-brand-purple-ink hover:-translate-y-[3px]",
+        focusOutline,
+      )}
+    >
+      {`+${count} more rooms`}
+    </Link>
+  );
+}
+
 /** Empty fenced plot with a "For sale" paper notice when 0 public rooms exist. */
 export function EmptyVillagePlot() {
   return (
@@ -129,8 +146,8 @@ export function EmptyVillagePlot() {
 }
 
 /**
- * The desktop village (1180 px and up): one doodle house and label for every public room up to
- * PUBLIC_ROOMS_MAX (20), ordered by `sortRoomCards`.
+ * The desktop village (1180 px and up): one doodle house and label for the first 3 public rooms in
+ * `sortRoomCards` order, then a "+N more rooms" link to /rooms.
  */
 export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -149,7 +166,7 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
     return () => observer.disconnect();
   }, []);
 
-  const ordered = sortRoomCards(rooms).slice(0, PUBLIC_ROOMS_MAX);
+  const { shown: ordered, more } = homeRoomCap(rooms);
   const columns = villageColumns(widthPx);
   const layout = layoutVillage(ordered.length, columns, widthPx);
   const isPlankMode = ordered.length > 6;
@@ -284,17 +301,18 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
           );
         })}
       </ul>
+      {more > 0 ? <MoreRoomsLink count={more} /> : null}
     </div>
   );
 }
 
 /**
- * The village below 1180 px: every public room listed as a tag in a grid (2 columns from 360 px,
- * 1 column below), with no "See all" cap, over up to 6 decorative houses.
+ * The village below 1180 px: the first 3 public rooms as tags in a grid (2 columns from 360 px,
+ * 1 column below), over their houses, then a "+N more rooms" link to /rooms.
  */
 export function StackedVillage({ rooms }: { rooms: readonly LobbyCard[] }) {
-  const ordered = sortRoomCards(rooms).slice(0, PUBLIC_ROOMS_MAX);
-  const houses = ordered.slice(0, 6);
+  const { shown: ordered, more } = homeRoomCap(rooms);
+  const houses = ordered;
 
   return (
     <div className="flex flex-col gap-3">
@@ -347,6 +365,7 @@ export function StackedVillage({ rooms }: { rooms: readonly LobbyCard[] }) {
           </span>
         ))}
       </div>
+      {more > 0 ? <MoreRoomsLink count={more} /> : null}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HomeModes } from "./components/home-modes";
 import { BANNED_WORDS, dailyCopy, dailyStage, HOME_COPY, roomsLine } from "./copy";
 import { DEMO_DAILY, DEMO_REQUEST, DEMO_ROOMS, DEMO_VOTING_REQUEST, FRESH_DAILY } from "./demo";
+import { homeRoomCap } from "./room-cap";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 vi.mock("~/shared/config/env", () => ({
@@ -93,13 +94,18 @@ describe("home hill", () => {
     expect(hrefs).toContain("/board");
     expect(hrefs).toContain(DEMO_REQUEST.drawHref);
     expect(hrefs).toContain("/rooms");
-    for (const room of DEMO_ROOMS) {
+    const { shown, more } = homeRoomCap(DEMO_ROOMS);
+    for (const room of shown) {
       if (room.playerCount >= room.maxPlayers) {
         expect(hrefs).not.toContain(`/rooms/${room.code}`);
       } else {
         expect(hrefs).toContain(`/rooms/${room.code}`);
       }
     }
+    for (const room of DEMO_ROOMS.filter((r) => !shown.includes(r))) {
+      expect(hrefs).not.toContain(`/rooms/${room.code}`);
+    }
+    expect(html).toContain(`+${more} more rooms`);
     for (const path of ["/privacy", "/terms", "/refund"]) expect(hrefs).toContain(path);
     expect(html).toContain(`alt="${DEMO_REQUEST.referenceImage?.alt}"`);
     expect(html).toContain("Everyone who takes part earns 50 points.");

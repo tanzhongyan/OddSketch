@@ -39,6 +39,7 @@ export const Rooms7: Story = { args: { rooms: makeDemoRooms(7) } };
 export const Rooms12: Story = { args: { rooms: makeDemoRooms(12) } };
 export const Rooms15: Story = { args: { rooms: makeDemoRooms(15) } };
 export const Rooms20: Story = { args: { rooms: makeDemoRooms(20) } };
+export const Rooms3: Story = { args: { rooms: makeDemoRooms(3) } };
 
 export const DrawingRequestWithPicture: Story = {
   args: { rooms: makeDemoRooms(6), request: DEMO_REQUEST },
@@ -106,3 +107,4 @@ export const Pinned1: Story = { args: { ...pinnedBoards(1) } };
 export const Pinned3: Story = { args: { ...pinnedBoards(3) } };
 export const Pinned3NoRooms: Story = { args: { ...pinnedBoards(3), rooms: [] } };
 export const Pinned3ManyRooms: Story = { args: { ...pinnedBoards(3), rooms: makeDemoRooms(20) } };
+export const Pinned3ThreeRooms: Story = { args: { ...pinnedBoards(3), rooms: makeDemoRooms(3) } };
