@@ -99,6 +99,8 @@ export function RoomScreen({ code }: { code: string }) {
       />
     );
   } else if (state.phase === "playing" && store) {
+    // The Holder's pen is the one equipped when they joined the room (room-machine adds it to playerSchema).
+    const holderPen = state.players.find((p) => p.id === state.turn?.holderId)?.pen;
     body = (
       <>
         <MatchScreen
@@ -120,6 +122,7 @@ export function RoomScreen({ code }: { code: string }) {
                 key={state.turn.turnId}
                 store={store}
                 turn={state.turn}
+                pen={holderPen}
                 tombstones={state.tombstones}
                 rejectedCount={state.rejectedCount}
                 powerUpSlot={

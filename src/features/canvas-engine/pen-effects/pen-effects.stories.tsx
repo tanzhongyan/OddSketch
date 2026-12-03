@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { ReplayCanvas } from "../components/replay-canvas";
 import { StaticCanvas } from "../components/static-canvas";
 import { makeFakeDrawing } from "../testing/fake-drawing";
 
@@ -29,6 +30,15 @@ const EFFECT_PENS = [
  * Every pen drawn over the same generated test-fixture strokes (not a player's drawing).
  * Plain Crayon is last and has no effect.
  */
+/** A replay frame with a pen: the final frame of a test-fixture drawing, with its pen effect. */
+export const ReplayWithPen: StoryObj<typeof ReplayCanvas> = {
+  render: () => (
+    <div className="max-w-sm">
+      <ReplayCanvas strokes={makeFakeDrawing(7)} playing={false} pen="rainbow-smear" />
+    </div>
+  ),
+};
+
 export const AllPens: Story = {
   render: () => {
     const strokes = makeFakeDrawing(7);
