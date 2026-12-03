@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { useRef, useState } from "react";
 import { STARTER_SET } from "~/features/cosmetics";
-import { FIXTURE_CATALOGUE, type InventoryItem } from "~/features/shop";
-import { slotsOf } from "../view-model";
+import { type CosmeticKind, FIXTURE_CATALOGUE, type InventoryItem } from "~/features/shop";
+import { pickerOf, slotsOf } from "../view-model";
+import { CosmeticPicker } from "./cosmetic-picker";
 import { InventoryGrid } from "./inventory-grid";
 
 const starters: InventoryItem[] = Object.values(STARTER_SET).map((id) => ({
@@ -72,4 +74,38 @@ export const Full: Story = {
 };
 export const WithRefunded: Story = {
   args: { slots: slotsOf(FIXTURE_CATALOGUE, withRefunded, STARTER_SET) },
+};
+
+/** Slots and the picker wired as the profile does, with equips kept in local state. */
+function WithPickerStory() {
+  const [open, setOpen] = useState<CosmeticKind | null>(null);
+  const [equipped, setEquipped] = useState<Partial<Record<CosmeticKind, string>>>(STARTER_SET);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const kind = open ?? "pen";
+  return (
+    <>
+      <InventoryGrid
+        slots={slotsOf(FIXTURE_CATALOGUE, full, equipped)}
+        onOpen={(next, opener) => {
+          openerRef.current = opener;
+          setOpen(next);
+        }}
+      />
+      <CosmeticPicker
+        kind={kind}
+        open={open !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setOpen(null);
+        }}
+        returnFocusTo={openerRef}
+        tiles={pickerOf(kind, FIXTURE_CATALOGUE, full, equipped, "2026-12-01")}
+        pendingId={null}
+        onEquip={(item) => setEquipped((prev) => ({ ...prev, [item.kind]: item.id }))}
+      />
+    </>
+  );
+}
+
+export const WithPicker: Story = {
+  render: () => <WithPickerStory />,
 };

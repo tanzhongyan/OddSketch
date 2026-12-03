@@ -1,4 +1,5 @@
 import { Lock } from "lucide-react";
+import type { RefObject } from "react";
 import { type Cosmetic, type CosmeticKind, ItemThumb } from "~/features/shop";
 import { Button } from "~/shared/components/ui/button";
 import { Dialog, DialogContent } from "~/shared/components/ui/dialog";
@@ -70,7 +71,7 @@ export function PickerContent({ kind, tiles, pendingId, onEquip }: PickerContent
                   )}
                 >
                   <ItemThumb item={item} alt="" className="size-12" />
-                  <span className="break-words">{item.name}</span>
+                  <span className="w-full break-words [overflow-wrap:anywhere]">{item.name}</span>
                   {pendingId === item.id ? (
                     <span>Equipping...</span>
                   ) : equipped ? (
@@ -95,7 +96,7 @@ export function PickerContent({ kind, tiles, pendingId, onEquip }: PickerContent
                 >
                   <Lock aria-hidden="true" className="size-4" />
                   <ItemThumb item={item} alt="" className="size-12" />
-                  <span className="break-words">{item.name}</span>
+                  <span className="w-full break-words [overflow-wrap:anywhere]">{item.name}</span>
                   <span>{priceLabel}</span>
                 </a>
               </li>
@@ -110,15 +111,23 @@ export function PickerContent({ kind, tiles, pendingId, onEquip }: PickerContent
 export interface CosmeticPickerProps extends PickerContentProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The slot button that opened the picker; focus goes back to it on close. */
+  returnFocusTo: RefObject<HTMLElement | null>;
 }
 
 /** One picker for every kind, in the shared dialog. It stays open after an equip. */
-export function CosmeticPicker({ open, onOpenChange, ...content }: CosmeticPickerProps) {
+export function CosmeticPicker({
+  open,
+  onOpenChange,
+  returnFocusTo,
+  ...content
+}: CosmeticPickerProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         aria-labelledby={`picker-title-${content.kind}`}
         className="sm:max-w-[560px] max-h-[85svh] overflow-y-auto"
+        finalFocus={returnFocusTo}
       >
         <PickerContent {...content} />
       </DialogContent>

@@ -33,6 +33,7 @@ const meta: Meta<typeof CosmeticPicker> = {
     tiles: pickerOf("tool", FIXTURE_CATALOGUE, starters, STARTER_SET, today),
     pendingId: null,
     onEquip: () => {},
+    returnFocusTo: { current: null },
   },
 };
 export default meta;

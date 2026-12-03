@@ -13,8 +13,8 @@ import { KIND_NOUN } from "./cosmetic-picker";
 
 export interface InventoryGridProps {
   slots: readonly Slot[];
-  /** Opens the one picker for a kind. */
-  onOpen: (kind: CosmeticKind) => void;
+  /** Opens the one picker for a kind; `opener` is the button to return focus to on close. */
+  onOpen: (kind: CosmeticKind, opener: HTMLElement) => void;
 }
 
 /** "Your cosmetics": one slot card per kind, each with a Change button that opens the picker. */
@@ -47,7 +47,6 @@ export function InventoryGrid({ slots, onOpen }: InventoryGridProps) {
                   <TryOnTitle
                     name={slot.item.name}
                     selected={false}
-                    onTryOn={() => onOpen(slot.kind)}
                     art={<ItemThumb item={slot.item} className="h-[80%] w-auto max-w-[80%]" />}
                   />
                   <span className="flex flex-wrap items-center gap-1">
@@ -58,11 +57,14 @@ export function InventoryGrid({ slots, onOpen }: InventoryGridProps) {
                       {slot.item.description}
                     </p>
                   ) : null}
+                  {/* The stretched hit area makes the whole card open the picker. shortcut: the hover
+                      transform is cleared, because a transformed button becomes the containing block
+                      and shrinks the overlay to its own box. */}
                   <CrayonButton
                     tone="secondary"
                     aria-haspopup="dialog"
-                    onClick={() => onOpen(slot.kind)}
-                    className="mt-auto min-h-11 w-full px-3 text-xl whitespace-normal"
+                    onClick={(event) => onOpen(slot.kind, event.currentTarget)}
+                    className="mt-auto min-h-11 w-full px-3 text-xl whitespace-normal hover:translate-none hover:rotate-none after:absolute after:inset-0 after:content-['']"
                   >
                     Change {KIND_NOUN[slot.kind]}
                   </CrayonButton>

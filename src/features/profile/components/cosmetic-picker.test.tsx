@@ -1,7 +1,8 @@
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Cosmetic } from "~/features/shop";
-import { PickerContent } from "./cosmetic-picker";
+import { CosmeticPicker, PickerContent } from "./cosmetic-picker";
 
 const tool = (over: Partial<Cosmetic> = {}): Cosmetic => ({
   id: "pointy-pete",
@@ -97,5 +98,91 @@ describe("PickerContent", () => {
     const out = html({ pendingId: "twirly-drill" });
     expect(out).toContain("Equipping...");
     expect(out.match(/ disabled=""/g)?.length).toBe(2);
+  });
+});
+
+describe("CosmeticPicker focus", () => {
+  it("hands the opener ref to the dialog as its final focus target", () => {
+    const returnFocusTo = { current: null };
+    const tree = CosmeticPicker({
+      kind: "pen",
+      open: true,
+      onOpenChange: () => {},
+      tiles: { owned, locked },
+      pendingId: null,
+      onEquip: () => {},
+      returnFocusTo,
+    });
+    const content = (tree as ReactElement<{ children: ReactElement<FinalFocusProps> }>).props
+      .children;
+    expect(content.props.finalFocus).toBe(returnFocusTo);
+  });
+});
+
+type FinalFocusProps = { finalFocus?: unknown };
+
+describe("PickerContent taps", () => {
+  type TileProps = { onClick?: () => void; disabled?: boolean; children?: ReactNode };
+
+  /** The tile button with this accessible name, found in the returned element tree. */
+  function tileNamed(tree: ReactNode, name: string): ReactElement<TileProps> | undefined {
+    if (Array.isArray(tree)) {
+      for (const child of tree) {
+        const hit = tileNamed(child, name);
+        if (hit) return hit;
+      }
+      return undefined;
+    }
+    if (!isValidElement<TileProps & { "aria-label"?: string }>(tree)) return undefined;
+    if (tree.props["aria-label"] === name) return tree;
+    return tileNamed(tree.props.children, name);
+  }
+
+  it("equips an owned tile once when tapped", () => {
+    const onEquip = vi.fn();
+    const tree = PickerContent({
+      kind: "tool",
+      tiles: { owned, locked },
+      pendingId: null,
+      onEquip,
+    });
+    tileNamed(tree, "Equip Twirly Drill")?.props.onClick?.();
+    expect(onEquip).toHaveBeenCalledTimes(1);
+    expect(onEquip).toHaveBeenCalledWith(owned[1]?.item);
+  });
+
+  it("does nothing when the equipped tile is tapped", () => {
+    const onEquip = vi.fn();
+    const tree = PickerContent({
+      kind: "tool",
+      tiles: { owned, locked },
+      pendingId: null,
+      onEquip,
+    });
+    tileNamed(tree, "Equip Pointy Pete")?.props.onClick?.();
+    expect(onEquip).not.toHaveBeenCalled();
+  });
+
+  it("shows Equipping... on the pending tile and disables every owned tile", () => {
+    const out = html({ pendingId: "twirly-drill" });
+    expect(out).toContain("Equipping...");
+    const tree = PickerContent({
+      kind: "tool",
+      tiles: { owned, locked },
+      pendingId: "twirly-drill",
+      onEquip: () => {},
+    });
+    expect(tileNamed(tree, "Equip Pointy Pete")?.props.disabled).toBe(true);
+    expect(tileNamed(tree, "Equip Twirly Drill")?.props.disabled).toBe(true);
+  });
+
+  it("leaves owned tiles tappable when nothing is pending", () => {
+    const tree = PickerContent({
+      kind: "tool",
+      tiles: { owned, locked },
+      pendingId: null,
+      onEquip: () => {},
+    });
+    expect(tileNamed(tree, "Equip Twirly Drill")?.props.disabled).toBe(false);
   });
 });

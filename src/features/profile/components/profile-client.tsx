@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   type CosmeticKind,
   equippedOf,
@@ -53,6 +53,7 @@ export function ProfileClient() {
   const me = useMe();
   const { list, powerUps, equip } = useShop({ onAnnounce: announce });
   const [pickerKind, setPickerKind] = useState<CosmeticKind | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const history = useQuery({
     queryKey: ["profile", "history", HISTORY_LIMIT],
     queryFn: () => port.history(HISTORY_LIMIT),
@@ -183,13 +184,20 @@ export function ProfileClient() {
             />
           ) : shop ? (
             <>
-              <InventoryGrid slots={slots} onOpen={setPickerKind} />
+              <InventoryGrid
+                slots={slots}
+                onOpen={(kind, opener) => {
+                  openerRef.current = opener;
+                  setPickerKind(kind);
+                }}
+              />
               <CosmeticPicker
                 kind={pickerKind ?? "tool"}
                 open={pickerKind !== null}
                 onOpenChange={(open) => {
                   if (!open) setPickerKind(null);
                 }}
+                returnFocusTo={openerRef}
                 tiles={picker}
                 pendingId={equip.isPending ? (equip.variables?.cosmeticId ?? null) : null}
                 onEquip={(item) => equip.mutate({ cosmeticId: item.id, name: item.name })}
