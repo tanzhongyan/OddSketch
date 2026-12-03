@@ -33,7 +33,7 @@ export default meta;
 type Story = StoryObj<typeof AccountPanelView>;
 
 export const Guest: Story = {};
-export const GuestOpening: Story = { args: { signIn: { ...signIn, pending: "discord" } } };
+export const GuestOpening: Story = { args: { signIn: { ...signIn, pending: "google" } } };
 export const GuestError: Story = {
   args: { signIn: { ...signIn, error: "Could not open Google. Try again." } },
 };
@@ -54,7 +54,7 @@ export const LinkedNoArt: Story = {
     view: {
       status: "linked",
       handle: "Wobbly Lantern 0042",
-      provider: "discord",
+      provider: "google",
       character: null,
       balance: null,
     },

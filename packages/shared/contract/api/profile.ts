@@ -6,7 +6,7 @@ export const profileSchema = z.strictObject({
   id: userIdSchema,
   handle: z.string().min(1).max(40),
   linked: z.boolean(),
-  provider: z.enum(["google", "discord"]).nullable(),
+  provider: z.enum(["google"]).nullable(),
   equipped: equippedSchema,
   /** Room wins and matches. Zero for a guest: guest matches are not stored. */
   wins: z.number().int().min(0),

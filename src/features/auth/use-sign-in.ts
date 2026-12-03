@@ -13,7 +13,7 @@ import {
   signInWithProvider,
 } from "./client";
 
-const PROVIDER_LABEL: Record<LinkProvider, string> = { google: "Google", discord: "Discord" };
+const PROVIDER_LABEL: Record<LinkProvider, string> = { google: "Google" };
 
 const SIGN_IN_FAILED = "Sign-in did not finish. Try again.";
 

@@ -62,7 +62,7 @@ Draw tab → Billboard → Vote → Left or right → Next pair, until the pool 
 
 ### F5 Link account
 
-Any gated action → "Save your bones" modal → Google or Discord → Back to the action with progress kept.
+Any gated action → "Save your bones" modal → Google → Back to the action with progress kept.
 
 ## Sitemap
 
@@ -91,17 +91,17 @@ Navigation tabs: Daily, Draw, Multiplayer, Shop, Profile. The active tab stays h
 
 ## Baseline decisions
 
-| Row                                              | State                                          |
-| ------------------------------------------------ | ---------------------------------------------- |
-| Accounts (anonymous plus Google or Discord link) | In                                             |
-| Email and password login                         | Out                                            |
-| Global chat                                      | Out                                            |
-| Room chat                                        | In                                             |
-| Friends list                                     | Later                                          |
-| Push notifications                               | Out                                            |
-| Analytics events                                 | In (minimal: play, share, room start, vote)    |
-| i18n                                             | Out (English only)                             |
-| Themes                                           | In (Light, Dark and Auto; Auto is the default) |
+| Row                                   | State                                          |
+| ------------------------------------- | ---------------------------------------------- |
+| Accounts (anonymous plus Google link) | In                                             |
+| Email and password login              | Out                                            |
+| Global chat                           | Out                                            |
+| Room chat                             | In                                             |
+| Friends list                          | Later                                          |
+| Push notifications                    | Out                                            |
+| Analytics events                      | In (minimal: play, share, room start, vote)    |
+| i18n                                  | Out (English only)                             |
+| Themes                                | In (Light, Dark and Auto; Auto is the default) |
 
 ## Data map
 

@@ -25,17 +25,24 @@ describe("accountFromUser", () => {
     const view = accountFromUser(
       user({
         is_anonymous: false,
-        app_metadata: { providers: ["anonymous", "discord"] },
+        app_metadata: { providers: ["anonymous", "google"] },
         user_metadata: { full_name: "Real Name" },
       }),
     );
     expect(view).toEqual({
       status: "linked",
       handle: "Real Name",
-      provider: "discord",
+      provider: "google",
       character: null,
       balance: null,
     });
+  });
+
+  it("shows a guest when the only provider is not Google", () => {
+    const view = accountFromUser(
+      user({ is_anonymous: false, app_metadata: { providers: ["anonymous", "discord"] } }),
+    );
+    expect(view).toEqual({ status: "guest", balance: null });
   });
 
   it("never shows a fixture handle", () => {

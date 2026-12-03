@@ -21,9 +21,6 @@ export default meta;
 type Story = StoryObj<typeof ProfileCard>;
 
 export const LinkedGoogle: Story = {};
-export const LinkedDiscord: Story = {
-  args: { profile: { handle: "Moody Teapot 4821", linked: true, provider: "discord" } },
-};
 export const Guest: Story = {
   args: { profile: { handle: "Sleepy Teacup 77", linked: false, provider: null } },
 };

@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "~/shared/config/env";
 
-export type LinkProvider = "google" | "discord";
+export type LinkProvider = "google";
 export type LinkResult = { ok: true } | { ok: false; message: string };
 
 const LINK_ATTEMPT_KEY = "oddsketch-link-attempt";
@@ -166,7 +166,7 @@ export function takeGuestMergeToken(): string | null {
 /** The provider of the sign-in attempt in flight, or null. */
 export function readLinkAttempt(): LinkProvider | null {
   const value = sessionStore()?.getItem(LINK_ATTEMPT_KEY);
-  return value === "google" || value === "discord" ? value : null;
+  return value === "google" ? value : null;
 }
 
 /** Forgets the sign-in attempt in flight. */

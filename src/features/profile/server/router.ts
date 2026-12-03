@@ -8,8 +8,7 @@ import { matchResults, players } from "~/server/db/schema";
 
 const contract = routeContract["profile.me"];
 
-const providerOf = (provider: string | null) =>
-  provider === "google" || provider === "discord" ? provider : null;
+const providerOf = (provider: string | null) => (provider === "google" ? provider : null);
 
 export const profileRouter = createTRPCRouter({
   me: protectedProcedure

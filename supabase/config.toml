@@ -137,7 +137,7 @@ enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = true
 # Allow/disallow testing manual linking of accounts
-# OddSketch: on, so an anonymous guest can link Google or Discord and keep the same user id (A3).
+# OddSketch: on, so an anonymous guest can link Google and keep the same user id (A3).
 enable_manual_linking = true
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
 minimum_password_length = 6
@@ -290,13 +290,6 @@ url = ""
 skip_nonce_check = true
 email_optional = false
 
-[auth.external.discord]
-enabled = true
-client_id = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"
-secret = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"
-redirect_uri = "http://127.0.0.1:54321/auth/v1/callback"
-url = ""
-skip_nonce_check = false
 email_optional = false
 
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.
@@ -392,11 +385,6 @@ enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 
-[remotes.preview.auth.external.discord]
-enabled = true
-client_id = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"
-secret = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"
-
 [remotes.production]
 project_id = "env(SUPABASE_PRODUCTION_PROJECT_REF)"
 
@@ -417,8 +405,3 @@ verify_enabled = true
 enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
-
-[remotes.production.auth.external.discord]
-enabled = true
-client_id = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"
-secret = "env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"

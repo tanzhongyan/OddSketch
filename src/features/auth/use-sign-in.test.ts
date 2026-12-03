@@ -14,7 +14,7 @@ describe("signInToast", () => {
   it("says the guest points and items came along after a merge", () => {
     expect(
       signInToast(
-        { kind: "merged", provider: "discord", result: { merged: true, points: 5, items: 0 } },
+        { kind: "merged", provider: "google", result: { merged: true, points: 5, items: 0 } },
         "Kim",
       ),
     ).toBe("Signed in as Kim. Your guest points and items came with you.");

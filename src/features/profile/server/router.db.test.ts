@@ -48,7 +48,7 @@ describe("profile.me", () => {
   });
 
   it("counts room wins and matches for a linked player", async () => {
-    const player = session(true, "discord");
+    const player = session(true, "google");
     const other = randomUUID();
     const caller = callerAs(player);
     await caller.profile.me();
@@ -70,14 +70,14 @@ describe("profile.me", () => {
     ]);
     await expect(caller.profile.me()).resolves.toMatchObject({
       linked: true,
-      provider: "discord",
+      provider: "google",
       wins: 2,
       matches: 2,
     });
   });
 
-  it("maps a provider other than Google or Discord to null", async () => {
-    await expect(callerAs(session(true, "email")).profile.me()).resolves.toMatchObject({
+  it("maps a stored discord provider to null", async () => {
+    await expect(callerAs(session(true, "discord")).profile.me()).resolves.toMatchObject({
       provider: null,
     });
   });

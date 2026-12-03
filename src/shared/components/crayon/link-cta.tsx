@@ -2,9 +2,9 @@ import { cn } from "~/shared/lib/utils";
 import { CrayonButton } from "./crayon-button";
 import { StickerCard } from "./sticker-card";
 
-export type LinkProviderName = "google" | "discord";
+export type LinkProviderName = "google";
 
-const PROVIDER_LABEL: Record<LinkProviderName, string> = { google: "Google", discord: "Discord" };
+const PROVIDER_LABEL: Record<LinkProviderName, string> = { google: "Google" };
 const PROVIDERS = Object.keys(PROVIDER_LABEL) as LinkProviderName[];
 
 export interface LinkCtaViewProps {

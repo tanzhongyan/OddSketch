@@ -11,7 +11,7 @@ export type AccountView =
   | {
       status: "linked";
       handle: string;
-      provider: "google" | "discord";
+      provider: "google";
       /** The equipped character's art, or null to fall back to the handle's first letter. */
       character: string | null;
       balance: number | null;
@@ -40,7 +40,7 @@ export function useAccount(): AccountView {
 export function accountFromUser(user: User | null): Exclude<AccountView, { status: "loading" }> {
   if (!user || user.is_anonymous) return { status: "guest", balance: null };
   const provider = (user.app_metadata.providers as string[] | undefined)?.find(
-    (p): p is "google" | "discord" => p === "google" || p === "discord",
+    (p): p is "google" => p === "google",
   );
   if (!provider) return { status: "guest", balance: null };
   const meta = user.user_metadata as { full_name?: unknown; name?: unknown };

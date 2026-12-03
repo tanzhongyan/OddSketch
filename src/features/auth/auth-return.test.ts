@@ -78,8 +78,8 @@ describe("readAuthReturn", () => {
 
   it("reads an identity conflict from the hash", () => {
     expect(
-      readAuthReturn(at("/#error=server_error&error_code=identity_already_exists"), "discord"),
-    ).toEqual({ kind: "conflict", provider: "discord" });
+      readAuthReturn(at("/#error=server_error&error_code=identity_already_exists"), "google"),
+    ).toEqual({ kind: "conflict", provider: "google" });
   });
 
   it("treats any other error or error code as failed", () => {
@@ -90,9 +90,9 @@ describe("readAuthReturn", () => {
   });
 
   it("is linked with a stored attempt and no error parameter", () => {
-    expect(readAuthReturn(at("/shop?scenario=guest"), "discord")).toEqual({
+    expect(readAuthReturn(at("/shop?scenario=guest"), "google")).toEqual({
       kind: "linked",
-      provider: "discord",
+      provider: "google",
     });
   });
 
@@ -128,8 +128,8 @@ describe("clearAuthReturn", () => {
 describe("sign-in attempts", () => {
   it("linkProvider remembers the attempted provider", async () => {
     supabase.linkIdentity.mockResolvedValue({ data: {}, error: null });
-    await linkProvider("discord");
-    expect(store.getItem("oddsketch-link-attempt")).toBe("discord");
+    await linkProvider("google");
+    expect(store.getItem("oddsketch-link-attempt")).toBe("google");
   });
 
   it("linkProvider forgets the attempt when it fails before the redirect", async () => {
@@ -161,7 +161,7 @@ describe("sign-in attempts", () => {
       error: null,
     });
     supabase.signInWithOAuth.mockResolvedValue({ data: null, error: { message: "down" } });
-    expect(await signInWithProvider("discord")).toEqual({ ok: false, message: "down" });
+    expect(await signInWithProvider("google")).toEqual({ ok: false, message: "down" });
     expect(takeGuestMergeToken()).toBeNull();
   });
 
@@ -190,7 +190,7 @@ describe("sign-in attempts", () => {
 describe("settleAuthReturn", () => {
   const merged = { merged: true, points: 120, items: 2 };
 
-  function attempt(provider: "google" | "discord", token: string | null) {
+  function attempt(provider: "google", token: string | null) {
     store.setItem("oddsketch-link-attempt", provider);
     if (token) store.setItem("oddsketch-guest-merge", token);
   }
@@ -214,20 +214,20 @@ describe("settleAuthReturn", () => {
       kind: "merge_failed",
       provider: "google",
     });
-    attempt("discord", "t2");
+    attempt("google", "t2");
     const broken = vi.fn().mockRejectedValue(new Error("guest_token_invalid"));
     expect(await settleAuthReturn(at("/"), broken)).toEqual({
       kind: "merge_failed",
-      provider: "discord",
+      provider: "google",
     });
   });
 
   it("is a plain link with no kept token, and never calls the merge", async () => {
-    attempt("discord", null);
+    attempt("google", null);
     const mergeGuest = vi.fn();
     expect(await settleAuthReturn(at("/"), mergeGuest)).toEqual({
       kind: "linked",
-      provider: "discord",
+      provider: "google",
     });
     expect(mergeGuest).not.toHaveBeenCalled();
   });

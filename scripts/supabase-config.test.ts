@@ -44,7 +44,7 @@ describe("supabase/config.toml local auth and realtime settings", () => {
     expect(toml["auth.mfa.totp"]?.verify_enabled).toBe("true");
   });
 
-  it("enables Google and Discord OAuth providers reading secrets through env()", () => {
+  it("enables the Google OAuth provider and no Discord block", () => {
     expect(toml["auth.external.google"]?.enabled).toBe("true");
     expect(toml["auth.external.google"]?.client_id).toBe(
       '"env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"',
@@ -56,23 +56,13 @@ describe("supabase/config.toml local auth and realtime settings", () => {
       '"http://127.0.0.1:54321/auth/v1/callback"',
     );
 
-    expect(toml["auth.external.discord"]?.enabled).toBe("true");
-    expect(toml["auth.external.discord"]?.client_id).toBe(
-      '"env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"',
-    );
-    expect(toml["auth.external.discord"]?.secret).toBe(
-      '"env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"',
-    );
-    expect(toml["auth.external.discord"]?.redirect_uri).toBe(
-      '"http://127.0.0.1:54321/auth/v1/callback"',
-    );
+    expect(toml["auth.external.discord"]).toBeUndefined();
   });
 
   it("lists the local OAuth provider env variables in .env.example", () => {
     expect(envExample).toContain("SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID");
     expect(envExample).toContain("SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET");
-    expect(envExample).toContain("SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID");
-    expect(envExample).toContain("SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET");
+    expect(envExample).not.toContain("DISCORD");
   });
 
   it.each(["preview", "production"] as const)(
@@ -99,13 +89,7 @@ describe("supabase/config.toml local auth and realtime settings", () => {
         '"env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"',
       );
 
-      expect(toml[`${prefix}.auth.external.discord`]?.enabled).toBe("true");
-      expect(toml[`${prefix}.auth.external.discord`]?.client_id).toBe(
-        '"env(SUPABASE_AUTH_EXTERNAL_DISCORD_CLIENT_ID)"',
-      );
-      expect(toml[`${prefix}.auth.external.discord`]?.secret).toBe(
-        '"env(SUPABASE_AUTH_EXTERNAL_DISCORD_SECRET)"',
-      );
+      expect(toml[`${prefix}.auth.external.discord`]).toBeUndefined();
     },
   );
 });

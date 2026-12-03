@@ -102,7 +102,7 @@ export const site = {
       {
         heading: "What we collect",
         body: [
-          "A guest id for your device. If you sign in: your name, email address and profile picture from Google or Discord. Your handle, cosmetics, points, daily results, Request drawings, votes and feedback notes.",
+          "A guest id for your device. If you sign in: your name, email address and profile picture from Google. Your handle, cosmetics, points, daily results, Request drawings, votes and feedback notes.",
         ],
       },
       {
@@ -152,7 +152,7 @@ export const site = {
       {
         heading: "The game",
         body: [
-          `OddSketch is a free doodle game run by ${company}. You can play as a guest, or sign in with Google or Discord to keep your progress.`,
+          `OddSketch is a free doodle game run by ${company}. You can play as a guest, or sign in with Google to keep your progress.`,
         ],
       },
       {

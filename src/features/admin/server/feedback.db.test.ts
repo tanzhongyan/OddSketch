@@ -30,7 +30,7 @@ describe("admin feedback routes", () => {
     createdPlayers.push(senderId);
     await db
       .insert(players)
-      .values({ id: senderId, handle: "Feedback Sender", linkedProvider: "discord" });
+      .values({ id: senderId, handle: "Feedback Sender", linkedProvider: "google" });
 
     const token = `needle-${randomUUID().slice(0, 8)}`;
     const day = "2028-05-10";

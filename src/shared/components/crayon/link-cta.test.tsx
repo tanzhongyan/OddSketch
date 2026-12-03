@@ -16,30 +16,29 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "");
 const disabledButtons = (html: string) => (html.match(/<button[^>]* disabled=""/g) ?? []).length;
 
 describe("LinkCtaView", () => {
-  it("offers Google and Discord with the Save your bones heading", () => {
+  it("offers Google only with the Save your bones heading", () => {
     const html = render();
     expect(text(html)).toContain("Save your bones");
     expect(text(html)).toContain("Sign in with Google");
-    expect(text(html)).toContain("Sign in with Discord");
+    expect(text(html)).not.toContain("Discord");
     expect(disabledButtons(html)).toBe(0);
   });
 
-  it("reads Opening Google... on the chosen button and disables both", () => {
+  it("reads Opening Google... on the chosen button and disables it", () => {
     const html = render({ pending: "google" });
     expect(text(html)).toContain("Opening Google...");
-    expect(text(html)).toContain("Sign in with Discord");
-    expect(disabledButtons(html)).toBe(2);
+    expect(disabledButtons(html)).toBe(1);
   });
 
   it("shows the error as an alert", () => {
-    const html = render({ error: "Could not open Discord. Try again." });
+    const html = render({ error: "Could not open Google. Try again." });
     expect(html).toContain('role="alert"');
-    expect(text(html)).toContain("Could not open Discord. Try again.");
+    expect(text(html)).toContain("Could not open Google. Try again.");
   });
 
   it("shows the conflict step with its two choices and no provider buttons", () => {
-    const t = text(render({ conflict: "discord" }));
-    expect(t).toContain("That Discord account already has a player.");
+    const t = text(render({ conflict: "google" }));
+    expect(t).toContain("That Google account already has a player.");
     expect(t).toContain(
       "Your guest points and items move to that player. Your guest dig history stays behind.",
     );

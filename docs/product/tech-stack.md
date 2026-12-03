@@ -11,7 +11,7 @@ Production is Vercel (app), hosted Supabase (Auth and Postgres only) and Cloudfl
 | App          | Next.js 16 App Router, React 19, TypeScript strict, Bun                                                        | Already in the template                                                                    |
 | API          | tRPC 11 for request/response (submit, vote, shop, admin)                                                       | Already in the template                                                                    |
 | Database     | Supabase Postgres through Drizzle                                                                              | One hosted Postgres; keeps the template's schema and migrations                            |
-| Auth         | Supabase Auth: anonymous sign-in, then link Google or Discord; TOTP for admins                                 | Guest play with no friction; upgrade keeps the same user id                                |
+| Auth         | Supabase Auth: anonymous sign-in, then link Google; TOTP for admins                                            | Guest play with no friction; upgrade keeps the same user id                                |
 | Realtime     | Cloudflare Worker plus one Durable Object per room and one Lobby Durable Object                                | Server authority for turns and the fuse; cost tracks active rooms (below)                  |
 | Canvas       | Plain Canvas 2D, pointer events, Bresenham lines on a 320×240 logical buffer scaled up for display             | Aliased pixel strokes; the CNN input is 28×28 so display size is free                      |
 | CNN          | Pretrained QuickDraw classifier in a Web Worker on TensorFlow.js (DoodleNet first) or ONNX Runtime Web         | $0 inference, no training; spike S1 picks the model                                        |
@@ -107,7 +107,7 @@ The live "% of players drew this" in the daily screens is a count query over sto
 - Points economy: earning rates, caps and prices are in `docs/product/game-design.md` "Points economy" (A21, A33 to A36). The numbers live once in the economy module of `packages/shared/contract/` (fe-be-contract task 19.8), and `earnPlayPoints` applies the caps on the server. Every points spend uses the shared `RedeemDialog` (S68).
 - Guest merge: a guest who signs in to an existing player sends both tokens to `account.mergeGuest`, which moves the points and items in one transaction (A37). Spec `app-shell-and-comfort`.
 - Flags: `.kiro/specs/feature-flags/requirements.md`. The cosmetics shop and the sponsor page are gated.
-- Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. An admin signs in with a linked Google or Discord account, then a TOTP factor at AAL2. Super-admins come from `SUPER_ADMIN_USER_IDS` and grant staff roles in an allowlist table with an append-only audit log. Sessions last 8 h. Others see a plain 404 (S33).
+- Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. An admin signs in with a linked Google account, then a TOTP factor at AAL2. Super-admins come from `SUPER_ADMIN_USER_IDS` and grant staff roles in an allowlist table with an append-only audit log. Sessions last 8 h. Others see a plain 404 (S33).
 
 ## Day-1 spikes
 

@@ -121,12 +121,12 @@ describe("ensurePlayer", () => {
     const id = newId();
     const results = await Promise.all([
       ensurePlayer(db, guest(id)),
-      ensurePlayer(db, linked(id, "discord")),
+      ensurePlayer(db, linked(id, "google")),
       ensurePlayer(db, guest(id)),
     ]);
     expect(results).toEqual(["ready", "ready", "ready"]);
     const [row] = await db.select().from(players).where(eq(players.id, id));
-    expect(row?.linkedProvider).toBe("discord");
+    expect(row?.linkedProvider).toBe("google");
     const owned = await db.select().from(inventory).where(eq(inventory.playerId, id));
     expect(owned).toHaveLength(4);
   });

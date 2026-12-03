@@ -176,7 +176,7 @@ describe("browser auth functions", () => {
       error: { message: "Identity link failed" },
     });
 
-    const result = await linkProvider("discord");
+    const result = await linkProvider("google");
     expect(result).toEqual({
       ok: false,
       message: "Identity link failed",

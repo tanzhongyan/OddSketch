@@ -29,7 +29,7 @@ export async function getServerSession(headers: Headers): Promise<SessionUser | 
 
 ## Option B: Supabase Auth (what this repo ships)
 
-Supabase Auth gives anonymous guests plus Google and Discord linking. The client sends `Authorization: Bearer <access token>`; no cookies are read.
+Supabase Auth gives anonymous guests plus Google linking. The client sends `Authorization: Bearer <access token>`; no cookies are read.
 
 1. Dependencies are already installed: `@supabase/supabase-js`.
 2. `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are already declared in `src/shared/config/env.js` and `.env.example`. The app refuses to boot in production and preview without them.

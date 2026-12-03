@@ -8,13 +8,13 @@ async function withTheme(page: Page, theme: "light" | "dark") {
   await page.addInitScript((t) => localStorage.setItem("oddsketch-theme", t), theme);
 }
 
-test("a guest opens Sign in and sees both providers", async ({ page }) => {
+test("a guest opens Sign in and sees Google only", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/shop?scenario=guest");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(panel(page).getByRole("heading", { name: "Save your bones" })).toBeFocused();
   await expect(panel(page).getByRole("button", { name: "Sign in with Google" })).toBeVisible();
-  await expect(panel(page).getByRole("button", { name: "Sign in with Discord" })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Sign in with Discord" })).toHaveCount(0);
   await expect(panel(page).getByRole("radiogroup", { name: "Theme" })).toBeVisible();
   await panel(page).getByRole("radio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);

@@ -7,7 +7,7 @@ import { ThemeSwitch } from "~/shared/components/theme-switch";
 import { cn } from "~/shared/lib/utils";
 import type { AccountView } from "../use-account";
 
-const PROVIDER_LABEL = { google: "Google", discord: "Discord" } as const;
+const PROVIDER_LABEL = { google: "Google" } as const;
 
 /** The player's equipped character in a crayon circle, or the handle's first letter. */
 export function Avatar({
