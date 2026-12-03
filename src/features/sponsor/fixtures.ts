@@ -72,7 +72,9 @@ export function createFixtureSponsorPort(scenario: SponsorScenario = "ok"): Spon
       if (input.ageConfirmed !== true) {
         throw new Error("Age confirmation is required");
       }
-      return { url: `/sponsor?checkout=done&session_id=fixture-${encodeURIComponent(input.tier)}` };
+      return {
+        url: `/sponsor?checkout=done&session_id=fixture-${encodeURIComponent(input.tier)}&item=${encodeURIComponent(input.cosmeticId)}`,
+      };
     },
     async isLinked(): Promise<boolean> {
       return scenario !== "guest";

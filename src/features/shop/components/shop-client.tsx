@@ -14,16 +14,18 @@ import {
   filterItems,
   filtersToSearch,
   parseFilters,
+  type ShopSort,
+  sortShop,
 } from "../filters";
 import { appCodeOf } from "../ports";
 import { redeemErrorMessage, useMe, useShop } from "../use-shop";
 import {
   cosmeticEntry,
   equippedOf,
-  groupEntries,
   type ItemAction,
   itemAction,
   itemState,
+  KIND_LABEL,
   lookOf,
   offerEntry,
   pointsShort,
@@ -54,10 +56,35 @@ export function ShopSkeleton() {
   );
 }
 
+type ShopSection = { key: string; label: string; entries: ShopEntry[] };
+
+/**
+ * The grid's sections. Item type sort gives one section per kind, headed by its name. The other
+ * sorts give one unheaded section, so sponsor and regular items sit in a single continuous grid.
+ */
+function shopSections(entries: ShopEntry[], sort: ShopSort): ShopSection[] {
+  if (entries.length === 0) return [];
+  if (sort !== "type") return [{ key: "all", label: "", entries }];
+  const sections: ShopSection[] = [];
+  for (const entry of entries) {
+    const kind = entry.type === "offer" ? "power-up" : entry.item.kind;
+    const last = sections.at(-1);
+    if (last?.key === kind) last.entries.push(entry);
+    else
+      sections.push({
+        key: kind,
+        label: entry.type === "offer" ? "Power-ups" : KIND_LABEL[entry.item.kind],
+        entries: [entry],
+      });
+  }
+  return sections;
+}
+
 function mergeFilterSearch(current: string, next: Filters): string {
   const merged = new URLSearchParams(current);
   merged.delete("kind");
   merged.delete("rarity");
+  merged.delete("sort");
   const filterPart = filtersToSearch(next);
   if (filterPart) {
     for (const [key, value] of new URLSearchParams(filterPart.slice(1))) {
@@ -218,7 +245,6 @@ export function ShopClient({
   };
 
   const shown = useMemo(() => filterItems(allEntries, filters), [allEntries, filters]);
-  const groups = useMemo(() => groupEntries(shown), [shown]);
   const keyOf = (entry: ShopEntry) => `${entry.type}:${entry.id}`;
   const selectedEntry =
     shown.find((entry) => keyOf(entry) === pickedKey) ??
@@ -249,6 +275,12 @@ export function ShopClient({
   const starters = new Set(
     inventory.filter((entry) => entry.source === "starter").map((entry) => entry.cosmeticId),
   );
+  const groups = useMemo(() => {
+    const starterIds = new Set(
+      inventory.filter((entry) => entry.source === "starter").map((entry) => entry.cosmeticId),
+    );
+    return shopSections(sortShop(shown, filters.sort, starterIds), filters.sort);
+  }, [shown, filters.sort, inventory]);
 
   const onActEntry = (entry: ShopEntry, action: ItemAction) => {
     if (action.kind === "redeem" || action.kind === "short") handleRedeem(entry);
@@ -344,16 +376,18 @@ export function ShopClient({
           </h2>
           {groups.map((group, index) => (
             <section
-              key={group.kind}
-              aria-labelledby={`shop-group-${group.kind}`}
+              key={group.key}
+              aria-labelledby={group.label ? `shop-group-${group.key}` : "shop-grid-heading"}
               className={cn(index > 0 && "mt-6 border-t-2 border-dashed border-border pt-4")}
             >
-              <h3
-                id={`shop-group-${group.kind}`}
-                className="mb-3 font-heading text-3xl leading-none"
-              >
-                {group.label}
-              </h3>
+              {group.label ? (
+                <h3
+                  id={`shop-group-${group.key}`}
+                  className="mb-3 font-heading text-3xl leading-none"
+                >
+                  {group.label}
+                </h3>
+              ) : null}
               <ul className="m-0 grid list-none grid-flow-dense grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] min-[700px]:gap-4">
                 {group.entries.map((entry) => {
                   const entryKey = keyOf(entry);
@@ -374,8 +408,9 @@ export function ShopClient({
                     );
                   }
                   return (
-                    <li key={entryKey} className={cn("min-w-0", sponsor && "row-span-2")}>
+                    <li key={entryKey} className={cn("min-w-0", sponsor && "col-span-2")}>
                       <ItemCard
+                        wide={sponsor}
                         item={entry.item}
                         state={itemState(entry.item, context)}
                         balance={context.balance}

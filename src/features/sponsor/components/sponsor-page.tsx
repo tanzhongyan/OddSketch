@@ -4,7 +4,7 @@ import type { SponsorTierId } from "@repo/shared/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useSignIn } from "~/features/auth";
-import { useStatusRegion } from "~/features/shop";
+import { ItemCard, useStatusRegion } from "~/features/shop";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { CrayonLink } from "~/shared/components/crayon/crayon-link";
 import { LinkCtaView } from "~/shared/components/crayon/link-cta";
@@ -19,11 +19,16 @@ import {
 import { Label } from "~/shared/components/ui/label";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { FIXTURE_PORTS } from "~/shared/lib/fixture-ports";
+import { cn } from "~/shared/lib/utils";
 import { useTRPCClient } from "~/trpc/react";
 import { checkoutBanner, nextPollMs } from "../checkout-status";
-import { createFixtureSponsorPort, type SponsorPort, type SponsorScenario } from "../fixtures";
+import {
+  createFixtureSponsorPort,
+  formatMinorPrice,
+  type SponsorPort,
+  type SponsorScenario,
+} from "../fixtures";
 import { createTrpcSponsorPort } from "../trpc-port";
-import { TierCard } from "./tier-card";
 
 /** Settled reads of a query, successes and failures alike. */
 const reads = (state: { dataUpdateCount: number; errorUpdateCount: number } | undefined) =>
@@ -299,17 +304,52 @@ export function SponsorPage({
         ) : null}
 
         {data && data.tiers.length > 0 ? (
-          <ul className="m-0 grid list-none gap-4 p-0 min-[700px]:grid-cols-3">
-            {data.tiers.map((tier) => (
-              <li key={tier.tier} className="min-w-0">
-                <TierCard
-                  tier={tier}
-                  disabled={!linkedLoaded || checkout.isPending || (isLinked && !ageConfirmed)}
-                  pending={checkout.isPending && checkout.variables?.tier === tier.tier}
-                  onStart={handleStart}
-                />
-              </li>
-            ))}
+          <ul className="m-0 grid list-none gap-4 p-0 min-[700px]:grid-cols-2">
+            {data.tiers.flatMap((tier) => {
+              const price = formatMinorPrice(tier.priceMinor, tier.currency);
+              const disabled = !linkedLoaded || checkout.isPending || (isLinked && !ageConfirmed);
+              return tier.items.map(({ cosmetic, owned }) => {
+                const pending =
+                  checkout.isPending && checkout.variables?.cosmeticId === cosmetic.id;
+                return (
+                  <li key={cosmetic.id} className="min-w-0">
+                    <ItemCard
+                      wide
+                      item={cosmetic}
+                      state={owned ? "owned" : "sponsor"}
+                      balance={0}
+                      onAct={() => undefined}
+                      action={
+                        owned ? (
+                          <p className="m-0 mt-auto flex min-h-11 items-center justify-center rounded-[14px_22px_12px_20px/20px_12px_22px_14px] border-2 border-dashed border-border px-3 text-center font-bold">
+                            Owned
+                          </p>
+                        ) : (
+                          <div className="mt-auto flex flex-col gap-2">
+                            <p className="m-0 font-bold text-card-foreground">
+                              +{tier.bonusPoints.toLocaleString("en")} bonus points
+                            </p>
+                            <CrayonButton
+                              tone="primary"
+                              disabled={disabled || pending}
+                              aria-label={`${pending ? "Starting" : "Sponsor"} ${price}: ${cosmetic.name}`}
+                              onClick={() => handleStart(tier.tier, cosmetic.id)}
+                              className={cn(
+                                "min-h-11 w-full px-3 text-xl whitespace-normal",
+                                !(disabled || pending) &&
+                                  "border-rarity-ink bg-sponsor-gold text-rarity-ink hover:bg-sponsor-gold",
+                              )}
+                            >
+                              {pending ? "Starting..." : `Sponsor ${price}`}
+                            </CrayonButton>
+                          </div>
+                        )
+                      }
+                    />
+                  </li>
+                );
+              });
+            })}
           </ul>
         ) : null}
       </section>

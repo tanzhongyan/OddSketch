@@ -1,28 +1,44 @@
-import { COSMETIC_KINDS, COSMETIC_RARITIES, type CosmeticRarity } from "@repo/shared/contract";
+import {
+  COSMETIC_KINDS,
+  COSMETIC_RARITIES,
+  type CosmeticRarity,
+  SPONSOR_TIER_IDS,
+} from "@repo/shared/contract";
 import type { ShopEntry } from "./view-model";
 
 /** The Kind_Filter: one at a time. */
 export const SHOP_KINDS = ["all", ...COSMETIC_KINDS, "power-up"] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
 
+/** The Sort control: it orders the grid and never filters it. */
+export const SHOP_SORTS = ["sponsor", "type", "rarity"] as const;
+export type ShopSort = (typeof SHOP_SORTS)[number];
+
 export interface ShopFilters {
   kind: ShopKind;
   /** Any mix of rarities, in the catalogue's order; none picked means all. */
   rarities: CosmeticRarity[];
+  sort: ShopSort;
 }
 
-export const DEFAULT_FILTERS: ShopFilters = { kind: "all", rarities: [] };
+export const DEFAULT_SORT: ShopSort = "sponsor";
+export const DEFAULT_FILTERS: ShopFilters = { kind: "all", rarities: [], sort: DEFAULT_SORT };
 
 const isKind = (value: string | null): value is ShopKind =>
   SHOP_KINDS.some((kind) => kind === value);
 
-/** `?kind=` and `?rarity=` (a comma list); unknown values fall back to All and none. */
+const isSort = (value: string | null): value is ShopSort =>
+  SHOP_SORTS.some((sort) => sort === value);
+
+/** `?kind=`, `?rarity=` (a comma list) and `?sort=`; unknown values fall back to the defaults. */
 export function parseFilters(search: URLSearchParams): ShopFilters {
   const kind = search.get("kind");
+  const sort = search.get("sort");
   const picked = new Set((search.get("rarity") ?? "").split(","));
   return {
     kind: isKind(kind) ? kind : "all",
     rarities: COSMETIC_RARITIES.filter((rarity) => picked.has(rarity)),
+    sort: isSort(sort) ? sort : DEFAULT_SORT,
   };
 }
 
@@ -31,6 +47,7 @@ export function filtersToSearch(filters: ShopFilters): string {
   const parts: string[] = [];
   if (filters.kind !== "all") parts.push(`kind=${filters.kind}`);
   if (filters.rarities.length > 0) parts.push(`rarity=${filters.rarities.join(",")}`);
+  if (filters.sort !== DEFAULT_SORT) parts.push(`sort=${filters.sort}`);
   return parts.length > 0 ? `?${parts.join("&")}` : "";
 }
 
@@ -43,5 +60,61 @@ export function filterItems(entries: readonly ShopEntry[], filters: ShopFilters)
     if (kind === "power-up") return false;
     if (kind !== "all" && entry.item.kind !== kind) return false;
     return rarities.length === 0 || rarities.includes(entry.item.rarity);
+  });
+}
+
+/** Type order for the Item type sort: pens, frames, tools, characters, then power-ups. */
+const TYPE_ORDER = ["pen", "frame", "tool", "character", "power-up"] as const;
+/** Rarity order for the Rarity sort. Starters follow common; power-up Offers come last. */
+const RARITY_ORDER = ["unobtainable", "limited", "epic", "rare", "common"] as const;
+const STARTER_RANK = RARITY_ORDER.length;
+const OFFER_RANK = STARTER_RANK + 1;
+const NO_PRICE = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Orders the grid by the Sort control. Sponsor items come before regular items inside every
+ * group; sponsor items sort by USD price (the tier order) and regular items by points. Ties
+ * fall back to name. `starters` holds the ids everyone owns from the first visit.
+ */
+export function sortShop(
+  entries: readonly ShopEntry[],
+  sort: ShopSort,
+  starters: ReadonlySet<string> = new Set(),
+): ShopEntry[] {
+  const keyOf = (entry: ShopEntry) => {
+    const sponsor = entry.type === "cosmetic" && entry.item.obtain === "sponsor";
+    const tierIndex =
+      entry.type === "cosmetic" && entry.item.sponsorTier
+        ? (SPONSOR_TIER_IDS as readonly string[]).indexOf(entry.item.sponsorTier)
+        : -1;
+    const price =
+      entry.type === "offer" ? entry.offer.pricePoints : (entry.item.pricePoints ?? NO_PRICE);
+    const primary = (() => {
+      if (sort === "sponsor") return 0;
+      if (sort === "type") {
+        return entry.type === "offer"
+          ? TYPE_ORDER.indexOf("power-up")
+          : TYPE_ORDER.indexOf(entry.item.kind as (typeof TYPE_ORDER)[number]);
+      }
+      if (entry.type === "offer") return OFFER_RANK;
+      if (starters.has(entry.item.id)) return STARTER_RANK;
+      return RARITY_ORDER.indexOf(entry.item.rarity as (typeof RARITY_ORDER)[number]);
+    })();
+    return {
+      primary,
+      sponsorFirst: sponsor ? 0 : 1,
+      price: sponsor ? (tierIndex < 0 ? NO_PRICE : tierIndex) : price,
+      name: entry.type === "offer" ? entry.offer.name : entry.item.name,
+    };
+  };
+  return [...entries].sort((a, b) => {
+    const x = keyOf(a);
+    const y = keyOf(b);
+    return (
+      x.primary - y.primary ||
+      x.sponsorFirst - y.sponsorFirst ||
+      x.price - y.price ||
+      x.name.localeCompare(y.name)
+    );
   });
 }

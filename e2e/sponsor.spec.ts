@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { analyzeSettled } from "./helpers/settle";
 
-test("guest presses Start on USD 2 and sees the link prompt with no RedeemDialog", async ({
+test("guest presses Sponsor on a USD 2 item and sees the link prompt with no RedeemDialog", async ({
   page,
 }) => {
   await page.goto("/sponsor?scenario=guest");
@@ -18,7 +18,10 @@ test("guest presses Start on USD 2 and sees the link prompt with no RedeemDialog
     page.getByText("Bonus points buy the same things as points you earn."),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /Start USD 2\b/ }).click();
+  await page
+    .getByRole("button", { name: /Sponsor USD 2\b/ })
+    .first()
+    .click();
   await expect(page.getByRole("heading", { name: "Save your bones" })).toBeVisible();
   await expect(page.getByText(/Redeem .* points for/)).toHaveCount(0);
 });
@@ -27,9 +30,9 @@ test("linked player sees Start disabled until age checkbox is ticked via keyboar
   page,
 }) => {
   await page.goto("/sponsor?scenario=ok");
-  const startUsd2 = page.getByRole("button", { name: /Start USD 2\b/ });
-  const startUsd4 = page.getByRole("button", { name: /Start USD 4/ });
-  const startUsd10 = page.getByRole("button", { name: /Start USD 10/ });
+  const startUsd2 = page.getByRole("button", { name: /Sponsor USD 2\b/ }).first();
+  const startUsd4 = page.getByRole("button", { name: /Sponsor USD 4\b/ }).first();
+  const startUsd10 = page.getByRole("button", { name: /Sponsor USD 10\b/ }).first();
 
   await expect(startUsd2).toBeDisabled();
   await expect(startUsd4).toBeDisabled();
@@ -64,26 +67,21 @@ test("the thank-you card needs the server to confirm the session, not the query 
   await expect(page.getByText(/payment did not go through/)).toBeVisible();
 });
 
-test("owned tier displays Owned instead of Start", async ({ page }) => {
+test("an owned item shows Owned and no button, other items keep their button", async ({ page }) => {
   await page.goto("/sponsor?scenario=owned");
-  const usd2Card = page.locator('[data-tier="usd-2"]');
-  await expect(usd2Card.locator("p", { hasText: /^Owned$/ })).toBeVisible();
-  await expect(usd2Card.getByRole("button", { name: /Start/ })).toHaveCount(0);
-  await expect(usd2Card.getByRole("button", { name: /Gold Leaf Crayon, owned/ })).toBeDisabled();
-  await expect(page.getByRole("button", { name: /Start USD 4/ })).toBeVisible();
+  const goldStickerCard = page.locator("li", {
+    has: page.getByRole("heading", { name: "Gold Sticker Pack" }),
+  });
+  await expect(goldStickerCard.getByText("Owned", { exact: true })).toBeVisible();
+  await expect(goldStickerCard.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Sponsor USD 4: Goldie/ })).toBeVisible();
 });
 
-test("picking a tile changes the preview, its line and the Start label", async ({ page }) => {
+test("each card's button starts checkout with its own item id", async ({ page }) => {
   await page.goto("/sponsor?scenario=ok");
-  const usd4Card = page.locator('[data-tier="usd-4"]');
-  await expect(usd4Card.getByRole("button", { name: "Start USD 4: Goldie" })).toBeVisible();
-  await usd4Card.getByRole("button", { name: "Count Boo", exact: true }).click();
-  await expect(usd4Card.getByRole("button", { name: "Count Boo", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(usd4Card.getByRole("heading", { name: "Count Boo" })).toBeVisible();
-  await expect(usd4Card.getByRole("button", { name: "Start USD 4: Count Boo" })).toBeVisible();
+  await page.getByRole("checkbox", { name: /I am 18 or older/ }).check();
+  await page.getByRole("button", { name: "Sponsor USD 4: Count Boo" }).click();
+  await expect(page).toHaveURL(/[?&]item=count-boo\b/);
 });
 
 test("closed flag renders the sponsor closed page with a link home", async ({ page }) => {

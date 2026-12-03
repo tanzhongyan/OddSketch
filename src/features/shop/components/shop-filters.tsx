@@ -1,7 +1,19 @@
 import { COSMETIC_RARITIES, type CosmeticRarity } from "@repo/shared/contract";
 import { Chip } from "~/shared/components/crayon/chip";
-import { type ShopFilters as Filters, SHOP_KINDS, type ShopKind } from "../filters";
+import {
+  type ShopFilters as Filters,
+  SHOP_KINDS,
+  SHOP_SORTS,
+  type ShopKind,
+  type ShopSort,
+} from "../filters";
 import { KIND_LABEL } from "../view-model";
+
+const SORT_LABEL: Record<ShopSort, string> = {
+  sponsor: "Sponsor first",
+  type: "Item type",
+  rarity: "Rarity",
+};
 
 const SHOP_KIND_LABEL: Record<ShopKind, string> = {
   all: "All",
@@ -61,6 +73,18 @@ export function ShopFilters({
           ))}
         </fieldset>
       )}
+      <fieldset className={groupClassName}>
+        <legend className={legendClassName}>Sort</legend>
+        {SHOP_SORTS.map((sort) => (
+          <Chip
+            key={sort}
+            selected={filters.sort === sort}
+            onSelectedChange={() => onChange({ ...filters, sort })}
+          >
+            {SORT_LABEL[sort]}
+          </Chip>
+        ))}
+      </fieldset>
     </div>
   );
 }

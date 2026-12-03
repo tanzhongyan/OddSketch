@@ -193,6 +193,10 @@ export interface ItemCardProps {
   onTryOn?: (item: Cosmetic) => void;
   onAct: (item: Cosmetic, action: ItemAction) => void;
   className?: string;
+  /** Two columns wide: the picture on the left, the text and the action on the right. */
+  wide?: boolean;
+  /** Replaces the shop's own action (the link to /sponsor) with a caller's control. */
+  action?: ReactNode;
 }
 
 /** One cosmetic: the Try on control, its rarity, copy and notes, then its own action. */
@@ -206,8 +210,78 @@ export function ItemCard({
   onTryOn,
   onAct,
   className,
+  wide = false,
+  action,
 }: ItemCardProps) {
   const sponsor = item.obtain === "sponsor";
+  if (wide) {
+    const art = <ItemThumb item={item} className="h-[80%] w-auto max-w-[80%]" />;
+    const well = (
+      <span className="grid aspect-[4/3] w-full place-items-center rounded-md border-2 border-border bg-chip">
+        {art}
+      </span>
+    );
+    return (
+      <ShopCardShell
+        state={state}
+        tried={selected}
+        rarity={starter ? "starter" : item.rarity}
+        sponsor={sponsor}
+        className={cn("grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3", className)}
+      >
+        {onTryOn ? (
+          <Button
+            variant="ghost"
+            aria-label={`Try on ${item.name}`}
+            aria-pressed={selected}
+            onClick={() => onTryOn(item)}
+            className={cn(
+              "flex h-auto w-full cursor-pointer flex-col items-stretch justify-start rounded-md border-0 bg-transparent p-0 text-left font-normal whitespace-normal text-inherit transition-none hover:bg-transparent hover:text-inherit active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-transparent",
+              focusOutline,
+            )}
+          >
+            {well}
+          </Button>
+        ) : (
+          well
+        )}
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="m-0 font-normal">
+            <span className="font-heading text-2xl leading-tight text-balance">{item.name}</span>
+          </h3>
+          <span className="flex flex-wrap items-center gap-1">
+            <RarityTag rarity={starter ? "starter" : item.rarity} />
+            {sponsor ? (
+              <>
+                <EventTag sponsor>Sponsor</EventTag>
+                <span
+                  aria-hidden="true"
+                  className="font-heading text-lg leading-none text-sponsor-gold motion-safe:animate-pulse"
+                >
+                  ✦
+                </span>
+              </>
+            ) : null}
+          </span>
+          {item.description ? (
+            <p className="m-0 text-base text-pretty text-muted-foreground min-[700px]:text-sm">
+              {item.description}
+            </p>
+          ) : null}
+          <ItemNotes item={item} />
+          {action ?? (
+            <ActionButton
+              item={item}
+              action={itemAction(item, state, balance)}
+              pending={pending}
+              onAct={onAct}
+              className="mt-auto w-full"
+            />
+          )}
+        </div>
+      </ShopCardShell>
+    );
+  }
   return (
     <ShopCardShell
       state={state}
@@ -242,13 +316,15 @@ export function ItemCard({
         </p>
       ) : null}
       <ItemNotes item={item} />
-      <ActionButton
-        item={item}
-        action={itemAction(item, state, balance)}
-        pending={pending}
-        onAct={onAct}
-        className="mt-auto w-full"
-      />
+      {action ?? (
+        <ActionButton
+          item={item}
+          action={itemAction(item, state, balance)}
+          pending={pending}
+          onAct={onAct}
+          className="mt-auto w-full"
+        />
+      )}
     </ShopCardShell>
   );
 }
