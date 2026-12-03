@@ -10,6 +10,8 @@ import { thingsThatCount } from "../hints";
 export interface ThingsThatCountProps {
   classes: readonly string[];
   guessLabel: string | null;
+  /** Labels already used up: still listed, crossed out. */
+  used?: readonly string[];
   /** Behind one toggle, for phones. */
   collapsible: boolean;
   className?: string;
@@ -18,6 +20,7 @@ export interface ThingsThatCountProps {
 function HintList({
   classes,
   guessLabel,
+  used,
   id,
 }: Omit<ThingsThatCountProps, "collapsible" | "className"> & { id?: string }) {
   return (
@@ -25,13 +28,14 @@ function HintList({
       id={id}
       className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-sm min-[700px]:grid-cols-4 min-[1180px]:grid-cols-2"
     >
-      {thingsThatCount(classes, guessLabel).map((row) => (
+      {thingsThatCount(classes, guessLabel, used).map((row) => (
         <li
           key={row.label}
           aria-current={row.current ? "true" : undefined}
           className={cn(
             "flex min-h-7 items-center gap-1.5 rounded-md px-1.5",
             row.current && "bg-mode-daily font-bold text-mode-daily-ink",
+            row.used && "line-through opacity-50",
           )}
         >
           <Check
@@ -50,6 +54,7 @@ function HintList({
 export function ThingsThatCount({
   classes,
   guessLabel,
+  used,
   collapsible,
   className,
 }: ThingsThatCountProps) {
@@ -78,7 +83,7 @@ export function ThingsThatCount({
         </Button>
         {open ? (
           <StickerCard className="gap-0 px-3 py-2.5">
-            <HintList id={listId} classes={classes} guessLabel={guessLabel} />
+            <HintList id={listId} classes={classes} guessLabel={guessLabel} used={used} />
           </StickerCard>
         ) : null}
       </div>
@@ -92,7 +97,7 @@ export function ThingsThatCount({
       className={cn("shrink-0 gap-1.5 px-4 py-3", className)}
     >
       <h3 className="m-0 font-heading text-2xl leading-tight">{title}</h3>
-      <HintList classes={classes} guessLabel={guessLabel} />
+      <HintList classes={classes} guessLabel={guessLabel} used={used} />
     </StickerCard>
   );
 }

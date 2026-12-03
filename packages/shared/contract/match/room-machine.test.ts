@@ -48,6 +48,7 @@ const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 const settingsOf = (over: Partial<RoomSettings> = {}): RoomSettings => ({
   ...defaultSettings(["garden", "kitchen"]),
+  fuseSeconds: 15,
   visibility: "private",
   ...over,
 });

@@ -17,7 +17,7 @@ describe("roomSettingsSchema", () => {
       maxPlayers: 8,
       startingLives: 2,
       maxLives: 3,
-      fuseSeconds: 15,
+      fuseSeconds: 30,
       fuseShrinkSeconds: 1,
       healPoints: 300,
       maxPoints: null,
@@ -29,7 +29,7 @@ describe("roomSettingsSchema", () => {
 
   it.each([
     { fuseSeconds: 7 },
-    { fuseSeconds: 31 },
+    { fuseSeconds: 61 },
     { fuseShrinkSeconds: 4 },
     { startingLives: 0 },
     { maxLives: 6 },
@@ -73,7 +73,7 @@ describe("roomSettingsSchema", () => {
       .record({
         startingLives: fc.integer({ min: 1, max: 5 }),
         extraLives: fc.integer({ min: 0, max: 4 }),
-        fuseSeconds: fc.integer({ min: 8, max: 30 }),
+        fuseSeconds: fc.integer({ min: 8, max: 60 }),
         fuseShrinkSeconds: fc.integer({ min: 0, max: 3 }),
         healPoints: fc.option(fc.integer({ min: 100, max: 1000 })),
         maxPoints: fc.option(fc.integer({ min: 500, max: 5000 })),
@@ -103,7 +103,7 @@ describe("roomSettingsSchema edges", () => {
   it.each([
     ["startingLives", 1, 5],
     ["maxLives", 1, 5],
-    ["fuseSeconds", 8, 30],
+    ["fuseSeconds", 8, 60],
     ["fuseShrinkSeconds", 0, 3],
     ["healPoints", 100, 1000],
     ["maxPoints", 500, 5000],

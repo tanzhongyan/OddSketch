@@ -14,7 +14,7 @@ describe("fuseMs", () => {
   it("P2: never exceeds the start fuse, never below 6 s, never rises with the lap", () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 8, max: 30 }),
+        fc.integer({ min: 8, max: 60 }),
         fc.integer({ min: 0, max: 3 }),
         fc.integer({ min: 0, max: 1000 }),
         (fuseSeconds, fuseShrinkSeconds, lap) => {

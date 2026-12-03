@@ -1,6 +1,7 @@
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { cn } from "~/shared/lib/utils";
 import { type BalloonStage, balloonScale, balloonStage, secondsLeft } from "../lib/balloon";
+import { CRACK_DRAW_MS, CRACK_PATHS, CRACKS_BY_STAGE } from "../lib/pumpkin-motion";
 
 export type BalloonOutcome = "running" | "popped" | "passed";
 
@@ -35,32 +36,35 @@ function Face({ stage, popped }: { stage: BalloonStage; popped: boolean }) {
   const stroke = { stroke: "currentColor", strokeWidth: 3, strokeLinecap: "round" as const };
   if (popped) {
     return (
-      <g {...stroke} fill="none">
+      <g data-face="popped" {...stroke} fill="none">
         <path d="M34 40l10 10m0-10L34 50M56 40l10 10m0-10L56 50" />
         <path d="M40 68q10-8 20 0" />
       </g>
     );
   }
-  const eye = stage === "calm" ? 3 : stage === "wobbling" ? 5 : 6.5;
+  const eye = stage === "calm" ? 3 : stage === "wobbling" ? 5 : stage === "worried" ? 6 : 6.5;
+  const pupil = stage === "panicked" ? 1 : 1.8;
   return (
-    <g {...stroke} fill="none">
+    <g data-face={stage} {...stroke} fill="none">
       <circle cx="38" cy="46" r={eye} className="fill-card" />
       <circle cx="62" cy="46" r={eye} className="fill-card" />
-      <circle cx="38" cy="46" r="1.8" fill="currentColor" />
-      <circle cx="62" cy="46" r="1.8" fill="currentColor" />
+      <circle cx="38" cy="46" r={pupil} fill="currentColor" />
+      <circle cx="62" cy="46" r={pupil} fill="currentColor" />
       {stage === "worried" || stage === "panicked" ? <path d="M30 36l12 4M70 36l-12 4" /> : null}
       {stage === "calm" ? <path d="M40 64q10 9 20 0" /> : null}
       {stage === "wobbling" ? <path d="M42 66h16" /> : null}
       {stage === "worried" ? <path d="M40 70q10-7 20 0" /> : null}
-      {stage === "panicked" ? <path d="M38 68q4-5 8 0t8 0 8 0" /> : null}
+      {stage === "panicked" ? (
+        <ellipse cx="50" cy="70" rx="6" ry="5" fill="currentColor" stroke="none" />
+      ) : null}
     </g>
   );
 }
 
 /**
  * The fuse as a crayon pumpkin balloon. It inflates with the share of the fuse used, and its
- * face and motion change by stage, so colour is never the only signal. A seconds number shows
- * only under reduced motion, beside a bar that steps once a second.
+ * face, cracks and motion change by stage, so colour is never the only signal. A seconds number
+ * shows only under reduced motion, beside a bar that steps once a second.
  */
 export function FuseBalloon({
   share,
@@ -76,11 +80,15 @@ export function FuseBalloon({
   const scale = outcome === "running" ? balloonScale(share, reducedMotion) : 1;
   const hot = stage === "worried" || stage === "panicked";
   const left = secondsLeft(fuseMs, share);
+  const cracks = outcome === "running" ? CRACKS_BY_STAGE[stage] : 0;
   const label = popped
     ? "The pumpkin popped"
     : outcome === "passed"
       ? "The turn passed"
       : stageLabel[stage];
+  const lobeFill = hot || popped ? "fill-pumpkin-hot" : "fill-pumpkin";
+  const middleFill =
+    hot || popped ? "fill-pumpkin-hot" : "fill-[color-mix(in_oklch,var(--pumpkin),white_35%)]";
 
   return (
     <div
@@ -113,35 +121,73 @@ export function FuseBalloon({
               aria-hidden="true"
             >
               <path
-                d="M50 18q-2-8 6-12"
+                d="M50 24q-2-9 5-13"
                 fill="none"
-                stroke="currentColor"
-                strokeWidth="4"
+                className="stroke-house-green"
+                strokeWidth="5"
                 strokeLinecap="round"
               />
               <path
-                d="M48 18q6-6 12 0"
-                className="fill-mode-daily"
+                d="M54 16q9-8 16-2q-9 7-16 2z"
+                className="fill-house-green"
                 stroke="currentColor"
-                strokeWidth="3"
+                strokeWidth="2.5"
               />
+              <g
+                className={lobeFill}
+                stroke="currentColor"
+                strokeWidth="4"
+                transform={
+                  popped ? "translate(50 55) scale(1.2 0.7) translate(-50 -55)" : undefined
+                }
+              >
+                <ellipse cx="30" cy="56" rx="19" ry="30" />
+                <ellipse cx="70" cy="56" rx="19" ry="30" />
+              </g>
               <ellipse
                 cx="50"
                 cy="55"
-                rx={popped ? 42 : 36}
-                ry={popped ? 24 : 34}
-                strokeWidth="4"
+                rx="23"
+                ry="34"
+                className={middleFill}
                 stroke="currentColor"
-                className={cn(hot || popped ? "fill-pumpkin-hot" : "fill-pumpkin")}
+                strokeWidth="4"
+                transform={
+                  popped ? "translate(50 55) scale(1.2 0.7) translate(-50 -55)" : undefined
+                }
               />
               <path
-                d="M50 22q-12 33 0 66M50 22q12 33 0 66"
+                d="M38 26q-6 29 0 58M62 26q6 29 0 58"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
                 opacity="0.5"
               />
               <Face stage={stage} popped={popped} />
+              {CRACK_PATHS.slice(0, cracks).map((d) => (
+                <path
+                  key={d}
+                  data-crack
+                  d={d}
+                  pathLength={1}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray="1"
+                  strokeDashoffset="0"
+                >
+                  {reducedMotion ? null : (
+                    <animate
+                      attributeName="stroke-dashoffset"
+                      from="1"
+                      to="0"
+                      dur={`${CRACK_DRAW_MS}ms`}
+                      fill="freeze"
+                    />
+                  )}
+                </path>
+              ))}
               {outcome === "running" && stage === "panicked" && !reducedMotion ? (
                 <g className="fill-sky-scene" stroke="currentColor" strokeWidth="1.5">
                   <path d="M22 30q3 6 0 9t-3-9z" className="animate-sweat-drop" />
@@ -151,7 +197,6 @@ export function FuseBalloon({
                   />
                 </g>
               ) : null}
-              <path d="M50 88q-6 8 2 10" fill="none" stroke="currentColor" strokeWidth="2" />
             </svg>
           </div>
         </div>

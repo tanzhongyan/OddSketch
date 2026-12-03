@@ -1,10 +1,14 @@
 import type * as React from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
+import { ThingsThatCount, useSoundSetting } from "~/features/daily-dig";
 import { GuessBubble } from "~/shared/components/crayon/guess-bubble";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
-import { secondsLeft } from "../lib/balloon";
+import { type BalloonStage, balloonStage, secondsLeft } from "../lib/balloon";
 import { clampHandle } from "../lib/handle";
+import { TICK_GAP_MS } from "../lib/pumpkin-motion";
+import { createRoomSound } from "../lib/room-sound";
 import {
   fuseShare,
   type ResultView,
@@ -14,6 +18,7 @@ import {
 import { ChatPanel } from "./chat-panel";
 import { type BalloonOutcome, FuseBalloon } from "./fuse-balloon";
 import { PlayerRoster } from "./player-roster";
+import { PumpkinBurst } from "./pumpkin-burst";
 import { TombstoneList } from "./tombstone-list";
 import { TurnResult } from "./turn-result";
 
@@ -55,9 +60,9 @@ function Tag({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * The match: room card with the players and tombstones on the left; the turn sticker, the
- * pumpkin fuse and the canvas in the middle (tools for the Holder, the live drawing for
- * watchers); room chat on the right.
+ * The match: room card with the players, tombstones and things that count on the left; the turn
+ * sticker, the pumpkin fuse and the canvas in the middle (tools for the Holder, the live drawing
+ * for watchers); room chat on the right.
  */
 export function MatchScreen({
   state,
@@ -78,6 +83,34 @@ export function MatchScreen({
   const holder = state.players.find((p) => p.id === turn?.holderId);
   const maxHearts = settings?.maxLives ?? 3;
   const chatOn = settings?.chatEnabled !== false;
+  const outcome = outcomeOf(state);
+
+  // Pumpkin sound: one sound engine for this screen, following the dig's sound setting.
+  const [soundOn] = useSoundSetting();
+  const roomSound = useMemo(() => createRoomSound(), []);
+  useEffect(() => {
+    roomSound.setEnabled(soundOn);
+  }, [roomSound, soundOn]);
+
+  // Ticks stop while the tab is hidden and restart when it shows again.
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const onChange = () => setVisible(document.visibilityState !== "hidden");
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+
+  const share = turn ? fuseShare(turn, now) : 0;
+  const stage: BalloonStage = balloonStage(share);
+  const ticking = outcome === "running" && visible && turn != null;
+  useEffect(() => {
+    if (!ticking) return;
+    const id = setInterval(() => roomSound.tick(), TICK_GAP_MS[stage]);
+    return () => clearInterval(id);
+  }, [roomSound, ticking, stage]);
+
+  // The explosion plays once per turn; `burstDoneSeq` records the turn whose burst has finished.
+  const [burstDoneSeq, setBurstDoneSeq] = useState<number | null>(null);
 
   if (!turn) {
     return (
@@ -87,9 +120,16 @@ export function MatchScreen({
     );
   }
 
-  const share = fuseShare(turn, now);
-  const outcome = outcomeOf(state);
   const holderName = holder ? clampHandle(holder.handle) : null;
+  const bursting = outcome === "popped" && !reducedMotion && burstDoneSeq !== turn.seq;
+  const hintBox = (
+    <ThingsThatCount
+      classes={turn.classes}
+      guessLabel={state.guess?.label ?? null}
+      used={state.tombstones}
+      collapsible={false}
+    />
+  );
 
   return (
     <div
@@ -118,6 +158,7 @@ export function MatchScreen({
         <StickerCard className="gap-2 px-3.5 py-3">
           <TombstoneList tombstones={state.tombstones} />
         </StickerCard>
+        <div className="hidden min-[1180px]:block">{hintBox}</div>
       </aside>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -189,23 +230,44 @@ export function MatchScreen({
         {banner ? <TurnResult result={banner} /> : null}
 
         <div className="flex flex-col gap-3 min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-4">
-          <div className="flex shrink-0 items-center justify-center gap-4 min-[900px]:w-44 min-[900px]:flex-col min-[900px]:pt-2">
-            {outcome === "running" ? (
-              <span
-                aria-hidden="true"
-                className="flex min-w-14 items-center justify-center rounded-[8px_12px_8px_12px] border-3 border-border bg-card px-2 py-1.5 font-pixel text-3xl leading-none tabular-nums"
-              >
-                {secondsLeft(turn.fuseMs, share)}
-              </span>
-            ) : null}
-            <div className="flex size-28 items-center justify-center min-[900px]:size-44">
-              <FuseBalloon
-                share={share}
-                fuseMs={turn.fuseMs}
-                seq={turn.seq}
-                outcome={outcome}
-                reducedMotion={reducedMotion}
-                showSeconds={false}
+          <div className="flex shrink-0 flex-col items-center gap-3 min-[900px]:w-44 min-[900px]:pt-2">
+            <div className="flex items-center justify-center gap-4 min-[900px]:flex-col">
+              {outcome === "running" ? (
+                <span
+                  aria-hidden="true"
+                  className="flex min-w-14 items-center justify-center rounded-[8px_12px_8px_12px] border-3 border-border bg-card px-2 py-1.5 font-pixel text-3xl leading-none tabular-nums"
+                >
+                  {secondsLeft(turn.fuseMs, share)}
+                </span>
+              ) : null}
+              <div className="relative flex size-28 items-center justify-center min-[900px]:size-44">
+                {outcome === "popped" && !reducedMotion ? (
+                  bursting ? (
+                    <PumpkinBurst
+                      key={turn.seq}
+                      seq={turn.seq}
+                      sound={roomSound}
+                      onDone={() => setBurstDoneSeq(turn.seq)}
+                    />
+                  ) : null
+                ) : (
+                  <FuseBalloon
+                    share={share}
+                    fuseMs={turn.fuseMs}
+                    seq={turn.seq}
+                    outcome={outcome}
+                    reducedMotion={reducedMotion}
+                    showSeconds={false}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="min-[1180px]:hidden">
+              <ThingsThatCount
+                classes={turn.classes}
+                guessLabel={state.guess?.label ?? null}
+                used={state.tombstones}
+                collapsible
               />
             </div>
           </div>

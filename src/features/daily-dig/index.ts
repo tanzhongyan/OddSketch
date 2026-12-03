@@ -5,7 +5,9 @@ export { CREDIT_LINE } from "@repo/shared/contract";
 export { DailyPage } from "./components/daily-page";
 export { Shaft } from "./components/shaft";
 export { ShareButton } from "./components/share-button";
+export { SoundToggle } from "./components/sound-toggle";
 export { ThingsThatCount } from "./components/things-that-count";
+export { useSoundSetting } from "./components/use-sound-setting";
 export { type TodayProgress, useTodayProgress } from "./components/use-today-progress";
 export { type HintRow, thingsThatCount } from "./hints";
 export {

@@ -7,14 +7,20 @@ import { digSound } from "./dig-sound";
 import { useSoundSetting } from "./use-sound-setting";
 
 /** Speaker button that turns dig sound on or off. 44px square for touch. */
-export function SoundToggle({ className }: { className?: string }) {
+export function SoundToggle({
+  className,
+  label = "Dig sound",
+}: {
+  className?: string;
+  label?: string;
+}) {
   const [on, setOn] = useSoundSetting();
   return (
     <Button
       variant="outline"
       size="icon"
       aria-pressed={on}
-      aria-label="Dig sound"
+      aria-label={label}
       onClick={() => {
         setOn(!on);
         // Turning sound on is a tap, so the audio context may start now.

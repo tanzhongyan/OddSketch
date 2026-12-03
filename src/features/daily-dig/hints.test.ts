@@ -4,8 +4,8 @@ import { thingsThatCount } from "./hints";
 describe("thingsThatCount", () => {
   it("sorts the rows by readable text and marks the current guess", () => {
     expect(thingsThatCount(["hot_dog", "cake"], "cake")).toEqual([
-      { label: "cake", text: "cake", current: true },
-      { label: "hot_dog", text: "hot dog", current: false },
+      { label: "cake", text: "cake", current: true, used: false },
+      { label: "hot_dog", text: "hot dog", current: false, used: false },
     ]);
   });
 
@@ -26,9 +26,22 @@ describe("thingsThatCount", () => {
     expect(thingsThatCount([...a].reverse(), "tree")).toEqual(thingsThatCount(a, "tree"));
   });
 
+  it("marks the used labels and still lists them, in the same order", () => {
+    const classes = ["moon", "star", "tree"];
+    const rows = thingsThatCount(classes, null, ["star"]);
+    expect(rows.map((r) => [r.label, r.used])).toEqual([
+      ["moon", false],
+      ["star", true],
+      ["tree", false],
+    ]);
+    expect(thingsThatCount(classes, null, ["star"]).map((r) => r.label)).toEqual(
+      thingsThatCount(classes, null).map((r) => r.label),
+    );
+  });
+
   it("carries no tier", () => {
     for (const row of thingsThatCount(["moon", "star"], "moon")) {
-      expect(Object.keys(row).sort()).toEqual(["current", "label", "text"]);
+      expect(Object.keys(row).sort()).toEqual(["current", "label", "text", "used"]);
     }
   });
 });
