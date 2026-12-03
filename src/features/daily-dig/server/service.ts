@@ -2,6 +2,7 @@ import { ROUNDS_PER_RUN, type Tier, themeById, themeLabels, tierOf } from "@repo
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
+import { equippedOf } from "~/features/cosmetics/server";
 import { earnPlayPoints, type Tx } from "~/features/points";
 import { assistedDates, powerUpsByRound } from "~/features/power-ups/server";
 import type { Db } from "~/server/db";
@@ -273,6 +274,9 @@ export async function insertSubmission(
     tier: Tier | null;
     depth: number;
     strokes: Drawing | SubmitInput["drawing"] | null;
+    /** The artist's equipped frame and pen; omitted rows store null (Doodle Box, plain). */
+    frame?: string | null;
+    pen?: string | null;
   },
 ): Promise<{ id: number } | null> {
   const inserted = await txOrDb
@@ -287,6 +291,8 @@ export async function insertSubmission(
       tier: row.tier,
       depth: row.depth,
       strokes: row.strokes,
+      frame: row.frame ?? null,
+      pen: row.pen ?? null,
     })
     .onConflictDoNothing()
     .returning({ id: dailySubmissions.id });
@@ -415,6 +421,7 @@ export async function submitDaily(
       valid && themeId && input.label !== null ? tierOf(themeId, input.label) : null;
     const depth = roundDepth(tier);
 
+    const looks = await equippedOf(tx, playerId);
     const inserted = await insertSubmission(tx, {
       playerId,
       date: input.date,
@@ -425,6 +432,8 @@ export async function submitDaily(
       tier,
       depth,
       strokes: input.drawing,
+      frame: looks.frame,
+      pen: looks.pen,
     });
 
     if (!inserted) {
