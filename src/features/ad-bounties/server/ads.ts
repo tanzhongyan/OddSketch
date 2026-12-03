@@ -228,6 +228,7 @@ async function fetchPinnedDrawings(
       requesterLink: campaigns.link,
       artistHandle: players.handle,
       artistCharacter: players.character,
+      frame: adEntries.frame,
     })
     .from(adEntries)
     .innerJoin(campaigns, eq(adEntries.campaignId, campaigns.id))
@@ -245,6 +246,7 @@ async function fetchPinnedDrawings(
     requesterLink: row.requesterLink,
     artistHandle: row.artistHandle ?? "Unknown ghost",
     artistCharacter: row.artistCharacter ?? "ghost",
+    frame: row.frame ?? null,
   }));
 }
 

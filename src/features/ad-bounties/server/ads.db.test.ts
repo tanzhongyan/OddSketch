@@ -341,6 +341,7 @@ const EXPECTED_PINNED_KEYS = [
   "artistCharacter",
   "artistHandle",
   "campaignId",
+  "frame",
   "id",
   "place",
   "rank",

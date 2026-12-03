@@ -143,6 +143,7 @@ function pinnedDrawings(request: DoodleRequest): PinnedDrawing[] {
     requesterLink: request.requesterLink,
     artistHandle,
     artistCharacter,
+    frame: ["washi-tape", "crust-frame", "sticker-sheet", "doodle-box"][i % 4] ?? null,
   }));
 }
 

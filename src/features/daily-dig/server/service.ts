@@ -724,6 +724,8 @@ export async function getSummary(
       tier: (r.tier as Tier | null) ?? null,
       metres: r.depth,
       powerUp: powerUps.get(r.round) ?? null,
+      frame: r.frame ?? null,
+      pen: r.pen ?? null,
     })),
     totalMetres,
     layer,

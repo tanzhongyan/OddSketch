@@ -88,6 +88,10 @@ export interface RunSummaryRound {
   metres: number;
   /** The power-up used in this round, if any. */
   powerUp: PowerUpId | null;
+  /** The artist's frame when the round was entered; null or absent means Doodle Box. */
+  frame?: string | null;
+  /** The pen the round was drawn with; null or absent means Plain Crayon. */
+  pen?: string | null;
 }
 
 export interface RunSummary {

@@ -3,6 +3,7 @@
 import { Award } from "lucide-react";
 import { useState } from "react";
 import { ReplayCanvas } from "~/features/canvas-engine";
+import { FramedDrawing } from "~/features/cosmetics";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
@@ -73,7 +74,9 @@ export function BillboardSlot({
           </span>
         ) : null}
         <div className="my-auto w-full">
-          <ReplayCanvas strokes={ad.strokes} playing={hovered || focused} />
+          <FramedDrawing frame={ad.frame ?? null}>
+            <ReplayCanvas strokes={ad.strokes} playing={hovered || focused} />
+          </FramedDrawing>
         </div>
         <figcaption className="flex flex-wrap items-start gap-2">
           <LabelTag tilt={ad.rank % 2 === 0 ? "right" : "left"} className="text-base">

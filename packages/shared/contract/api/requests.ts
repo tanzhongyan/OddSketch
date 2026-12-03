@@ -102,6 +102,8 @@ export const pinnedDrawingSchema = z.strictObject({
   requesterLink: linkSchema.nullable(),
   artistHandle: z.string(),
   artistCharacter: cosmeticIdSchema,
+  /** The artist's frame when the drawing was entered; null or absent means Doodle Box. */
+  frame: cosmeticIdSchema.nullish(),
 });
 
 export const adsListInputSchema = z.strictObject({ campaignId: uuidSchema.optional() }).optional();

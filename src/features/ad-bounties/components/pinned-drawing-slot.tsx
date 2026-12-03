@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { ReplayCanvas } from "~/features/canvas-engine";
+import { FramedDrawing } from "~/features/cosmetics";
 import { AdSlot } from "~/shared/components/ad-slot";
 import { AD_SLOTS, type SlotName, type SlotShape } from "~/shared/components/ad-slot-rules";
 import { focusOutline } from "~/shared/components/crayon/focus";
@@ -53,13 +54,15 @@ function PinnedDrawingContent({ drawing, shape }: { drawing: PinnedDrawing; shap
             focusOutline,
           )}
         >
-          <ReplayCanvas
-            key={replayNonce}
-            strokes={drawing.strokes}
-            playing={active}
-            showControl={false}
-            className="h-[102px] w-[136px] border-0 shadow-none"
-          />
+          <FramedDrawing frame={drawing.frame ?? null} className="h-[102px] w-[136px]">
+            <ReplayCanvas
+              key={replayNonce}
+              strokes={drawing.strokes}
+              playing={active}
+              showControl={false}
+              className="h-full w-full border-0 shadow-none"
+            />
+          </FramedDrawing>
         </Button>
         <figcaption className="flex h-full min-w-0 flex-1 flex-col justify-between gap-1 overflow-hidden">
           <span className="w-fit rounded-[12px_5px_11px_6px] border-2 border-border bg-secondary px-2 text-xs leading-5 font-bold">
@@ -105,13 +108,15 @@ function PinnedDrawingContent({ drawing, shape }: { drawing: PinnedDrawing; shap
           focusOutline,
         )}
       >
-        <ReplayCanvas
-          key={replayNonce}
-          strokes={drawing.strokes}
-          playing={active}
-          showControl={false}
-          className="h-[201px] w-[268px] border-0 shadow-none"
-        />
+        <FramedDrawing frame={drawing.frame ?? null} className="h-[201px] w-[268px]">
+          <ReplayCanvas
+            key={replayNonce}
+            strokes={drawing.strokes}
+            playing={active}
+            showControl={false}
+            className="h-full w-full border-0 shadow-none"
+          />
+        </FramedDrawing>
       </Button>
       <figcaption className="flex min-w-0 flex-col gap-0.5 overflow-hidden">
         <p className="m-0 truncate text-sm leading-snug text-card-foreground">
