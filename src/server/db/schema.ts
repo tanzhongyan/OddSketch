@@ -725,6 +725,8 @@ export const orders = pgTable(
       .notNull()
       .references(() => players.id),
     productKey: d.varchar("product_key", { length: 64 }).notNull(),
+    /** The sponsor item the buyer picked at checkout. Null for orders that are not sponsor orders. */
+    cosmeticId: d.varchar("cosmetic_id", { length: 64 }),
     amountMinor: d.integer("amount_minor").notNull(),
     currency: d.char("currency", { length: 3 }).notNull(),
     status: d.varchar("status", { length: 24 }).notNull().default("pending"),
