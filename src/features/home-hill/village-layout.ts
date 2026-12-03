@@ -34,8 +34,7 @@ export interface VillageLayout {
 }
 
 const HOUSE_ASPECT = 124 / 110;
-// shortcut: 0 turns the string-tag branch off so 1 to 6 rooms use the base plank look; delete that branch when nothing uses it.
-const STRING_TAG_MAX_COUNT = 0;
+const STRING_TAG_MAX_COUNT = 6;
 const STRING_TAG_HEIGHT = 48;
 const STRING_TAG_ROW_GAP = 10;
 const STRING_TAG_COL_GAP = 6;

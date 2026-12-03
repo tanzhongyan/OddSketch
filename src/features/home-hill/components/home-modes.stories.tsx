@@ -34,6 +34,7 @@ export const Rooms0: Story = { args: { rooms: makeDemoRooms(0) } };
 export const Rooms1: Story = { args: { rooms: makeDemoRooms(1) } };
 export const Rooms6: Story = { args: { rooms: makeDemoRooms(6) } };
 export const Rooms7: Story = { args: { rooms: makeDemoRooms(7) } };
+export const Rooms8: Story = { args: { rooms: makeDemoRooms(8) } };
 export const Rooms12: Story = { args: { rooms: makeDemoRooms(12) } };
 export const Rooms15: Story = { args: { rooms: makeDemoRooms(15) } };
 export const Rooms20: Story = { args: { rooms: makeDemoRooms(20) } };

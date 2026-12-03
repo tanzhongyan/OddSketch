@@ -157,7 +157,7 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
   const { shown: ordered, more } = homeRoomCap(rooms);
   const columns = villageColumns(widthPx);
   const layout = layoutVillage(ordered.length, columns, widthPx);
-  const isPlankMode = ordered.length > 0;
+  const isPlankMode = ordered.length > 6;
 
   return (
     <div ref={containerRef} className="relative w-full">

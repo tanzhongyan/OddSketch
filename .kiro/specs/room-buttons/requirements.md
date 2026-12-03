@@ -27,8 +27,8 @@ On the home hill, with no public room live, the "For sale: Build a room" sign, t
 
 ## Room list cap
 
-RL1. The Ghost Rooms zone on the home page SHALL show at most 6 house cards: the first 6 rooms in today's sortRoomCards order (fullest first).
-RL2. WHEN more than 6 rooms are live, a 7th card SHALL show "+N more rooms" (N = live rooms minus 6), in the house-card style, as a link to /rooms, at least 44px tall, in the tab order after the houses.
-RL3. WHEN 6 or fewer rooms are live, no "+N more rooms" card shows.
+RL1. The Ghost Rooms zone on the home page SHALL show at most 8 house cards: the first 8 rooms in today's sortRoomCards order (fullest first).
+RL2. WHEN more than 8 rooms are live, a 9th card SHALL show "+N more rooms" (N = live rooms minus 8), in the house-card style, as a link to /rooms, at least 44px tall, in the tab order after the houses.
+RL3. WHEN 8 or fewer rooms are live, no "+N more rooms" card shows.
 RL4. The full list stays on /rooms. Check /rooms lists every public room today; if it does not, stop and tell me.
 RL5. Quick join (quickJoinHref) still looks at ALL live rooms, not only the 3 shown.
