@@ -31,7 +31,7 @@ function PinnedDrawingContent({ drawing, shape }: { drawing: PinnedDrawing; shap
   const [replayNonce, setReplayNonce] = useState(0);
   const active = hovered || focused || replayNonce > 0;
 
-  if (shape === "wide") {
+  if (shape !== "tall") {
     return (
       <figure
         aria-label={`Pinned drawing by ${drawing.artistHandle}`}

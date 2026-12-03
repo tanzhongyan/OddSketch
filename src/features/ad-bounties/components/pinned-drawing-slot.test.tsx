@@ -50,6 +50,17 @@ describe("PinnedDrawingSlot", () => {
     }
   });
 
+  it("uses the wide pinned layout for the sky boards, not the tall one", () => {
+    for (const slot of ["home-sky-a", "home-sky-b"] as const) {
+      const html = renderToStaticMarkup(
+        <PinnedDrawingSlot slot={slot} drawing={sample} supportHref="/sponsor" />,
+      );
+      expect(html).toContain(`data-board-slot="${slot}"`);
+      expect(html).toContain("w-[136px]");
+      expect(html).not.toContain("w-[268px]");
+    }
+  });
+
   it("renders the empty reserved AdSlot frame when drawing is null", () => {
     const html = renderToStaticMarkup(
       <PinnedDrawingSlot slot="home-billboard" drawing={null} supportHref="/sponsor" />,

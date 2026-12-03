@@ -17,6 +17,7 @@ import { Cloud, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
 import { NoticeBoard } from "./notice-board";
 import { RoomActions } from "./room-actions";
 import { ScribbleLayer } from "./scribble-layer";
+import { SkyBillboard, useWideSky } from "./sky-billboard";
 import { EmptyVillagePlot, StackedVillage, Village } from "./village";
 
 export interface HomeModesProps {
@@ -27,6 +28,10 @@ export interface HomeModesProps {
   supportHref?: string | null;
   /** Optional custom billboard node (used by live home to pass `PinnedDrawingSlot`). */
   billboardSlot?: React.ReactNode;
+  /** Sky board A (320 x 160px, above Ghost Rooms). Default: an empty `home-sky-a` frame. */
+  skyA?: React.ReactNode;
+  /** Sky board B (180 x 140px, over the gap). Default: an empty `home-sky-b` frame. */
+  skyB?: React.ReactNode;
   /** True when the live room directory failed to load. */
   roomsError?: boolean;
   /** Retry callback for a failed room directory connection. */
@@ -207,9 +212,12 @@ export function HomeModes({
   request,
   supportHref = null,
   billboardSlot,
+  skyA,
+  skyB,
   roomsError = false,
   onRetryRooms,
 }: HomeModesProps) {
+  const wideSky = useWideSky();
   const dCopy = dailyCopy(daily);
   const live = roomsLine(rooms);
   const sky = cn("relative z-[2] flex min-w-0 flex-col justify-end gap-4", "min-[1180px]:pt-3");
@@ -233,7 +241,17 @@ export function HomeModes({
       <SunMoon className="pointer-events-none absolute top-1.5 right-2 size-[76px] min-[700px]:top-2.5 min-[700px]:right-[3%] min-[700px]:size-[clamp(88px,8vw,140px)]" />
       <Cloud className="pointer-events-none absolute top-3.5 right-[180px] hidden h-14 w-[150px] min-[700px]:block min-[1180px]:right-auto min-[1180px]:left-[38%]" />
       <Cloud className="pointer-events-none absolute top-24 right-[18%] hidden h-[42px] w-[110px] min-[1180px]:block" />
-      <Kite className="pointer-events-none absolute top-1 left-[58%] hidden h-[136px] w-24 min-[1180px]:block" />
+      <Kite className="pointer-events-none absolute top-1 left-[62%] hidden h-[113px] w-20 min-[1180px]:block" />
+      {wideSky ? (
+        <>
+          <SkyBillboard postsPx={56} className="top-[120px] left-[43%]">
+            {skyA ?? <AdSlot slot="home-sky-a" drawing={null} supportHref={supportHref} />}
+          </SkyBillboard>
+          <SkyBillboard postsPx={40} className="top-[120px] left-[72%]">
+            {skyB ?? <AdSlot slot="home-sky-b" drawing={null} supportHref={supportHref} />}
+          </SkyBillboard>
+        </>
+      ) : null}
 
       <div className="relative z-[2] flex flex-col gap-0.5 pt-2 pr-24 pl-3.5 min-[700px]:pt-2.5 min-[700px]:pr-6 min-[700px]:pl-[92px] min-[1180px]:max-w-[min(60%,760px)] min-[1180px]:pt-3 min-[1180px]:pr-8">
         <h1 className="m-0 font-heading text-[34px] leading-[1.05] font-normal text-balance min-[700px]:text-[40px] min-[1700px]:text-[46px]">

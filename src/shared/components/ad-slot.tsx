@@ -158,6 +158,8 @@ export function AdSlot(props: AdSlotProps) {
   const { slot, supportHref, drawing, loading = false, className } = props;
   const onImpression = drawing !== null ? props.onImpression : undefined;
   const shape = AD_SLOTS[slot].shape;
+  // Sky boards use the wide card layout; only the tall daily side board differs.
+  const layout: "wide" | "tall" = shape === "tall" ? "tall" : "wide";
   const ownerId = useId();
   const rootRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<SlotView>("waiting");
@@ -333,9 +335,9 @@ export function AdSlot(props: AdSlotProps) {
       )}
     >
       {view === "house" ? (
-        <BillboardCard shape={shape} supportHref={supportHref} onHide={handleHideHouse} />
+        <BillboardCard shape={layout} supportHref={supportHref} onHide={handleHideHouse} />
       ) : view === "board" ? (
-        <BoardCard shape={shape} />
+        <BoardCard shape={layout} />
       ) : drawing !== null ? (
         <div
           onErrorCapture={handleMediaError}
