@@ -77,7 +77,6 @@ export function ToolDock({
     { id: PLAIN_PEN, name: "Plain Crayon", edge: "" },
     ...pens.map(({ id, name, rarity }) => ({ id, name, edge: PEN_EDGE[rarity] ?? "" })),
   ];
-  const swatchHex = PALETTE[controller.color]?.hex;
   const pen = controller.tool === "pen";
   const sizes = [
     { label: "Thin", value: PEN_SIZES.thin, icon: <PenLine aria-hidden="true" /> },
@@ -137,11 +136,7 @@ export function ToolDock({
                   focusOutline,
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: swatchHex }}
-                  className="block size-4 rounded-full"
-                />
+                <span aria-hidden="true" className="block size-4 rounded-full bg-foreground" />
               </Button>
             ))}
           </fieldset>
