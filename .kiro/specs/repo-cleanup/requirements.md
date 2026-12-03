@@ -1,98 +1,67 @@
-# Requirements Document
+# Requirements Document: repo-cleanup
 
 ## Introduction
 
-This spec removes template leftovers and deploy files the product does not use, and splits the docs by audience. Production is Vercel (app), hosted Supabase (Auth and Postgres only) and Cloudflare Workers with Durable Objects (rooms). There is no Docker production stack and no VPS.
+Rewritten 2026-12-03. The earlier version (dev-only compose, README and DEVELOPMENT split, CONTRIBUTING, dependency rationale) is built on main; this version replaces it. It removes unused files, squashes the Drizzle migrations to two files because nothing is deployed yet, removes Discord as a login, and tidies the root docs.
 
-Owner: Backend_Owner for files and workflows, Frontend_Owner for README wording. Written as docs only; no file changes happen until agents build from this spec.
-
-Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rooms run on Cloudflare), [fe-be-contract](../fe-be-contract/requirements.md) (CODEOWNERS and ticket flow).
-
-## Glossary
-
-- **Dev_Compose**: The single `compose.yaml` that starts the local test PostgreSQL named OddSketch.
-- **Repo_Policy**: The check run by `make policy`, configured in `scripts/repo-policy.json`.
-- **Backend_Owner**: Weishen (`@weishenl`).
-- **Frontend_Owner**: Zhong Yan (`@tanzhongyan`).
+Owner: Backend_Owner (Weishen, `@weishenl`).
 
 ## Requirements
 
-### Requirement 1: One dev-only compose file
+### Requirement 1: Remove unused files
 
-**User Story:** As a developer, I want one compose file for local work, so that nobody mistakes a Docker stack for production.
-
-#### Acceptance Criteria
-
-1. THE Dev_Compose SHALL define only the local PostgreSQL service and no application service.
-2. THE Dev_Compose SHALL carry a header comment stating that production runs on Vercel, hosted Supabase and Cloudflare Workers with Durable Objects.
-3. THE removal of `docker-compose.prod.yml`, `Dockerfile` and `.dockerignore`, with their Repo_Policy, `RUNBOOK.md` and `next.config.js` edits, SHALL follow platform Requirement 14 (14.10), built by platform task 26.
-
-### Requirement 2: Deploy and template files by necessity
-
-**User Story:** As a maintainer, I want only the files the product needs, so that agents do not read or maintain dead files.
+**User Story:** As a maintainer, I want only the files the product uses, so that agents do not read dead files.
 
 #### Acceptance Criteria
 
-1. THE repository SHALL remove the files marked Remove in the table below and update every reference to them.
-2. THE repository SHALL keep the files marked Keep in the table below.
-3. WHEN a workflow file is removed, THE `.github/rulesets/main.json` SHALL list no required check that the removed workflow produced.
-4. WHEN the removals are done, THE `make check` gate SHALL pass.
+1. THE repository SHALL NOT contain `.agents/`, `.github/workflows/init.yml`, `.github/workflows/self-test.yml`, `.github/workflows/backup.yml` or `scripts/restore-drill.mjs`.
+2. THE `Makefile` SHALL have no `restore-drill` target, and no doc SHALL mention `restore-drill`.
+3. THE `scripts/repo-policy.json` SHALL NOT list `.agents`.
+4. THE `scripts/visual-capture.mjs` SHALL write its shots under `test-results/visual-capture/`.
+5. THE repository SHALL keep `.claude/`, `.gemini/`, `scripts/agent-hook.mjs`, `.storybook/`, `.zap/`, `.ast-grep/` and the workflows `ci.yml`, `codeql.yml`, `dast.yml`, `deploy.yml` and `preview-checks.yml`.
 
-| File                                                                                      | Decision | Reason                                                                                   |
-| ----------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------- |
-| `docker-compose.prod.yml`, `Dockerfile`, `.dockerignore`                                  | Remove   | No Docker production; removed by platform task 26                                        |
-| `compose.yaml`                                                                            | Keep     | Local test database                                                                      |
-| `vercel.json`                                                                             | Keep     | Sets the `sin1` region                                                                   |
-| `.github/workflows/ci.yml`, `codeql.yml`, `dast.yml`, `preview-checks.yml`, `migrate.yml` | Keep     | Verification and migration on merge                                                      |
-| `.github/workflows/init.yml`, `self-test.yml`                                             | Remove   | Template bootstrap and template self-test, not product work                              |
-| `.github/workflows/backup.yml`                                                            | Remove   | Targets an S3 bucket from the template; hosted Supabase provides database backups        |
-| `scripts/restore-drill.mjs` and its Make target                                           | Remove   | Pairs with the S3 backup workflow                                                        |
-| `.claude/`, `.gemini/` settings                                                           | Keep     | Agent settings read by the team's tools                                                  |
-| `docs/recipes/`                                                                           | Keep     | Opt-in recipes named by the steering files                                               |
-| `supabase/smoke/realtime-smoke.mjs`, `make smoke-realtime`                                | Remove   | Rooms run on Cloudflare; removed by fe-be-contract task 29                               |
-| `supabase/migrations/20261126094711_ghost_room_realtime_channels.sql`                     | Remove   | No Supabase Realtime (room-realtime-do Requirement 7); deleted by fe-be-contract task 29 |
+### Requirement 2: Two Drizzle migrations
 
-### Requirement 3: README and DEVELOPMENT.md
-
-**User Story:** As a visitor, I want a short product README, so that I understand OddSketch in under a minute; as a developer, I want commands in one place.
+**User Story:** As a developer, I want one schema migration and one seed migration, so that a fresh database is easy to read and rebuild.
 
 #### Acceptance Criteria
 
-1. THE `README.md` SHALL contain, in this order: the product pitch, the three pillars, image placeholders, a link to the live demo, the stack in one table, and links to `DEVELOPMENT.md`, `CONTRIBUTING.md` and `docs/`.
-2. THE `README.md` SHALL point to the Storybook story of each of three screens (daily result, room match, billboard) and SHALL say how to play locally while there is no public deployment (changed 2026-12-03 from screenshot placeholders; real screenshots and the demo link go in once the app is deployed).
-3. THE `README.md` SHALL be product-only and contain no setup steps, no `make` table and no environment table.
-4. THE `DEVELOPMENT.md` SHALL contain prerequisites, setup, the `make` command table, the environment variable table, troubleshooting, the database and migration workflow, the Worker local workflow, and pointers to `ARCHITECTURE.md`.
-5. THE `DEVELOPMENT.md` SHALL link to `AGENTS.md` for repo rules and restate none of them.
-6. THE Repo_Policy SHALL read environment documentation from `DEVELOPMENT.md` once `envDocumentedIn` in `scripts/repo-policy.json` names it.
-7. WHEN content moves, THE content SHALL appear in exactly one destination and the source SHALL link to it.
-8. WHEN `AGENTS.md`, `ARCHITECTURE.md` or `RUNBOOK.md` link to `README.md` for commands or variables, THE link SHALL point to `DEVELOPMENT.md`.
+1. THE `drizzle/` folder SHALL hold only `0000_schema.sql`, `0001_seed.sql` and `meta/`.
+2. WHEN a database is migrated with the new files, its `pg_dump --schema-only` SHALL equal that of a database migrated with the 22 old files, except for the `drizzle` bookkeeping schema.
+3. Both databases SHALL hold the same rows in `cosmetics` and `power_ups`.
+4. THE `scripts/seed-migration.ts` SHALL render `drizzle/0001_seed.sql`, and `scripts/seed-migration.test.ts` SHALL pass.
+5. THE `make db-check` gate SHALL pass, and no tracked file outside `.kiro/specs/` and `.kiro/log.md` SHALL name an old migration file.
+6. THE one-off inventory guard from the old `0006_cosmetics.sql` SHALL NOT be in the new files, and `src/server/db/inventory-guard.db.test.ts` SHALL be removed.
 
-### Requirement 4: CONTRIBUTING.md
+### Requirement 3: Google is the only login
 
-**User Story:** As a contributor, I want the change process in one file, so that I know how to propose and land a change.
+**User Story:** As a player, I want one clear sign-in choice, so that linking my account is simple.
 
 #### Acceptance Criteria
 
-1. THE `.github/CONTRIBUTING.md` SHALL describe how to propose a change: open an issue or a spec, branch naming `fe/<topic>` and `be/<topic>`, pull request flow, review expectations and the definition of done.
-2. THE `.github/CONTRIBUTING.md` SHALL link to `DEVELOPMENT.md` for setup and commands and hold none of them.
-3. THE `.github/CONTRIBUTING.md` SHALL link to a code-of-conduct file or state that the repository adopts the Contributor Covenant by reference.
-4. THE `.github/CONTRIBUTING.md` SHALL describe how to propose a change to a settled decision: add a row to `docs/product/decisions.md` and tag the owners.
+1. THE sign-in, link and conflict screens SHALL offer Google only.
+2. THE types `LinkProvider` and `LinkProviderName` and the profile contract field `provider` SHALL allow `"google"` or null only.
+3. WHEN a player row has `linked_provider = 'discord'`, THE profile SHALL read its provider as null.
+4. THE `supabase/config.toml` SHALL have no Discord block, local or remote.
+5. THE `.env.example` and the docs SHALL list no Discord variables.
+6. THE legal copy in `src/shared/config/site.ts` SHALL name Google only.
+7. THE `README.md`, `DEVELOPMENT.md`, `docs/runbook.md`, `docs/product/*`, `docs/recipes/auth-providers.md` and `.kiro/steering/recipes.md` SHALL NOT name Discord as a login.
+8. THE files `.kiro/specs/*`, `.kiro/log.md` and `docs/design/prototypes/*` SHALL NOT change.
+9. THE `linked_provider` column SHALL stay.
 
-### Requirement 5: Dependency rationale without a ledger
+### Requirement 4: Root docs
 
-**User Story:** As a maintainer, I want dependency tracking that costs little to keep, so that the rule stays honest.
+**User Story:** As a visitor, I want a short, tidy repository root, so that I find the right doc fast.
 
 #### Acceptance Criteria
 
-1. THE repository SHALL contain no `docs/dependencies.md`.
-2. THE `scripts/repo-policy.json` SHALL hold no `dependencies` block, and the Repo_Policy script and `make policy` SHALL run no ledger check and refer to no ledger file.
-3. THE `AGENTS.md` bullet on dependencies SHALL say that a new direct dependency is justified in the pull request description, with standing exceptions recorded in `docs/decisions/0003-frontend-dependency-policy.md`.
-4. THE `docs/decisions/0003-frontend-dependency-policy.md` text SHALL cite the pull request description and ADR 0003 as the home of dependency rationale.
-5. THE pull request template SHALL carry a checklist line "new direct dependency: reason recorded".
-6. THE `knip` check SHALL fail on unused packages, and Renovate SHALL raise updates for outdated ones.
-7. WHEN this spec is implemented, no Markdown file in the repository SHALL link to `docs/dependencies.md` or tell contributors to log a dependency there.
+1. THE root SHALL hold `README.md`, `LICENSE`, `NOTICE`, `DEVELOPMENT.md`, `ARCHITECTURE.md` and `AGENTS.md`; `LICENSE` SHALL NOT change.
+2. THE `CODE_OF_CONDUCT.md` SHALL move to `.github/CODE_OF_CONDUCT.md`, and `RUNBOOK.md` SHALL move to `docs/runbook.md`.
+3. THE runbook SHALL drop the restore-drill steps and SHALL say that hosted Supabase takes the database backups.
+4. THE `NOTICE` SHALL be regenerated by `make licenses` and SHALL name OddSketch.
+5. WHEN a file moves or is deleted, every link to it SHALL point to its new place, and `scripts/runbook.test.ts` SHALL read `docs/runbook.md`.
+6. THE `DEVELOPMENT.md` SHALL NOT name `0003_seed_markers.sql`; to remove `is_seed` it SHALL say to generate a migration that drops the columns.
 
-## Open questions
+### Requirement 5: Gates
 
-1. Is `backup.yml` dropped given hosted Supabase backups? Recommended default: yes, dropped; revisit if the free tier has no point-in-time restore.
-2. Does the repository need a separate `CODE_OF_CONDUCT.md`? Recommended default: no, reference the Contributor Covenant from `CONTRIBUTING.md`.
+1. WHEN a batch of this spec is done, `make verify` and `make test` SHALL pass.
