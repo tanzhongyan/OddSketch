@@ -124,9 +124,19 @@ Rarity tags keep the same pastel fill and dark text in both themes.
 | Common tag           | `rarity-common`       | `#E8DCC4` | same |
 | Rare tag             | `rarity-rare`         | `#BDE6F7` | same |
 | Epic tag             | `rarity-epic`         | `#E0C8FF` | same |
-| Limited tag          | `rarity-limited`      | `#FFE08A` | same |
-| Unobtainable tag     | `rarity-unobtainable` | `#DADCE6` | same |
+| Limited tag          | `rarity-limited`      | `#FFCEDC` | same |
+| Unobtainable tag     | `rarity-unobtainable` | `#FDC9C4` | same |
 | Text on a rarity tag | `rarity-ink`          | `#241D38` | same |
+
+Rarity edges are the 4 px card borders and the pill borders in the shop. They differ by theme.
+
+| Role              | Token                      | Light     | Dark      |
+| ----------------- | -------------------------- | --------- | --------- |
+| Common edge       | `rarity-common-edge`       | `#6B727E` | `#9DA5B1` |
+| Rare edge         | `rarity-rare-edge`         | `#026FD7` | `#59A0F9` |
+| Epic edge         | `rarity-epic-edge`         | `#7544CD` | `#A787F6` |
+| Limited edge      | `rarity-limited-edge`      | `#D42975` | `#F771A0` |
+| Unobtainable edge | `rarity-unobtainable-edge` | `#8D1A1E` | `#DA534F` |
 
 ### Named extras
 

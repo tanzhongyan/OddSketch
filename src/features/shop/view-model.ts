@@ -277,3 +277,34 @@ export function lookOf(
     frame: pick("frame"),
   };
 }
+
+export interface ShopGroup {
+  kind: (typeof KIND_ORDER)[number];
+  label: string;
+  entries: ShopEntry[];
+}
+
+/**
+ * Shown entries split into kind groups in shop order, with empty kinds dropped. Inside a group
+ * a sponsor item comes first, then the rest in the order given.
+ */
+export function groupEntries(entries: readonly ShopEntry[]): ShopGroup[] {
+  return KIND_ORDER.flatMap((kind) => {
+    const inKind = entries.filter((entry) =>
+      entry.type === "offer" ? kind === "power-up" : entry.item.kind === kind,
+    );
+    const sponsors = inKind.filter(
+      (entry) => entry.type === "cosmetic" && entry.item.obtain === "sponsor",
+    );
+    const rest = inKind.filter((entry) => !sponsors.includes(entry));
+    const group = [...sponsors, ...rest];
+    if (group.length === 0) return [];
+    return [
+      {
+        kind,
+        label: kind === "power-up" ? "Power-ups" : KIND_LABEL[kind],
+        entries: group,
+      },
+    ];
+  });
+}

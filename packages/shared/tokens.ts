@@ -147,12 +147,14 @@ export const tokens = {
   "rarity-common": { light: "oklch(0.8978 0.0346 84.59)", dark: "oklch(0.8978 0.0346 84.59)" },
   "rarity-rare": { light: "oklch(0.9013 0.0486 224.97)", dark: "oklch(0.9013 0.0486 224.97)" },
   "rarity-epic": { light: "oklch(0.8706 0.0789 304.66)", dark: "oklch(0.8706 0.0789 304.66)" },
-  "rarity-limited": { light: "oklch(0.9142 0.1109 90.28)", dark: "oklch(0.9142 0.1109 90.28)" },
-  "rarity-unobtainable": {
-    light: "oklch(0.8959 0.0138 277.04)",
-    dark: "oklch(0.8959 0.0138 277.04)",
-  },
+  "rarity-limited": { light: "oklch(0.9 0.06 0)", dark: "oklch(0.9 0.06 0)" },
+  "rarity-unobtainable": { light: "oklch(0.88 0.06 25)", dark: "oklch(0.88 0.06 25)" },
   "rarity-ink": { light: "oklch(0.2531 0.0504 294.45)", dark: "oklch(0.2531 0.0504 294.45)" },
+  "rarity-common-edge": { light: "oklch(0.55 0.02 260)", dark: "oklch(0.72 0.02 260)" },
+  "rarity-rare-edge": { light: "oklch(0.55 0.18 255)", dark: "oklch(0.7 0.15 255)" },
+  "rarity-epic-edge": { light: "oklch(0.52 0.2 295)", dark: "oklch(0.7 0.16 295)" },
+  "rarity-limited-edge": { light: "oklch(0.58 0.21 0)", dark: "oklch(0.72 0.17 0)" },
+  "rarity-unobtainable-edge": { light: "oklch(0.42 0.15 25)", dark: "oklch(0.62 0.17 25)" },
   "scribble-1": { light: "oklch(0.5897 0.2545 295.76)", dark: "oklch(0.7751 0.1643 61.57)" },
   "scribble-2": { light: "oklch(0.7657 0.1276 358.96)", dark: "oklch(0.7657 0.1276 358.96)" },
   "scribble-3": { light: "oklch(0.6216 0.1357 240.95)", dark: "oklch(0.7726 0.1268 231.11)" },
@@ -206,6 +208,11 @@ const contrastPairs: ContrastPair[] = [
   { foreground: "rarity-ink", background: "rarity-epic", minimum: 4.5 },
   { foreground: "rarity-ink", background: "rarity-limited", minimum: 4.5 },
   { foreground: "rarity-ink", background: "rarity-unobtainable", minimum: 4.5 },
+  { foreground: "rarity-common-edge", background: "card", minimum: 3.0 },
+  { foreground: "rarity-rare-edge", background: "card", minimum: 3.0 },
+  { foreground: "rarity-epic-edge", background: "card", minimum: 3.0 },
+  { foreground: "rarity-limited-edge", background: "card", minimum: 3.0 },
+  { foreground: "rarity-unobtainable-edge", background: "card", minimum: 3.0 },
 ];
 
 const oklchPattern = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/;

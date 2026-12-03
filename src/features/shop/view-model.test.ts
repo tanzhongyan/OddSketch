@@ -5,6 +5,7 @@ import type { Cosmetic, InventoryItem } from "./ports";
 import {
   cosmeticEntry,
   equippedOf,
+  groupEntries,
   type ItemContext,
   itemAction,
   itemNotes,
@@ -271,5 +272,44 @@ describe("inventory patches", () => {
     expect(next.balance).toBe(350);
     expect(next.powerUps.map((o) => o.held)).toEqual([1, 0]);
     expect(next.usesLeftToday).toBe(3);
+  });
+});
+
+describe("groupEntries", () => {
+  const pen: Cosmetic = { ...base, id: "pen-a", kind: "pen", name: "Pen A" };
+  const character: Cosmetic = { ...base, id: "char-a", kind: "character", name: "Char A" };
+  const sponsorTool: Cosmetic = {
+    ...unobtainable("sponsor"),
+    id: "golden-spoon",
+    kind: "tool",
+    name: "Golden Spoon",
+  };
+  const tool: Cosmetic = { ...base, id: "tool-a", kind: "tool", name: "Tool A" };
+
+  it("keeps each kind in shop order and puts a sponsor item first inside its own kind", () => {
+    const groups = groupEntries(sortItems([pen, character, tool, sponsorTool].map(cosmeticEntry)));
+    expect(groups.map((g) => [g.kind, g.label])).toEqual([
+      ["tool", "Tools"],
+      ["character", "Characters"],
+      ["pen", "Pens"],
+    ]);
+    expect(groups[0]?.entries.map((e) => e.id)).toEqual(["golden-spoon", "tool-a"]);
+  });
+
+  it("drops kinds with nothing shown", () => {
+    const groups = groupEntries([cosmeticEntry(pen)]);
+    expect(groups.map((g) => g.kind)).toEqual(["pen"]);
+  });
+
+  it("puts power-up Offers in a last Power-ups group", () => {
+    const groups = groupEntries([offerEntry(offer), cosmeticEntry(tool)]);
+    expect(groups.map((g) => [g.label, g.entries.map((e) => e.id)])).toEqual([
+      ["Tools", ["tool-a"]],
+      ["Power-ups", ["peek"]],
+    ]);
+  });
+
+  it("returns no groups for an empty list", () => {
+    expect(groupEntries([])).toEqual([]);
   });
 });

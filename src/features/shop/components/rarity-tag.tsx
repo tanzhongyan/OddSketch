@@ -11,6 +11,14 @@ const rarityClasses: Record<Cosmetic["rarity"] | "starter", string> = {
   unobtainable: "bg-rarity-unobtainable text-rarity-ink",
 };
 
+const edgeBorders: Record<Cosmetic["rarity"], string> = {
+  common: "border-rarity-common-edge",
+  rare: "border-rarity-rare-edge",
+  epic: "border-rarity-epic-edge",
+  limited: "border-rarity-limited-edge",
+  unobtainable: "border-rarity-unobtainable-edge",
+};
+
 const tagClassName =
   "inline-flex min-h-6 w-fit items-center rounded-[12px_5px_11px_6px] border-2 border-border px-2 text-xs font-bold";
 
@@ -27,7 +35,7 @@ export function RarityTag({
       className={cn(
         tagClassName,
         "capitalize",
-        rarity !== "starter" && "border-rarity-ink",
+        rarity !== "starter" && edgeBorders[rarity],
         rarityClasses[rarity],
         className,
       )}

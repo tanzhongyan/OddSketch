@@ -135,15 +135,28 @@ export function ItemNotes({ item }: { item: Item }) {
 }
 
 /** The sticker every shop card sits on; `tried` rings it while it shows in Try it on. */
+const edgeClasses: Record<Cosmetic["rarity"] | "starter", string> = {
+  starter: "",
+  common: "border-4 border-rarity-common-edge",
+  rare: "border-4 border-rarity-rare-edge",
+  epic: "border-4 border-rarity-epic-edge",
+  limited: "border-4 border-rarity-limited-edge",
+  unobtainable: "border-4 border-rarity-unobtainable-edge",
+};
+
+/** The sticker every shop card sits on; `tried` rings it while it shows in Try it on. */
 export function ShopCardShell({
   state,
   tried,
+  rarity,
   sponsor = false,
   className,
   children,
 }: {
   state: ItemState;
   tried: boolean;
+  /** Draws the 4 px rarity edge. Starter and undefined keep the normal border. */
+  rarity?: Cosmetic["rarity"] | "starter";
   sponsor?: boolean;
   className?: string;
   children: ReactNode;
@@ -153,8 +166,9 @@ export function ShopCardShell({
       data-state={state}
       className={cn(
         "relative h-full gap-2 px-3 py-3",
+        rarity && !sponsor && edgeClasses[rarity],
         tried && "outline-3 outline-offset-3 outline-brand-purple",
-        sponsor && "border-sponsor-gold",
+        sponsor && "border-4 border-sponsor-gold",
         state === "revoked" && "border-dashed",
         className,
       )}
@@ -195,7 +209,13 @@ export function ItemCard({
 }: ItemCardProps) {
   const sponsor = item.obtain === "sponsor";
   return (
-    <ShopCardShell state={state} tried={selected} sponsor={sponsor} className={className}>
+    <ShopCardShell
+      state={state}
+      tried={selected}
+      rarity={starter ? "starter" : item.rarity}
+      sponsor={sponsor}
+      className={className}
+    >
       <TryOnTitle
         name={item.name}
         selected={selected}

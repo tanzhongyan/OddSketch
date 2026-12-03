@@ -12,7 +12,10 @@ const meta: Meta<{ scenario: Scenario; initialFilters?: ShopFilters }> = {
     </PortsProvider>
   ),
   args: { scenario: "ok" },
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    nextjs: { appDirectory: true, navigation: { pathname: "/shop" } },
+  },
 };
 export default meta;
 type Story = StoryObj<{ scenario: Scenario; initialFilters?: ShopFilters }>;

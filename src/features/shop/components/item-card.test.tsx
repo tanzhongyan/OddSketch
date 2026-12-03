@@ -100,3 +100,32 @@ describe("ItemCard", () => {
     expect(out).toContain("Free Peek every day");
   });
 });
+
+describe("ItemCard rarity edge", () => {
+  it.each([
+    ["common", "border-rarity-common-edge"],
+    ["rare", "border-rarity-rare-edge"],
+    ["epic", "border-rarity-epic-edge"],
+    ["limited", "border-rarity-limited-edge"],
+    ["unobtainable", "border-rarity-unobtainable-edge"],
+  ] as const)("draws a 4px %s edge", (rarity, edge) => {
+    const out = html("redeemable", { rarity });
+    expect(out).toContain("border-4");
+    expect(out).toContain(edge);
+  });
+  it("draws the sponsor gold edge on a sponsor card", () => {
+    const out = html("sponsor", {
+      pricePoints: null,
+      sponsorTier: "sgd-15",
+      rarity: "unobtainable",
+      obtain: "sponsor",
+    });
+    expect(out).toContain("border-4 border-sponsor-gold");
+  });
+  it("draws no rarity edge on a starter card", () => {
+    const out = renderToStaticMarkup(
+      <ItemCard item={item} state="owned" balance={0} starter onAct={() => {}} />,
+    );
+    expect(out).not.toContain("-edge");
+  });
+});

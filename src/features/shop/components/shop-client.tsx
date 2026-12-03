@@ -7,6 +7,7 @@ import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Skeleton } from "~/shared/components/ui/skeleton";
+import { cn } from "~/shared/lib/utils";
 import {
   DEFAULT_FILTERS,
   type ShopFilters as Filters,
@@ -19,6 +20,7 @@ import { redeemErrorMessage, useMe, useShop } from "../use-shop";
 import {
   cosmeticEntry,
   equippedOf,
+  groupEntries,
   type ItemAction,
   itemAction,
   itemState,
@@ -216,6 +218,7 @@ export function ShopClient({
   };
 
   const shown = useMemo(() => filterItems(allEntries, filters), [allEntries, filters]);
+  const groups = useMemo(() => groupEntries(shown), [shown]);
   const keyOf = (entry: ShopEntry) => `${entry.type}:${entry.id}`;
   const selectedEntry =
     shown.find((entry) => keyOf(entry) === pickedKey) ??
@@ -339,45 +342,55 @@ export function ShopClient({
           <h2 id="shop-grid-heading" className="sr-only">
             Shop items
           </h2>
-          {shown.length > 0 ? (
-            <ul
-              aria-labelledby="shop-grid-heading"
-              className="m-0 grid list-none grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] min-[700px]:gap-4"
+          {groups.map((group, index) => (
+            <section
+              key={group.kind}
+              aria-labelledby={`shop-group-${group.kind}`}
+              className={cn(index > 0 && "mt-6 border-t-2 border-dashed border-border pt-4")}
             >
-              {shown.map((entry) => {
-                const entryKey = keyOf(entry);
-                const selected = selectedEntry ? keyOf(selectedEntry) === entryKey : false;
-                if (entry.type === "offer") {
+              <h3
+                id={`shop-group-${group.kind}`}
+                className="mb-3 font-heading text-3xl leading-none"
+              >
+                {group.label}
+              </h3>
+              <ul className="m-0 grid list-none grid-flow-dense grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] min-[700px]:gap-4">
+                {group.entries.map((entry) => {
+                  const entryKey = keyOf(entry);
+                  const selected = selectedEntry ? keyOf(selectedEntry) === entryKey : false;
+                  const sponsor = entry.type === "cosmetic" && entry.item.obtain === "sponsor";
+                  if (entry.type === "offer") {
+                    return (
+                      <li key={entryKey} className="min-w-0">
+                        <OfferCard
+                          offer={entry.offer}
+                          state={itemState(entry.offer, context)}
+                          balance={context.balance}
+                          selected={selected}
+                          onTryOn={() => setPickedKey(entryKey)}
+                          onAct={(_offer, action) => onActEntry(entry, action)}
+                        />
+                      </li>
+                    );
+                  }
                   return (
-                    <li key={entryKey} className="min-w-0">
-                      <OfferCard
-                        offer={entry.offer}
-                        state={itemState(entry.offer, context)}
+                    <li key={entryKey} className={cn("min-w-0", sponsor && "row-span-2")}>
+                      <ItemCard
+                        item={entry.item}
+                        state={itemState(entry.item, context)}
                         balance={context.balance}
+                        starter={starters.has(entry.item.id)}
                         selected={selected}
+                        pending={equip.isPending && equip.variables?.cosmeticId === entry.item.id}
                         onTryOn={() => setPickedKey(entryKey)}
-                        onAct={(_offer, action) => onActEntry(entry, action)}
+                        onAct={(_item, action) => onActEntry(entry, action)}
                       />
                     </li>
                   );
-                }
-                return (
-                  <li key={entryKey} className="min-w-0">
-                    <ItemCard
-                      item={entry.item}
-                      state={itemState(entry.item, context)}
-                      balance={context.balance}
-                      starter={starters.has(entry.item.id)}
-                      selected={selected}
-                      pending={equip.isPending && equip.variables?.cosmeticId === entry.item.id}
-                      onTryOn={() => setPickedKey(entryKey)}
-                      onAct={(_item, action) => onActEntry(entry, action)}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
+                })}
+              </ul>
+            </section>
+          ))}
         </div>
       </div>
       <RedeemDialog
