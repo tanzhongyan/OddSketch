@@ -12,7 +12,42 @@ vi.mock("~/trpc/react", () => ({
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { signInToast, useSignIn } from "./use-sign-in";
+import { afterEmailSignIn, type SignInSettle, signInToast, useSignIn } from "./use-sign-in";
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
+
+function AccountMenu({ settle }: { settle: SignInSettle }) {
+  useSignIn({ settle });
+  return null;
+}
+function ShopDialog() {
+  useSignIn();
+  return null;
+}
+
+describe("guest merge after an email log-in", () => {
+  it("merges the kept guest from a surface other than the account menu", async () => {
+    const mergeGuest = vi.fn(async () => ({ merged: true, points: 5, items: 0 }));
+    const refresh = vi.fn(async () => "Kim");
+    renderToStaticMarkup(createElement(AccountMenu, { settle: { mergeGuest, refresh } }));
+    renderToStaticMarkup(createElement(ShopDialog));
+    await afterEmailSignIn("guest-token");
+    expect(mergeGuest).toHaveBeenCalledWith("guest-token");
+    expect(toast.success).toHaveBeenCalledWith(
+      "Signed in as Kim. Your guest points and items came with you.",
+    );
+  });
+
+  it("does not merge when no guest token was kept", async () => {
+    const mergeGuest = vi.fn(async () => ({ merged: true, points: 5, items: 0 }));
+    renderToStaticMarkup(
+      createElement(AccountMenu, { settle: { mergeGuest, refresh: async () => "Kim" } }),
+    );
+    await afterEmailSignIn(null);
+    expect(mergeGuest).not.toHaveBeenCalled();
+  });
+});
 
 function EmailSlot() {
   return createElement("div", null, useSignIn().belowProviders ?? null);

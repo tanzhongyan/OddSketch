@@ -66,6 +66,33 @@ function settleOnce(mergeGuest: MergeGuest): Promise<SignInOutcome> {
 }
 
 /**
+ * The account menu's settle, kept so an email log-in on any surface can merge the guest. The menu
+ * sits in the header of every page and passes `settle` on each render.
+ * shortcut: set during render, not in an effect; upgrade to a context if a page without the header needs it.
+ */
+let activeSettle: SignInSettle | undefined;
+
+/** After an email log-in: merges the kept guest and toasts the same as a Google return does. */
+export async function afterEmailSignIn(guestToken: string | null): Promise<void> {
+  const settle = activeSettle;
+  if (!settle) return;
+  const handle = await settle.refresh();
+  if (!guestToken) return;
+  let merged = false;
+  try {
+    merged = (await settle.mergeGuest(guestToken)).merged;
+  } catch {
+    merged = false;
+  }
+  const who = `Signed in as ${handle ?? "your player"}.`;
+  toast.success(
+    merged
+      ? `${who} Your guest points and items came with you.`
+      : `${who} Your guest points stayed behind.`,
+  );
+}
+
+/**
  * Sign-in state for one sign-in body. Pass `settle` from the one always-mounted caller, the
  * header account menu, which reads the return, merges a kept guest and shows the toasts.
  */
@@ -75,6 +102,7 @@ export function useSignIn(options?: { redirectTo?: string; settle?: SignInSettle
   const [conflict, setConflict] = useState<LinkProvider | null>(null);
   const redirectTo = options?.redirectTo;
   const settle = options?.settle;
+  if (settle) activeSettle = settle;
 
   useEffect(() => {
     if (!settle) return;
@@ -125,34 +153,11 @@ export function useSignIn(options?: { redirectTo?: string; settle?: SignInSettle
     clearLinkAttempt();
   }, []);
 
-  // Only the account menu passes `settle`, so only it can move a kept guest's points.
-  // shortcut: other callers keep guest points behind after an email log-in, upgrade when every caller passes settle.
-  const onEmailSignedIn = useCallback(
-    async (guestToken: string | null) => {
-      if (!settle) return;
-      const handle = await settle.refresh();
-      if (!guestToken) return;
-      let merged = false;
-      try {
-        merged = (await settle.mergeGuest(guestToken)).merged;
-      } catch {
-        merged = false;
-      }
-      const who = `Signed in as ${handle ?? "your player"}.`;
-      toast.success(
-        merged
-          ? `${who} Your guest points and items came with you.`
-          : `${who} Your guest points stayed behind.`,
-      );
-    },
-    [settle],
-  );
-
   const trpc = useTRPC();
   const flags = useQuery(trpc.flags.get.queryOptions());
   const belowProviders: ReactNode =
     flags.data?.password_login === true
-      ? createElement(EmailSignIn, { onSignedIn: onEmailSignedIn })
+      ? createElement(EmailSignIn, { onSignedIn: afterEmailSignIn })
       : null;
 
   return { pending, error, conflict, onLink, onSwitch, onStay, belowProviders };
