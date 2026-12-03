@@ -89,6 +89,24 @@ describe("createRoomSound", () => {
     }).not.toThrow();
   });
 
+  it("resumes a suspended context on a tap once sound is on", () => {
+    const ctx = fakeContext();
+    ctx.state = "suspended";
+    const resume = vi.fn(() => Promise.resolve());
+    ctx.resume = resume;
+    const sound = createRoomSound(() => ctx);
+    sound.setEnabled(true);
+    sound.unlock();
+    expect(resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("creates no context on a tap while sound is off", () => {
+    const makeContext = vi.fn(() => fakeContext());
+    const sound = createRoomSound(makeContext);
+    sound.unlock();
+    expect(makeContext).not.toHaveBeenCalled();
+  });
+
   it("never throws when creating the AudioContext fails", () => {
     const sound = createRoomSound(() => {
       throw new Error("autoplay blocked");

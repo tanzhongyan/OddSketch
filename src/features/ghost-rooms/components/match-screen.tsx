@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { StaticCanvas } from "~/features/canvas-engine";
 import { ThingsThatCount, useSoundSetting } from "~/features/daily-dig";
 import { GuessBubble } from "~/shared/components/crayon/guess-bubble";
@@ -8,7 +8,7 @@ import { cn } from "~/shared/lib/utils";
 import { type BalloonStage, balloonStage, secondsLeft } from "../lib/balloon";
 import { clampHandle } from "../lib/handle";
 import { TICK_GAP_MS } from "../lib/pumpkin-motion";
-import { createRoomSound } from "../lib/room-sound";
+import type { RoomSound } from "../lib/room-sound";
 import {
   fuseShare,
   type ResultView,
@@ -43,6 +43,8 @@ export interface MatchScreenProps {
   /** Shown when a power-up proof is rejected (including late arrivals right after turn end). */
   powerUpAlert?: string | null;
   onChat: (text: string) => boolean;
+  /** The pumpkin sound engine, shared with the room's Sound button. */
+  roomSound: RoomSound;
   className?: string;
 }
 
@@ -77,6 +79,7 @@ export function MatchScreen({
   burntNotice,
   powerUpAlert,
   onChat,
+  roomSound,
   className,
 }: MatchScreenProps) {
   const { turn, settings } = state;
@@ -85,9 +88,8 @@ export function MatchScreen({
   const chatOn = settings?.chatEnabled !== false;
   const outcome = outcomeOf(state);
 
-  // Pumpkin sound: one sound engine for this screen, following the dig's sound setting.
+  // Pumpkin sound follows the dig's sound setting. The engine is owned by RoomScreen.
   const [soundOn] = useSoundSetting();
-  const roomSound = useMemo(() => createRoomSound(), []);
   useEffect(() => {
     roomSound.setEnabled(soundOn);
   }, [roomSound, soundOn]);

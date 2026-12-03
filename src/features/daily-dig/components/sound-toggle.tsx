@@ -10,9 +10,12 @@ import { useSoundSetting } from "./use-sound-setting";
 export function SoundToggle({
   className,
   label = "Dig sound",
+  onToggle,
 }: {
   className?: string;
   label?: string;
+  /** Called with the new value on each tap, so another sound engine can unlock in the same gesture. */
+  onToggle?: (on: boolean) => void;
 }) {
   const [on, setOn] = useSoundSetting();
   return (
@@ -23,6 +26,7 @@ export function SoundToggle({
       aria-label={label}
       onClick={() => {
         setOn(!on);
+        onToggle?.(!on);
         // Turning sound on is a tap, so the audio context may start now.
         if (!on) digSound.unlock();
       }}

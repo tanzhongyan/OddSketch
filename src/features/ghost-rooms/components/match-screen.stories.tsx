@@ -2,6 +2,7 @@ import type { PowerUpOffer } from "@repo/shared/contract";
 import type { Meta, StoryObj } from "@storybook/react";
 import { type PeekFile, PeekPanel, PowerUpButton } from "~/features/power-ups";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
+import { createRoomSound } from "../lib/room-sound";
 import type { ResultView } from "../realtime/room-state";
 import { selectRole } from "../realtime/room-state";
 import {
@@ -73,6 +74,7 @@ function args(over: Partial<React.ComponentProps<typeof MatchScreen>> = {}) {
     banner: null,
     hostNotice: null,
     onChat: () => true,
+    roomSound: createRoomSound(() => null),
     ...over,
   } satisfies React.ComponentProps<typeof MatchScreen>;
 }

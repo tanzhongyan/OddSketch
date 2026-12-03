@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { linkProvider } from "~/features/auth";
 import { SoundToggle } from "~/features/daily-dig";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
@@ -14,6 +14,7 @@ import { useNow } from "../hooks/use-now";
 import { useRoomPowerUp } from "../hooks/use-room-power-up";
 import { roomCategories } from "../lib/categories";
 import { roomErrorText } from "../lib/room-error-text";
+import { createRoomSound } from "../lib/room-sound";
 import { powerUpNoticeText } from "../realtime/room-state";
 import { HolderBoard } from "./holder-board";
 import { Lobby } from "./lobby";
@@ -45,6 +46,18 @@ export function RoomScreen({ code }: { code: string }) {
   );
   const powerUp = useRoomPowerUp({ code, state, role, store });
   const powerUpButtonRef = useRef<HTMLButtonElement>(null);
+  const roomSound = useMemo(() => createRoomSound(), []);
+  useEffect(() => {
+    // Phones only start audio inside a user gesture. Any tap or key press in the room tries to
+    // resume the context. This stays attached: while sound is off it does nothing.
+    const unlock = () => roomSound.unlock();
+    document.addEventListener("pointerdown", unlock);
+    document.addEventListener("keydown", unlock);
+    return () => {
+      document.removeEventListener("pointerdown", unlock);
+      document.removeEventListener("keydown", unlock);
+    };
+  }, [roomSound]);
   const [origin, setOrigin] = useState("");
   const [leftResults, setLeftResults] = useState<string | null>(null);
   useEffect(() => setOrigin(window.location.origin), []);
@@ -100,6 +113,7 @@ export function RoomScreen({ code }: { code: string }) {
           burntNotice={powerUp.burntNotice}
           powerUpAlert={powerUp.rejectedAlert}
           onChat={chat}
+          roomSound={roomSound}
           holderBoard={
             state.turn ? (
               <HolderBoard
@@ -167,7 +181,15 @@ export function RoomScreen({ code }: { code: string }) {
         }
         backHref="/rooms"
         backLabel={playing ? "Leave room" : "All rooms"}
-        extra={<SoundToggle label="Sound" />}
+        extra={
+          <SoundToggle
+            label="Sound"
+            onToggle={(on) => {
+              roomSound.setEnabled(on);
+              if (on) roomSound.unlock();
+            }}
+          />
+        }
       />
       <div className="flex flex-col gap-3 px-2.5 min-[700px]:px-6">
         {state.status === "reconnecting" ? <RoomNotice kind="reconnecting" /> : null}

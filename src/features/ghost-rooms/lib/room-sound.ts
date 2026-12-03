@@ -3,7 +3,7 @@
 
 export type RoomSound = {
   setEnabled(on: boolean): void;
-  /** Creates or resumes the audio context. Call from a user gesture. */
+  /** Creates or resumes the audio context while sound is on. Call from a user gesture. */
   unlock(): void;
   /** One fuse tick. */
   tick(): void;
@@ -118,6 +118,7 @@ export function createRoomSound(makeContext: MakeContext = defaultContext): Room
       on = v;
     },
     unlock() {
+      if (!on) return;
       const c = get();
       if (c?.state === "suspended") void c.resume().catch(() => {});
     },
