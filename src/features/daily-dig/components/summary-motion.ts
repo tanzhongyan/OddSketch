@@ -6,13 +6,13 @@ import { SUMMARY } from "./motion";
 
 /** When the count-up ends: the total slams, shakes and throws confetti from here. */
 export const SUMMARY_SLAM_AT_MS = 2700;
-export const SUMMARY_SLAM_MS = 250;
-export const SUMMARY_SLAM_SCALE = 1.6;
+const SUMMARY_SLAM_MS = 250;
+const SUMMARY_SLAM_SCALE = 1.6;
 export const SUMMARY_SHAKE_PX = 8;
-export const SUMMARY_SHAKE_MS = 300;
+const SUMMARY_SHAKE_MS = 300;
 export const CONFETTI_MS = 1200;
-export const CARD_POP_MS = 300;
-export const CROWN_DROP_PX = 28;
+const CARD_POP_MS = 300;
+const CROWN_DROP_PX = 28;
 /** The shaft window: 60% of the screen height, never taller than this. */
 export const SUMMARY_VIEW_MAX_PX = 720;
 

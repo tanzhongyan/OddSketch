@@ -4,6 +4,18 @@ const previewURL = process.env.PREVIEW_URL;
 const LOCAL_PORT = 3100;
 const baseURL = previewURL ?? `http://localhost:${LOCAL_PORT}`;
 const ADMIN_SPECS = ["admin/**/*.spec.ts", "admin-gate.spec.ts"];
+const LOCAL_ONLY_SPECS = [
+  "board.spec.ts",
+  "daily.spec.ts",
+  "home.spec.ts",
+  "power-ups.spec.ts",
+  "rooms-layout.spec.ts",
+  "rooms-power-up.spec.ts",
+  "rooms.spec.ts",
+  "shell.spec.ts",
+  "shop-profile.spec.ts",
+  "sponsor.spec.ts",
+];
 const bypass = process.env.PREVIEW_BYPASS;
 const bypassHeader = process.env.BYPASS_HEADER_NAME ?? "x-vercel-protection-bypass";
 
@@ -50,7 +62,7 @@ export default defineConfig({
       // real anonymous user, and the mock rooms server treats that token as a guest (not linked),
       // which disables every power-up button. Keep the browser away from Supabase for them.
       name: "fakes",
-      testIgnore: ADMIN_SPECS,
+      testIgnore: previewURL ? [...ADMIN_SPECS, ...LOCAL_ONLY_SPECS] : ADMIN_SPECS,
       // Against a preview there is no local Supabase to avoid, and the proxy would cut the browser off.
       use: previewURL
         ? {}
@@ -68,7 +80,7 @@ export default defineConfig({
       // with axe on each. The slowest take 21 to 33 s on the dev server, so the 30 s default made
       // them flake.
       name: "admin",
-      testMatch: ADMIN_SPECS,
+      testMatch: previewURL ? ["admin-gate.spec.ts"] : ADMIN_SPECS,
       timeout: 90_000,
     },
   ],
