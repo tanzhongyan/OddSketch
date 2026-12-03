@@ -13,7 +13,28 @@ const meta: Meta<typeof DailySummary> = {
     onRetry: () => {},
     onPractise: () => {},
   },
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    viewport: {
+      options: {
+        phone320: {
+          name: "Phone 320",
+          styles: { width: "320px", height: "640px" },
+          type: "mobile",
+        },
+        wide1180: {
+          name: "Desktop 1180",
+          styles: { width: "1180px", height: "900px" },
+          type: "desktop",
+        },
+        wide1600: {
+          name: "Desktop 1600",
+          styles: { width: "1600px", height: "900px" },
+          type: "desktop",
+        },
+      },
+    },
+  },
 };
 
 export default meta;
@@ -106,4 +127,20 @@ const deep = (totalMetres: number): Story => {
 export const TwoThousandMetres = deep(2000);
 
 /** Use the viewport width (320px phone, 1180px desktop) to check layout, not a fixed-width wrapper. */
-export const Phone320: Story = { ...GoldVein };
+/** Storybook viewport set to 320px: no sideways scroll, buttons still tappable. */
+export const Phone320: Story = {
+  ...GoldVein,
+  globals: { viewport: { value: "phone320", isRotated: false } },
+};
+
+/** Storybook viewport set to 1180px: the shaft is 420px wide and the cards 72px. */
+export const Wide1180: Story = {
+  ...GoldVein,
+  globals: { viewport: { value: "wide1180", isRotated: false } },
+};
+
+/** Storybook viewport set to 1600px: the page is centred and at most 1180px wide. */
+export const Wide1600: Story = {
+  ...GoldVein,
+  globals: { viewport: { value: "wide1600", isRotated: false } },
+};

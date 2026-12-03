@@ -20,7 +20,13 @@ import { layerById } from "../layers";
 import type { LoadStatus, RunSummary } from "../run/model";
 import { bestRound, cumulativeDepths, tierToken } from "../run/view";
 import { ConfettiBurst } from "./confetti-burst";
-import { SHAFT_EXTRA_METRES, SUMMARY, SUMMARY_CARD_TILT_DEG, SUMMARY_TOTAL_MS } from "./motion";
+import {
+  RM_FADE_MS,
+  SHAFT_EXTRA_METRES,
+  SUMMARY,
+  SUMMARY_CARD_TILT_DEG,
+  SUMMARY_TOTAL_MS,
+} from "./motion";
 import { NextDigCountdown } from "./next-dig-countdown";
 import { Shaft, type ShaftMarker } from "./shaft";
 import { ShareButton } from "./share-button";
@@ -188,10 +194,14 @@ function SummaryBody({
       metres: depth,
       node: (
         <div
-          className="flex items-center gap-1"
+          className={cn(
+            "flex items-center gap-1",
+            reduced && "transition-[opacity,scale] duration-150 motion-reduce:transition-none",
+          )}
           style={{
             opacity: shown ? 1 : 0,
             scale: reduced ? (shown ? 1 : 0.6) : pop,
+            transitionDuration: reduced ? `${RM_FADE_MS}ms` : undefined,
             translate: `${i % 2 === 0 ? -48 : 48}px 0`,
             rotate: `${tilt}deg`,
           }}
