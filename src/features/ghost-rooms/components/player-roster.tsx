@@ -1,30 +1,20 @@
 import type { Player } from "@repo/shared/contract";
-import { Cat, Cloud, Ghost, Rabbit, Sandwich, Skull } from "lucide-react";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
 import { HeartPips } from "./heart-pips";
+import { characterSrc } from "./player-slot";
 
-const AVATARS = {
-  ghost: Ghost,
-  cat: Cat,
-  cloud: Cloud,
-  bunny: Rabbit,
-  toast: Sandwich,
-  skull: Skull,
-};
-
-/** The player's character as a round badge; unknown characters get the ghost. */
+/** The player's character as a round badge; unknown characters show Blobby. */
 function PlayerAvatar({ character, className }: { character: string; className?: string }) {
-  const Icon = AVATARS[character as keyof typeof AVATARS] ?? Ghost;
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-11 shrink-0 items-center justify-center rounded-full border-[2.5px] border-border bg-card text-foreground",
+        "flex size-11 shrink-0 items-center justify-center rounded-full border-[2.5px] border-border bg-card",
         className,
       )}
     >
-      <Icon className="size-6" strokeWidth={2.2} />
+      <img src={characterSrc(character)} alt="" className="size-8 object-contain" />
     </span>
   );
 }
