@@ -18,7 +18,7 @@ OddSketch is a doodle game for the browser. You draw on a small pixel canvas, an
 4. A guess that fits the round's theme counts. Anything else fails the round.
 5. Play points go to your balance. Spend them on cosmetics and power-ups in the shop. Points are never sold.
 
-Guests can play the Daily Dig and join rooms. Link a Google or Discord account to keep your points, spend them in the shop, vote on Doodle Requests and win cosmetics.
+Guests can play the Daily Dig and join rooms. Link a Google account to keep your points, spend them in the shop, vote on Doodle Requests and win cosmetics.
 
 ## The three modes
 
