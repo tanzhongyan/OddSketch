@@ -1,1 +1,0 @@
-ALTER TABLE "admin_allowlist" ADD COLUMN "factor_reset_at" timestamp with time zone;

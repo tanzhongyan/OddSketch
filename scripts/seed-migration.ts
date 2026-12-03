@@ -1,10 +1,10 @@
-// Renders drizzle/0010_seed_catalogue.sql from the catalogue and power-up seed data.
-// Usage: bun scripts/seed-migration.ts > drizzle/0010_seed_catalogue.sql
+// Renders drizzle/0001_seed.sql from the catalogue and power-up seed data.
+// Usage: bun scripts/seed-migration.ts > drizzle/0001_seed.sql
 
 import { POWER_UP_IDS, POWER_UP_SEED_PRICES } from "../packages/shared/contract";
 import { CATALOGUE_SEED } from "../src/features/cosmetics/server";
 
-export const SEED_MIGRATION_FILE = "drizzle/0010_seed_catalogue.sql";
+export const SEED_MIGRATION_FILE = "drizzle/0001_seed.sql";
 
 const literal = (value: string | number | null): string => {
   if (value === null) return "null";

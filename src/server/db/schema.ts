@@ -345,7 +345,7 @@ export const votes = pgTable(
 
 /**
  * Append-only points ledger. The balance is the sum of `delta`. The database rejects
- * update and delete through a custom trigger in drizzle/0002_points_ledger_append_only.sql.
+ * update and delete through a custom trigger in drizzle/0000_schema.sql.
  * No foreign key to `players`, so retry-safe tests can insert under a random player id.
  */
 export const pointsLedger = pgTable(
@@ -488,7 +488,7 @@ export const adminAllowlist = pgTable(
 ).enableRLS();
 
 /**
- * Append-only admin audit log. A trigger in drizzle/0005_admin_audit_append_only.sql rejects
+ * Append-only admin audit log. A trigger in drizzle/0000_schema.sql rejects
  * every update and every delete of a row younger than 365 days.
  */
 export const adminAudit = pgTable(
@@ -529,7 +529,7 @@ export const powerUps = pgTable(
 
 /**
  * Append-only held stock of power-ups: the sum of `delta` per player and power-up. A trigger in
- * drizzle/0008_power_up_ledger_append_only.sql rejects update and delete.
+ * drizzle/0000_schema.sql rejects update and delete.
  */
 export const powerUpLedger = pgTable(
   "power_up_ledger",
