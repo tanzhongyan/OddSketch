@@ -9,9 +9,9 @@ import { sendAdyenReceipt } from "./receipt";
 const order = {
   id: "7d1c2f0e-3a4b-4c5d-8e6f-0123456789ab",
   playerId: "11111111-1111-4111-8111-111111111111",
-  productKey: "sponsor_sgd_5",
-  amountMinor: 500,
-  currency: "SGD",
+  productKey: "sponsor_usd_2",
+  amountMinor: 200,
+  currency: "USD",
   createdAt: new Date("2026-12-02T10:00:00Z"),
 };
 
@@ -36,7 +36,7 @@ describe("sendAdyenReceipt", () => {
     await sendAdyenReceipt(order);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: "buyer@example.com", subject: "Your OddSketch receipt" });
-    expect(sent[0]?.text).toContain("SGD 5.00");
+    expect(sent[0]?.text).toContain("USD 2.00");
     expect(sent[0]?.text).toContain(order.id);
     expect(sent[0]?.text).toContain("2026-12-02");
   });

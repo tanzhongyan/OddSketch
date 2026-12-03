@@ -15,7 +15,7 @@ beforeAll(async () => {
   await seedCatalogue(db);
 });
 
-async function pendingSponsorOrder(productKey = "sponsor_sgd_15") {
+async function pendingSponsorOrder(productKey = "sponsor_usd_4") {
   const playerId = randomUUID();
   await callerAs({
     id: playerId,
@@ -98,6 +98,7 @@ describe("sponsor entitlement hook registered with the payment port", () => {
             providerRef: null,
             playerId: randomUUID(),
             productKey: "other",
+            cosmeticId: null,
             amountMinor: 1,
             currency: "SGD",
             status: "pending",

@@ -13,7 +13,7 @@ const cosmetic = (id: string, kind: Cosmetic["kind"], rarity: Cosmetic["rarity"]
   rarity,
   obtain: rarity === "unobtainable" ? "sponsor" : "points",
   pricePoints: rarity === "unobtainable" ? null : 300,
-  sponsorTier: rarity === "unobtainable" ? "sgd-5" : null,
+  sponsorTier: rarity === "unobtainable" ? "usd-2" : null,
   stock: rarity === "limited" ? 3 : null,
   endsAt: rarity === "limited" ? "2027-01-31" : null,
   grantsPowerUp: null,

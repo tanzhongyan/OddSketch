@@ -67,7 +67,7 @@ describe("stripe webhook route", () => {
       provider: "stripe",
       providerRef: sessionId,
       playerId: session.id,
-      productKey: "sponsor_sgd_5",
+      productKey: "sponsor_usd_2",
       amountMinor: 500,
       currency: "SGD",
     });
@@ -91,7 +91,7 @@ describe("stripe webhook route", () => {
           payment_status: "paid",
           amount_total: 500,
           currency: "sgd",
-          metadata: { orderId, playerId: session.id, tier: "sgd-5", productKey: "sponsor_sgd_5" },
+          metadata: { orderId, playerId: session.id, tier: "usd-2", productKey: "sponsor_usd_2" },
         },
       },
     });

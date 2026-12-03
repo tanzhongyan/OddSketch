@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { balanceOf, earnPoints, spendPoints, type Tx } from "~/features/points";
 import { inventory, players, pointsLedger, sponsorRevocations } from "~/server/db/schema";
 import type { EntitlementHook, OrderRecord } from "~/server/payments/port/types";
-import { SPONSOR_TIERS, type SponsorTier, sponsorTier } from "../sponsor-tiers";
+import { pickedCosmeticOf, SPONSOR_TIERS, type SponsorTier, sponsorTier } from "../sponsor-tiers";
 import { reequipStarter } from "./service";
 
 /** One sponsor Order: who paid, for which tier, under which order id. */
@@ -10,6 +10,8 @@ export interface SponsorOrder {
   orderId: string;
   playerId: string;
   tier: SponsorTier["tier"];
+  /** The item the buyer picked. Null for orders placed before picks existed. */
+  cosmeticId: string | null;
 }
 
 /** What a payment event does to a sponsor Order's item and bonus points. */
@@ -24,10 +26,14 @@ export type SponsorEvent =
 const lockPlayer = (tx: Tx, playerId: string) =>
   tx.select({ id: players.id }).from(players).where(eq(players.id, playerId)).for("update");
 
+/** The item this order grants: the buyer's pick, or the tier's first item for an old order. */
+const itemOf = (order: SponsorOrder): string =>
+  pickedCosmeticOf(sponsorTier(order.tier), order.cosmeticId);
+
 const ownedRow = (order: SponsorOrder) =>
   and(
     eq(inventory.playerId, order.playerId),
-    eq(inventory.cosmeticId, sponsorTier(order.tier).cosmeticId),
+    eq(inventory.cosmeticId, itemOf(order)),
     eq(inventory.orderId, order.orderId),
   );
 
@@ -44,7 +50,7 @@ async function grant(tx: Tx, order: SponsorOrder): Promise<void> {
     .insert(inventory)
     .values({
       playerId: order.playerId,
-      cosmeticId: tier.cosmeticId,
+      cosmeticId: itemOf(order),
       source: "sponsor",
       orderId: order.orderId,
     })
@@ -80,7 +86,7 @@ async function revoke(tx: Tx, order: SponsorOrder): Promise<void> {
     .set({ revokedAt: new Date(), suspendedAt: null })
     .where(and(ownedRow(order), isNull(inventory.revokedAt)))
     .returning({ id: inventory.id });
-  if (revoked.length > 0) await reequipStarter(tx, order.playerId, tier.cosmeticId);
+  if (revoked.length > 0) await reequipStarter(tx, order.playerId, itemOf(order));
 
   const [bonus] = await tx
     .select({ id: pointsLedger.id })
@@ -112,7 +118,7 @@ async function suspend(tx: Tx, order: SponsorOrder): Promise<void> {
     .where(and(ownedRow(order), isNull(inventory.revokedAt), isNull(inventory.suspendedAt)))
     .returning({ id: inventory.id });
   if (updated.length > 0) {
-    await reequipStarter(tx, order.playerId, sponsorTier(order.tier).cosmeticId);
+    await reequipStarter(tx, order.playerId, itemOf(order));
   }
 }
 
@@ -162,6 +168,7 @@ const portHook =
       orderId: order.id,
       playerId: order.playerId,
       tier: tier.tier,
+      cosmeticId: order.cosmeticId,
     });
   };
 

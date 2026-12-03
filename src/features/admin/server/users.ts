@@ -51,9 +51,9 @@ const orderCursorSchema = z.strictObject({
 });
 
 const TIER_TO_PRODUCT = {
-  "sgd-5": PRODUCTS.sponsor_sgd_5,
-  "sgd-15": PRODUCTS.sponsor_sgd_15,
-  "sgd-50": PRODUCTS.sponsor_sgd_50,
+  "usd-2": PRODUCTS.sponsor_usd_2,
+  "usd-4": PRODUCTS.sponsor_usd_4,
+  "usd-10": PRODUCTS.sponsor_usd_10,
 } as const;
 
 async function targetAdminRole(db: Db | Tx, userId: string): Promise<AdminRole | null> {
@@ -323,7 +323,7 @@ async function loadOrdersSection(db: Db, userId: string, cursor?: string) {
   for (const row of invRows) {
     if (!row.orderId) continue;
     seen.add(row.orderId);
-    const tier = row.tier ?? "sgd-5";
+    const tier = row.tier ?? "usd-2";
     const product = TIER_TO_PRODUCT[tier as keyof typeof TIER_TO_PRODUCT];
     const status: OrderStatus = row.revokedAt ? "refunded" : row.suspendedAt ? "disputed" : "paid";
     all.push({
@@ -331,7 +331,7 @@ async function loadOrdersSection(db: Db, userId: string, cursor?: string) {
       tier,
       status,
       amountMinor: product?.amountMinor ?? 0,
-      currency: product?.currency ?? "SGD",
+      currency: product?.currency ?? "USD",
       createdAt: row.createdAt.toISOString(),
     });
   }
@@ -343,7 +343,7 @@ async function loadOrdersSection(db: Db, userId: string, cursor?: string) {
       tier: "unknown",
       status: "refunded",
       amountMinor: 0,
-      currency: "SGD",
+      currency: "USD",
       createdAt: rev.createdAt.toISOString(),
     });
   }

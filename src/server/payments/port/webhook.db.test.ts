@@ -65,7 +65,7 @@ async function pendingOrder(provider: "stripe" | "adyen" = "stripe") {
     provider,
     providerRef,
     playerId: session.id,
-    productKey: "sponsor_sgd_5",
+    productKey: "sponsor_usd_2",
     amountMinor: 500,
     currency: "SGD",
   });

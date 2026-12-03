@@ -88,7 +88,7 @@ test("redeeming a Peek power-up from its card updates held count", async ({ page
 
 test("pressing Sponsor on Goldie navigates to /sponsor", async ({ page }) => {
   await page.goto("/shop");
-  await page.getByRole("link", { name: "Sponsor SGD 15: Goldie" }).first().click();
+  await page.getByRole("link", { name: "Sponsor USD 4: Goldie" }).first().click();
   await expect(page).toHaveURL(/\/sponsor$/);
   await expect(
     page.getByRole("heading", {

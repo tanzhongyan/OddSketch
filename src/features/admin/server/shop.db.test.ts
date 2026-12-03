@@ -122,7 +122,7 @@ describe("admin shop catalog, art and power-up routes", () => {
       rarity: "unobtainable" as const,
       obtain: "sponsor" as const,
       pricePoints: null,
-      sponsorTier: "sgd-15",
+      sponsorTier: "usd-4",
       stock: null,
       endsAt: null,
       grantsPowerUp: null,
@@ -131,7 +131,7 @@ describe("admin shop catalog, art and power-up routes", () => {
       code: "BAD_REQUEST",
     });
     const sponsorCreated = await superCaller.admin.catalog.create(sponsorInput);
-    expect(sponsorCreated.sponsorTier).toBe("sgd-15");
+    expect(sponsorCreated.sponsorTier).toBe("usd-4");
 
     // Simulate natural sell-out (stock decremented to 0 via shop purchase) and confirm
     // non-stock metadata edits still succeed while raising stock remains blocked.

@@ -30,6 +30,7 @@ describe("moveStyleOf", () => {
     ["moon-rock-pick", "pick"],
     ["candy-corn-pick", "pick"],
     ["spoke-pick", "pick"],
+    ["reaper-scoop", "pick"],
     ["twirly-drill", "drill"],
     ["espresso-auger", "drill"],
     ["brrrt-hammer", "hammer"],

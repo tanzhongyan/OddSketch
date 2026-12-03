@@ -6,6 +6,24 @@ import { CATALOGUE_SEED } from "../src/features/cosmetics/server";
 
 export const SEED_MIGRATION_FILE = "drizzle/0001_seed.sql";
 
+// shortcut: 0001 is the squashed seed and stays as it is; migration 0002 inserts these seven sponsor items. Drop this list when the seed is next squashed.
+const ADDED_BY_0002 = new Set([
+  "gold-leaf-crayon",
+  "cobweb-corner",
+  "bat-trail",
+  "sir-coinsworth",
+  "chesty",
+  "count-boo",
+  "reaper-scoop",
+]);
+
+// shortcut: 0001 still names the three sponsor tiers SGD; migration 0002 renames them to USD. Drop this map when the seed is next squashed.
+const PRE_0002_TIER: Record<string, string> = {
+  "usd-2": "sgd-5",
+  "usd-4": "sgd-15",
+  "usd-10": "sgd-50",
+};
+
 const literal = (value: string | number | null): string => {
   if (value === null) return "null";
   if (typeof value === "number") return String(value);
@@ -15,7 +33,7 @@ const literal = (value: string | number | null): string => {
 const tuple = (values: (string | number | null)[]) => `(${values.map(literal).join(", ")})`;
 
 export function seedMigrationSql(): string {
-  const cosmeticRows = CATALOGUE_SEED.map((item) =>
+  const cosmeticRows = CATALOGUE_SEED.filter((item) => !ADDED_BY_0002.has(item.id)).map((item) =>
     tuple([
       item.id,
       item.kind,
@@ -25,7 +43,7 @@ export function seedMigrationSql(): string {
       item.rarity,
       item.obtain,
       item.pricePoints,
-      item.sponsorTier,
+      item.sponsorTier === null ? null : (PRE_0002_TIER[item.sponsorTier] ?? item.sponsorTier),
       item.stock,
       item.endsAt,
       item.grantsPowerUp,

@@ -75,13 +75,13 @@ describe("ItemCard", () => {
       id: "goldie",
       name: "Goldie",
       pricePoints: null,
-      sponsorTier: "sgd-15",
+      sponsorTier: "usd-4",
       rarity: "unobtainable",
       obtain: "sponsor",
     });
     expect(out).toContain(">Sponsor<");
     expect(out).toContain('href="/sponsor"');
-    expect(out).toContain("Sponsor SGD 15");
+    expect(out).toContain("Sponsor USD 4");
     expect(out).not.toContain(" pts");
   });
   it("marks a Request reward as a Request prize", () => {
@@ -116,7 +116,7 @@ describe("ItemCard rarity edge", () => {
   it("draws the sponsor gold edge on a sponsor card", () => {
     const out = html("sponsor", {
       pricePoints: null,
-      sponsorTier: "sgd-15",
+      sponsorTier: "usd-4",
       rarity: "unobtainable",
       obtain: "sponsor",
     });

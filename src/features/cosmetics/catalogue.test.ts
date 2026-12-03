@@ -8,15 +8,15 @@ import { catalogueRowSchema, STARTER_SET } from "./rules";
 const publicDir = path.resolve(import.meta.dirname, "../../../public");
 
 describe("catalogue seed", () => {
-  it("holds the 46 items with unique ids", () => {
-    expect(CATALOGUE_SEED).toHaveLength(46);
-    expect(new Set(CATALOGUE_SEED.map((item) => item.id)).size).toBe(46);
+  it("holds the 53 items with unique ids", () => {
+    expect(CATALOGUE_SEED).toHaveLength(53);
+    expect(new Set(CATALOGUE_SEED.map((item) => item.id)).size).toBe(53);
   });
 
-  it("counts 15 tools, 12 characters, 9 pens and 10 frames", () => {
+  it("counts 16 tools, 15 characters, 11 pens and 11 frames", () => {
     const count = (kind: string) => CATALOGUE_SEED.filter((item) => item.kind === kind).length;
     expect([count("tool"), count("character"), count("pen"), count("frame")]).toEqual([
-      15, 12, 9, 10,
+      16, 15, 11, 11,
     ]);
   });
 
@@ -36,9 +36,9 @@ describe("catalogue seed", () => {
   it("gives the three sponsor tiers their exclusive items", () => {
     const tierOf = (id: string) => CATALOGUE_SEED.find((item) => item.id === id)?.sponsorTier;
     expect([tierOf("gold-sticker-pack"), tierOf("goldie"), tierOf("golden-spoon")]).toEqual([
-      "sgd-5",
-      "sgd-15",
-      "sgd-50",
+      "usd-2",
+      "usd-4",
+      "usd-10",
     ]);
   });
 

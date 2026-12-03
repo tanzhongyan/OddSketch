@@ -71,7 +71,7 @@ async function seedOrder(opts: {
     providerRef,
     playerId,
     status: opts.status ?? "pending",
-    productKey: "sponsor_sgd_15",
+    productKey: "sponsor_usd_4",
     amountMinor: 1500,
     currency: "SGD",
   });
@@ -150,7 +150,7 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
       orderId,
       storedStatus: "pending",
       issue: "stuck_pending",
-      tier: "sgd-15",
+      tier: "usd-4",
       amountMinor: 1500,
     });
 

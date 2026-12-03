@@ -26,7 +26,7 @@ describe("admin shop and power-ups helpers", () => {
         rarity: "unobtainable",
         obtain: "sponsor",
         pricePoints: "",
-        sponsorTier: "sgd-15",
+        sponsorTier: "usd-4",
       },
       false,
     );
@@ -45,16 +45,16 @@ describe("admin shop and power-ups helpers", () => {
         rarity: "unobtainable",
         obtain: "sponsor",
         pricePoints: "",
-        sponsorTier: "sgd-15",
+        sponsorTier: "usd-4",
         description: "Updated description",
       },
       false,
-      { obtain: "sponsor", sponsorTier: "sgd-15" },
+      { obtain: "sponsor", sponsorTier: "usd-4" },
     );
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.obtain).toBe("sponsor");
-      expect(result.data.sponsorTier).toBe("sgd-15");
+      expect(result.data.sponsorTier).toBe("usd-4");
       expect(result.data.name).toBe("Goldie Deluxe");
     }
   });

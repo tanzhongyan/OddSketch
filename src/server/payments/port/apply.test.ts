@@ -218,17 +218,17 @@ describe("applyPortEvent", () => {
   });
 
   it("refuses a paid event whose amount or currency differs from the order", async () => {
-    const s = setup("pending", 1500);
+    const s = setup("pending", 200);
     await expect(
-      s.run(ev("checkout.completed", { amountMinor: 1, currency: "SGD" })),
+      s.run(ev("checkout.completed", { amountMinor: 1, currency: "USD" })),
     ).resolves.toBe("ignored");
     await expect(
-      s.run(ev("checkout.completed", { amountMinor: 1500, currency: "USD" })),
+      s.run(ev("checkout.completed", { amountMinor: 200, currency: "SGD" })),
     ).resolves.toBe("ignored");
     expect(s.order()?.status).toBe("pending");
     expect(s.log).toHaveBeenCalledTimes(2);
     await expect(
-      s.run(ev("checkout.completed", { amountMinor: 1500, currency: "SGD" })),
+      s.run(ev("checkout.completed", { amountMinor: 200, currency: "USD" })),
     ).resolves.toBe("applied");
   });
 

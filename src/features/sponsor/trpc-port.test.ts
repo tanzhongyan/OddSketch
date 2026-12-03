@@ -24,11 +24,12 @@ describe("createTrpcSponsorPort", () => {
     const client = fakeClient();
     const port = createTrpcSponsorPort(asClient(client));
     expect(await port.tiers()).toEqual(routeFixtures["sponsor.tiers"]);
-    expect(await port.checkout({ tier: "sgd-5", ageConfirmed: true })).toEqual(
-      routeFixtures["sponsor.checkout"],
-    );
+    expect(
+      await port.checkout({ tier: "usd-2", cosmeticId: "gold-sticker-pack", ageConfirmed: true }),
+    ).toEqual(routeFixtures["sponsor.checkout"]);
     expect(client.sponsor.checkout.mutate).toHaveBeenCalledWith({
-      tier: "sgd-5",
+      tier: "usd-2",
+      cosmeticId: "gold-sticker-pack",
       ageConfirmed: true,
     });
   });

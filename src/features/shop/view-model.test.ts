@@ -46,7 +46,7 @@ const unobtainable = (obtain: Cosmetic["obtain"]): Cosmetic => ({
   rarity: "unobtainable",
   obtain,
   pricePoints: null,
-  sponsorTier: obtain === "sponsor" ? "sgd-15" : null,
+  sponsorTier: obtain === "sponsor" ? "usd-4" : null,
 });
 const offer: PowerUpOffer = {
   id: "peek",
@@ -157,7 +157,7 @@ describe("itemAction", () => {
   it("sends a sponsor item to the sponsor page with its tier", () => {
     expect(itemAction(unobtainable("sponsor"), "sponsor", 0)).toMatchObject({
       kind: "sponsor",
-      label: "Sponsor SGD 15",
+      label: "Sponsor USD 4",
     });
   });
   it("maps the Offer states to their buttons and text", () => {

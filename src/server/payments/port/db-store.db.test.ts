@@ -19,7 +19,7 @@ async function pendingOrder() {
     provider: "adyen",
     providerRef: `ref-${id}`,
     playerId,
-    productKey: "sponsor_sgd_15",
+    productKey: "sponsor_usd_4",
     amountMinor: 1500,
     currency: "SGD",
   });

@@ -18,6 +18,7 @@ export const BREAK_QUIRKS: Record<string, string> = {
   "espresso-auger": "the bit spins off in a puff of steam",
   "spoke-pick": "the spokes ping off one by one",
   "suds-scoop": "it pops into a cloud of bubbles",
+  "reaper-scoop": "the pumpkin knob rolls away",
 };
 
 const STARTER: DigTool = {

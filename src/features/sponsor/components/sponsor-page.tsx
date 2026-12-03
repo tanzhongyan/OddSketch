@@ -152,7 +152,8 @@ export function SponsorPage({
   });
 
   const checkout = useMutation({
-    mutationFn: (tier: SponsorTierId) => port.checkout({ tier, ageConfirmed: true }),
+    mutationFn: (input: { tier: SponsorTierId; cosmeticId: string }) =>
+      port.checkout({ ...input, ageConfirmed: true }),
     onSuccess: ({ url }) => {
       announce("Opening checkout");
       if (onNavigate) onNavigate(url);
@@ -173,7 +174,7 @@ export function SponsorPage({
     return <SponsorClosed />;
   }
 
-  const handleStart = (tier: SponsorTierId) => {
+  const handleStart = (tier: SponsorTierId, cosmeticId: string) => {
     if (!linkedLoaded || checkout.isPending) return;
     setCheckoutError(null);
     if (!isLinked) {
@@ -182,7 +183,7 @@ export function SponsorPage({
       return;
     }
     if (!ageConfirmed) return;
-    checkout.mutate(tier);
+    checkout.mutate({ tier, cosmeticId });
   };
 
   return (
@@ -304,7 +305,7 @@ export function SponsorPage({
                 <TierCard
                   tier={tier}
                   disabled={!linkedLoaded || checkout.isPending || (isLinked && !ageConfirmed)}
-                  pending={checkout.isPending && checkout.variables === tier.tier}
+                  pending={checkout.isPending && checkout.variables?.tier === tier.tier}
                   onStart={handleStart}
                 />
               </li>

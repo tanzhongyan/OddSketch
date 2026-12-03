@@ -49,7 +49,7 @@ async function checkedOut() {
   const session = linked();
   const caller = callerAs(session);
   await caller.points.balance();
-  await caller.sponsor.checkout({ tier: "sgd-15", ageConfirmed: true });
+  await caller.sponsor.checkout({ tier: "usd-4", cosmeticId: "goldie", ageConfirmed: true });
   const [order] = await db.select().from(orders).where(eq(orders.playerId, session.id));
   if (!order?.providerRef) throw new Error("checkout stored no provider ref");
   return { session, caller, order, sessionId: order.providerRef };
@@ -152,7 +152,8 @@ describe("startSponsorCheckout", () => {
 
     const { url } = await startSponsorCheckout(db, {
       playerId: session.id,
-      tier: "sgd-15",
+      tier: "usd-4",
+      cosmeticId: "goldie",
       now: Date.now(),
     });
 

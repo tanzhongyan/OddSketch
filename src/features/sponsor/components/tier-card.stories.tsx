@@ -12,7 +12,7 @@ const meta: Meta<typeof TierCard> = {
   title: "Sponsor/TierCard",
   component: TierCard,
   args: {
-    tier: tier("sgd-5"),
+    tier: tier("usd-2"),
     disabled: false,
     pending: false,
     onStart: () => {},
@@ -28,9 +28,16 @@ const meta: Meta<typeof TierCard> = {
 export default meta;
 type Story = StoryObj<typeof TierCard>;
 
-export const Sgd5: Story = {};
-export const Sgd15Goldie: Story = { args: { tier: tier("sgd-15") } };
-export const Sgd50GoldenSpoon: Story = { args: { tier: tier("sgd-50") } };
+export const Usd2: Story = {};
+export const Usd4Goldie: Story = { args: { tier: tier("usd-4") } };
+export const Usd10GoldenSpoon: Story = { args: { tier: tier("usd-10") } };
 export const AgeUnconfirmed: Story = { args: { disabled: true } };
-export const Owned: Story = { args: { tier: { ...tier("sgd-5"), owned: true } } };
+export const Owned: Story = {
+  args: {
+    tier: {
+      ...tier("usd-2"),
+      items: tier("usd-2").items.map((entry) => ({ ...entry, owned: true })),
+    },
+  },
+};
 export const Starting: Story = { args: { pending: true } };

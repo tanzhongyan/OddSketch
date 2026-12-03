@@ -43,7 +43,9 @@ async function player() {
 }
 
 const apply = (event: SponsorEvent, order: { orderId: string; playerId: string }) =>
-  db.transaction((tx) => applySponsorEvent(tx, event, { ...order, tier: "sgd-15" }));
+  db.transaction((tx) =>
+    applySponsorEvent(tx, event, { ...order, tier: "usd-4", cosmeticId: null }),
+  );
 
 const goldieRow = async (playerId: string) => {
   const [row] = await db
@@ -184,11 +186,16 @@ describe("sponsor routes", () => {
     const view = await callerAs(null).sponsor.tiers();
     expect(view.open).toBe(true);
     expect(
-      view.tiers.map((t) => [t.tier, t.priceMinor, t.cosmetic.id, t.bonusPoints, t.owned]),
+      view.tiers.map((t) => [
+        t.tier,
+        t.priceMinor,
+        t.items.map((i) => i.cosmetic.id),
+        t.bonusPoints,
+      ]),
     ).toEqual([
-      ["sgd-5", 500, "gold-sticker-pack", 500, false],
-      ["sgd-15", 1500, "goldie", 1500, false],
-      ["sgd-50", 5000, "golden-spoon", 5000, false],
+      ["usd-2", 200, ["gold-sticker-pack", "gold-leaf-crayon", "cobweb-corner", "bat-trail"], 200],
+      ["usd-4", 400, ["goldie", "sir-coinsworth", "chesty", "count-boo"], 500],
+      ["usd-10", 1000, ["golden-spoon", "reaper-scoop"], 1500],
     ]);
   });
 
@@ -196,15 +203,24 @@ describe("sponsor routes", () => {
     const { id, caller } = await player();
     await apply("paid", { orderId: randomUUID(), playerId: id });
     const view = await caller.sponsor.tiers();
-    expect(view.tiers.find((t) => t.tier === "sgd-15")?.owned).toBe(true);
+    expect(
+      view.tiers.find((t) => t.tier === "usd-4")?.items.find((i) => i.cosmetic.id === "goldie")
+        ?.owned,
+    ).toBe(true);
   });
 
   it("checkout refuses a call without the age tick and starts no checkout", async () => {
     const { caller } = await player();
     await expect(
-      caller.sponsor.checkout({ tier: "sgd-5", ageConfirmed: false } as never),
+      caller.sponsor.checkout({
+        tier: "usd-2",
+        cosmeticId: "gold-sticker-pack",
+        ageConfirmed: false,
+      } as never),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(caller.sponsor.checkout({ tier: "sgd-5" } as never)).rejects.toMatchObject({
+    await expect(
+      caller.sponsor.checkout({ tier: "usd-2", cosmeticId: "gold-sticker-pack" } as never),
+    ).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
     expect(payments.createCheckout).not.toHaveBeenCalled();
@@ -213,14 +229,20 @@ describe("sponsor routes", () => {
   it("checkout refuses a guest with link_required", async () => {
     const guest = { ...linked(), linked: false, provider: null };
     await expect(
-      callerAs(guest).sponsor.checkout({ tier: "sgd-5", ageConfirmed: true }),
+      callerAs(guest).sponsor.checkout({
+        tier: "usd-2",
+        cosmeticId: "gold-sticker-pack",
+        ageConfirmed: true,
+      }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(payments.createCheckout).not.toHaveBeenCalled();
   });
 
   it("checkout starts the hosted page with the server price and a stable order id", async () => {
     const { id, caller } = await player();
-    await expect(caller.sponsor.checkout({ tier: "sgd-50", ageConfirmed: true })).resolves.toEqual({
+    await expect(
+      caller.sponsor.checkout({ tier: "usd-10", cosmeticId: "golden-spoon", ageConfirmed: true }),
+    ).resolves.toEqual({
       url: "https://checkout.example.com/session/cs_test_1",
     });
     const params = payments.createCheckout.mock.calls[0]?.[0] as {
@@ -229,11 +251,11 @@ describe("sponsor routes", () => {
       metadata: Record<string, string>;
       idempotencyKey: string;
     };
-    expect(params).toMatchObject({ amountMinor: 5000, currency: "SGD" });
+    expect(params).toMatchObject({ amountMinor: 1000, currency: "USD" });
     expect(params.metadata).toMatchObject({
       playerId: id,
-      tier: "sgd-50",
-      productKey: "sponsor_sgd_50",
+      tier: "usd-10",
+      productKey: "sponsor_usd_10",
     });
     expect(params.idempotencyKey).toBe(params.metadata.orderId);
   });
@@ -242,15 +264,17 @@ describe("sponsor routes", () => {
     const { id, caller } = await player();
     await apply("paid", { orderId: randomUUID(), playerId: id });
     await expect(
-      caller.sponsor.checkout({ tier: "sgd-15", ageConfirmed: true }),
+      caller.sponsor.checkout({ tier: "usd-4", cosmeticId: "goldie", ageConfirmed: true }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
   it("the order id is a uuid, the same inside a 10-minute bucket and new after it", () => {
     const at = Date.parse("2026-12-01T10:00:00.000Z");
-    const first = checkoutOrderId("p", "sponsor_sgd_5", at);
+    const first = checkoutOrderId("p", "sponsor_usd_2", "gold-sticker-pack", at);
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(checkoutOrderId("p", "sponsor_sgd_5", at + 60_000)).toBe(first);
-    expect(checkoutOrderId("p", "sponsor_sgd_5", at + 10 * 60_000)).not.toBe(first);
+    expect(checkoutOrderId("p", "sponsor_usd_2", "gold-sticker-pack", at + 60_000)).toBe(first);
+    expect(checkoutOrderId("p", "sponsor_usd_2", "gold-sticker-pack", at + 10 * 60_000)).not.toBe(
+      first,
+    );
   });
 });

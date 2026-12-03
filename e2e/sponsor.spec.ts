@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { analyzeSettled } from "./helpers/settle";
 
-test("guest presses Start on SGD 5 and sees the link prompt with no RedeemDialog", async ({
+test("guest presses Start on USD 2 and sees the link prompt with no RedeemDialog", async ({
   page,
 }) => {
   await page.goto("/sponsor?scenario=guest");
@@ -18,7 +18,7 @@ test("guest presses Start on SGD 5 and sees the link prompt with no RedeemDialog
     page.getByText("Bonus points buy the same things as points you earn."),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: /Start SGD 5\b/ }).click();
+  await page.getByRole("button", { name: /Start USD 2\b/ }).click();
   await expect(page.getByRole("heading", { name: "Save your bones" })).toBeVisible();
   await expect(page.getByText(/Redeem .* points for/)).toHaveCount(0);
 });
@@ -27,13 +27,13 @@ test("linked player sees Start disabled until age checkbox is ticked via keyboar
   page,
 }) => {
   await page.goto("/sponsor?scenario=ok");
-  const startSgd5 = page.getByRole("button", { name: /Start SGD 5\b/ });
-  const startSgd15 = page.getByRole("button", { name: /Start SGD 15/ });
-  const startSgd50 = page.getByRole("button", { name: /Start SGD 50/ });
+  const startUsd2 = page.getByRole("button", { name: /Start USD 2\b/ });
+  const startUsd4 = page.getByRole("button", { name: /Start USD 4/ });
+  const startUsd10 = page.getByRole("button", { name: /Start USD 10/ });
 
-  await expect(startSgd5).toBeDisabled();
-  await expect(startSgd15).toBeDisabled();
-  await expect(startSgd50).toBeDisabled();
+  await expect(startUsd2).toBeDisabled();
+  await expect(startUsd4).toBeDisabled();
+  await expect(startUsd10).toBeDisabled();
   await expect(page.getByText("Tick this box before starting checkout.")).toBeVisible();
 
   const checkbox = page.getByRole("checkbox", {
@@ -44,12 +44,12 @@ test("linked player sees Start disabled until age checkbox is ticked via keyboar
   await page.keyboard.press("Space");
   await expect(checkbox).toBeChecked();
 
-  await expect(startSgd5).toBeEnabled();
-  await expect(startSgd15).toBeEnabled();
-  await expect(startSgd50).toBeEnabled();
+  await expect(startUsd2).toBeEnabled();
+  await expect(startUsd4).toBeEnabled();
+  await expect(startUsd10).toBeEnabled();
 
-  await startSgd5.click();
-  await expect(page).toHaveURL(/\/sponsor\?checkout=done&session_id=fixture-sgd-5/);
+  await startUsd2.click();
+  await expect(page).toHaveURL(/\/sponsor\?checkout=done&session_id=fixture-usd-2/);
   await expect(page.getByText("Thanks. Your gold is already digging.")).toBeVisible();
 });
 
@@ -58,18 +58,18 @@ test("the thank-you card needs the server to confirm the session, not the query 
 }) => {
   await page.goto("/sponsor?scenario=ok&checkout=done");
   await expect(page.getByText("Thanks. Your gold is already digging.")).toHaveCount(0);
-  await page.goto("/sponsor?scenario=ok&checkout=done&session_id=fixture-sgd-5");
+  await page.goto("/sponsor?scenario=ok&checkout=done&session_id=fixture-usd-2");
   await expect(page.getByText("Thanks. Your gold is already digging.")).toBeVisible();
-  await page.goto("/sponsor?scenario=error&checkout=done&session_id=fixture-sgd-5");
+  await page.goto("/sponsor?scenario=error&checkout=done&session_id=fixture-usd-2");
   await expect(page.getByText(/payment did not go through/)).toBeVisible();
 });
 
 test("owned tier displays Owned instead of Start", async ({ page }) => {
   await page.goto("/sponsor?scenario=owned");
-  const sgd5Card = page.locator('[data-tier="sgd-5"]');
+  const sgd5Card = page.locator('[data-tier="usd-2"]');
   await expect(sgd5Card.getByText("Owned", { exact: true })).toBeVisible();
   await expect(sgd5Card.getByRole("button", { name: /Start/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Start SGD 15/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start USD 4/ })).toBeVisible();
 });
 
 test("closed flag renders the sponsor closed page with a link home", async ({ page }) => {

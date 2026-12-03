@@ -282,13 +282,13 @@ describe("stripe order provider", () => {
       const { stripeProvider: configured } = await import("./stripe");
       const result = await configured.createCheckout({
         orderId: ORDER_ID,
-        productName: "OddSketch sponsor: SGD 5",
+        productName: "OddSketch sponsor: USD 2",
         amountMinor: 500,
         currency: "SGD",
         returnUrl: "https://app.test/sponsor?checkout=done&session_id=x",
         cancelUrl: "https://app.test/sponsor?checkout=cancelled",
         idempotencyKey: ORDER_ID,
-        metadata: { orderId: ORDER_ID, playerId: "p1", tier: "sgd-5", productKey: "sponsor_sgd_5" },
+        metadata: { orderId: ORDER_ID, playerId: "p1", tier: "usd-2", productKey: "sponsor_usd_2" },
       });
       expect(result).toEqual({
         checkoutUrl: "https://checkout.stripe.com/c/1",

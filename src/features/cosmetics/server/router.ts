@@ -66,6 +66,7 @@ export const sponsorRouter = createTRPCRouter({
       return startSponsorCheckout(ctx.db, {
         playerId: ctx.ownerId,
         tier: input.tier,
+        cosmeticId: input.cosmeticId,
         now: Date.now(),
       });
     }),

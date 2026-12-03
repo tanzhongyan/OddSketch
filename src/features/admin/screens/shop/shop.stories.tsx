@@ -114,7 +114,7 @@ export const EditFormSuperAdmin: StoryObj = {
           rarity: "unobtainable",
           obtain: "sponsor",
           pricePoints: "",
-          sponsorTier: "sgd-15",
+          sponsorTier: "usd-4",
           image: "/cosmetics/goldie.svg",
         }}
         unitsSold={4}
