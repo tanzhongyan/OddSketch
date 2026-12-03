@@ -40,7 +40,7 @@ describe("LinkCtaView", () => {
     const t = text(render({ conflict: "google" }));
     expect(t).toContain("That Google account already has a player.");
     expect(t).toContain(
-      "Your guest points and items move to that player. Your guest dig history stays behind.",
+      "Your guest points, items and digs move to that player. Days that player already dug keep their own dig.",
     );
     expect(t).toContain("Switch to that player");
     expect(t).toContain("Stay a guest");

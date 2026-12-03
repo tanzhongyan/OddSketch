@@ -61,7 +61,8 @@ export function LinkCtaView({
             That {PROVIDER_LABEL[conflict]} account already has a player.
           </p>
           <p className="m-0 text-pretty text-muted-foreground">
-            Your guest points and items move to that player. Your guest dig history stays behind.
+            Your guest points, items and digs move to that player. Days that player already dug keep
+            their own dig.
           </p>
           <div className="flex flex-wrap gap-3">
             <CrayonButton tone="draw" disabled={pending !== null} onClick={onSwitch}>
