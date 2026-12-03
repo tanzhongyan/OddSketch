@@ -21,7 +21,7 @@ export interface ShopFilters {
   sort: ShopSort;
 }
 
-export const DEFAULT_SORT: ShopSort = "sponsor";
+const DEFAULT_SORT: ShopSort = "sponsor";
 export const DEFAULT_FILTERS: ShopFilters = { kind: "all", rarities: [], sort: DEFAULT_SORT };
 
 const isKind = (value: string | null): value is ShopKind =>
