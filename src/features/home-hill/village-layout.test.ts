@@ -45,12 +45,8 @@ describe("layoutVillage", () => {
     expect(layoutVillage(0, 5, 505)).toEqual({ height: 0, plots: [], rowLedges: [] });
   });
 
-  it("uses string-tag for 1..6 rooms and plank for 7..20 rooms", () => {
-    for (let n = 1; n <= 6; n++) {
-      const layout = layoutVillage(n, 5, 505);
-      expect(layout.plots.every((p) => p.style === "string-tag")).toBe(true);
-    }
-    for (let n = 7; n <= 20; n++) {
+  it("uses plank houses (house on top of its name card, no strings) for 1..20 rooms", () => {
+    for (let n = 1; n <= 20; n++) {
       const layout = layoutVillage(n, 5, 505);
       expect(layout.plots.every((p) => p.style === "plank")).toBe(true);
     }
@@ -172,14 +168,14 @@ describe("Village and StackedVillage markup", () => {
     expect(accessible).toContain("Moon Pie Club, 8 of 8 players, full");
   });
 
-  it("shows the first 3 of 20 rooms and a +17 more link in both Village and StackedVillage", () => {
+  it("shows the first 6 of 20 rooms and a +14 more link in both Village and StackedVillage", () => {
     const twenty = Array.from({ length: 20 }, (_, i) => sampleCard(i + 1));
     const desktopHtml = renderToStaticMarkup(createElement(Village, { rooms: twenty }));
     const stackedHtml = renderToStaticMarkup(createElement(StackedVillage, { rooms: twenty }));
     for (const html of [desktopHtml, stackedHtml]) {
-      expect(html).toContain("+17 more rooms");
+      expect(html).toContain("+14 more rooms");
       expect(html).not.toContain("See all");
     }
-    expect(stackedHtml.match(/data-room-state=/g)).toHaveLength(3);
+    expect(stackedHtml.match(/data-room-state=/g)).toHaveLength(6);
   });
 });

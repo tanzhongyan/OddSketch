@@ -23,7 +23,6 @@ export function NoticeBoard({ request, now = new Date() }: NoticeBoardProps) {
   return (
     <CorkBoard
       data-no-scribble=""
-      data-sky-obstacle=""
       className="max-w-[520px] self-stretch pb-7 before:h-9 after:h-9"
       panelClassName={cn(
         "grid gap-2 p-2 min-[700px]:gap-2.5 min-[700px]:p-2.5",

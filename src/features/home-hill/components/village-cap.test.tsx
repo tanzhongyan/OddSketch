@@ -31,9 +31,9 @@ const renderers = { Village, StackedVillage } as const;
 
 describe.each(Object.entries(renderers))("%s home cap", (_name, Component) => {
   it.each([
-    [3, 3, 0],
-    [4, 3, 1],
-    [20, 3, 17],
+    [6, 6, 0],
+    [7, 6, 1],
+    [20, 6, 14],
   ])("with %i live rooms shows %i houses and +%i more", (live, shown, more) => {
     const html = renderToStaticMarkup(createElement(Component, { rooms: rooms(live) }));
     const hrefs = links(html);
@@ -49,14 +49,14 @@ describe.each(Object.entries(renderers))("%s home cap", (_name, Component) => {
   });
 
   it("puts the more-rooms link after the last house in tab order", () => {
-    const html = renderToStaticMarkup(createElement(Component, { rooms: rooms(4) }));
+    const html = renderToStaticMarkup(createElement(Component, { rooms: rooms(7) }));
     const hrefs = links(html);
     expect(hrefs.at(-1)).toBe("/rooms");
     expect(hrefs.slice(0, -1).every((h) => h.startsWith("/rooms/"))).toBe(true);
   });
 
   it("makes the more-rooms link at least 44px tall", () => {
-    const html = renderToStaticMarkup(createElement(Component, { rooms: rooms(4) }));
+    const html = renderToStaticMarkup(createElement(Component, { rooms: rooms(7) }));
     const tag = html.match(/<a[^>]*href="\/rooms"[^>]*>/)?.[0] ?? "";
     expect(tag).toContain("min-h-11");
   });

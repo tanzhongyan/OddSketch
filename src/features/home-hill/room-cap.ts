@@ -2,7 +2,7 @@ import type { LobbyCard } from "@repo/shared/contract";
 import { sortRoomCards } from "~/features/ghost-rooms";
 
 /** Houses the home page shows in the Ghost Rooms zone. The full list stays on /rooms. */
-export const HOME_ROOMS_SHOWN = 3;
+export const HOME_ROOMS_SHOWN = 6;
 
 /**
  * The first `HOME_ROOMS_SHOWN` live rooms in `sortRoomCards` order, and how many more are live

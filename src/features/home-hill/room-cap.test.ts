@@ -20,25 +20,34 @@ function rooms(n: number): LobbyCard[] {
 }
 
 describe("homeRoomCap", () => {
-  it("shows at most 3 houses", () => {
-    expect(HOME_ROOMS_SHOWN).toBe(3);
+  it("shows at most 6 houses", () => {
+    expect(HOME_ROOMS_SHOWN).toBe(6);
   });
 
   it.each([
     [0, 0],
-    [3, 0],
-    [4, 1],
-    [20, 17],
+    [6, 0],
+    [7, 1],
+    [20, 14],
   ])("with %i live rooms, counts %i more", (live, more) => {
     const cap = homeRoomCap(rooms(live));
-    expect(cap.shown).toHaveLength(Math.min(live, 3));
+    expect(cap.shown).toHaveLength(Math.min(live, 6));
     expect(cap.more).toBe(more);
   });
 
-  it("shows the first 3 rooms in sortRoomCards order", () => {
-    const list = [room("LOW1", 1), room("TOP1", 7), room("MID1", 4), room("MID2", 4)];
+  it("shows the first 6 rooms in sortRoomCards order", () => {
+    const list = [
+      room("LOW1", 1),
+      room("TOP1", 7),
+      room("MID1", 4),
+      room("MID2", 4),
+      room("MID3", 3),
+      room("MID4", 3),
+      room("MID5", 2),
+      room("MID6", 2),
+    ];
     const cap = homeRoomCap(list);
-    expect(cap.shown.map((r) => r.code)).toEqual(["TOP1", "MID1", "MID2"]);
-    expect(cap.more).toBe(1);
+    expect(cap.shown.map((r) => r.code)).toEqual(["TOP1", "MID1", "MID2", "MID3", "MID4", "MID5"]);
+    expect(cap.more).toBe(2);
   });
 });

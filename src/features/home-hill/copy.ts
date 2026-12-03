@@ -20,8 +20,6 @@ export const HOME_COPY = {
     join: "Join by code",
     quick: "Quick join",
     href: "/rooms",
-    forSale: "For sale",
-    emptyPlot: "Empty plot",
   },
   draw: {
     title: "Doodle Requests",

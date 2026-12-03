@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { type RoomState, roomCardState } from "~/features/ghost-rooms";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { cn } from "~/shared/lib/utils";
-import { HOME_COPY } from "../copy";
 import { homeRoomCap } from "../room-cap";
 import { layoutVillage, villageColumns } from "../village-layout";
 import { HouseArt } from "./landmarks";
@@ -103,7 +102,7 @@ function MoreRoomsLink({ count }: { count: number }) {
   );
 }
 
-/** Empty fenced plot with a "For sale" paper notice when 0 public rooms exist. */
+/** Empty fenced plot when 0 public rooms exist. */
 export function EmptyVillagePlot() {
   return (
     <div data-no-scribble="" className="flex flex-col items-start gap-2">
@@ -129,17 +128,6 @@ export function EmptyVillagePlot() {
             />
           ))}
         </svg>
-        {/* A picture only: a paper notice nailed to the fence, not a link or button. */}
-        <div
-          aria-hidden="true"
-          className="relative flex w-fit rotate-2 flex-col items-start rounded-[3px] border-2 border-border bg-card px-3 pt-1.5 pb-2 shadow-[2px_3px_0_var(--color-shadow)]"
-        >
-          <span className="absolute top-1.5 left-1/2 size-2 -translate-x-1/2 rounded-full border border-border bg-house-red" />
-          <span className="mt-2 font-heading text-lg leading-tight text-card-foreground">
-            {HOME_COPY.multiplayer.forSale}
-          </span>
-          <span className="text-sm text-muted-foreground">{HOME_COPY.multiplayer.emptyPlot}</span>
-        </div>
       </div>
     </div>
   );
@@ -169,7 +157,7 @@ export function Village({ rooms }: { rooms: readonly LobbyCard[] }) {
   const { shown: ordered, more } = homeRoomCap(rooms);
   const columns = villageColumns(widthPx);
   const layout = layoutVillage(ordered.length, columns, widthPx);
-  const isPlankMode = ordered.length > 6;
+  const isPlankMode = ordered.length > 0;
 
   return (
     <div ref={containerRef} className="relative w-full">

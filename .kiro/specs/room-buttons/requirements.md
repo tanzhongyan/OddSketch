@@ -8,11 +8,10 @@ On the home hill, with no public room live, the "For sale: Build a room" sign, t
 
 ## Requirements
 
-### B1. The "For sale" sign is a picture
+### B1. The "For sale" notice is removed
 
-1. The empty plot's sign SHALL be a picture, not a link or button: no hover lift, the normal arrow pointer, not in the tab order, hidden from screen readers.
-2. It SHALL look unlike the wood planks: a small paper notice nailed to the fence, reading "For sale" and "Empty plot".
-3. Create room SHALL be the only Create room control in the Ghost Rooms zone.
+1. The empty plot SHALL show only its fence. The "For sale" notice and its "Empty plot" text are removed; no notice replaces them.
+2. Create room SHALL be the only Create room control in the Ghost Rooms zone.
 
 ### B2. Quick join joins
 
@@ -28,8 +27,8 @@ On the home hill, with no public room live, the "For sale: Build a room" sign, t
 
 ## Room list cap
 
-RL1. The Ghost Rooms zone on the home page SHALL show at most 3 house cards: the first 3 rooms in today's sortRoomCards order (most players first).
-RL2. WHEN more than 3 rooms are live, a 4th card SHALL show "+N more rooms" (N = live rooms minus 3), in the house-card style, as a link to /rooms, at least 44px tall, in the tab order after the houses.
-RL3. WHEN 3 or fewer rooms are live, no "+N more rooms" card shows.
+RL1. The Ghost Rooms zone on the home page SHALL show at most 6 house cards: the first 6 rooms in today's sortRoomCards order (fullest first).
+RL2. WHEN more than 6 rooms are live, a 7th card SHALL show "+N more rooms" (N = live rooms minus 6), in the house-card style, as a link to /rooms, at least 44px tall, in the tab order after the houses.
+RL3. WHEN 6 or fewer rooms are live, no "+N more rooms" card shows.
 RL4. The full list stays on /rooms. Check /rooms lists every public room today; if it does not, stop and tell me.
 RL5. Quick join (quickJoinHref) still looks at ALL live rooms, not only the 3 shown.

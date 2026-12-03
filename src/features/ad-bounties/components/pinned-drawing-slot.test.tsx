@@ -50,28 +50,6 @@ describe("PinnedDrawingSlot", () => {
     }
   });
 
-  it("uses the wide pinned layout for the sky boards, not the tall one", () => {
-    const html = renderToStaticMarkup(
-      <PinnedDrawingSlot slot="home-sky-a" drawing={sample} supportHref="/sponsor" />,
-    );
-    expect(html).toContain('data-board-slot="home-sky-a"');
-    expect(html).toContain("w-[136px]");
-    expect(html).not.toContain("w-[268px]");
-  });
-
-  it("shows the drawing at 128x96 with the artist line under it in the 180x140 sky-small board", () => {
-    const html = renderToStaticMarkup(
-      <PinnedDrawingSlot slot="home-sky-b" drawing={sample} supportHref="/sponsor" />,
-    );
-    expect(html).toContain('data-board-slot="home-sky-b"');
-    expect(html).toContain("h-[96px] w-[128px]");
-    expect(html).not.toContain("w-[136px]");
-    expect(html).toContain(sample.artistHandle);
-    for (const attr of extractAttributes(html)) {
-      expect(attr).not.toMatch(BANNED_ATTR_WORDS);
-    }
-  });
-
   it("renders the empty reserved AdSlot frame when drawing is null", () => {
     const html = renderToStaticMarkup(
       <PinnedDrawingSlot slot="home-billboard" drawing={null} supportHref="/sponsor" />,

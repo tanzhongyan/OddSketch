@@ -26,7 +26,7 @@ export function LiveHomeModes({ supportHref }: { supportHref: string | null }) {
     () => (billboard.data ? toHomeRequest(billboard.data.requests, new Date()) : null),
     [billboard.data],
   );
-  const pinned = billboard.data?.pinned ?? [];
+  const pinnedDrawing = billboard.data?.pinned[0] ?? null;
 
   return (
     <HomeModes
@@ -39,23 +39,7 @@ export function LiveHomeModes({ supportHref }: { supportHref: string | null }) {
       billboardSlot={
         <PinnedDrawingSlot
           slot="home-billboard"
-          drawing={pinned[0] ?? null}
-          loading={billboard.isLoading}
-          supportHref={supportHref}
-        />
-      }
-      skyA={
-        <PinnedDrawingSlot
-          slot="home-sky-a"
-          drawing={pinned[1] ?? null}
-          loading={billboard.isLoading}
-          supportHref={supportHref}
-        />
-      }
-      skyB={
-        <PinnedDrawingSlot
-          slot="home-sky-b"
-          drawing={pinned[2] ?? null}
+          drawing={pinnedDrawing}
           loading={billboard.isLoading}
           supportHref={supportHref}
         />

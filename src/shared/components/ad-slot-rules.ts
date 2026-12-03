@@ -1,13 +1,11 @@
 /** Named billboard placements and their fixed box shapes. */
 export const AD_SLOTS = {
   "home-billboard": { shape: "wide" },
-  "home-sky-a": { shape: "sky-wide" },
-  "home-sky-b": { shape: "sky-small" },
   "daily-side": { shape: "tall" },
   "daily-bottom": { shape: "wide" },
   "daily-summary": { shape: "wide" },
   "board-wall": { shape: "wide" },
-} as const satisfies Record<string, { shape: "wide" | "tall" | "sky-wide" | "sky-small" }>;
+} as const satisfies Record<string, { shape: "wide" | "tall" }>;
 
 export type SlotName = keyof typeof AD_SLOTS;
 export type SlotShape = (typeof AD_SLOTS)[SlotName]["shape"];
@@ -33,8 +31,6 @@ export const HOUSE_CARD_HIDE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Unique landmark label per slot so pages with two slots stay axe-clean (`landmark-unique`). */
 export const SLOT_LABELS: Record<SlotName, string> = {
   "home-billboard": "Billboard, home",
-  "home-sky-a": "Billboard, sky left",
-  "home-sky-b": "Billboard, sky right",
   "daily-side": "Billboard, side",
   "daily-bottom": "Billboard, bottom",
   "daily-summary": "Billboard, summary",
@@ -45,8 +41,6 @@ export const SLOT_LABELS: Record<SlotName, string> = {
 export const SLOT_SHAPE_CLASSES: Record<SlotShape, string> = {
   wide: "h-[140px] w-full max-w-[480px]",
   tall: "h-[340px] w-full max-w-[360px] min-[700px]:w-[300px]",
-  "sky-wide": "h-[160px] w-[320px]",
-  "sky-small": "h-[140px] w-[180px]",
 };
 
 /** True while the stored 7-day dismissal deadline has not passed. */
