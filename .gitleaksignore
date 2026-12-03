@@ -1,0 +1,7 @@
+# Test fixtures and RFC documentation examples flagged in historical commits.
+915a0883495dd397ab8dbaf4ca5dfeb0002f872f:src/server/payments/port/contract.test.ts:generic-api-key:10
+e7d29b14d6faf119c5a504bdd61a9690b905f2f3:src/server/payments/port/adyen.test.ts:generic-api-key:6
+12ae555bd48df48b857d401f5a6bbadfe667f9c9:RUNBOOK.md:generic-api-key:89
+73e2f6c0b37354411221696f3567b84694e2eb9b:e2e/admin-gate.spec.ts:generic-api-key:12
+fb76c55260c653b6cf39d316468e2eb0cb147992:workers/vitest.config.ts:generic-api-key:13
+f8bc3dab34a08bd09470380e5656d2b30dea7117:.kiro/specs/platform/design.md:generic-api-key:311

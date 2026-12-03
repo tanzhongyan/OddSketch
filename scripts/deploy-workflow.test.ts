@@ -133,8 +133,13 @@ describe("preview checks workflow", () => {
     expect(Object.keys(jobs)).toEqual(["prepare-preview", "preview"]);
     const prepare = jobs["prepare-preview"] ?? "";
     expect(prepare).toContain("github.event.deployment.environment == 'Preview'");
+    expect(prepare).toContain(
+      "github.event.check_run.pull_requests[0].head.repo.full_name == github.repository",
+    );
     expect(prepare).toMatch(/environment:\s*preview/);
-    expect(prepare).toMatch(/ref:\s*\$\{\{\s*github\.event\.deployment\.sha\s*\}\}/);
+    expect(prepare).toMatch(
+      /ref:\s*\$\{\{\s*github\.event\.deployment\.sha \|\| github\.event\.check_run\.head_sha\s*\}\}/,
+    );
     expect(prepare).toContain("DATABASE_DIRECT_URL");
     expect(prepare).toContain("make db-migrate");
     expect(prepare).toMatch(/working-directory:\s*workers/);
