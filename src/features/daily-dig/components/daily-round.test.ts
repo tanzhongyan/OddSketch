@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { liveMessage } from "./daily-round";
+import { liveMessage, ROUND_GRID_COLUMNS } from "./daily-round";
+
+describe("ROUND_GRID_COLUMNS", () => {
+  it("keeps the drawing widths", () => {
+    expect(ROUND_GRID_COLUMNS).toContain("340px");
+    expect(ROUND_GRID_COLUMNS).toContain("300px");
+    expect(ROUND_GRID_COLUMNS).not.toMatch(/420px|520px/);
+  });
+});
 
 describe("liveMessage", () => {
   it("reads each countdown step", () => {

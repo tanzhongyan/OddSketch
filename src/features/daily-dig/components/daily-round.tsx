@@ -42,6 +42,10 @@ export interface DailyRoundProps {
   className?: string;
 }
 
+/** Shaft column keeps its drawing-phase width during the dig, so it never outgrows the drawing column. */
+export const ROUND_GRID_COLUMNS =
+  "min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]";
+
 /** What a screen reader hears: each countdown step, 10 and 5 seconds left, and the end. */
 export function liveMessage(
   view: Pick<DailyRoundScreenView, "phase" | "countdownStep" | "secondsLeft">,
@@ -289,9 +293,7 @@ export function DailyRound({
     <div
       className={cn(
         "flex flex-col gap-3 min-[700px]:grid min-[700px]:h-[calc(100dvh-152px)] min-[700px]:min-h-[620px] min-[700px]:items-stretch min-[700px]:gap-5",
-        digging
-          ? "min-[700px]:grid-cols-[420px_minmax(0,1fr)] min-[1180px]:grid-cols-[520px_minmax(0,1fr)_300px]"
-          : "min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]",
+        ROUND_GRID_COLUMNS,
         className,
       )}
     >
