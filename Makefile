@@ -85,8 +85,10 @@ security:
 doctor:
 	node scripts/doctor.mjs
 
+# Seeds local Supabase by default; override with SEED_DATABASE_URL=... or pass SEED_ARGS=--allow-remote.
+SEED_DATABASE_URL ?= postgresql://postgres:postgres@127.0.0.1:54322/postgres
 seed:
-	DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bun scripts/seed.ts
+	DATABASE_URL=$(SEED_DATABASE_URL) bun scripts/seed.ts $(SEED_ARGS)
 
 dev-totp:
 	bun scripts/dev-totp.ts

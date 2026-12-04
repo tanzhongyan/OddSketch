@@ -55,6 +55,16 @@ for (const ownerId of tenants) {
   });
 }
 
+async function supabaseAuthUp(url: string | undefined): Promise<boolean> {
+  if (!url) return false;
+  try {
+    const res = await fetch(`${url}/auth/v1/health`, { signal: AbortSignal.timeout(2000) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 const catalogue = await seedCatalogue(db);
 const powerUpRows = await seedPowerUps(db);
 
@@ -62,7 +72,9 @@ const remote = process.argv.slice(2).includes("--allow-remote");
 let devAccounts = "dev accounts skipped for a remote target";
 if (!remote) {
   assertDevAccountTarget(process.env);
-  devAccounts = await seedDevAccounts(db, env);
+  devAccounts = (await supabaseAuthUp(env.NEXT_PUBLIC_SUPABASE_URL))
+    ? await seedDevAccounts(db, env)
+    : "dev accounts skipped: local Supabase Auth is not running (supabase start)";
 }
 
 console.log(
