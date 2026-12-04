@@ -150,3 +150,27 @@ describe("createDbOrderStore.transition", () => {
     expect(a).not.toBe(b);
   });
 });
+
+describe("createDbOrderStore lookups", () => {
+  const store = createDbOrderStore(db);
+
+  it("finds an order by id and returns null for an id that does not exist", async () => {
+    const orderId = await pendingOrder();
+    const found = await store.findById(orderId);
+    expect(found).toMatchObject({
+      id: orderId,
+      status: "pending",
+      amountMinor: 1500,
+      currency: "SGD",
+    });
+    await expect(store.findById(randomUUID())).resolves.toBeNull();
+  });
+
+  it("finds an order by provider and reference, and not under a different provider", async () => {
+    const orderId = await pendingOrder();
+    const [row] = await db.select().from(orders).where(eq(orders.id, orderId));
+    expect(await store.findByRef("adyen", row?.providerRef ?? "")).toMatchObject({ id: orderId });
+    expect(await store.findByRef("stripe", row?.providerRef ?? "")).toBeNull();
+    await expect(store.findByRef("adyen", `missing-${randomUUID()}`)).resolves.toBeNull();
+  });
+});

@@ -301,3 +301,81 @@ describe("handlePortWebhook", () => {
     );
   });
 });
+
+describe("handlePortWebhook: redelivery and receipt lookup branches", () => {
+  it("applies a redelivered event whose earlier row was still only received", async () => {
+    const order = await pendingOrder();
+    const eventId = `evt_${randomUUID()}`;
+    await db.insert(webhookEvents).values({
+      provider: "stripe",
+      eventId,
+      type: "checkout.session.completed",
+      payload: {},
+      orderId: order.id,
+      status: "received",
+    });
+
+    const response = await send(deliver([paidEvent(order, eventId)]));
+    expect(response.status).toBe(200);
+    expect(await statusOf(order.id)).toBe("paid");
+    const [row] = await db
+      .select({ status: webhookEvents.status })
+      .from(webhookEvents)
+      .where(and(eq(webhookEvents.provider, "stripe"), eq(webhookEvents.eventId, eventId)));
+    expect(row?.status).toBe("processed");
+  });
+
+  it("answers 200 and changes no order for an event type the port does not use", async () => {
+    const order = await pendingOrder();
+    const eventId = `evt_${randomUUID()}`;
+    const unused: PortEvent = {
+      eventId,
+      provider: "stripe",
+      type: "unhandled",
+      providerRef: order.providerRef,
+      rawType: "customer.created",
+      payload: {},
+    };
+    const response = await send(deliver([unused]));
+    expect(response.status).toBe(200);
+    expect(await statusOf(order.id)).toBe("pending");
+    expect(sendAdyenReceipt).not.toHaveBeenCalled();
+  });
+
+  it("finds an Adyen order by its provider reference when the event names no order id", async () => {
+    fake.provider.name = "adyen";
+    fake.provider.webhookAck = "[accepted]";
+    const order = await pendingOrder("adyen");
+    const event: PortEvent = { ...paidEvent(order, `evt_${randomUUID()}`, "adyen"), orderId: null };
+    const response = await send(deliver([event]), "adyen");
+    expect(response.status).toBe(200);
+    expect(await statusOf(order.id)).toBe("paid");
+    expect(sendAdyenReceipt).toHaveBeenCalledWith(expect.objectContaining({ id: order.id }));
+  });
+
+  it("logs unknown_order and sends no receipt when an Adyen event matches no order", async () => {
+    fake.provider.name = "adyen";
+    fake.provider.webhookAck = "[accepted]";
+    const event: PortEvent = {
+      ...paidEvent(
+        { id: randomUUID(), providerRef: `cs_missing_${randomUUID()}` },
+        `evt_${randomUUID()}`,
+        "adyen",
+      ),
+      orderId: null,
+    };
+    const response = await send(deliver([event]), "adyen");
+    expect(response.status).toBe(200);
+    expect(sendAdyenReceipt).not.toHaveBeenCalled();
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "webhook.unknown_order" }),
+    );
+  });
+
+  it("sends no Adyen receipt for a Stripe payment", async () => {
+    const order = await pendingOrder();
+    await send(deliver([paidEvent(order, `evt_${randomUUID()}`)]));
+    expect(await statusOf(order.id)).toBe("paid");
+    expect(sendAdyenReceipt).not.toHaveBeenCalled();
+  });
+});

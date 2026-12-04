@@ -1486,3 +1486,68 @@ describe("Property P6: retention touches exactly the expired rows", { timeout: 3
     );
   });
 });
+
+describe("runRetention: each rule reports its own failure", () => {
+  type Method = "delete" | "update";
+  const cases: [string, string, unknown, Method][] = [
+    ["strokes", "strokes", dailySubmissions, "update"],
+    ["rooms", "rooms", rooms, "delete"],
+    ["matchResults", "matchResults", matchResults, "delete"],
+    ["ads", "ads", adEntries, "delete"],
+    ["votes", "votes", votes, "delete"],
+    ["voteIssuances", "voteIssuances", voteIssuances, "delete"],
+    ["adImpressions", "adImpressions", adImpressions, "delete"],
+    ["audit", "audit", adminAudit, "delete"],
+    ["productEvents", "productEvents", productEvents, "delete"],
+    ["partnerApplications", "partnerApplications", partnerApplications, "delete"],
+  ];
+
+  /** Proxy that makes one table's write (delete or update) throw with `thrown`. */
+  const failingOn = (table: unknown, method: Method, thrown: unknown) =>
+    new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === method) {
+          return (t: unknown) => {
+            if (t === table) throw thrown;
+            return (target[method] as (x: unknown) => unknown).call(target, t);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+
+  it.each(cases)(
+    "a failing %s rule is reported under %s and the other rules still run",
+    async (_name, key, table, method) => {
+      const now = new Date();
+      const code = generateRoomCode();
+      trackedRooms.push(code);
+      const hostId = await createPlayer();
+      await db.insert(rooms).values({
+        code,
+        hostId,
+        visibility: "public",
+        lastActivityAt: new Date(now.getTime() - ROOM_EXPIRY_MS - 60_000),
+      });
+
+      const report: RetentionReport = await runRetention(
+        failingOn(table, method, new Error(`fail ${key}`)),
+        now,
+      );
+
+      expect(report.errors).toEqual({ [key]: `fail ${key}` });
+      if (key !== "rooms") {
+        // The stale room is still removed: the failing rule did not stop the rooms rule.
+        expect(report.roomsDeleted).toBe(1);
+      }
+    },
+  );
+
+  it.each(cases)(
+    "records a non-Error throw from the %s rule as its string value",
+    async (_name, key, table, method) => {
+      const report = await runRetention(failingOn(table, method, "socket reset"), new Date());
+      expect(report.errors).toEqual({ [key]: "socket reset" });
+    },
+  );
+});
