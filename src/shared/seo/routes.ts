@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { site } from "~/shared/config/site";
 
 type ChangeFrequency = NonNullable<MetadataRoute.Sitemap[number]["changeFrequency"]>;
 
@@ -13,6 +14,8 @@ export interface SeoRoute {
   tree?: boolean;
   changeFrequency?: ChangeFrequency;
   priority?: number;
+  /** ISO date the page last changed, for pages that change on a known date such as legal copy. */
+  modified?: string;
   /** Share card title when it should differ from `title`. */
   ogTitle?: string;
   /** Line under the title on the route's share card. */
@@ -99,6 +102,7 @@ export const seoRoutes = [
   },
   {
     path: "/privacy",
+    modified: site.legal.effectiveDate,
     title: "Privacy",
     description:
       "How OddSketch collects, uses and deletes your data, which services help run the game, and how to ask for a copy or deletion.",
@@ -108,6 +112,7 @@ export const seoRoutes = [
   },
   {
     path: "/terms",
+    modified: site.legal.effectiveDate,
     title: "Terms",
     description:
       "The terms for playing OddSketch: your drawings, fair play, points and cosmetics, sponsor purchases, age limits and changes.",
@@ -117,6 +122,7 @@ export const seoRoutes = [
   },
   {
     path: "/refund",
+    modified: site.legal.effectiveDate,
     title: "Refunds",
     description:
       "The refund policy for OddSketch sponsor purchases: one-off payments, how to ask within 14 days, and what a refund removes.",

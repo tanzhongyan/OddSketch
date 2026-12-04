@@ -41,6 +41,18 @@ describe("robots and sitemap", () => {
     }
   });
 
+  it("the sitemap dates only the legal pages, with their effective date", async () => {
+    const dated = (await sitemap())
+      .filter((entry) => entry.lastModified)
+      .map((entry) => [new URL(entry.url).pathname, entry.lastModified]);
+    const effective = new Date(site.legal.effectiveDate);
+    expect(dated).toEqual([
+      ["/privacy", effective],
+      ["/terms", effective],
+      ["/refund", effective],
+    ]);
+  });
+
   it("the sitemap lists the play routes that were missing", async () => {
     const paths = (await sitemap()).map((entry) => new URL(entry.url).pathname);
     expect(paths).toEqual(expect.arrayContaining(["/daily", "/rooms", "/shop", "/sponsor"]));
