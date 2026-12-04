@@ -23,7 +23,6 @@ describe("daily-dig index barrel", () => {
       "totalDepth",
       "MAX_TOTAL_METRES",
       "currentStreak",
-      "buildShareText",
       "buildShareCard",
       "TIER_SQUARE",
       "FAIL_SQUARE",

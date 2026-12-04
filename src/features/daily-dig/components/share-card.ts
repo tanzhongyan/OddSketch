@@ -6,6 +6,7 @@ import {
   rasterizeStrokes,
 } from "~/features/canvas-engine";
 import { site } from "~/shared/config/site";
+import { readToken } from "~/shared/lib/canvas-card";
 import { layerById, layerOf } from "../layers";
 import type { RunSummary, Tier } from "../run/model";
 import { cumulativeDepths } from "../run/view";
@@ -69,12 +70,6 @@ const TIER_TOKEN: Record<Tier, string> = {
 
 const SHAFT = { x: 340, y: 230, w: 400, h: 840 };
 const THUMB = 120;
-
-function readToken(name: string, fallback: string): string {
-  if (typeof document === "undefined") return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
 
 function drawingCanvas(drawing: Drawing): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;

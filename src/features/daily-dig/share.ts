@@ -26,14 +26,6 @@ export interface ShareCard {
   accountName?: string;
 }
 
-export function buildShareText(r: { dayNumber: number; rounds: readonly ShareRound[] }): string {
-  const total = r.rounds.reduce((sum, round) => sum + round.metres, 0);
-  const strip = r.rounds
-    .map((round) => (round.tier === null ? FAIL_SQUARE : TIER_SQUARE[round.tier]))
-    .join("");
-  return `OddSketch Daily Dig #${r.dayNumber} · ${total} m · ${strip}`;
-}
-
 export function buildShareCard(r: {
   dayNumber: number;
   date: string;

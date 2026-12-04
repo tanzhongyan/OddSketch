@@ -98,7 +98,6 @@ export {
 } from "./schemas/daily";
 export {
   buildShareCard,
-  buildShareText,
   FAIL_SQUARE,
   type ShareCard,
   type ShareRound,
