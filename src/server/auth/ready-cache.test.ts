@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionUser } from "./index";
-import { createReadyCache } from "./ready-cache";
+import { createReadyCache, forgetReady } from "./ready-cache";
 
 const session = (id: string, linked = false, provider: string | null = null): SessionUser => ({
   id,
@@ -54,5 +54,16 @@ describe("createReadyCache", () => {
     await check(db, session("c"));
     await check(db, session("a"));
     expect(ensure).toHaveBeenCalledTimes(4);
+  });
+
+  it("rechecks a user forgotten after a merge", async () => {
+    const ensure = vi.fn(async () => "ready" as const);
+    const check = createReadyCache(ensure, { ttlMs: 1_000, now: () => 0 });
+    await check(db, session("a"));
+    await check(db, session("b"));
+    forgetReady("a");
+    await check(db, session("a"));
+    await check(db, session("b"));
+    expect(ensure).toHaveBeenCalledTimes(3);
   });
 });

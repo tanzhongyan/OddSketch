@@ -2,6 +2,7 @@ import type { MergeGuestOutput } from "@repo/shared/contract";
 import { and, eq, inArray, ne, notInArray } from "drizzle-orm";
 import { balanceOf, earnPoints, spendPoints } from "~/features/points";
 import { appError } from "~/server/api/app-error";
+import { forgetReady } from "~/server/auth/ready-cache";
 import { verifyAccessToken } from "~/server/auth/verify";
 import type { Db } from "~/server/db";
 import { adEntries, dailySubmissions, inventory, players } from "~/server/db/schema";
@@ -107,6 +108,9 @@ export async function mergeGuest(
     return { result: { merged: true, points: balance, items: moved.length }, deleteGuest: true };
   });
 
-  if (outcome.deleteGuest) await deleteGuestUser(guestId);
+  if (outcome.deleteGuest) {
+    forgetReady(guestId);
+    await deleteGuestUser(guestId);
+  }
   return outcome.result;
 }
