@@ -21,6 +21,7 @@ const OFFER_ICONS: Record<PowerUpId, LucideIcon> = {
 };
 
 const LINK_REASON = "Link your account to use power-ups";
+const LINK_LABEL = "Login to unlock power-ups";
 
 function costBadge(cost: PowerUpCost): string {
   switch (cost.kind) {
@@ -73,18 +74,18 @@ export function PowerUpButton({
   else if (disabled || offers.length === 0) blockedLabel = "Power-ups";
 
   if (blockedLabel !== null) {
-    // The link reason is long: the button shows a short visible label and keeps the reason as its accessible name.
+    // The link reason is long: the button shows a short label, and its name starts with that label then gives the reason.
     const isLinkReason = blockedLabel === LINK_REASON;
     return (
       <CrayonButton
         ref={buttonRef}
         tone="secondary"
         disabled
-        aria-label={isLinkReason ? LINK_REASON : undefined}
+        aria-label={isLinkReason ? `${LINK_LABEL}: ${LINK_REASON.toLowerCase()}` : undefined}
         className={cn("min-h-12 px-4 py-1.5 text-xl whitespace-normal", className)}
       >
         <Sparkles aria-hidden="true" className="size-5 shrink-0" />
-        <span>{isLinkReason ? "Login to unlock power-ups" : blockedLabel}</span>
+        <span>{isLinkReason ? LINK_LABEL : blockedLabel}</span>
       </CrayonButton>
     );
   }

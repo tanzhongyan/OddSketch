@@ -17,8 +17,10 @@ describe("PowerUpButton when the player has no linked account", () => {
     expect(html).not.toContain(">Link your account");
   });
 
-  it("keeps the full reason as the accessible name", () => {
+  it("names the button by its visible label followed by the full reason", () => {
     const html = renderToStaticMarkup(<PowerUpButton {...base} isLinked={false} />);
-    expect(html).toContain('aria-label="Link your account to use power-ups"');
+    expect(html).toContain(
+      'aria-label="Login to unlock power-ups: link your account to use power-ups"',
+    );
   });
 });

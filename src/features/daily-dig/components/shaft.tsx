@@ -256,22 +256,23 @@ export function Shaft({
 
   return (
     <div
-      role="img"
-      aria-label={shaftLabel(totalMetres)}
       className={cn("relative w-full max-w-xs", className)}
       style={{ aspectRatio: `${SHAFT_VIEW_WIDTH} / ${height}` }}
     >
-      {svg}
-      {ticks.map((m) => (
-        <span
-          key={m}
-          aria-hidden="true"
-          className="absolute left-2 -translate-y-1/2 rounded-[5px_8px_5px_8px] border-[2.5px] border-border bg-card px-1.5 py-0.5 font-pixel text-sm leading-none whitespace-nowrap text-foreground"
-          style={{ top: `${((m * SHAFT_PX_PER_METRE) / height) * 100}%` }}
-        >
-          {m} m
-        </span>
-      ))}
+      {/* The picture is its own image so the markers' buttons stay outside it. */}
+      <div role="img" aria-label={shaftLabel(totalMetres)} className="absolute inset-0">
+        {svg}
+        {ticks.map((m) => (
+          <span
+            key={m}
+            aria-hidden="true"
+            className="absolute left-2 -translate-y-1/2 rounded-[5px_8px_5px_8px] border-[2.5px] border-border bg-card px-1.5 py-0.5 font-pixel text-sm leading-none whitespace-nowrap text-foreground"
+            style={{ top: `${((m * SHAFT_PX_PER_METRE) / height) * 100}%` }}
+          >
+            {m} m
+          </span>
+        ))}
+      </div>
       {markers.map((marker, i) => (
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: markers are positional and never reorder
