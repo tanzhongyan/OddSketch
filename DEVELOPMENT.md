@@ -56,23 +56,9 @@ Follow these setup steps in order:
    Requires Supabase CLI 3.4.0 or newer.
 
 4. **Copy Supabase credentials**:
-   Run `supabase status`, then copy the API URL (e.g. `http://127.0.0.1:54321`) and anon key into `.env` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Copy `.env.example` to `.env` if you have not already.
+   Run `supabase status`, then copy the API URL (e.g. `http://127.0.0.1:54321`) and anon key into `.env` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Copy `.env.example` to `.env` if you have not already. In `.env` these two lines start with `#`; remove the `#` so they take effect.
 
-5. **Start test PostgreSQL**:
-
-   ```bash
-   docker-compose up -d postgres
-   ```
-
-   Starts the local PostgreSQL container defined in `compose.yaml`.
-
-6. **Run migrations**:
-
-   ```bash
-   make db-migrate
-   ```
-
-7. **Verify environment**:
+5. **Verify environment**:
 
    ```bash
    make doctor
@@ -80,7 +66,7 @@ Follow these setup steps in order:
 
    `make doctor` checks your environment, database reachability, and migration state.
 
-8. **Run test suites**:
+6. **Run test suites**:
 
    ```bash
    make test-unit
@@ -88,7 +74,7 @@ Follow these setup steps in order:
    make smoke-rls
    ```
 
-9. **Start the development server**:
+7. **Start the development server**:
 
    ```bash
    make dev

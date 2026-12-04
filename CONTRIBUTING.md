@@ -2,12 +2,13 @@
 
 ## Prerequisites
 
-| Tool     | Version source                     | Install                               |
-| -------- | ---------------------------------- | ------------------------------------- |
-| Bun      | `packageManager` in `package.json` | <https://bun.sh>                      |
-| Node.js  | `engines.node` in `package.json`   | <https://nodejs.org>                  |
-| Docker   | any current version                | <https://docs.docker.com/get-docker/> |
-| GNU Make | any version                        | your package manager                  |
+| Tool         | Version source                     | Install                                                                  |
+| ------------ | ---------------------------------- | ------------------------------------------------------------------------ |
+| Bun          | `packageManager` in `package.json` | <https://bun.sh>                                                         |
+| Node.js      | `engines.node` in `package.json`   | <https://nodejs.org>                                                     |
+| Docker       | any current version                | <https://docs.docker.com/get-docker/>                                    |
+| Supabase CLI | 3.4.0 or later                     | <https://supabase.com/docs/guides/local-development/cli/getting-started> |
+| GNU Make     | any version                        | your package manager                                                     |
 
 All other tools (Biome, knip, fallow, ast-grep, lefthook, markdownlint) install from `package.json`.
 
@@ -19,6 +20,8 @@ bun run dev:setup
 ```
 
 You see `[READY] Environment is ready.` at the end.
+
+For Supabase, the test database and the dev server, follow the full steps in [DEVELOPMENT.md](DEVELOPMENT.md#local-setup).
 
 ## Daily loop
 
