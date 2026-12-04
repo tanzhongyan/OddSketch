@@ -65,17 +65,26 @@ export const feedback = pgTable(
 ).enableRLS();
 
 /** A player is a Supabase user id (guest or linked). Created lazily by `ensurePlayer`. */
-export const players = pgTable("players", (d) => ({
-  id: d.uuid("id").primaryKey(),
-  handle: d.varchar("handle", { length: 40 }).notNull(),
-  character: d.varchar("character", { length: 32 }).notNull().default("ghost"),
-  linkedProvider: d.varchar("linked_provider", { length: 64 }),
-  createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  isSeed: d.boolean("is_seed").notNull().default(false),
-  /** The player a merged guest's rows were moved to. Set once, then never played again. */
-  mergedInto: d.uuid("merged_into"),
-  mergedAt: d.timestamp("merged_at", { withTimezone: true }),
-})).enableRLS();
+export const players = pgTable(
+  "players",
+  (d) => ({
+    id: d.uuid("id").primaryKey(),
+    handle: d.varchar("handle", { length: 40 }).notNull(),
+    character: d.varchar("character", { length: 32 }).notNull().default("ghost"),
+    linkedProvider: d.varchar("linked_provider", { length: 64 }),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    isSeed: d.boolean("is_seed").notNull().default(false),
+    /** The player a merged guest's rows were moved to. Set once, then never played again. */
+    mergedInto: d.uuid("merged_into"),
+    mergedAt: d.timestamp("merged_at", { withTimezone: true }),
+  }),
+  // profile.me asks whether another live player shares the handle, ignoring case.
+  (t) => [
+    index("players_handle_lower_idx")
+      .on(sql`lower(${t.handle})`)
+      .where(sql`${t.mergedInto} is null`),
+  ],
+).enableRLS();
 
 /** One prompt per UTC day for daily-dig: 7 theme ids in round order and a challenge flag. */
 export const dailyPrompts = pgTable(

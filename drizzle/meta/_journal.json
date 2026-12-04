@@ -15,6 +15,13 @@
       "when": 1796363654039,
       "tag": "0001_seed",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796367952332,
+      "tag": "0002_married_frank_castle",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+CREATE INDEX "players_handle_lower_idx" ON "players" USING btree (lower("handle")) WHERE "players"."merged_into" is null;
