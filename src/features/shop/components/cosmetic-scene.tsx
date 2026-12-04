@@ -23,12 +23,17 @@ export function sceneOf(items: Record<CosmeticKind, Cosmetic | null>): {
 
 /** The equipped character inside the equipped frame, drawn in a 64 unit box. */
 function Portrait({ look, x, y, size }: { look: Look; x: number; y: number; size: number }) {
+  // No scale() here: Safari rasterises a small <image> at its local size before the
+  // parent scale, so the picture looks blurry. Each box is given in final units.
+  const k = size / 64;
   return (
-    <g transform={`translate(${x} ${y}) scale(${size / 64})`}>
-      <rect x="9" y="9" width="46" height="46" className="fill-chip" />
-      {look.character ? <image href={look.character} x="12" y="16" width="42" height="42" /> : null}
-      {look.frame ? <image href={look.frame} width="64" height="64" /> : null}
-    </g>
+    <>
+      <rect x={x + 9 * k} y={y + 9 * k} width={46 * k} height={46 * k} className="fill-chip" />
+      {look.character ? (
+        <image href={look.character} x={x + 12 * k} y={y + 16 * k} width={42 * k} height={42 * k} />
+      ) : null}
+      {look.frame ? <image href={look.frame} x={x} y={y} width={size} height={size} /> : null}
+    </>
   );
 }
 
