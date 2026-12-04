@@ -11,6 +11,11 @@ describe("GuessBubble reserve", () => {
     expect(html).not.toContain("Ghost says: <b");
   });
 
+  it("reserves a typical guess width while empty, so the row never wraps when a guess appears", () => {
+    const html = renderToStaticMarkup(<GuessBubble guess={null} reserve />);
+    expect(html).toMatch(/<p[^>]*min-w-\[17rem\]/);
+  });
+
   it("still shows the guess normally when reserved", () => {
     const html = renderToStaticMarkup(
       <GuessBubble guess={{ label: "pizza", confidence: 0.62 }} reserve />,

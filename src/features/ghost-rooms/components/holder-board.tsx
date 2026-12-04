@@ -62,7 +62,7 @@ export function HolderBoard({
         <DrawingCanvas
           controller={controller}
           pen={pen}
-          className="min-w-0 min-[700px]:order-1 min-[700px]:flex-1 min-[1180px]:aspect-auto min-[1180px]:h-[calc(100dvh-440px)] min-[1180px]:min-h-[300px] [&>div]:outline-4 [&>div]:outline-offset-2 [&>div]:outline-brand-purple [&>div]:outline-solid"
+          className="min-w-0 min-[700px]:order-1 min-[700px]:flex-1 min-[1180px]:h-[calc(100dvh-440px)] min-[1180px]:min-h-[300px] [&>div]:outline-4 [&>div]:outline-offset-2 [&>div]:outline-brand-purple [&>div]:outline-solid"
         />
       </div>
       <div

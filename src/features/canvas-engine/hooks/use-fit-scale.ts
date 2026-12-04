@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "../constants";
 import { fitScale } from "../geometry";
 
-/** Any scale that fits, to a hundredth, never below half size. */
+/** The exact scale that fits, never below half size. Unrounded, so the board reaches the full box. */
 function looseScale(width: number, height: number): number {
   const fit = Math.min(width / CANVAS_WIDTH, height / CANVAS_HEIGHT);
-  return Number.isFinite(fit) ? Math.max(0.5, Math.floor(fit * 100) / 100) : 1;
+  return Number.isFinite(fit) ? Math.max(0.5, fit) : 1;
 }
 
 /**

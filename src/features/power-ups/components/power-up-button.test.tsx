@@ -11,9 +11,9 @@ const base = {
 };
 
 describe("PowerUpButton when the player has no linked account", () => {
-  it("shows the short visible label Power-ups, not the sentence", () => {
+  it("shows the visible label Login to unlock power-ups, not the link sentence", () => {
     const html = renderToStaticMarkup(<PowerUpButton {...base} isLinked={false} />);
-    expect(html).toContain("<span>Power-ups</span>");
+    expect(html).toContain("<span>Login to unlock power-ups</span>");
     expect(html).not.toContain(">Link your account");
   });
 

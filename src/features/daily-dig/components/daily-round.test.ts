@@ -10,9 +10,15 @@ describe("ROUND_GRID_COLUMNS", () => {
 });
 
 describe("CONTROLS_ROW_CLASS", () => {
-  it("fixes the controls row height from 700 px up, so a wrap cannot resize the canvas", () => {
-    expect(CONTROLS_ROW_CLASS).toMatch(/min-\[700px\]:h-\[\d+px\]/);
-    expect(CONTROLS_ROW_CLASS).toMatch(/min-\[1180px\]:h-\[\d+px\]/);
+  it("sets no fixed height, so the board gets the rest of the column", () => {
+    expect(CONTROLS_ROW_CLASS).not.toMatch(/(^|\s)(min-\[\d+px\]:)?h-\[/);
+    expect(CONTROLS_ROW_CLASS).toContain("min-h-15");
+  });
+
+  it("has no fixed height, and reserves only the two-line guess state (118 px) from 700 px", () => {
+    expect(CONTROLS_ROW_CLASS).not.toMatch(/(^|\s)(min-\[\d+px\]:)?h-\[\d+px\]/);
+    expect(CONTROLS_ROW_CLASS).toContain("min-[700px]:min-h-[118px]");
+    expect(CONTROLS_ROW_CLASS).not.toMatch(/218|176/);
   });
 });
 

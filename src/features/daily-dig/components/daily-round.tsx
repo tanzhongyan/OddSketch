@@ -33,7 +33,7 @@ export interface DailyRoundProps {
   view: DailyRoundScreenView;
   today: Pick<RunToday, "date" | "themes" | "challenge">;
   tool: DigTool;
-  /** Where the power-up button goes, beside the submit button while drawing or paused. */
+  /** The power-up button, drawn at the end of the colour row in the ToolDock while drawing or paused. */
   powerUpSlot?: ReactNode;
   /** Active PeekPanel or DepthHintList, placed beside the canvas on wide screens and above it on phones. */
   powerUpPanel?: ReactNode;
@@ -51,11 +51,12 @@ export const ROUND_GRID_COLUMNS =
   "min-[700px]:grid-cols-[300px_minmax(0,1fr)] min-[1180px]:grid-cols-[340px_minmax(0,1fr)_300px]";
 
 /**
- * The row under the canvas: the guess, the submit button and the power-up slot. From 700 px its
- * height is fixed, so the canvas above keeps its size when a guess or the status line appears.
+ * The row under the canvas: the guess and the submit button. It has no fixed height: the guess
+ * space is reserved by `reserveGuess`, and the status lines around it keep their own reserved
+ * lines. The power-up button sits in the colour row of the ToolDock, not here.
  */
 export const CONTROLS_ROW_CLASS =
-  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:h-[218px] min-[1180px]:h-[176px]";
+  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:min-h-[118px]";
 
 /** What a screen reader hears: each countdown step, 10 and 5 seconds left, and the end. */
 export function liveMessage(
@@ -304,7 +305,7 @@ export function DailyRound({
   const grid = (shaft: ReactNode, centre: ReactNode) => (
     <div
       className={cn(
-        "flex flex-col gap-3 min-[700px]:grid min-[700px]:h-[calc(100dvh-152px)] min-[700px]:min-h-[620px] min-[700px]:items-stretch min-[700px]:gap-5",
+        "flex flex-col gap-3 min-[700px]:grid min-[700px]:min-h-[max(620px,calc(100dvh-152px))] min-[1180px]:h-[calc(100dvh-152px)] min-[700px]:items-stretch min-[700px]:gap-5",
         ROUND_GRID_COLUMNS,
         className,
       )}
@@ -429,7 +430,7 @@ export function DailyRound({
             ) : null}
             <DrawingCanvas
               controller={view.controller}
-              className="min-w-0 min-[700px]:order-1 min-[700px]:aspect-auto min-[700px]:min-h-0 min-[700px]:flex-1"
+              className="min-w-0 min-[700px]:order-1 min-[700px]:aspect-auto min-[700px]:min-h-[191px] min-[700px]:min-w-[251px] min-[700px]:flex-1"
             />
           </div>
           {phase === "submitting" ? (
@@ -453,7 +454,6 @@ export function DailyRound({
                   reserveGuess
                   onSubmit={() => view.submit()}
                 />
-                {powerUpSlot}
                 {powerUpStatus ? (
                   <p
                     role="status"
@@ -471,6 +471,7 @@ export function DailyRound({
             pens={owned.pens}
             selectedPen={owned.selectedPen}
             onPickPen={owned.pickPen}
+            powerUps={powerUpSlot}
           />
           {powerUpDialog}
         </>
