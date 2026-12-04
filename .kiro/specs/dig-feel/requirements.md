@@ -19,6 +19,10 @@ Repro on 2026-12-04, on code from before WeiShen's commits:
 
 ## Requirements
 
+### DF0 Goal
+
+Owner (2026-12-04, after a soft review of WeiShen's work): watching the dig SHALL feel fun and exciting, and the excitement SHALL scale with rarity. A common answer is a quick, satisfying dig; a rare answer (tier 4 and up) builds anticipation and lands a big payoff; the rarest tier is the most dramatic moment in the game. Every item below serves this goal, and any item already met on main is dropped.
+
 ### DF1 Strikes drive depth
 
 1. Depth SHALL advance in discrete steps, one per shovel strike, each step landing on the strike's impact frame. The number of strikes grows with dig depth.
@@ -42,6 +46,12 @@ Repro on 2026-12-04, on code from before WeiShen's commits:
 1. The depth counter and the "Reached <layer>" line SHALL agree at every frame. The line appears when the counter lands.
 2. Hide the percentile until it's ready or when it's 0; never show "Deeper than 0%".
 3. Secondary calls to action SHALL use button tokens that pass `make contrast`.
+
+### DF4b Rarity payoff
+
+1. Each tier SHALL have a distinct, escalating payoff: strike count and tempo, shake strength, particles, sound pitch or layering, and the reveal of the reached layer. Tiers 1 to 3 stay short; tiers 4 to 6 add a build-up beat before the final strike and a bigger landing.
+2. The rarest tier SHALL add one unique moment no other tier has (for example a slow-motion final strike, a flash of the layer's gem, and a louder reveal).
+3. The total dig time budget still holds, and `prefers-reduced-motion` keeps the escalation through sound and text rather than motion.
 
 ### DF5 Proof
 

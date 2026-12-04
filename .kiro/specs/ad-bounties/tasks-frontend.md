@@ -35,7 +35,7 @@ The screens import only these. They never import `~/server/**` and never send a 
 - `ABD` means `src/features/ad-bounties`.
 - `"use client"` files never import `~/server/**` or `server-only`.
 - Tokens from `packages/shared/tokens.ts`, primitives from `src/shared/components/ui/` and `src/shared/components/crayon/`. No raw hex, no raw `<button>` or `<input>`.
-- Player-facing copy never uses ad, ads, advert, sponsor, brand or bounty (S58). It says "Request", "drawing" and "Requested by <name>".
+- Player-facing Request copy stays playful and never reads like an ad (S58). It says "Request", "drawing" and "Requested by <name>".
 - Blind duels: the vote screen never shows an artist, a rating or a vote count, in the DOM, props or story data.
 - A requester link opens with `target="_blank"` and `rel="noopener noreferrer"`.
 - Every screen has ready, loading, empty and error states, keyboard access and accessible names.
