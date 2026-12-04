@@ -12,8 +12,13 @@ Status is "done" when every task box is ticked, and "open (N)" with the count of
 | [app-shell-and-comfort](app-shell-and-comfort/)         | Header sign-in, account panel, home page, legal pages              | done                                  |
 | [backend-hardening](backend-hardening/)                 | Shared helpers and small fixes after the backend review            | done                                  |
 | [canvas-engine](canvas-engine/)                         | Canvas, palette, strokes, recorder and replay                      | done                                  |
+| [cosmetic-art-sharp](cosmetic-art-sharp/) | Cosmetic SVGs render at 512 px so profile art stays sharp | WeiShen, shipped; boxes not ticked |
 | [cosmetics-in-play](cosmetics-in-play/)                 | Frames, pen effects and characters shown in play                   | done                                  |
 | [daily-dig](daily-dig/)                                 | The solo daily run: themes, rounds, dig, summary                   | done                                  |
+| [daily-dig-card-layout](daily-dig-card-layout/) | Daily end-screen cards: bigger, alternating, never touching | WeiShen, shipped; boxes not ticked |
+| [daily-dig-confetti](daily-dig-confetti/) | Daily confetti bursts from the depth number | WeiShen, shipped; boxes not ticked |
+| [daily-dig-drawing-viewer](daily-dig-drawing-viewer/) | Full-size drawing viewer on the Daily end screen | WeiShen, shipped; boxes not ticked |
+| [daily-dig-explosive-hit](daily-dig-explosive-hit/) | Hit-stop, dirt fountain, layer break and crunchy dig sound | WeiShen, shipped; boxes not ticked |
 | [db-hardening](db-hardening/)                           | Database integrity gaps from the platform review                   | done                                  |
 | [db-squash-reset](db-squash-reset/)                     | Wipe production and squash to one migration                        | open (6)                              |
 | [dev-acceleration](dev-acceleration/)                   | Faster local gates and hooks                                       | open (3)                              |
