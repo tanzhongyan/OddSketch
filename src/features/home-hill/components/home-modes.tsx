@@ -68,6 +68,7 @@ function Fact({ icon: Icon, children }: { icon?: LucideIcon; children: React.Rea
 function ModeSign({
   mode,
   id,
+  href,
   icon: Icon,
   title,
   line,
@@ -75,6 +76,7 @@ function ModeSign({
 }: {
   mode: Mode;
   id: string;
+  href: string;
   icon: LucideIcon;
   title: string;
   line: string;
@@ -93,17 +95,27 @@ function ModeSign({
     >
       <h2
         id={id}
-        className="m-0 flex items-center gap-2.5 font-heading text-[28px] leading-[1.05] font-normal min-[700px]:text-[32px] min-[1700px]:text-4xl"
+        className="m-0 font-heading text-[28px] leading-[1.05] font-normal min-[700px]:text-[32px] min-[1700px]:text-4xl"
       >
-        <span
+        <Link
+          href={href}
           className={cn(
-            "inline-flex size-[30px] shrink-0 items-center justify-center rounded-[50%_46%_52%_44%] border-2 border-border p-1 min-[700px]:size-[34px]",
-            signChip[mode],
+            "flex items-center gap-2.5 text-inherit no-underline outline-none cursor-pointer",
+            // The stretched layer covers the whole sign, so a tap anywhere on it follows the link.
+            "after:absolute after:inset-0 after:content-['']",
+            "focus-visible:after:outline-3 focus-visible:after:outline-offset-3 focus-visible:after:outline-ring focus-visible:after:outline-dashed",
           )}
         >
-          <Icon aria-hidden="true" className="size-full" strokeWidth={2.2} />
-        </span>
-        {title}
+          <span
+            className={cn(
+              "inline-flex size-[30px] shrink-0 items-center justify-center rounded-[50%_46%_52%_44%] border-2 border-border p-1 min-[700px]:size-[34px]",
+              signChip[mode],
+            )}
+          >
+            <Icon aria-hidden="true" className="size-full" strokeWidth={2.2} />
+          </span>
+          {title}
+        </Link>
       </h2>
       <p className="m-0 text-base leading-[1.3] font-semibold text-pretty min-[700px]:text-[17px]">
         {line}
@@ -256,6 +268,7 @@ export function HomeModes({
             <ModeSign
               mode="daily"
               id="home-daily"
+              href={HOME_COPY.daily.href}
               icon={Shovel}
               title={HOME_COPY.daily.title}
               line={HOME_COPY.daily.line}
@@ -295,6 +308,7 @@ export function HomeModes({
             <ModeSign
               mode="multiplayer"
               id="home-rooms"
+              href={HOME_COPY.multiplayer.href}
               icon={Users}
               title={HOME_COPY.multiplayer.title}
               line={HOME_COPY.multiplayer.line}
@@ -343,6 +357,7 @@ export function HomeModes({
             <ModeSign
               mode="draw"
               id="home-draw"
+              href={HOME_COPY.draw.href}
               icon={Pencil}
               title={HOME_COPY.draw.title}
               line={HOME_COPY.draw.line}

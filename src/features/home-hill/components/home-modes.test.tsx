@@ -1,0 +1,49 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { HOME_COPY } from "../copy";
+import { DEMO_DAILY, DEMO_REQUEST, makeDemoRooms } from "../demo";
+import { HomeModes } from "./home-modes";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+
+function render() {
+  return renderToStaticMarkup(
+    createElement(HomeModes, {
+      daily: DEMO_DAILY,
+      rooms: makeDemoRooms(2),
+      request: DEMO_REQUEST,
+    }),
+  );
+}
+
+/** Every anchor in the markup as its href and its text with tags removed. */
+function anchors(html: string): { href: string; text: string }[] {
+  return [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
+    href: m[1] ?? "",
+    text: (m[2] ?? "").replace(/<[^>]*>/g, "").trim(),
+  }));
+}
+
+const signs = [
+  { title: HOME_COPY.daily.title, href: "/daily", line: HOME_COPY.daily.line },
+  { title: HOME_COPY.multiplayer.title, href: "/rooms", line: HOME_COPY.multiplayer.line },
+  { title: HOME_COPY.draw.title, href: "/board", line: HOME_COPY.draw.line },
+] as const;
+
+describe("home signs", () => {
+  it.each(signs)("makes $title a link to $href named by its title only", ({ title, href }) => {
+    const found = anchors(render()).filter((a) => a.text === title);
+    expect(found).toEqual([{ href, text: title }]);
+  });
+
+  it.each(signs)("keeps the line of $title as plain text", ({ line }) => {
+    expect(render()).toContain(line);
+  });
+
+  it("keeps the daily facts as plain text", () => {
+    const html = render();
+    for (const fact of HOME_COPY.daily.facts) expect(html).toContain(fact);
+    for (const fact of HOME_COPY.draw.facts) expect(html).toContain(fact);
+  });
+});
