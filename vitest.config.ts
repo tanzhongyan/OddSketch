@@ -10,7 +10,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**", "packages/**/*.ts"],
       exclude: ["**/*.test.*", "**/*.d.ts", "**/.DS_Store"],
-      thresholds: { lines: 47, branches: 41, functions: 31, statements: 48 },
+      thresholds: { lines: 62, branches: 58, functions: 51, statements: 62 },
     },
     env: {
       ADMIN_SESSION_SECRET: "test-admin-session-secret-0123456789",
