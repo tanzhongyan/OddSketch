@@ -27,7 +27,7 @@ test:
 test-unit:
 	bun run test:unit
 
-# Formats one file; the agent post-edit hook calls this with FILE set.
+# Formats one file: make fmt FILE=path.
 fmt:
 	$(BIN)/biome check --write --no-errors-on-unmatched --files-ignore-unknown=true $(FILE)
 

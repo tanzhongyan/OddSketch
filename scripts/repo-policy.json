@@ -2,8 +2,6 @@
   "layout": {
     "allow": [
       ".ast-grep",
-      ".claude",
-      ".gemini",
       ".github",
       ".kiro",
       ".storybook",
