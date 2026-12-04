@@ -19,6 +19,8 @@ const LOCAL_ONLY_SPECS = [
 /** A running server on the real ports and local Supabase, such as `make dev`; Playwright starts none. */
 const liveURL = process.env.LIVE_E2E_URL;
 const LIVE_SPECS = ["auth-switch.spec.ts"];
+/** Specs that need the real rooms Worker and Lobby, so they run only against PREVIEW_URL. */
+const PREVIEW_ONLY_SPECS = ["rooms-leave.spec.ts"];
 const bypass = process.env.PREVIEW_BYPASS;
 const bypassHeader = process.env.BYPASS_HEADER_NAME ?? "x-vercel-protection-bypass";
 
@@ -68,7 +70,7 @@ export default defineConfig({
       name: "fakes",
       testIgnore: previewURL
         ? [...ADMIN_SPECS, ...LOCAL_ONLY_SPECS, ...LIVE_SPECS]
-        : [...ADMIN_SPECS, ...LIVE_SPECS],
+        : [...ADMIN_SPECS, ...LIVE_SPECS, ...PREVIEW_ONLY_SPECS],
       // Against a preview there is no local Supabase to avoid, and the proxy would cut the browser off.
       use: previewURL
         ? {}
