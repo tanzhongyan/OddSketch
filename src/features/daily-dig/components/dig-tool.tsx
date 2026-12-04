@@ -30,11 +30,13 @@ export function DigToolSprite({
 }) {
   const ref = useRef<HTMLImageElement>(null);
   const windUp = useRef<Animation | null>(null);
+  const still = !hit;
   useEffect(() => {
-    if (!windUpMs || reduced) return;
-    windUp.current =
-      ref.current?.animate(WIND_UP, { duration: windUpMs, fill: "forwards" }) ?? null;
-  }, [windUpMs, reduced]);
+    if (!windUpMs || reduced || still) return;
+    const anim = ref.current?.animate(WIND_UP, { duration: windUpMs, fill: "forwards" }) ?? null;
+    windUp.current = anim;
+    return () => anim?.cancel();
+  }, [windUpMs, reduced, still]);
   // `slow` turns on in the same render as the final hit, so it never replays a hit on its own.
   useEffect(() => {
     if (!hit || reduced) return;
