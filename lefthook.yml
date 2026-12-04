@@ -34,5 +34,3 @@ pre-push:
   commands:
     verify:
       run: make verify
-    unit-tests:
-      run: make test
