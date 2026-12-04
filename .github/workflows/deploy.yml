@@ -41,7 +41,7 @@ jobs:
         id: decide
         env:
           ALLOWED: >-
-            ${{ github.event_name == 'workflow_dispatch' || (
+            ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (
             github.event.workflow_run.conclusion == 'success' &&
             github.event.workflow_run.event == 'push' &&
             github.event.workflow_run.head_branch == 'main' &&
@@ -50,7 +50,7 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           if [ "$ALLOWED" != "true" ]; then
-            echo "Not a successful same-repo push CI run on main: skipping the deploy."
+            echo "Not a successful same-repo push CI run on main, or a manual run off main: skipping the deploy."
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT_NAME" = "workflow_run" ] && [ "$HEAD_SHA" != "$(git rev-parse origin/main)" ]; then
             echo "$HEAD_SHA is not the tip of origin/main: skipping a stale deploy."

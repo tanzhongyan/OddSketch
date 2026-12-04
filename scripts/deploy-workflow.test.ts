@@ -51,7 +51,9 @@ describe("production deploy workflow", () => {
 
   it("gates on a same-repo push to main, never a fork PR, and skips a stale head_sha", () => {
     const gate = jobs.gate ?? "";
-    expect(gate).toContain("github.event_name == 'workflow_dispatch'");
+    expect(gate).toContain(
+      "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')",
+    );
     expect(gate).toContain("github.event.workflow_run.event == 'push'");
     expect(gate).toContain("github.event.workflow_run.head_branch == 'main'");
     expect(gate).toContain(
@@ -130,12 +132,13 @@ describe("preview checks workflow", () => {
   const jobs = parseJobs(previewYml);
 
   it("migrates the preview database and deploys the preview Worker before running preview checks", () => {
-    expect(Object.keys(jobs)).toEqual(["prepare-preview", "preview"]);
-    const prepare = jobs["prepare-preview"] ?? "";
-    expect(prepare).toContain("github.event.deployment.environment == 'Preview'");
-    expect(prepare).toContain(
+    expect(Object.keys(jobs)).toEqual(["same-repo", "prepare-preview", "preview"]);
+    const sameRepo = jobs["same-repo"] ?? "";
+    expect(sameRepo).toContain("github.event.deployment.environment == 'Preview'");
+    expect(sameRepo).toContain(
       "format('{0}', github.event.check_run.pull_requests[0].head.repo.id) == github.repository_id",
     );
+    const prepare = jobs["prepare-preview"] ?? "";
     expect(prepare).toMatch(/environment:\s*preview/);
     expect(prepare).toMatch(
       /ref:\s*\$\{\{\s*github\.event\.deployment\.sha \|\| github\.event\.check_run\.head_sha\s*\}\}/,
@@ -150,6 +153,16 @@ describe("preview checks workflow", () => {
 
     expect(jobs.preview).toMatch(/needs:\s*\[prepare-preview\]/);
     expect(jobs.preview).toContain("github.event.deployment.environment == 'Preview'");
+  });
+
+  it("runs the secret-holding job only for a commit that heads a branch in this repository", () => {
+    const sameRepo = jobs["same-repo"] ?? "";
+    expect(sameRepo).not.toMatch(/secrets\./);
+    expect(sameRepo).not.toMatch(/environment:/);
+    expect(sameRepo).toContain("branches-where-head");
+    const prepare = jobs["prepare-preview"] ?? "";
+    expect(prepare).toMatch(/needs:\s*\[same-repo\]/);
+    expect(prepare).toContain("needs.same-repo.outputs.ok == 'true'");
   });
 
   it("serialises preview migrations in one concurrency group without cancelling", () => {

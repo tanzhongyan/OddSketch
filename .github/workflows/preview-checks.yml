@@ -9,8 +9,16 @@ permissions:
   contents: read
 
 jobs:
-  prepare-preview:
-    name: Migrate preview DB and deploy preview Worker
+  # Holds no secrets: runs fork-free checks before any job that does. A Vercel preview of a fork
+  # pull request has a head commit that is not the tip of any branch in this repository.
+  same-repo:
+    name: Check the preview is from this repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
     if: >-
       (github.event_name == 'deployment_status' &&
        github.event.deployment_status.state == 'success' &&
@@ -21,6 +29,26 @@ jobs:
        github.event.check_run.app.slug == 'vercel' &&
        github.event.check_run.pull_requests[0].head.ref != 'main' &&
        format('{0}', github.event.check_run.pull_requests[0].head.repo.id) == github.repository_id)
+    steps:
+      - name: Check the commit is a branch head here
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.deployment.sha || github.event.check_run.head_sha }}
+        run: |
+          heads=$(gh api "repos/$REPO/commits/$SHA/branches-where-head" --jq 'length' 2>/dev/null || echo 0)
+          if [ "${heads:-0}" -gt 0 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$SHA is not the head of a branch in $REPO: skipping the preview."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  prepare-preview:
+    name: Migrate preview DB and deploy preview Worker
+    needs: [same-repo]
+    if: needs.same-repo.outputs.ok == 'true'
     environment: preview
     outputs:
       preview_url: ${{ steps.resolve.outputs.preview_url }}

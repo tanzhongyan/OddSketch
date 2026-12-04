@@ -206,8 +206,6 @@ export const site = {
       },
     ] satisfies LegalSection[],
   },
-  // TEMPLATE-BRAND(owner): the owner addresses for transactional alerts and support.
-  ownerEmails: ["zhongyan@oddsketch.io", "weishen@oddsketch.io"],
 };
 
 export type Site = typeof site;

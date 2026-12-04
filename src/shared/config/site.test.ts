@@ -65,10 +65,6 @@ describe("site", () => {
     expect(site.host).toBe(new URL(site.url).host);
   });
 
-  it("lists the two owner addresses", () => {
-    expect(site.ownerEmails).toEqual(["zhongyan@oddsketch.io", "weishen@oddsketch.io"]);
-  });
-
   it("uses NEXT_PUBLIC_CONTACT_EMAIL on legal and refund copy when set", async () => {
     vi.resetModules();
     vi.stubEnv("NEXT_PUBLIC_CONTACT_EMAIL", "team@example.com");
