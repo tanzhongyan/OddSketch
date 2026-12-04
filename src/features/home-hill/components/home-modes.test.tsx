@@ -48,8 +48,29 @@ describe("home signs", () => {
   });
 });
 
+describe("home hill row placement", () => {
+  it("places the hill row after the buttons row, at the bottom of the page", () => {
+    const html = render();
+    const row = html.indexOf("data-hill-row");
+    expect(row).toBeGreaterThan(-1);
+    expect(row).toBeGreaterThan(html.lastIndexOf("See all Requests"));
+  });
+
+  it("grows the desktop land by the row height and reserves that height on the row", () => {
+    const html = render();
+    expect(html).toContain('viewBox="0 0 1440 697"');
+    expect(html).toMatch(/data-hill-row=""[^>]*style="height:227px"/);
+  });
+
+  it("moves the sun and moon left of the Doodle Requests sign at 1180 px and up, and leaves the phone class alone", () => {
+    const html = render();
+    expect(html).toContain("min-[1180px]:left-[calc(61.3%+51px)]");
+    expect(html).toContain("min-[1180px]:right-auto");
+  });
+});
+
 describe("home billboards on the server", () => {
-  it("mounts only the bottom billboard, once, before the width is known", () => {
+  it("mounts no billboard before the width is known, so no slot claims a view on the server", () => {
     const renderBillboard = vi.fn(
       (slot: "home-billboard" | "home-hill-2" | "home-hill-3", pinned: 0 | 1 | 2) =>
         createElement("i", { "data-probe": `${slot}-${pinned}` }),
@@ -62,9 +83,7 @@ describe("home billboards on the server", () => {
         renderBillboard,
       }),
     );
-    expect(renderBillboard.mock.calls).toEqual([["home-billboard", 0]]);
-    expect(html).toContain('data-probe="home-billboard-0"');
-    expect(html).not.toContain('data-probe="home-hill-2');
-    expect(html).not.toContain('data-probe="home-hill-3');
+    expect(renderBillboard).not.toHaveBeenCalled();
+    expect(html).not.toContain("data-probe");
   });
 });

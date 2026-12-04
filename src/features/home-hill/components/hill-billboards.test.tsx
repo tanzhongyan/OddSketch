@@ -42,24 +42,51 @@ describe("HillRow", () => {
     expect(html).toContain("hidden");
     expect(html).toContain("min-[1180px]:grid");
   });
+
+  it("mounts no board while the width is unknown and keeps the row's space", () => {
+    const { calls, renderBillboard } = slotProbe();
+    const html = renderToStaticMarkup(createElement(HillRow, { wide: null, renderBillboard }));
+    expect(calls).toEqual([]);
+    expect(html).not.toContain("data-probe");
+    expect(html).toContain("min-[1180px]:grid");
+  });
 });
 
 describe("BottomBillboard", () => {
-  it("mounts below 1180 px", () => {
+  it("mounts below 1180 px with pinned index 0", () => {
+    const { calls, renderBillboard } = slotProbe();
     const html = renderToStaticMarkup(
-      <BottomBillboard wide={false}>
-        <i data-probe="bottom" />
-      </BottomBillboard>,
+      createElement(BottomBillboard, { wide: false, renderBillboard }),
     );
-    expect(html).toContain('data-probe="bottom"');
+    expect(calls).toEqual([["home-billboard", 0]]);
+    expect(html).toContain('data-probe="home-billboard"');
   });
 
   it("does not mount at 1180 px and up, because board 1 of the hill row is the same slot", () => {
+    const { calls, renderBillboard } = slotProbe();
     const html = renderToStaticMarkup(
-      <BottomBillboard wide={true}>
-        <i data-probe="bottom" />
-      </BottomBillboard>,
+      createElement(BottomBillboard, { wide: true, renderBillboard }),
     );
+    expect(calls).toEqual([]);
     expect(html).not.toContain("data-probe");
+  });
+
+  it("keeps an empty 140 px spacer at 1180 px and up, so the page keeps its height", () => {
+    const { renderBillboard } = slotProbe();
+    const html = renderToStaticMarkup(
+      createElement(BottomBillboard, { wide: true, renderBillboard }),
+    );
+    expect(html).toContain("min-[1180px]:h-[140px]");
+    expect(html).not.toContain("min-[1180px]:hidden");
+  });
+
+  it("mounts nothing while the width is unknown, and reserves the 140 px slot height", () => {
+    const { calls, renderBillboard } = slotProbe();
+    const html = renderToStaticMarkup(
+      createElement(BottomBillboard, { wide: null, renderBillboard }),
+    );
+    expect(calls).toEqual([]);
+    expect(html).not.toContain("data-probe");
+    expect(html).toContain("h-[140px]");
   });
 });

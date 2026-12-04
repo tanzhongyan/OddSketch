@@ -153,26 +153,31 @@ const FRONT: Point[] = [
  * The hill under the three places at 1180 px and up: a far hill, a darker back hill, a river,
  * then the light front hill with a dirt road down from the village. Decorative only.
  */
-export function DesktopLand({ className, raise = 0 }: { className?: string; raise?: number }) {
-  // Only the far band moves up by `raise`. The SVG grows upward by the same amount, so the other
-  // bands keep their place on the bottom-anchored page.
-  const far = FAR.map(([x, y]): Point => [x, y - raise]);
+export function DesktopLand({ className, extend = 0 }: { className?: string; extend?: number }) {
+  // `extend` adds px under the front hill for the billboard row. The crests keep their y values.
+  const h = H + extend;
+  // The road runs on down to the new bottom along its own slopes: left edge (-70, 120), right edge
+  // (30, -100) from its bottom corner, and the rut (-40, 80). Its width, outline and dashes stay as they are.
+  const dy = h - 640;
+  const roadLeft = 450 - (70 * dy) / 120;
+  const roadRight = 570 - (30 * dy) / 100;
+  const rutX = 520 - (40 * (h - 620)) / 80;
   return (
     <svg
-      viewBox={`0 ${-raise} ${W} ${H + raise}`}
+      viewBox={`0 0 ${W} ${h}`}
       preserveAspectRatio="none"
       aria-hidden="true"
       focusable="false"
       className={cn("pointer-events-none block w-full overflow-visible", className)}
-      style={{ height: H + raise }}
+      style={{ height: h }}
     >
       <SpeckleDefs prefix="dl" />
-      <Band points={far} w={W} h={H} fill="fill-hill-far" dots="dl-far" />
+      <Band points={FAR} w={W} h={H} fill="fill-hill-far" dots="dl-far" />
       <Band points={BACK} w={W} h={H} fill="fill-hill-back" dots="dl-back" />
       <River points={RIVER} />
-      <Band points={FRONT} w={W} h={H} fill="fill-hill-front" dots="dl-front" />
+      <Band points={FRONT} w={W} h={h} fill="fill-hill-front" dots="dl-front" />
       <path
-        d="M580 406C560 470 520 520 450 640H570C600 540 620 470 612 406z"
+        d={`M580 406C560 470 520 520 ${roadLeft} ${h}H${roadRight}C600 540 620 470 612 406z`}
         className="fill-road stroke-shadow"
         strokeWidth="3"
         strokeLinejoin="round"
@@ -180,7 +185,7 @@ export function DesktopLand({ className, raise = 0 }: { className?: string; rais
         filter="url(#home-wob-land)"
       />
       <path
-        d="M596 416C584 480 560 540 520 620"
+        d={`M596 416C584 480 560 540 ${rutX} ${h}`}
         fill="none"
         className="stroke-road-rut"
         strokeWidth="2.4"

@@ -17,6 +17,7 @@ import { ResetCountdown } from "./countdown";
 import {
   BottomBillboard,
   HILL_ROW_HEIGHT,
+  HILL_ROW_OVERLAP,
   HillRow,
   type RenderBillboard,
   useWide,
@@ -195,12 +196,20 @@ function DigTag({ daily }: { daily: HomeDaily }) {
   );
 }
 
-function LegalLinks() {
+/** Height in px of the desktop legal-links line under the hill row: a 36 px pill and 12 px below it. */
+const LEGAL_BLOCK_HEIGHT = 48;
+// Drawn land is moved down by this many px at >=1180 px (trial, owner-approved).
+const LAND_SHIFT = 50;
+
+function LegalLinks({ className }: { className?: string }) {
   return (
     <nav
       data-no-scribble=""
       aria-label="Legal"
-      className="flex flex-wrap gap-x-3 rounded-[10px_4px_10px_4px] border-2 border-border bg-card px-3 py-1 text-sm shadow-[2px_2px_0_var(--color-shadow)]"
+      className={cn(
+        "flex flex-wrap gap-x-3 rounded-[10px_4px_10px_4px] border-2 border-border bg-card px-3 py-1 text-sm shadow-[2px_2px_0_var(--color-shadow)]",
+        className,
+      )}
     >
       {site.nav.footer.map((item) => (
         <Link
@@ -252,10 +261,10 @@ export function HomeModes({
       <ScribbleLayer />
       <WobbleFilter />
       <DesktopLand
-        raise={HILL_ROW_HEIGHT}
+        extend={HILL_ROW_HEIGHT - HILL_ROW_OVERLAP + LEGAL_BLOCK_HEIGHT - LAND_SHIFT}
         className={cn("absolute inset-x-0 bottom-0 -z-10 hidden", "min-[1180px]:block")}
       />
-      <SunMoon className="pointer-events-none absolute top-1.5 right-2 size-[76px] min-[700px]:top-2.5 min-[700px]:right-[3%] min-[700px]:size-[clamp(88px,8vw,140px)]" />
+      <SunMoon className="pointer-events-none absolute top-1.5 right-2 size-[76px] min-[700px]:top-2.5 min-[700px]:right-[3%] min-[700px]:size-[clamp(88px,8vw,140px)] min-[1180px]:right-auto min-[1180px]:left-[calc(61.3%+51px)]" />
       <Cloud className="pointer-events-none absolute top-3.5 right-[180px] hidden h-14 w-[150px] min-[700px]:block min-[1180px]:right-auto min-[1180px]:left-[38%]" />
       <Cloud className="pointer-events-none absolute top-24 right-[18%] hidden h-[42px] w-[110px] min-[1180px]:block" />
       <Kite className="pointer-events-none absolute top-1 left-[58%] hidden h-[136px] w-24 min-[1180px]:block" />
@@ -270,11 +279,9 @@ export function HomeModes({
         <p className="m-0 max-w-[60ch] text-muted-foreground">{HOME_COPY.intro}</p>
       </div>
 
-      <HillRow wide={wide} renderBillboard={renderSlot} />
-
       <div
         className={cn(
-          "relative z-[1] flex flex-1 flex-col px-3 min-[700px]:px-6",
+          "relative z-[1] flex flex-1 flex-col px-3 min-[700px]:px-6 min-[1180px]:z-auto",
           "min-[1180px]:grid min-[1180px]:grid-cols-[minmax(480px,1.2fr)_minmax(0,1.35fr)_minmax(0,1fr)] min-[1180px]:grid-rows-[1fr_auto] min-[1180px]:gap-x-[clamp(14px,1.4vw,40px)] min-[1180px]:px-[clamp(14px,1.4vw,40px)]",
         )}
       >
@@ -313,7 +320,8 @@ export function HomeModes({
               >
                 {dCopy.action}
               </Link>
-              <LegalLinks />
+              {/* At 1180 px and up the links move under the hill row; this copy keeps its space, unseen. */}
+              <LegalLinks className="min-[1180px]:invisible" />
             </div>
           </div>
         </section>
@@ -400,9 +408,14 @@ export function HomeModes({
                 {HOME_COPY.draw.seeAll}
               </Link>
             </div>
-            <BottomBillboard wide={wide}>{renderSlot("home-billboard", 0)}</BottomBillboard>
+            <BottomBillboard wide={wide} renderBillboard={renderSlot} />
           </div>
         </section>
+      </div>
+
+      <HillRow wide={wide} renderBillboard={renderSlot} />
+      <div className="hidden px-6 pb-3 min-[1180px]:flex">
+        <LegalLinks />
       </div>
     </main>
   );

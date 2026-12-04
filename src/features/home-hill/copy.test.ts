@@ -111,7 +111,8 @@ describe("home hill", () => {
     expect(html).toContain("Everyone who takes part earns 50 points.");
     expect(html).toContain("Drawing closes in");
     expect(html).toContain("See all Requests");
-    expect(html).toContain('data-board-slot="home-billboard"');
+    expect(html).not.toContain('data-board-slot="home-billboard"');
+    expect(html).toContain('data-bottom-reserved=""');
     expect(html).not.toContain("Up on the board");
     expect(html).not.toContain("Looks only, never score.");
   });

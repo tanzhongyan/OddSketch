@@ -52,7 +52,10 @@ export function RoomActions({ rooms }: { rooms: readonly LobbyCard[] }) {
         </Link>
       </div>
       {joining ? (
-        <div id="home-join-code" className="rounded-xl border-[2.5px] border-border bg-card p-3">
+        <div
+          id="home-join-code"
+          className="rounded-xl border-[2.5px] border-border bg-card p-3 min-[1180px]:relative min-[1180px]:z-[3]"
+        >
           <JoinByCode onJoin={(code) => router.push(`/rooms/${code}`)} />
         </div>
       ) : null}
