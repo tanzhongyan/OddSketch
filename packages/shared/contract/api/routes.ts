@@ -87,8 +87,8 @@ import {
   dailyDistributionSchema,
   dailyHistoryInputSchema,
   dailyHistorySchema,
-  dailyResultSchema,
   dailySubmitInputSchema,
+  dailySubmitOutputSchema,
   dailySummaryInputSchema,
   dailySummarySchema,
   dailyTodaySchema,
@@ -177,7 +177,7 @@ export const routeContract = {
     level: "protected",
     limit: "dailySubmit",
     input: dailySubmitInputSchema,
-    output: dailyResultSchema,
+    output: dailySubmitOutputSchema,
   },
   "daily.distribution": {
     kind: "query",

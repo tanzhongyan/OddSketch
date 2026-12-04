@@ -3,9 +3,9 @@ import {
   ROOM_POINTS_DAILY_MAX,
   VOTE_POINTS_DAILY_MAX,
 } from "@repo/shared/contract";
-import { and, eq } from "drizzle-orm";
-import { players, pointsLedger } from "~/server/db/schema";
-import { earnPoints, type LedgerReason, pointsEarnedOn, type Tx } from "./ledger";
+import { eq, sql } from "drizzle-orm";
+import { players } from "~/server/db/schema";
+import { earnPoints, type LedgerReason, type Tx } from "./ledger";
 
 /** Cap groups and their daily caps; null has no cap of its own. */
 const CAP_GROUPS = {
@@ -35,47 +35,69 @@ const reasonsOf = (group: CapGroup) =>
 /**
  * Credit play points under the cap of the source's group and the daily cap. A retry with the
  * same `refKey` credits nothing new and returns the first credit. Run inside a transaction.
+ * Pass `playerLocked` when the transaction already holds the player's row lock.
  */
 export async function earnPlayPoints(
   tx: Tx,
-  input: { playerId: string; source: PointSource; amount: number; refKey?: string },
+  input: {
+    playerId: string;
+    source: PointSource;
+    amount: number;
+    refKey?: string;
+    playerLocked?: boolean;
+  },
 ): Promise<{ credited: number }> {
   const group = POINT_SOURCES[input.source];
   if (group === undefined) throw new Error(`Unknown point source: ${String(input.source)}`);
   if (!Number.isInteger(input.amount) || input.amount <= 0) {
     throw new Error("amount must be a positive integer");
   }
-  await tx
-    .select({ id: players.id })
-    .from(players)
-    .where(eq(players.id, input.playerId))
-    .for("update");
-
-  if (input.refKey !== undefined) {
-    const [existing] = await tx
-      .select({ delta: pointsLedger.delta })
-      .from(pointsLedger)
-      .where(
-        and(
-          eq(pointsLedger.playerId, input.playerId),
-          eq(pointsLedger.reason, input.source),
-          eq(pointsLedger.refKey, input.refKey),
-        ),
-      );
-    if (existing) return { credited: existing.delta };
+  if (!input.playerLocked) {
+    await tx
+      .select({ id: players.id })
+      .from(players)
+      .where(eq(players.id, input.playerId))
+      .for("update");
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  const all = await pointsEarnedOn(tx, input.playerId, PLAY_REASONS, today);
   const groupCap: number | null = CAP_GROUPS[group];
-  const inGroup =
-    groupCap === null ? 0 : await pointsEarnedOn(tx, input.playerId, reasonsOf(group), today);
+  const earnedOn = (reasons: readonly LedgerReason[]) => sql<number>`(
+    select coalesce(sum(delta), 0)::int from points_ledger
+    where player_id = ${input.playerId}
+      and reason in (${sql.join(
+        reasons.map((reason) => sql`${reason}`),
+        sql`, `,
+      )})
+      and created_at >= ((${today})::date)::timestamp at time zone 'UTC'
+      and created_at < (((${today})::date + 1))::timestamp at time zone 'UTC'
+  )`;
+  const existing =
+    input.refKey === undefined
+      ? sql<number | null>`null::int`
+      : sql<number | null>`(
+          select delta from points_ledger
+          where player_id = ${input.playerId} and reason = ${input.source}
+            and ref_key = ${input.refKey}
+        )`;
+  const [context] = await tx.execute<{
+    existing: number | null;
+    all: number;
+    inGroup: number;
+  }>(sql`select
+    ${existing} as existing,
+    ${earnedOn(PLAY_REASONS)} as "all",
+    ${groupCap === null ? sql`0` : earnedOn(reasonsOf(group))} as "inGroup"`);
+  if (context?.existing !== null && context?.existing !== undefined) {
+    return { credited: Number(context.existing) };
+  }
+
   const credited = Math.max(
     0,
     Math.min(
       input.amount,
-      DAILY_POINTS_CAP - all,
-      groupCap === null ? Number.POSITIVE_INFINITY : groupCap - inGroup,
+      DAILY_POINTS_CAP - Number(context?.all ?? 0),
+      groupCap === null ? Number.POSITIVE_INFINITY : groupCap - Number(context?.inGroup ?? 0),
     ),
   );
   if (credited > 0) {

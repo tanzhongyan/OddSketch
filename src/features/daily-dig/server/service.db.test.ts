@@ -1117,7 +1117,7 @@ const storedResult = async (now: Date, playerId: string, date: string, round: nu
 };
 
 describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
-  it("a normal round reads daily_submissions twice (day rows, streak) and returns resultFromRow of the stored row", async () => {
+  it("a normal round reads no stored row back (day rows and streak come from one query) and returns resultFromRow of the stored row", async () => {
     const playerId = await newPlayer();
     const date = trackPrompt(freshDate());
     const now = new Date(`${date}T12:00:00Z`);
@@ -1132,7 +1132,7 @@ describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
       confidence: 0.9,
     });
 
-    expect(reads).toBe(2);
+    expect(reads).toBe(0);
     expect(result).toEqual(await storedResult(now, playerId, date, 1));
   });
 
@@ -1164,7 +1164,7 @@ describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
       confidence: 0.9,
     });
 
-    expect(reads).toBe(2);
+    expect(reads).toBe(0);
     expect(result.points).toEqual({ depth: 4, streakBonus: 50 });
     expect(result).toEqual(await storedResult(now, playerId, d7, 1));
   });
@@ -1193,7 +1193,7 @@ describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
       confidence: 0.9,
     });
 
-    expect(reads).toBe(2);
+    expect(reads).toBe(0);
     expect(result.metres).toBe(70);
     expect(result.points).toEqual({ depth: 10, streakBonus: 0 });
     expect(result).toEqual(await storedResult(now, playerId, date, 1));
@@ -1213,7 +1213,7 @@ describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
       confidence: 0.99,
     });
 
-    expect(reads).toBe(2);
+    expect(reads).toBe(0);
     expect(result.points).toEqual({ depth: 0, streakBonus: 0 });
     expect(result).toEqual(await storedResult(now, playerId, date, 1));
   });
@@ -1232,7 +1232,7 @@ describe("submitDaily result without read-back", { timeout: 30_000 }, () => {
       confidence: 0,
     });
 
-    expect(reads).toBe(2);
+    expect(reads).toBe(0);
     expect(result.outcome).toBe("timed_out");
     expect(result).toEqual(await storedResult(now, playerId, date, 1));
   });

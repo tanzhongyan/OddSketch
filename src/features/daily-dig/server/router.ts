@@ -16,7 +16,17 @@ export const dailyRouter = createTRPCRouter({
     .input(routeContract["daily.submit"].input)
     .output(routeContract["daily.submit"].output)
     .mutation(async ({ ctx, input }) => {
-      return await submitDaily(ctx.db, new Date(), ctx.session.id, input);
+      const now = new Date();
+      const result = await submitDaily(ctx.db, now, ctx.session.id, input);
+      // The result screen shows what others drew next; a failed read leaves the client to ask itself.
+      const distribution = await getDistribution(
+        ctx.db,
+        now,
+        ctx.session.id,
+        result.date,
+        result.round,
+      ).catch(() => undefined);
+      return distribution ? { ...result, distribution } : result;
     }),
 
   distribution: protectedProcedure

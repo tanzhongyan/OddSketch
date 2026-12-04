@@ -90,6 +90,9 @@ describe("dailyRouter (db)", { timeout: 30_000 }, () => {
       expect(submitRes.date).toBe("2027-06-15");
       expect(submitRes.round).toBe(round);
       expect(submitRes.valid).toBe(true);
+      expect(submitRes.distribution).toEqual(
+        await caller.daily.distribution({ date: "2027-06-15", round }),
+      );
     }
 
     const distRes = await caller.daily.distribution({ date: "2027-06-15", round: 1 });

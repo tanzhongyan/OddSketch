@@ -1,12 +1,12 @@
 import { ROUNDS_PER_RUN, type Tier, themeById, themeLabels, tierOf } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { Drawing } from "~/features/canvas-engine";
-import { equippedOf } from "~/features/cosmetics/server";
+import { STARTER_SET } from "~/features/cosmetics";
 import { earnPlayPoints, type Tx } from "~/features/points";
 import { assistedDates, powerUpsByRound } from "~/features/power-ups/server";
 import type { Db } from "~/server/db";
-import { dailyPrompts, dailySubmissions, players, pointsLedger } from "~/server/db/schema";
+import { dailyPrompts, dailySubmissions, pointsLedger } from "~/server/db/schema";
 import { layerOf, roundDepth, totalDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
 import {
@@ -60,16 +60,24 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
  */
 export async function ensurePrompt(dbOrTx: Db | Tx, date: string): Promise<PromptRow> {
   const day = scheduleForDate(date);
-  await dbOrTx
-    .insert(dailyPrompts)
-    .values({
-      date,
-      themeIds: day.slots.map((s) => s.themeId),
-      challenge: day.challenge,
-    })
-    .onConflictDoNothing();
+  const themeIds = day.slots.map((slot) => slot.themeId);
+  const [row] = await dbOrTx.execute<PromptRow>(sql`
+    with created as (
+      insert into daily_prompts (date, theme_ids, challenge)
+      values (${date}, array[${sql.join(themeIds, sql`, `)}]::text[], ${day.challenge})
+      on conflict do nothing
+      returning date::text as date, theme_ids as "themeIds", challenge
+    )
+    select * from created
+    union all
+    select date::text as date, theme_ids as "themeIds", challenge
+    from daily_prompts where date = ${date}
+    limit 1
+  `);
+  if (row) return row;
 
-  const [row] = await dbOrTx
+  // A concurrent insert committed after this statement's snapshot: read it back.
+  const [stored] = await dbOrTx
     .select({
       date: dailyPrompts.date,
       themeIds: dailyPrompts.themeIds,
@@ -77,12 +85,10 @@ export async function ensurePrompt(dbOrTx: Db | Tx, date: string): Promise<Promp
     })
     .from(dailyPrompts)
     .where(eq(dailyPrompts.date, date));
-
-  if (!row) {
+  if (!stored) {
     throw new Error(`Failed to ensure prompt for date: ${date}`);
   }
-
-  return row;
+  return stored;
 }
 
 /**
@@ -275,8 +281,8 @@ export async function insertSubmission(
     depth: number;
     strokes: Drawing | SubmitInput["drawing"] | null;
     /** The artist's equipped frame and pen; omitted rows store null (Doodle Box, plain). */
-    frame?: string | null;
-    pen?: string | null;
+    frame?: string | SQL | null;
+    pen?: string | SQL | null;
   },
 ): Promise<{ id: number } | null> {
   const inserted = await txOrDb
@@ -299,6 +305,39 @@ export async function insertSubmission(
 
   const first = inserted[0];
   return first ? { id: first.id } : null;
+}
+
+/** The player's rows for one day and their streak as of that day, in one query. */
+async function dayAndStreak(
+  tx: Tx | Db,
+  playerId: string,
+  date: string,
+): Promise<{ dayRows: { id: number; depth: number }[]; streak: number }> {
+  const rows = await tx.execute<{
+    kind: "day" | "streak";
+    id: number | null;
+    depth: number | null;
+    date: string | null;
+  }>(sql`
+    select 'day' as kind, id, depth, null::text as date
+    from daily_submissions where player_id = ${playerId} and date = ${date}
+    union all
+    select 'streak', null, null, date::text
+    from (
+      select distinct date from daily_submissions
+      where player_id = ${playerId} and date <= ${date}
+      order by date desc limit 400
+    ) played
+  `);
+  const dayRows = rows
+    .filter((row) => row.kind === "day")
+    .map((row) => ({ id: Number(row.id), depth: Number(row.depth) }));
+  const playedDates = rows
+    .filter((row) => row.kind === "streak" && row.date !== null)
+    .map((row) => row.date as string)
+    .sort()
+    .reverse();
+  return { dayRows, streak: currentStreak(playedDates, date) };
 }
 
 async function streakAsOf(txOrDb: Tx | Db, playerId: string, upToDate: string): Promise<number> {
@@ -404,12 +443,12 @@ export async function submitDaily(
   }
 
   return await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock_shared(hashtext(${`daily_prompt:${input.date}`}))`,
-    );
     // Lock the player row before inserting into daily_submissions so concurrent round submits
-    // never deadlock upgrading the FK KEY SHARE lock to earnPlayPoints' FOR UPDATE lock.
-    await tx.select({ id: players.id }).from(players).where(eq(players.id, playerId)).for("update");
+    // never deadlock upgrading the FK KEY SHARE lock to a later FOR UPDATE lock.
+    await tx.execute(sql`
+      select pg_advisory_xact_lock_shared(hashtext(${`daily_prompt:${input.date}`}))
+      from players where id = ${playerId} for update
+    `);
     const prompt = await ensurePrompt(tx, input.date);
     const themeId = prompt.themeIds[input.round - 1];
     const theme = themeId ? themeById(themeId) : undefined;
@@ -421,7 +460,8 @@ export async function submitDaily(
       valid && themeId && input.label !== null ? tierOf(themeId, input.label) : null;
     const depth = roundDepth(tier);
 
-    const looks = await equippedOf(tx, playerId);
+    const equippedAs = (kind: "frame" | "pen") =>
+      sql`coalesce((select cosmetic_id from player_equipped where player_id = ${playerId} and kind = ${kind}), ${STARTER_SET[kind]})`;
     const inserted = await insertSubmission(tx, {
       playerId,
       date: input.date,
@@ -432,8 +472,8 @@ export async function submitDaily(
       tier,
       depth,
       strokes: input.drawing,
-      frame: looks.frame,
-      pen: looks.pen,
+      frame: equippedAs("frame"),
+      pen: equippedAs("pen"),
     });
 
     if (!inserted) {
@@ -453,14 +493,9 @@ export async function submitDaily(
       return await resultFromRow(tx, now, existing);
     }
 
-    const dayRows = await tx
-      .select({ id: dailySubmissions.id, depth: dailySubmissions.depth })
-      .from(dailySubmissions)
-      .where(and(eq(dailySubmissions.playerId, playerId), eq(dailySubmissions.date, input.date)));
+    const { dayRows, streak } = await dayAndStreak(tx, playerId, input.date);
     const isFirstRound = dayRows.every((r) => r.id >= inserted.id);
     const totalMetres = totalDepth(dayRows.map((r) => r.depth));
-
-    const streak = await streakAsOf(tx, playerId, input.date);
 
     // Points shown are the amounts credited (the daily cap may cut them), as resultFromRow reads them back.
     const depthPoints =
@@ -471,6 +506,7 @@ export async function submitDaily(
               amount: depth,
               source: "daily",
               refKey: `${input.date}#${input.round}`,
+              playerLocked: true,
             })
           ).credited
         : 0;
@@ -483,6 +519,7 @@ export async function submitDaily(
               amount: STREAK_BONUS,
               source: "daily_streak",
               refKey: input.date,
+              playerLocked: true,
             })
           ).credited
         : 0;

@@ -58,6 +58,30 @@ describe("createTrpcRunPort", () => {
     );
   });
 
+  it("serves the distribution that came with the submit answer once, without a request", async () => {
+    const client = fakeClient();
+    const distribution = routeFixtures["daily.distribution"];
+    client.daily.submit.mutate.mockResolvedValueOnce({
+      ...routeFixtures["daily.submit"],
+      distribution,
+    } as never);
+    const port = createTrpcRunPort(asClient(client));
+    const result = await port.submit({
+      date: distribution.date,
+      round: distribution.round,
+      drawing: [],
+      label: null,
+      confidence: 0,
+    });
+    expect(result).not.toHaveProperty("distribution");
+    expect(await port.distribution({ date: distribution.date, round: distribution.round })).toEqual(
+      distribution,
+    );
+    expect(client.daily.distribution.query).not.toHaveBeenCalled();
+    await port.distribution({ date: distribution.date, round: distribution.round });
+    expect(client.daily.distribution.query).toHaveBeenCalledTimes(1);
+  });
+
   it("maps distribution and summary", async () => {
     const port = createTrpcRunPort(asClient(fakeClient()));
     expect(await port.distribution({ date, round: 1 })).toEqual(

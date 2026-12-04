@@ -1,5 +1,5 @@
 import type { RouteInput, RouteOutput, RoutePath } from "@repo/shared/contract";
-import type { RunResult, RunSummary, RunToday, Tier } from "./model";
+import type { RunDistribution, RunResult, RunSummary, RunToday, Tier } from "./model";
 import { TIERS } from "./model";
 import type { DailyRunPort } from "./port";
 
@@ -31,6 +31,8 @@ const toResult = (wire: RouteOutput<"daily.submit">): RunResult => ({
  * the retry rules of `submit-outcome` read its `data.code` as they do today.
  */
 export function createTrpcRunPort(client: RunClient): DailyRunPort {
+  /** Distributions that arrived with a submit answer; each is handed out once. */
+  const prefetched = new Map<string, RunDistribution>();
   return {
     async today(): Promise<RunToday> {
       const wire = await client.daily.today.query(undefined);
@@ -43,9 +45,19 @@ export function createTrpcRunPort(client: RunClient): DailyRunPort {
         size: stroke.size,
         points: stroke.points.map(([x, y, t]) => [x, y, t] as [number, number, number]),
       }));
-      return toResult(await client.daily.submit.mutate({ ...input, drawing }));
+      const { distribution, ...wire } = await client.daily.submit.mutate({ ...input, drawing });
+      if (distribution) prefetched.set(`${distribution.date}#${distribution.round}`, distribution);
+      return toResult(wire);
     },
-    distribution: (input) => client.daily.distribution.query(input),
+    async distribution(input) {
+      const key = `${input.date}#${input.round}`;
+      const early = prefetched.get(key);
+      if (early) {
+        prefetched.delete(key);
+        return early;
+      }
+      return client.daily.distribution.query(input);
+    },
     async summary(input): Promise<RunSummary> {
       const wire = await client.daily.summary.query(input);
       return {

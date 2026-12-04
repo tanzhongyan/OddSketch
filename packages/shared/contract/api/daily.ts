@@ -92,6 +92,11 @@ export const dailyDistributionSchema = z.strictObject({
   other: shareSchema,
 });
 
+/** A submit answer carries the round's distribution so the result screen needs no second request. */
+export const dailySubmitOutputSchema = dailyResultSchema.extend({
+  distribution: dailyDistributionSchema.optional(),
+});
+
 export const dailySummaryInputSchema = z.strictObject({ date: dateSchema });
 export const dailySummarySchema = z.strictObject({
   date: dateSchema,
