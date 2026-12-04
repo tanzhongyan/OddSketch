@@ -19,7 +19,7 @@ describe("seed migration", () => {
     expect(powerUps.match(/^\('/gm)).toHaveLength(3);
   });
 
-  it("seeds every sponsor item on a USD tier, the state 0002 moves older databases to", () => {
+  it("seeds every sponsor item on a USD tier, as a fresh database ends", () => {
     expect(seedMigrationSql()).not.toContain("'sgd-");
     for (const [id, tier] of [
       ["gold-sticker-pack", "usd-2"],
