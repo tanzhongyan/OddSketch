@@ -6,8 +6,10 @@ import {
   type CosmeticKind,
   equippedOf,
   lookOf,
+  renameErrorMessage,
   useMe,
   useProfilePort,
+  useRename,
   useShop,
   useStatusRegion,
 } from "~/features/shop";
@@ -17,6 +19,7 @@ import { Skeleton } from "~/shared/components/ui/skeleton";
 import { historyRows, pickerOf, slotsOf, statsOf, weekOf } from "../view-model";
 import { RegionError } from "./async-notice";
 import { CosmeticPicker } from "./cosmetic-picker";
+import { EditNameDialog } from "./edit-name-dialog";
 import { InventoryGrid } from "./inventory-grid";
 import { PowerUpStock } from "./power-up-stock";
 import { ProfileCard } from "./profile-card";
@@ -54,6 +57,9 @@ export function ProfileClient() {
   const { list, powerUps, equip } = useShop({ onAnnounce: announce });
   const [pickerKind, setPickerKind] = useState<CosmeticKind | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const rename = useRename();
+  const [renaming, setRenaming] = useState(false);
+  const renameOpenerRef = useRef<HTMLElement | null>(null);
   const history = useQuery({
     queryKey: ["profile", "history", HISTORY_LIMIT],
     queryFn: () => port.history(HISTORY_LIMIT),
@@ -123,10 +129,36 @@ export function ProfileClient() {
       <div className="flex flex-col gap-3 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,360px)_minmax(0,1fr)] min-[700px]:flex-1 min-[700px]:items-start min-[700px]:gap-5 min-[1100px]:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-3 min-[700px]:sticky min-[700px]:top-2">
           {profile ? (
-            <ProfileCard profile={profile} look={lookOf(shop?.catalogue ?? [], equipped)} />
+            <ProfileCard
+              profile={profile}
+              look={lookOf(shop?.catalogue ?? [], equipped)}
+              onEditName={(opener) => {
+                renameOpenerRef.current = opener;
+                rename.reset();
+                setRenaming(true);
+              }}
+            />
           ) : (
             <ProfileSkeleton />
           )}
+          {profile ? (
+            <EditNameDialog
+              open={renaming}
+              currentName={profile.handle}
+              pending={rename.isPending}
+              serverError={rename.isError ? renameErrorMessage(rename.error) : null}
+              finalFocus={renameOpenerRef}
+              onClose={() => setRenaming(false)}
+              onSave={(name) =>
+                rename.mutate(name, {
+                  onSuccess: ({ handle }) => {
+                    setRenaming(false);
+                    announce(`Name changed to ${handle}`);
+                  },
+                })
+              }
+            />
+          ) : null}
           {profile ? (
             profile.linked ? (
               <StickerCard variant="dashed" className="py-3">

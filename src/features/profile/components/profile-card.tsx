@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import {
   type Cosmetic,
@@ -7,6 +8,7 @@ import {
   ProfilePortrait,
   sceneOf,
 } from "~/features/shop";
+import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { CrayonLink } from "~/shared/components/crayon/crayon-link";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
@@ -21,13 +23,15 @@ const SLOTS: { kind: CosmeticKind; label: string }[] = [
 ];
 
 export interface ProfileCardProps {
-  profile: Pick<Profile, "handle" | "linked" | "provider">;
+  profile: Pick<Profile, "handle" | "linked" | "provider"> & Partial<Pick<Profile, "tag">>;
   /** The equipped item per kind. */
   look: Record<CosmeticKind, Cosmetic | null>;
+  /** Shows Edit name; `opener` is the button to return focus to when the dialog closes. */
+  onEditName?: (opener: HTMLElement) => void;
 }
 
 /** The avatar sticker: the framed character with its tool, the handle, the link status and the four equipped slots. */
-export function ProfileCard({ profile, look }: ProfileCardProps) {
+export function ProfileCard({ profile, look, onEditName }: ProfileCardProps) {
   const scene = sceneOf(look);
   return (
     <StickerCard className="items-center gap-3 py-4 text-center">
@@ -36,13 +40,31 @@ export function ProfileCard({ profile, look }: ProfileCardProps) {
         label={`${look.character?.name ?? "Your character"} holding ${look.tool?.name ?? "a tool"} in a ${look.frame?.name ?? "plain"} frame`}
         className="aspect-square w-full max-w-[300px]"
       />
-      <div>
-        <h1 className="m-0 font-heading text-[34px] leading-tight break-words">{profile.handle}</h1>
+      <div className="flex flex-col items-center gap-1">
+        <h1 className="m-0 font-heading text-[34px] leading-tight break-words">
+          {profile.handle}
+          {profile.tag ? (
+            <span className="ml-1.5 align-middle font-pixel text-lg text-muted-foreground">
+              <span className="sr-only">, player </span>#{profile.tag}
+            </span>
+          ) : null}
+        </h1>
         <p className="m-0 text-sm text-muted-foreground">
           {profile.linked
             ? `Linked to ${providerLabel(profile.provider)} · progress is saved`
             : "Guest player · progress stays on this device"}
         </p>
+        {onEditName ? (
+          <CrayonButton
+            tone="secondary"
+            aria-haspopup="dialog"
+            onClick={(event) => onEditName(event.currentTarget)}
+            className="mt-1 min-h-11 gap-1.5 px-3 text-lg"
+          >
+            <Pencil aria-hidden="true" className="size-4" />
+            Edit name
+          </CrayonButton>
+        ) : null}
       </div>
       <ul className="m-0 grid w-full list-none grid-cols-2 gap-2.5 p-0 text-left">
         {SLOTS.map(({ kind, label }) => {
