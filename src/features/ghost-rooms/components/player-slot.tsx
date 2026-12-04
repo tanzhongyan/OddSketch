@@ -45,14 +45,14 @@ export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProp
         aria-hidden="true"
         className="size-9 shrink-0 object-contain"
       />
-      <span className="flex min-w-0 flex-1 flex-col gap-1 min-[700px]:flex-row min-[700px]:items-center">
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
         <span
-          className="line-clamp-2 min-w-0 flex-1 font-bold leading-tight wrap-break-word"
+          className="line-clamp-2 min-w-[7.5rem] flex-1 font-bold leading-tight wrap-break-word"
           title={player.handle}
         >
           {clampHandle(player.handle)}
         </span>
-        <span className="flex flex-wrap gap-1 min-[700px]:shrink-0 min-[700px]:justify-end">
+        <span className="flex flex-wrap gap-1">
           {isSelf ? (
             <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
               You
