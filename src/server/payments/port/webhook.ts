@@ -22,26 +22,16 @@ async function applyPostCommitEffects(provider: OrderPaymentProvider, event: Por
       ? ANALYTICS_EVENT_BY_TYPE[event.type as keyof typeof ANALYTICS_EVENT_BY_TYPE]
       : null;
   if (analyticsEvent) {
-    try {
-      await trackServer({
-        event: analyticsEvent,
-        distinctId: `${event.provider}:${event.eventId}`,
-        properties: {
-          provider: event.provider,
-          ...(event.amountMinor !== undefined ? { amountMinor: event.amountMinor } : {}),
-          ...(event.currency ? { currency: event.currency } : {}),
-        },
-        processPersonProfile: false,
-      });
-    } catch (error) {
-      logError({
-        requestId: event.eventId,
-        event: "webhook.post_commit_failed",
+    await trackServer({
+      event: analyticsEvent,
+      distinctId: `${event.provider}:${event.eventId}`,
+      properties: {
         provider: event.provider,
-        eventId: event.eventId,
-        error: error instanceof Error ? error.message : "post-commit error",
-      });
-    }
+        ...(event.amountMinor !== undefined ? { amountMinor: event.amountMinor } : {}),
+        ...(event.currency ? { currency: event.currency } : {}),
+      },
+      processPersonProfile: false,
+    });
   }
 
   // Adyen sends no receipt of its own, so the server emails one once an order is paid.
