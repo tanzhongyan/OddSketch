@@ -2003,3 +2003,103 @@ describe("per-theme fail rates", { timeout: 30_000 }, () => {
     expect(after).toEqual(before);
   });
 });
+
+describe("service guards and fallbacks", { timeout: 30_000 }, () => {
+  it("an override with a malformed date is BAD_REQUEST and writes nothing", async () => {
+    await expect(
+      overridePrompt(db, {
+        date: "2026/12/01",
+        themeIds: alternateValidDay(""),
+        actorId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("override and clear call afterWrite with the stored row, and clear restores the rotation", async () => {
+    const date = trackPrompt(freshDate());
+    const afterWrite = vi.fn(async (_tx: Tx, _row: PromptRow) => {});
+    const ids = alternateValidDay(scheduleForDate(date).slots[0]?.themeId ?? "");
+    const row = await overridePrompt(db, {
+      date,
+      themeIds: ids,
+      actorId: randomUUID(),
+      afterWrite,
+    });
+    expect(afterWrite).toHaveBeenCalledOnce();
+    expect(afterWrite.mock.calls[0]?.[1]).toEqual(row);
+
+    const cleared = await clearOverride(db, { date, actorId: randomUUID(), afterWrite });
+    expect(afterWrite).toHaveBeenCalledTimes(2);
+    expect(cleared.themeIds).toEqual(scheduleForDate(date).slots.map((s) => s.themeId));
+  });
+
+  it("scheduleView rejects a reversed range and a malformed date", async () => {
+    await expect(scheduleView(db, { from: "2030-01-05", to: "2030-01-01" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    await expect(scheduleView(db, { from: "soon", to: "2030-01-01" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+  });
+
+  it("today refuses a stored prompt that names an unknown theme", async () => {
+    const playerId = await newPlayer();
+    const date = trackPrompt(freshDate());
+    const prompt = await ensurePrompt(db, date);
+    await db
+      .update(dailyPrompts)
+      .set({ themeIds: [...prompt.themeIds.slice(0, 6), "no-such-theme"] })
+      .where(eq(dailyPrompts.date, date));
+    await expect(getToday(db, new Date(`${date}T12:00:00Z`), playerId)).rejects.toThrow(
+      "Unknown theme id in daily_prompts: no-such-theme",
+    );
+  });
+
+  it("summary for a date after today is BAD_REQUEST", async () => {
+    const playerId = await newPlayer();
+    const now = new Date("2030-01-10T12:00:00Z");
+    await expect(getSummary(db, now, playerId, "2030-01-11")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+  });
+
+  it("fail rates reject a range whose start is after its end", async () => {
+    await expect(
+      themeFailRates(db, { from: "2030-01-05", to: "2030-01-01" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("today shows the streak bonus on the first round only", { timeout: 30_000 }, () => {
+  it("a 7th-day run shows the 50 point bonus on round 1 and none on round 2", async () => {
+    const playerId = await newPlayer();
+    const d7 = trackPrompt(freshDate());
+    for (let offset = -6; offset <= -1; offset++) {
+      await insertSubmission(db, {
+        playerId,
+        date: addDays(d7, offset),
+        round: 1,
+        label: null,
+        confidence: 0,
+        valid: false,
+        tier: null,
+        depth: 0,
+        strokes: null,
+      });
+    }
+    const now = new Date(`${d7}T12:00:00Z`);
+    const prompt = await ensurePrompt(db, d7);
+    for (const round of [1, 2]) {
+      await submitDaily(db, now, playerId, {
+        date: d7,
+        round,
+        drawing: fakeInputDrawing(round),
+        label: pickClass(prompt.themeIds[round - 1] ?? "", round as Tier).label,
+        confidence: 0.9,
+      });
+    }
+
+    const today = await getToday(db, now, playerId);
+    expect(today.rounds.map((r) => r.points.streakBonus)).toEqual([50, 0]);
+  });
+});

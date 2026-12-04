@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createDigSound, type DigSound, type HitVoice } from "./dig-sound";
 
 type Source = { start: number; stop: number };
@@ -163,6 +163,105 @@ describe("createDigSound", () => {
     expect(() => {
       sound.unlock();
       sound.hit("duck");
+    }).not.toThrow();
+  });
+});
+
+describe("createDigSound sounds and context handling", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("plays a bonk once sound is on", () => {
+    const ctx = fakeContext();
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    sound.bonk();
+    expect(ctx.sources).toHaveLength(1);
+    expect(ctx.sources[0]?.stop).toBeGreaterThan(ctx.sources[0]?.start ?? Number.NaN);
+  });
+
+  it("resumes a suspended context before it plays", () => {
+    const ctx = fakeContext();
+    ctx.state = "suspended";
+    const resume = vi.fn(() => Promise.resolve());
+    ctx.resume = resume;
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    sound.hit("pick");
+    expect(resume).toHaveBeenCalledOnce();
+    expect(ctx.sources.length).toBeGreaterThan(0);
+  });
+
+  it("resumes a suspended context on unlock, and leaves a running one alone", () => {
+    const ctx = fakeContext();
+    const resume = vi.fn(() => Promise.resolve());
+    ctx.resume = resume;
+    const sound = createDigSound(() => ctx);
+    sound.unlock();
+    expect(resume).not.toHaveBeenCalled();
+    ctx.state = "suspended";
+    sound.unlock();
+    expect(resume).toHaveBeenCalledOnce();
+  });
+
+  it("swallows a failed resume without breaking the dig", async () => {
+    const ctx = fakeContext();
+    ctx.state = "suspended";
+    ctx.resume = () => Promise.reject(new Error("gesture needed"));
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    expect(() => {
+      sound.unlock();
+      sound.hit("hammer");
+    }).not.toThrow();
+    await Promise.resolve();
+  });
+
+  it("keeps working when one sound fails to start", () => {
+    const ctx = fakeContext();
+    ctx.createOscillator = () => {
+      throw new Error("no oscillators");
+    };
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    expect(() => sound.boom()).not.toThrow();
+    expect(ctx.sources).toHaveLength(0);
+  });
+
+  it("plays a higher sparkle for a fractional tier and the lowest for a missing one", () => {
+    const fractional = fakeContext();
+    const missing = fakeContext();
+    const a = createDigSound(() => fractional);
+    const b = createDigSound(() => missing);
+    a.setEnabled(true);
+    b.setEnabled(true);
+    a.sparkle(2.9);
+    b.sparkle(Number.NaN);
+    expect(fractional.freqs[0]).toBeCloseTo(1568 * 2 ** (2 / 5), 3);
+    expect(missing.freqs[0]).toBeCloseTo(1568, 3);
+  });
+
+  it("uses a new AudioContext by default", () => {
+    const ctx = fakeContext();
+    vi.stubGlobal(
+      "AudioContext",
+      vi.fn(function makeContext() {
+        return ctx;
+      }),
+    );
+    const sound = createDigSound();
+    sound.setEnabled(true);
+    sound.hit("truck");
+    expect(ctx.sources.length).toBeGreaterThan(0);
+  });
+
+  it("stays silent by default when the browser has no AudioContext", () => {
+    vi.stubGlobal("AudioContext", undefined);
+    const sound = createDigSound();
+    sound.setEnabled(true);
+    expect(() => {
+      sound.unlock();
+      sound.hit("scoop");
+      sound.boom();
     }).not.toThrow();
   });
 });

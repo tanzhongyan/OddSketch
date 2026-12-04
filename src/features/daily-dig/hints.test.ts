@@ -45,3 +45,22 @@ describe("thingsThatCount", () => {
     }
   });
 });
+
+describe("thingsThatCount tie-breaks", () => {
+  it("orders two labels with the same readable text by the raw label, whatever the input order", () => {
+    expect(thingsThatCount(["hot_dog", "hot dog"], null).map((r) => r.label)).toEqual([
+      "hot dog",
+      "hot_dog",
+    ]);
+    expect(thingsThatCount(["hot dog", "hot_dog"], null).map((r) => r.label)).toEqual([
+      "hot dog",
+      "hot_dog",
+    ]);
+  });
+
+  it("marks a guess that is not in the list as no row", () => {
+    expect(thingsThatCount(["moon"], "cat", ["moon"])).toEqual([
+      { label: "moon", text: "moon", current: false, used: true },
+    ]);
+  });
+});

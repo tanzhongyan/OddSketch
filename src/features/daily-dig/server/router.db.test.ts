@@ -9,6 +9,12 @@ import { db } from "~/server/db";
 import { dailySubmissions, players } from "~/server/db/schema";
 import type { SubmitInput } from "../schemas/daily";
 import { dailyRouter } from "./router";
+import { getDistribution } from "./service";
+
+vi.mock("./service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./service")>();
+  return { ...actual, getDistribution: vi.fn(actual.getDistribution) };
+});
 
 const createdPlayerIds: string[] = [];
 
@@ -345,5 +351,25 @@ describe("dailyRouter (db)", { timeout: 30_000 }, () => {
       "summary",
       "today",
     ]);
+  });
+});
+
+describe("dailyRouter submit when the result-screen read fails", { timeout: 30_000 }, () => {
+  it("returns the saved round without a distribution when the distribution read fails", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-06-15T12:00:00.000Z"));
+    const caller = callerAs(guest(newPlayerId()));
+    vi.mocked(getDistribution).mockRejectedValueOnce(new Error("read failed"));
+
+    const result = await caller.daily.submit({
+      date: "2027-06-15",
+      round: 1,
+      drawing: fakeInputDrawing(1),
+      label: "apple",
+      confidence: 0.9,
+    });
+
+    expect(result).toMatchObject({ date: "2027-06-15", round: 1 });
+    expect(result).not.toHaveProperty("distribution");
   });
 });
