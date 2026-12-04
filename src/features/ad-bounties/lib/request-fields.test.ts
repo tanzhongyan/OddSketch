@@ -1,6 +1,10 @@
-import { REFERENCE_IMAGE_MAX_BYTES, REQUEST_DESCRIPTION_MAX_CHARS } from "@repo/shared/contract";
+import {
+  REFERENCE_IMAGE_MAX_BYTES,
+  REQUEST_DESCRIPTION_MAX_CHARS,
+  requestDescriptionSchema,
+} from "@repo/shared/contract";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sniffImage } from "~/server/images/sniff";
 import { jpegHeader, pngHeader, webpHeader } from "../testing/image-headers";
 import { parseDescription } from "./request-fields";
@@ -15,6 +19,32 @@ describe("parseDescription", () => {
   it("rejects empty text, line breaks, tabs and C1 controls", () => {
     for (const bad of ["", "   ", "a\nb", "a\tb", "a\u0085b", "a\u2028b", "x".repeat(141)]) {
       expect(parseDescription(bad).ok).toBe(false);
+    }
+  });
+
+  it("accepts a description of exactly the maximum length and refuses one more character", () => {
+    const max = "x".repeat(REQUEST_DESCRIPTION_MAX_CHARS);
+    expect(parseDescription(max)).toEqual({ ok: true, value: max });
+    const over = parseDescription(`${max}x`);
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.length).toBeGreaterThan(0);
+  });
+
+  it("reports the schema's own message for an empty description", () => {
+    const result = parseDescription("");
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.error).toBe(requestDescriptionSchema.safeParse("").error?.issues[0]?.message);
+  });
+
+  it("falls back to a generic message when the schema fails without an issue", () => {
+    const spy = vi
+      .spyOn(requestDescriptionSchema, "safeParse")
+      .mockReturnValueOnce({ success: false, error: { issues: [] } } as never);
+    try {
+      expect(parseDescription("anything")).toEqual({ ok: false, error: "Invalid description" });
+    } finally {
+      spy.mockRestore();
     }
   });
 
