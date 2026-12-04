@@ -804,6 +804,27 @@ describe("empty rooms", () => {
     expect(h.state.settings.visibility).toBe("private");
   });
 
+  it("tells the host on return that the room went private because it emptied, until it is listed again", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.send("a", { type: "leave" });
+    h.join("a2", A, "Ada");
+    expect(h.last("a2", "snapshot")?.wentPrivateWhenEmpty).toBe(true);
+    const settings = { ...h.state.settings, visibility: "public" as const };
+    h.send("a2", { type: "settings", settings });
+    h.step({ kind: "reserved", conn: "a2", settings, name: "Creaky Attic", now: h.now });
+    h.join("b", B, "Bo");
+    expect(h.last("b", "snapshot")?.wentPrivateWhenEmpty).toBe(false);
+  });
+
+  it("never flags a room that was private all along", () => {
+    const h = harness();
+    h.join("a", A, "Ada");
+    h.send("a", { type: "leave" });
+    h.join("a2", A, "Ada");
+    expect(h.last("a2", "snapshot")?.wentPrivateWhenEmpty).toBe(false);
+  });
+
   it("relists an emptied room only when the host makes it public again", () => {
     const h = harness({ visibility: "public" }, "Creaky Attic");
     h.join("a", A, "Ada");

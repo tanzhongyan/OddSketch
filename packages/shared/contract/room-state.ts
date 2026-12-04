@@ -75,6 +75,8 @@ export const roomSnapshotSchema = z.strictObject({
   fuseRemainingMs: count.nullable(),
   strokes: drawingSchema,
   nextSeq: count,
+  /** True while a room the last player left stays private; the host may make it public again. */
+  wentPrivateWhenEmpty: z.boolean().default(false),
 });
 
 export const lobbyCardSchema = z.strictObject({

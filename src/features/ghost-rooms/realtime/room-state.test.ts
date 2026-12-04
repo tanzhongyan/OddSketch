@@ -4,6 +4,7 @@ import {
   fixturePlayers,
   helloFor,
   ids,
+  makeSettings,
   makeSnapshot,
   makeTurn,
   scriptedMatch,
@@ -38,6 +39,26 @@ describe("roomReducer", () => {
     expect(s.phase).toBe("lobby");
     expect(s.players).toHaveLength(3);
     expect(selectRole(s).isHost).toBe(false);
+  });
+
+  it("keeps the went-private flag from a snapshot until the room is public again", () => {
+    const privateNow = makeSnapshot({
+      settings: makeSettings({ visibility: "private" }),
+      wentPrivateWhenEmpty: true,
+    });
+    const s = run([msg({ type: "snapshot", ...privateNow })]);
+    expect(s.wentPrivateWhenEmpty).toBe(true);
+    const settings = privateNow.settings;
+    const renamed = roomReducer(
+      s,
+      msg({ type: "settings", settings: { ...settings, chatEnabled: false } }),
+    );
+    expect(renamed.wentPrivateWhenEmpty).toBe(true);
+    const listed = roomReducer(
+      s,
+      msg({ type: "settings", settings: { ...settings, visibility: "public" } }),
+    );
+    expect(listed.wentPrivateWhenEmpty).toBe(false);
   });
 
   it("derives a fuse start from the remaining time of a snapshot", () => {

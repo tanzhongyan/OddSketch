@@ -842,6 +842,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "wentPrivateWhenEmpty": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -856,7 +860,8 @@
           "turn",
           "fuseRemainingMs",
           "strokes",
-          "nextSeq"
+          "nextSeq",
+          "wentPrivateWhenEmpty"
         ],
         "additionalProperties": false
       },

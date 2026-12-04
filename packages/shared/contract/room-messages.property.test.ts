@@ -129,6 +129,7 @@ const snapshot: fc.Arbitrary<MessageOf<ServerMessage, "snapshot">> = fc.record({
   fuseRemainingMs: fc.option(count, { nil: null }),
   strokes: fc.constant([]),
   nextSeq: count,
+  wentPrivateWhenEmpty: fc.boolean(),
 });
 
 const serverMessage: fc.Arbitrary<ServerMessage> = fc.oneof(

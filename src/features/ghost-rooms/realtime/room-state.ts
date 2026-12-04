@@ -76,6 +76,8 @@ export interface RoomState {
   selfId: string | null;
   hostId: string | null;
   settings: RoomSettings | null;
+  /** The room went private when it emptied; the host sees why until it is public again. */
+  wentPrivateWhenEmpty: boolean;
   players: Player[];
   tombstones: string[];
   turn: TurnView | null;
@@ -107,6 +109,7 @@ export function initialRoomState(): RoomState {
     selfId: null,
     hostId: null,
     settings: null,
+    wentPrivateWhenEmpty: false,
     players: [],
     tombstones: [],
     turn: null,
@@ -208,6 +211,7 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
         phase: message.phase,
         hostId: message.hostId,
         settings: message.settings,
+        wentPrivateWhenEmpty: message.wentPrivateWhenEmpty,
         players: message.players,
         tombstones: message.tombstones,
         turn: turn ? startTurn(turn, at - used) : null,
@@ -222,7 +226,13 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
     case "presence":
       return applyPresence(state, message.players, message.hostId);
     case "settings":
-      return { ...state, settings: message.settings, error: null };
+      return {
+        ...state,
+        settings: message.settings,
+        wentPrivateWhenEmpty:
+          state.wentPrivateWhenEmpty && message.settings.visibility === "private",
+        error: null,
+      };
     case "turn_start":
       return {
         ...state,

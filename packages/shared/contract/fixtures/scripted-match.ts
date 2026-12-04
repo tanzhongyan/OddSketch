@@ -44,6 +44,7 @@ export const scriptedMatch: readonly ScriptStep[] = [
       fuseRemainingMs: null,
       strokes: [],
       nextSeq: 30,
+      wentPrivateWhenEmpty: false,
     },
   },
   { atMs: 500, message: { type: "turn_start", ...kitchenTurn } },

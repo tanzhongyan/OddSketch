@@ -25,6 +25,9 @@ export interface LobbyProps {
   className?: string;
 }
 
+export const WENT_PRIVATE_NOTICE =
+  "Room went private after it emptied. Make it public to list it again.";
+
 /** The lobby: code and invite link, the seats, settings (editable for the host) and a start button that says why it is off. */
 export function Lobby({
   state,
@@ -117,6 +120,9 @@ export function Lobby({
       {settings ? (
         <StickerCard className="gap-3 py-4">
           <h3 className="m-0 font-heading text-2xl">Settings</h3>
+          {role.isHost && state.wentPrivateWhenEmpty && settings.visibility === "private" ? (
+            <p className="m-0 text-sm text-muted-foreground">{WENT_PRIVATE_NOTICE}</p>
+          ) : null}
           <RoomSettingsForm
             settings={settings}
             editable={role.isHost}

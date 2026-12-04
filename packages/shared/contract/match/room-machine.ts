@@ -91,6 +91,8 @@ export interface RoomState {
   /** True once the creator has joined, so an empty room can hand the host role on. */
   hostSeen: boolean;
   dropped: number;
+  /** Set when an emptied public room went private; cleared once it is listed again. */
+  wentPrivate?: boolean;
 }
 
 export type ProofResult =
@@ -210,6 +212,7 @@ export function snapshotOf(state: RoomState, now: number): RoomSnapshot {
         : null,
     strokes: [],
     nextSeq: 0,
+    wentPrivateWhenEmpty: state.wentPrivate === true,
   };
 }
 
@@ -358,7 +361,7 @@ class Run {
     this.unlist();
     if (this.s.settings.visibility !== "public") return;
     const settings: RoomSettings = { ...this.s.settings, visibility: "private" };
-    this.s = { ...this.s, settings };
+    this.s = { ...this.s, settings, wentPrivate: true };
     this.broadcast({ type: "settings", settings });
   }
   updatePlayer(id: string, patch: (p: Player) => Player) {
@@ -649,7 +652,7 @@ class Run {
       const to = conn ?? connsOf(this.s, this.s.hostId)[0];
       if (to) this.error(to, "public_rooms_full");
     } else {
-      this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY };
+      this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY, wentPrivate: false };
       this.lobby(now);
     }
     this.persist();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { serverMessageFixtures } from "./fixtures/messages";
 import {
   clientMessageSchema,
   lobbyMessageSchema,
@@ -69,6 +70,12 @@ describe("message unions", () => {
     expect(typesOf(serverMessageSchema)).toContain("match_credited");
     expect(typesOf(serverMessageSchema)).toContain("power_up_applied");
     expect(typesOf(serverMessageSchema)).toContain("power_up_rejected");
+  });
+
+  it("reads a snapshot from an older Worker, with no went-private flag, as not gone private", () => {
+    const { wentPrivateWhenEmpty: _flag, ...older } = serverMessageFixtures.snapshot;
+    const parsed = serverMessageSchema.parse(older);
+    expect(parsed.type === "snapshot" && parsed.wentPrivateWhenEmpty).toBe(false);
   });
 });
 

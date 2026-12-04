@@ -51,6 +51,7 @@ const snapshot = {
   fuseRemainingMs: 9000,
   strokes: [],
   nextSeq: 5,
+  wentPrivateWhenEmpty: false,
 };
 
 describe("room state", () => {

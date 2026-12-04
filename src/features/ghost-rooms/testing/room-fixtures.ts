@@ -77,6 +77,7 @@ export function makeSnapshot(over: Partial<RoomSnapshot> = {}): RoomSnapshot {
     fuseRemainingMs: null,
     strokes: [],
     nextSeq: 0,
+    wentPrivateWhenEmpty: false,
     ...over,
   };
 }

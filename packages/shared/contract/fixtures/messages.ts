@@ -148,6 +148,7 @@ export const serverMessageFixtures: ByType<ServerMessage> = {
     fuseRemainingMs: 9000,
     strokes: fixtureDrawing,
     nextSeq: 42,
+    wentPrivateWhenEmpty: false,
   },
   presence: { type: "presence", players: [...fixturePlayers], hostId: userA },
   settings: { type: "settings", settings: fixtureRoomSettings },
