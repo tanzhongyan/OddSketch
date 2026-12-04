@@ -500,7 +500,22 @@ Trigger: the player taps the submit button ("Bury it: {guess}") at any point whi
 
 The dig is a small physics toy drawn on a canvas over the shaft, updated with `requestAnimationFrame` on a fixed step of 1/240 s. The equipped tool from section 11 below drops into a column of crayon blocks, tumbles, bounces and breaks them one by one. Everything is drawn in the Crayon World style: wax fill, hatching in the layer's hatch colour, a 2.6 px dark outline that wobbles at 8 fps. Blocks use the colours of the layer they sit in (section 1). There are no pixel-block textures.
 
-Constants live in the `motion` config: `DIG_STEP`, `DIG_MAX_MS` (2,500), `DIG_GRAVITY` (2,300 units/s², times 1 + 0.14 per tier), `DIG_BOUNCE` (15 units), `DIG_ZOOM` (170 of 300 units wide), `DIG_RM_SLIDE_MS` (320).
+Constants live in the `motion` config: `DIG_STEP`, `DIG_MAX_MS` (4,700), `DIG_GRAVITY` (2,300 units/s², times 1 + 0.14 per tier), `DIG_BOUNCE` (15 units), `DIG_ZOOM` (170 of 300 units wide), `DIG_RM_SLIDE_MS` (320).
+
+#### Strikes and the rarity payoff
+
+The shipped dig is strike by strike. Each strike lands one depth step, and the hole, the counter and the camera move only then. The first strike waits 380, and each gap after it is shorter. For tiers 4 to 6, the last 20% of strikes play at the fastest gap. The tool is 40% of the shaft's width, and every strike shakes the soil 2 px, growing to the tier's peak on the last strike. The payoff grows with each tier, and `TIER_PAYOFF` in the `motion` config holds the numbers.
+
+| Tier      | Strikes | Fastest gap | Build-up before the last strike           | Last-strike shake | Landing                                                                             |
+| --------- | ------- | ----------- | ----------------------------------------- | ----------------- | ----------------------------------------------------------------------------------- |
+| Crumb     | 2       | 300         | none                                      | 2 px              | Gem and badge, sparkle                                                              |
+| Pebble    | 3       | 285         | none                                      | 2.5 px            | Gem and badge, sparkle                                                              |
+| Nugget    | 4       | 270         | none                                      | 3 px              | "Nice find!" stamp with the depth and layer                                         |
+| Crystal   | 5       | 250         | 320: tool raised, soil trembles, rumble   | 4 px              | Boom under the crunch, "Rare find!" stamp                                           |
+| Relic     | 6       | 250         | 480, the same                             | 5 px              | Boom, "Very rare!" stamp, 60 confetti bits                                          |
+| Moonstone | 8       | 250         | 720: slow wind-up, moonlight pulses below | 6 px              | Slow-motion swing, a giant gem flash, "KA-BOOM, sparkle-sparkle", 140 confetti bits |
+
+Each build-up shows a line ("Something glints below...", "Something big is down there...", "The ground is humming..."). A Crumb dig takes about 1.0 s and a Moonstone dig about 4.6 s, reveal included. Reduced motion plays the same strikes with no shake, crumbs, flash or confetti: the depth steps, the camera glides 200, and the sounds and lines still escalate.
 
 #### Blocks
 

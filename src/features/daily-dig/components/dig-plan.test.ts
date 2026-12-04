@@ -81,7 +81,7 @@ describe("strikes drive depth", () => {
   });
 
   it.each(TIERS.filter((t) => tierIndex(t) >= 4))(
-    "plays the last 20%% of a %s dig at the fastest beat",
+    "plays the last fifth of a %s dig at the fastest beat",
     (tier) => {
       const gaps = strikeGaps(tier);
       const fast = TIER_PAYOFF[tier].fastMs;
