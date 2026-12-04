@@ -10,8 +10,6 @@ OddSketch is a doodle game you play in your browser. You draw on a small pixel c
 
 ## How to play
 
-![Drawing in a Daily Dig round: a circle on the canvas, the Ghost's live guess "circle 88%", and the Bury it button that hands the guess in.](public/readme/daily-dig.webp)
-
 1. Pick a mode on the home page.
 2. Draw with the pen. Pick a colour, switch pen size, erase, undo or clear.
 3. While you draw, the Ghost shows its best guess.
