@@ -33,6 +33,6 @@ export const faqItems: FaqItem[] = [
   },
   {
     question: "Is my drawing stored?",
-    answer: `Room drawings and room chat are not stored after a match. Daily drawings and room results are kept for 30 days, and Request drawings for 90 days. Write to ${site.legal.contactEmail} for a copy of your data or to delete your account.`,
+    answer: `Room drawings and room chat are not stored after a match. Daily drawings and room results are kept for 30 days, and Request drawings for 90 days unless they are pinned to the billboard. Write to ${site.legal.contactEmail} for a copy of your data or to delete your account.`,
   },
 ];
