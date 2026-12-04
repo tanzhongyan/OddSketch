@@ -341,3 +341,31 @@ describe("buildThemeRows sorting, filtering and thresholds", () => {
     );
   });
 });
+
+describe("buildThemeRows puts rated themes before unrated ones in both rate directions", () => {
+  // Every third theme gets 40 rounds and a rate from 0.0 to 0.9. The rest have no stats.
+  const rates: ThemeFailRateRow[] = THEMES.filter((_, i) => i % 3 === 0).map((t, i) => ({
+    themeId: t.id,
+    rounds: 40,
+    failRounds: 0,
+    failRate: (i % 10) / 10,
+    timeoutShare: 0,
+    classes: [],
+  }));
+  const ratedCount = rates.length;
+  const noOptions = { mood: "all", use: "all", search: "" } as const;
+
+  it.each([["failRateAsc"], ["failRateDesc"]] as const)(
+    "%s: every rated row comes first, in rate order, then unrated rows",
+    (sort) => {
+      const rows = buildThemeRows(rates, { ...noOptions, sort });
+      const head = rows.slice(0, ratedCount);
+      const tail = rows.slice(ratedCount);
+      expect(head.every((r) => r.failRate !== null)).toBe(true);
+      expect(tail.every((r) => r.failRate === null)).toBe(true);
+      const rateSeq = head.map((r) => r.failRate ?? NaN);
+      const sorted = [...rateSeq].sort((x, y) => (sort === "failRateAsc" ? x - y : y - x));
+      expect(rateSeq).toEqual(sorted);
+    },
+  );
+});

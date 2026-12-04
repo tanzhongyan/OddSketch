@@ -428,3 +428,10 @@ describe("rejectConfirmCopy", () => {
 it.todo(
   "BUG? blank entry points saves 0 instead of being rejected (requests-helpers buildSeedCampaignPayload)",
 );
+
+describe("buildSeedCampaignPayload requester link without a link", () => {
+  it("keeps the requester name and sends a null link when the link is left blank", () => {
+    const result = buildSeedCampaignPayload(validValues({ requesterName: " Acme ", link: "   " }));
+    expect(result).toMatchObject({ ok: true, data: { requesterName: "Acme", link: null } });
+  });
+});
