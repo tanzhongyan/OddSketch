@@ -12,6 +12,7 @@ Status is "done" when every task box is ticked, and "open (N)" with the count of
 | [app-shell-and-comfort](app-shell-and-comfort/)         | Header sign-in, account panel, home page, legal pages                 | done                                  |
 | [auth-switch](auth-switch/)                             | Real sign-in state in dev and preview; one safe switch-to-player flow | open                                  |
 | [backend-hardening](backend-hardening/)                 | Shared helpers and small fixes after the backend review               | done                                  |
+| [brand-icon-and-share](brand-icon-and-share/)           | Crayon icon, search appearance and share previews                     | open                                  |
 | [board-copy](board-copy/)                               | Fewer, bigger words on the Board; advertiser call to action           | open                                  |
 | [canvas-engine](canvas-engine/)                         | Canvas, palette, strokes, recorder and replay                         | done                                  |
 | [cosmetic-art-sharp](cosmetic-art-sharp/)               | Cosmetic SVGs render at 512 px so profile art stays sharp             | WeiShen, shipped; boxes not ticked    |
