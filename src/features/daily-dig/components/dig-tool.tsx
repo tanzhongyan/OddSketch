@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { MoveStyle } from "./dig-fx";
 import { digToolFor } from "./dig-tools";
-import { SWING_MS, TOOL_PX } from "./motion";
+import { HIT_STOP_MS, SWING_MS, TOOL_PX } from "./motion";
 
 const MOVES: Record<MoveStyle, Keyframe[]> = {
   scoop: [
@@ -53,7 +53,13 @@ export function DigToolSprite({
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (!hit || reduced) return;
-    ref.current?.animate(MOVES[style], { duration: SWING_MS, easing: "ease-out" });
+    // Hit-stop (R1): the contact pose is held for HIT_STOP_MS, then the swing plays out.
+    const total = HIT_STOP_MS + SWING_MS;
+    const [contact, ...swing] = MOVES[style];
+    ref.current?.animate(
+      [{ ...contact, offset: 0 }, { ...contact, offset: HIT_STOP_MS / total }, ...swing],
+      { duration: total, easing: "ease-out" },
+    );
   }, [hit, style, reduced]);
   return (
     <>

@@ -82,8 +82,8 @@ describe("createDigSound", () => {
     const makeContext = vi.fn(() => ctx);
     const sound: DigSound = createDigSound(makeContext);
     for (const v of VOICES) sound.hit(v);
-    sound.clink();
-    sound.ding(3);
+    sound.boom();
+    sound.sparkle(3);
     sound.bonk();
     expect(makeContext).not.toHaveBeenCalled();
     expect(ctx.created.nodes).toBe(0);
@@ -101,16 +101,45 @@ describe("createDigSound", () => {
     }
   });
 
-  it("rings a higher ding for a higher tier", () => {
+  it("plays a boom and a four-note sparkle once sound is on", () => {
+    const ctx = fakeContext();
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    sound.boom();
+    const afterBoom = ctx.sources.length;
+    expect(afterBoom).toBeGreaterThan(0);
+    sound.sparkle(2);
+    expect(ctx.sources.length - afterBoom).toBeGreaterThanOrEqual(4);
+  });
+
+  it("starts a higher sparkle for a higher tier", () => {
     const low = fakeContext();
     const high = fakeContext();
     const soundLow = createDigSound(() => low);
     const soundHigh = createDigSound(() => high);
     soundLow.setEnabled(true);
     soundHigh.setEnabled(true);
-    soundLow.ding(0);
-    soundHigh.ding(5);
+    soundLow.sparkle(0);
+    soundHigh.sparkle(5);
     expect(high.freqs[0]).toBeGreaterThan(low.freqs[0] ?? Number.NaN);
+    expect(low.freqs[0]).toBeCloseTo(1568, -1);
+  });
+
+  it("takes a pitch factor on a hit and never throws", () => {
+    const ctx = fakeContext();
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    expect(() => sound.hit("pick", 1.5)).not.toThrow();
+    expect(ctx.sources.length).toBeGreaterThan(0);
+  });
+
+  it("makes no nodes for boom or sparkle while sound is off", () => {
+    const ctx = fakeContext();
+    const sound = createDigSound(() => ctx);
+    sound.boom();
+    sound.sparkle(3);
+    sound.hit("duck", 1.2);
+    expect(ctx.created.nodes).toBe(0);
   });
 
   it("does nothing and never throws when there is no AudioContext", () => {
@@ -119,9 +148,9 @@ describe("createDigSound", () => {
     expect(() => {
       sound.unlock();
       for (const v of VOICES) sound.hit(v);
-      sound.clink();
-      sound.ding(-1);
-      sound.ding(Number.NaN);
+      sound.boom();
+      sound.sparkle(-1);
+      sound.sparkle(Number.NaN);
       sound.bonk();
     }).not.toThrow();
   });

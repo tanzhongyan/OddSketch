@@ -29,10 +29,18 @@ export const BADGE_TILT_DEG = 4;
 
 /** Hit effects (dig juice). Reduced motion turns all of them off. */
 export const SWING_MS = 180;
-export const HIT_BUMP_PX = 6;
+/** The tool holds its contact pose this long before the burst starts (R1). */
+export const HIT_STOP_MS = 60;
+/** The shaft shakes down and fades within this time, peak `HIT_SHAKE_PX` scaled by build-up (R2). */
+export const HIT_SHAKE_MS = 220;
+export const HIT_SHAKE_PX = 4;
 export const HIT_FLASH_MS = 80;
 export const GEM_SPARKS = 20;
-export const CRUMB_MS = 500;
+/** Dirt fountain: crumbs fly up, arc and fall within this time (R3). */
+export const CRUMB_MS = 700;
+/** Dust puff: the ring and clouds are gone within this time (R4). */
+export const PUFF_MS = 400;
+export const ROCK_MS = 600;
 export const METRE_POP_MS = 500;
 export const LAYER_POP_MS = 300;
 /** Height of the equipped tool drawn at the dig face. */

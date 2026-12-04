@@ -1,7 +1,15 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { TIERS } from "../run/model";
-import { crumbsFor, hitAt, metresPerHit, moveStyleOf } from "./dig-fx";
+import {
+  coverScaleFor,
+  crumbsFor,
+  hitAt,
+  metresPerHit,
+  moveStyleOf,
+  powerFor,
+  rocksFor,
+} from "./dig-fx";
 import type { DigPlan } from "./dig-plan";
 import { BLOCKS_BY_TIER } from "./motion";
 
@@ -81,21 +89,57 @@ describe("metresPerHit", () => {
 });
 
 describe("crumbsFor", () => {
-  it("gives 10 to 16 crumbs within the ranges, the same for the same input", () => {
+  it("gives 25 to 35 crumbs of 6 to 14 px at power 1, the same for the same input", () => {
     fc.assert(
       fc.property(fc.string(), fc.integer({ min: 1, max: 8 }), (seed, hit) => {
-        const crumbs = crumbsFor(seed, hit);
-        expect(crumbs.length).toBeGreaterThanOrEqual(10);
-        expect(crumbs.length).toBeLessThanOrEqual(16);
+        const crumbs = crumbsFor(seed, hit, 1);
+        expect(crumbs.length).toBeGreaterThanOrEqual(25);
+        expect(crumbs.length).toBeLessThanOrEqual(35);
         for (const c of crumbs) {
-          expect(c.dx).toBeGreaterThanOrEqual(-90);
-          expect(c.dx).toBeLessThanOrEqual(90);
-          expect(c.dy).toBeGreaterThanOrEqual(-80);
-          expect(c.dy).toBeLessThanOrEqual(-16);
-          expect(c.sizePx).toBeGreaterThanOrEqual(5);
-          expect(c.sizePx).toBeLessThanOrEqual(10);
+          expect(c.sizePx).toBeGreaterThanOrEqual(6);
+          expect(c.sizePx).toBeLessThanOrEqual(14);
         }
-        expect(crumbsFor(seed, hit)).toEqual(crumbs);
+        expect(crumbsFor(seed, hit, 1)).toEqual(crumbs);
+      }),
+    );
+  });
+
+  it("throws more and wider crumbs at a higher power", () => {
+    const low = crumbsFor("seed", 2, 1);
+    const high = crumbsFor("seed", 2, 1.5);
+    expect(high.length).toBeGreaterThan(low.length);
+    const spread = (cs: typeof low) => Math.max(...cs.map((c) => Math.abs(c.dx)));
+    expect(spread(high)).toBeGreaterThan(spread(low));
+  });
+});
+
+describe("powerFor", () => {
+  it("goes from x1.0 at the first hit to x1.5 at the last, with a x1.3 final hit", () => {
+    expect(powerFor(1, 5)).toBeCloseTo(1.0);
+    expect(powerFor(3, 5)).toBeCloseTo(1.25);
+    expect(powerFor(5, 5)).toBeCloseTo(1.5 * 1.3);
+  });
+
+  it("gives x1.0 x1.3 for a dig of one hit", () => {
+    expect(powerFor(1, 1)).toBeCloseTo(1.3);
+  });
+});
+
+describe("coverScaleFor", () => {
+  it("scales just enough that a shake of the peak never uncovers an edge", () => {
+    expect(coverScaleFor(4, 300)).toBeCloseTo(1 + 8 / 300);
+    expect(coverScaleFor(0, 300)).toBe(1);
+  });
+});
+
+describe("rocksFor", () => {
+  it("gives 6 to 10 rocks, the same for the same seed and crossing", () => {
+    fc.assert(
+      fc.property(fc.string(), fc.integer({ min: 1, max: 9 }), (seed, layer) => {
+        const rocks = rocksFor(seed, layer);
+        expect(rocks.length).toBeGreaterThanOrEqual(6);
+        expect(rocks.length).toBeLessThanOrEqual(10);
+        expect(rocksFor(seed, layer)).toEqual(rocks);
       }),
     );
   });

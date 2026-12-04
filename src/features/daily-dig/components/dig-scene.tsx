@@ -12,8 +12,8 @@ import { cn } from "~/shared/lib/utils";
 import { LAYERS, layerById, layerOf } from "../layers";
 import { type RunResult, TIERS } from "../run/model";
 import { FAIL_LINES, resultAnnouncement } from "../run/view";
-import { DigCrumbs } from "./dig-crumbs";
-import { metresPerHit, moveStyleOf } from "./dig-fx";
+import { DigCrumbs, DigPuff } from "./dig-crumbs";
+import { metresPerHit, moveStyleOf, powerFor } from "./dig-fx";
 import { digAt, planDig } from "./dig-plan";
 import { digSound } from "./dig-sound";
 import { DigToolSprite } from "./dig-tool";
@@ -128,17 +128,20 @@ export function DigScene({
   const popLayer = live && plan.crossings.some((c) => progress >= c.at);
   const crossed = live ? plan.crossings.filter((c) => progress >= c.at).length : 0;
   const voice = tool.id === "duck-scoop" ? "duck" : moveStyleOf(tool.id);
+  // Build-up (R5) and pitch (R8): each hit sits 6% higher than the last, capped at x1.5.
+  const power = hitNow ? powerFor(hitNow, plan.blocks) : 1;
+  const pitch = Math.min(1.5, 1.06 ** Math.max(0, hitNow - 1));
   useEffect(() => {
-    if (hitNow) digSound.hit(voice);
-  }, [hitNow, voice]);
+    if (hitNow) digSound.hit(voice, pitch);
+  }, [hitNow, voice, pitch]);
   useEffect(() => {
-    if (crossed) digSound.clink();
+    if (crossed) digSound.boom();
   }, [crossed]);
   // A skip plays no end sound (R7.1); reduced motion still plays sound.
   useEffect(() => {
     if (!done || skipped) return;
     if (plan.kind === "fail") digSound.bonk();
-    else if (result.tier !== null) digSound.ding(TIERS.indexOf(result.tier));
+    else if (result.tier !== null) digSound.sparkle(TIERS.indexOf(result.tier));
   }, [done, plan, result.tier, skipped]);
   const layerIndex = LAYERS.indexOf(layerById(layerOf(metres))) + 1;
   const tilt = (seededRandom(`${seed}:${result.round}`)() - 0.5) * 2 * BADGE_TILT_DEG;
@@ -160,9 +163,11 @@ export function DigScene({
 
   const overlay = (
     <>
+      <DigPuff hit={hitNow} reduced={reduced} />
       <DigCrumbs
         seed={`${seed}:${result.round}`}
         hit={hitNow}
+        power={power}
         colour={stratumFill(layerIndex)}
         reduced={reduced}
       />
@@ -203,6 +208,7 @@ export function DigScene({
         seed={seed}
         tool={faceTool}
         hit={hitNow}
+        power={power}
         popLayer={popLayer}
         overlay={overlay}
         cameraTransitionMs={reduced ? RM_SHAFT_FADE_MS : undefined}

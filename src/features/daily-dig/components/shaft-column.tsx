@@ -1,20 +1,23 @@
 "use client";
 
 import { Shovel } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import { LAYERS, layerById, layerOf } from "../layers";
+import { coverScaleFor, rocksFor } from "./dig-fx";
 import {
-  HIT_BUMP_PX,
   HIT_FLASH_MS,
+  HIT_SHAKE_MS,
+  HIT_SHAKE_PX,
+  HIT_STOP_MS,
   LAYER_POP_MS,
   LAYER_SWIPE_MS,
+  ROCK_MS,
   SHAFT_FLOOR_METRES,
   SHAFT_PX_PER_METRE,
   SHAFT_VIEW_WIDTH,
-  SWING_MS,
 } from "./motion";
 import { Shaft, type ShaftMarker, stratumFill } from "./shaft";
 
@@ -45,8 +48,10 @@ export interface ShaftViewProps {
   markers?: readonly ShaftMarker[];
   /** What sits at the dig face; the shovel by default. */
   tool?: ReactNode;
-  /** The hit that just landed: jolts the shaft down and back and flashes the dig face. */
+  /** The hit that just landed: shakes the shaft down and back and flashes the dig face. */
   hit?: number;
+  /** Build-up of the hit that just landed (R5): scales the shake. 1 by default. */
+  power?: number;
   /** The dig just crossed into this layer: the layer name pops and a crack flashes at the border. */
   popLayer?: boolean;
   /** Drawn at the dig face, beside the tool: "+N m", dirt bits, the tier gem. */
@@ -83,22 +88,79 @@ function LayerName({ name, pop }: { name: string; pop: boolean }) {
   );
 }
 
-/** A crack line at a layer border that flashes out. It mounts once per border. */
-function LayerCrack({ top }: { top: number }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** Jagged crack zigzag across the shaft width, drawn in SVG units. */
+const CRACK_POINTS =
+  "0,6 22,2 40,9 61,3 79,8 100,2 121,7 142,3 163,9 184,2 205,7 226,3 247,8 268,2 300,6";
+
+/**
+ * A layer break (R6): jagged cracks draw across the border and fade, and 6 to 10 rocks in the new
+ * layer's colour blast out. It mounts once per border.
+ */
+function LayerBreak({
+  top,
+  seed,
+  crossing,
+  colour,
+}: {
+  top: number;
+  seed: string;
+  /** The 1-based index of the layer entered. */
+  crossing: number;
+  colour: string;
+}) {
+  const cracks = useRef<SVGSVGElement>(null);
+  const rocks = useRef<HTMLDivElement>(null);
+  const pieces = useMemo(() => rocksFor(seed, crossing), [seed, crossing]);
   useEffect(() => {
-    ref.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: LAYER_POP_MS,
-      fill: "forwards",
+    cracks.current?.animate(
+      [
+        { transform: "scaleX(0)", opacity: 1 },
+        { transform: "scaleX(1)", opacity: 1, offset: 0.4 },
+        { transform: "scaleX(1)", opacity: 0 },
+      ],
+      { duration: LAYER_POP_MS, delay: HIT_STOP_MS, fill: "both" },
+    );
+    Array.from(rocks.current?.children ?? []).forEach((rock, i) => {
+      const r = pieces[i];
+      if (!r) return;
+      rock.animate(
+        [
+          { transform: "translate(0px, 0px) rotate(0deg)", opacity: 1 },
+          { transform: `translate(${r.dx}px, ${r.dy}px) rotate(${r.rotateDeg}deg)`, opacity: 0 },
+        ],
+        { duration: ROCK_MS, delay: HIT_STOP_MS, easing: "ease-out", fill: "both" },
+      );
     });
-  }, []);
+  }, [pieces]);
   return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className="absolute inset-x-0 h-0.5 bg-border"
-      style={{ top }}
-    />
+    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0" style={{ top }}>
+      <svg
+        ref={cracks}
+        aria-hidden="true"
+        viewBox="0 0 300 12"
+        preserveAspectRatio="none"
+        className="absolute inset-x-0 -top-1.5 h-3 w-full overflow-visible"
+        style={{ transformOrigin: "center" }}
+      >
+        <polyline
+          points={CRACK_POINTS}
+          fill="none"
+          stroke="var(--color-border)"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div ref={rocks} className="absolute left-1/2 top-0 size-0">
+        {pieces.map((r, i) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: rocks are a fixed list for one break
+            key={i}
+            className="absolute block rounded-[2px] border border-border"
+            style={{ left: 0, top: 0, width: r.sizePx, height: r.sizePx, background: colour }}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -110,6 +172,7 @@ export function ShaftView({
   markers = [],
   tool,
   hit,
+  power = 1,
   popLayer = false,
   overlay,
   cameraTransitionMs,
@@ -117,6 +180,7 @@ export function ShaftView({
 }: ShaftViewProps) {
   const [viewRef, viewHeight] = useHeight();
   const [contentRef, contentWidth] = useWidth();
+  // Holds the sky and the ground together, so a shake never opens a gap at the edge (R9).
   const joltRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
   const scale = contentWidth > 0 ? contentWidth / SHAFT_VIEW_WIDTH : 1;
@@ -131,24 +195,30 @@ export function ShaftView({
 
   useEffect(() => {
     if (!hit) return;
+    // Hit-stop first (R1): the shake and flash start after the contact pose is held.
+    // Scaled up just enough that the moving edges never uncover the view (R9).
+    const amp = HIT_SHAKE_PX * power;
+    const cover = coverScaleFor(amp, contentWidth || SHAFT_VIEW_WIDTH);
     joltRef.current?.animate(
       [
-        { transform: "translateY(0px)" },
-        { transform: `translateY(${HIT_BUMP_PX}px)` },
-        { transform: "translateY(0px)" },
+        { transform: `translateY(0px) scale(${cover})` },
+        { transform: `translateY(${amp}px) scale(${cover})`, offset: 0.25 },
+        { transform: `translateY(0px) scale(${cover})` },
       ],
-      { duration: SWING_MS },
+      { duration: HIT_SHAKE_MS, delay: HIT_STOP_MS, easing: "ease-out" },
     );
-    flashRef.current?.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: HIT_FLASH_MS });
-  }, [hit]);
+    flashRef.current?.animate([{ opacity: 0.85 }, { opacity: 0 }], {
+      duration: HIT_FLASH_MS,
+      delay: HIT_STOP_MS,
+    });
+  }, [hit, power, contentWidth]);
 
   return (
     <div
       ref={viewRef}
       data-shaft-view=""
-      style={{ background: stratumFill(9) }}
       className={cn(
-        "relative min-h-0 flex-1 overflow-hidden rounded-[8px_12px_8px_14px] border-3 border-border",
+        "relative min-h-0 flex-1 overflow-hidden rounded-[8px_12px_8px_14px] border-3 border-border bg-sky-scene",
         className,
       )}
     >
@@ -160,11 +230,11 @@ export function ShaftView({
           transition: cameraTransitionMs ? `transform ${cameraTransitionMs}ms ease-out` : undefined,
         }}
       >
-        <div aria-hidden="true" className="relative bg-sky-scene" style={{ height: SKY_PX }}>
-          <span className="absolute top-5 right-8 size-12 rounded-full border-3 border-border bg-mode-daily" />
-          <span className="absolute inset-x-0 bottom-0 h-4 border-t-3 border-border bg-hill-front" />
-        </div>
         <div ref={joltRef} className="relative">
+          <div aria-hidden="true" className="relative bg-sky-scene" style={{ height: SKY_PX }}>
+            <span className="absolute top-5 right-8 size-12 rounded-full border-3 border-border bg-mode-daily" />
+            <span className="absolute inset-x-0 bottom-0 h-4 border-t-3 border-border bg-hill-front" />
+          </div>
           <Shaft
             totalMetres={targetMetres}
             floorMetres={SHAFT_FLOOR_METRES}
@@ -173,7 +243,15 @@ export function ShaftView({
             markers={markers}
             className="max-w-none"
           />
-          {popLayer ? <LayerCrack key={layer.id} top={metresToPx(layer.fromMetres)} /> : null}
+          {popLayer ? (
+            <LayerBreak
+              key={layer.id}
+              top={metresToPx(layer.fromMetres)}
+              seed={seed}
+              crossing={LAYERS.indexOf(layer) + 1}
+              colour={stratumFill(LAYERS.indexOf(layer) + 1)}
+            />
+          ) : null}
           {targetMetres > metres ? (
             <div
               aria-hidden="true"
