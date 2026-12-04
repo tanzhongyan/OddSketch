@@ -5,3 +5,5 @@ e7d29b14d6faf119c5a504bdd61a9690b905f2f3:src/server/payments/port/adyen.test.ts:
 73e2f6c0b37354411221696f3567b84694e2eb9b:e2e/admin-gate.spec.ts:generic-api-key:12
 fb76c55260c653b6cf39d316468e2eb0cb147992:workers/vitest.config.ts:generic-api-key:13
 f8bc3dab34a08bd09470380e5656d2b30dea7117:.kiro/specs/platform/design.md:generic-api-key:311
+9b2f0f5cfb32ccd94e5ebcfdd9290a95cc662967:scripts/totp.test.ts:generic-api-key:5
+9b2f0f5cfb32ccd94e5ebcfdd9290a95cc662967:scripts/dev-accounts.ts:generic-api-key:17
