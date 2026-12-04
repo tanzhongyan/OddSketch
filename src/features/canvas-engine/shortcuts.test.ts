@@ -14,10 +14,22 @@ describe("keyToAction", () => {
     expect(k(key)).toEqual({ type: "tool", tool });
   });
 
-  it("maps z to undo, 1..9 to colours 1..9 and 0 to colour 10", () => {
+  it("maps z to undo, and keys 1..9 and 0 to the ten shown colours in order", () => {
     expect(k("z")).toEqual({ type: "undo" });
-    for (let i = 1; i <= 9; i++) expect(k(String(i))).toEqual({ type: "color", index: i });
-    expect(k("0")).toEqual({ type: "color", index: 10 });
+    // Ink, Mist, Red, Orange, Gold, Lime, Blue, Purple, Pink, Brown
+    const shown = [1, 3, 4, 5, 6, 7, 10, 12, 13, 14];
+    for (const [i, index] of shown.slice(0, 9).entries()) {
+      expect(k(String(i + 1))).toEqual({ type: "color", index });
+    }
+    expect(k("0")).toEqual({ type: "color", index: 14 });
+  });
+
+  it("maps no key to a hidden colour index", () => {
+    const hidden = new Set([2, 8, 9, 11, 15]);
+    for (const key of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]) {
+      const action = k(key);
+      expect(action?.type === "color" && hidden.has(action.index)).toBe(false);
+    }
   });
 
   it("treats a lower-case tagName as a text field too", () => {

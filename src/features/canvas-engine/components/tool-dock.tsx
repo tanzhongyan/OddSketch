@@ -9,6 +9,7 @@ import { Button } from "~/shared/components/ui/button";
 import { cn } from "~/shared/lib/utils";
 import { PALETTE, PEN_SIZES } from "../constants";
 import type { DrawingController } from "../hooks/use-drawing-canvas";
+import { SHOWN_COLORS } from "../shortcuts";
 import type { LimitHit } from "../types";
 
 const LIMIT_MESSAGES: Record<LimitHit, string> = {
@@ -30,10 +31,8 @@ const PEN_EDGE: Partial<Record<Cosmetic["rarity"], string>> = {
   limited: "border-rarity-limited-edge shadow-[0_0_6px_var(--color-rarity-limited-edge)]",
 };
 
-// Index 0 is the eraser's paper colour, so the pens are 1 to 15.
-const PEN_SWATCHES = PALETTE.map((swatch, index) => ({ ...swatch, index })).filter(
-  ({ index }) => index > 0,
-);
+// The picker shows only SHOWN_COLORS; the rest of PALETTE stays for saved drawings.
+const PEN_SWATCHES = SHOWN_COLORS.map((index) => ({ ...PALETTE[index], index }));
 
 function ThickIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -54,8 +53,8 @@ const toolClassName = cn(
 
 /**
  * The drawing toolbar sticker: one row of square swatches, then Thin, Thick, Eraser, Undo and
- * Clear. Thin and Thick pick the pen at that size; a swatch shows the palette colour in both
- * themes and the selected one gets an outline.
+ * Clear. Thin and Thick change only the size, so the current tool stays; a swatch shows the
+ * palette colour in both themes and the selected one gets an outline.
  */
 export function ToolDock({
   controller,
@@ -63,6 +62,7 @@ export function ToolDock({
   pens = [],
   selectedPen = PLAIN_PEN,
   onPickPen,
+  powerUps,
 }: {
   controller: DrawingController;
   className?: string;
@@ -71,6 +71,8 @@ export function ToolDock({
   /** The equipped pen, drawn pressed. */
   selectedPen?: string;
   onPickPen?: (id: string) => void;
+  /** Power-up control, drawn at the end of the colour row and wrapped under the colours when the row is full. */
+  powerUps?: React.ReactNode;
 }) {
   const { disabled } = controller;
   const penChoices = [
@@ -91,7 +93,7 @@ export function ToolDock({
     >
       <fieldset className="m-0 flex min-w-0 flex-col gap-1 border-0 p-0">
         <legend className="sr-only">Drawing tools</legend>
-        <fieldset className="m-0 grid min-w-0 grid-cols-8 border-0 p-0 min-[700px]:grid-cols-[repeat(15,minmax(0,1fr))]">
+        <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
           <legend className="sr-only">Colour</legend>
           {PEN_SWATCHES.map(({ index, name, hex }) => (
             <Button
@@ -102,7 +104,10 @@ export function ToolDock({
               aria-pressed={pen && controller.color === index}
               disabled={disabled}
               onClick={() => controller.setColor(index)}
-              className={cn("group h-11 min-w-0 rounded-md p-0 hover:bg-transparent", focusOutline)}
+              className={cn(
+                "group size-11 min-w-0 rounded-md p-0 hover:bg-transparent",
+                focusOutline,
+              )}
             >
               <span
                 aria-hidden="true"
@@ -114,6 +119,7 @@ export function ToolDock({
               />
             </Button>
           ))}
+          {powerUps}
         </fieldset>
         {pens.length > 0 ? (
           <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1.5 border-0 p-0">
@@ -146,12 +152,9 @@ export function ToolDock({
             <Button
               key={label}
               type="button"
-              aria-pressed={pen && controller.size === value}
+              aria-pressed={controller.size === value}
               disabled={disabled}
-              onClick={() => {
-                controller.setTool("pen");
-                controller.setSize(value);
-              }}
+              onClick={() => controller.setSize(value)}
               className={toolClassName}
             >
               {icon}

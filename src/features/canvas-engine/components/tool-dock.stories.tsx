@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import type * as React from "react";
+import { PowerUpButton } from "~/features/power-ups";
 import { useDrawingCanvas } from "../hooks/use-drawing-canvas";
 import { DrawingCanvas } from "./drawing-canvas";
 import { ToolDock } from "./tool-dock";
@@ -22,15 +24,17 @@ function Dock({
   disabled,
   pens,
   selectedPen,
+  powerUps,
 }: {
   disabled?: boolean;
   pens?: { id: string; name: string; rarity: "common" | "rare" | "limited" }[];
   selectedPen?: string;
+  powerUps?: React.ReactNode;
 }) {
   const controller = useDrawingCanvas({ disabled });
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <ToolDock controller={controller} pens={pens} selectedPen={selectedPen} />
+      <ToolDock controller={controller} pens={pens} selectedPen={selectedPen} powerUps={powerUps} />
       <DrawingCanvas controller={controller} className="max-w-xs" pen={selectedPen} />
     </div>
   );
@@ -47,3 +51,20 @@ export const WithPens: Story = {
 };
 
 export const NoPensOwned: Story = { render: () => <Dock pens={[]} /> };
+
+/** The power-up control sits at the end of the colour row; it wraps under the colours when the row is full. */
+export const WithPowerUps: Story = {
+  render: () => (
+    <Dock
+      powerUps={
+        <PowerUpButton
+          offers={[]}
+          used={false}
+          isLinked={false}
+          usesLeftToday={3}
+          onPick={() => {}}
+        />
+      }
+    />
+  ),
+};

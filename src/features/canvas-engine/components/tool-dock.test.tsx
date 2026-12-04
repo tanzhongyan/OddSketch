@@ -35,10 +35,30 @@ const render = (controller: DrawingController) =>
   renderToStaticMarkup(<ToolDock controller={controller} />);
 
 describe("ToolDock", () => {
-  it("names every swatch after the palette and leaves out the eraser colour", () => {
+  const SHOWN = ["Ink", "Mist", "Red", "Orange", "Gold", "Lime", "Blue", "Purple", "Pink", "Brown"];
+
+  it("shows exactly the ten colours in palette order and leaves out the eraser colour", () => {
     const html = render(fakeController());
-    for (const swatch of PALETTE.slice(1)) expect(html).toContain(`aria-label="${swatch.name}"`);
-    expect(html).not.toContain(`aria-label="${PALETTE[0]?.name}"`);
+    const labels = buttons(html)
+      .map((button) => button.match(/aria-label="([^"]+)"/)?.[1])
+      .filter((label) => label !== undefined && SHOWN.includes(label));
+    expect(labels).toEqual(SHOWN);
+    for (const hidden of ["Slate", "Forest", "Teal", "Navy", "Cyan", PALETTE[0]?.name ?? "Paper"]) {
+      expect(html).not.toContain(`aria-label="${hidden}"`);
+    }
+  });
+
+  it("keeps the palette itself whole, so saved colour indexes still resolve", () => {
+    expect(PALETTE).toHaveLength(16);
+  });
+
+  it("puts the power-up slot at the end of the colour row, before the size buttons", () => {
+    const html = renderToStaticMarkup(
+      <ToolDock controller={fakeController()} powerUps={<span>SLOT</span>} />,
+    );
+    const slot = html.indexOf("SLOT");
+    expect(slot).toBeGreaterThan(html.indexOf('aria-label="Brown"'));
+    expect(slot).toBeLessThan(html.indexOf(">Thin<"));
   });
 
   it("marks only the selected swatch and pen size as pressed", () => {
@@ -51,10 +71,12 @@ describe("ToolDock", () => {
     );
   });
 
-  it("shows only the eraser as pressed while the eraser is selected", () => {
-    const html = render(fakeController({ tool: "eraser" }));
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  it("keeps the chosen size lit while the eraser is selected, and no colour", () => {
+    const html = render(fakeController({ tool: "eraser", size: 5 }));
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
     expect(named(html, "Eraser")).toContain('aria-pressed="true"');
+    expect(named(html, "Thick")).toContain('aria-pressed="true"');
+    expect(named(html, "Thin")).not.toContain('aria-pressed="true"');
   });
 
   it("disables undo and clear on an empty drawing", () => {

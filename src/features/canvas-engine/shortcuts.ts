@@ -1,5 +1,8 @@
 import type { PaletteIndex, Tool } from "./types";
 
+/** The ten colours the picker shows, in order: keys 1 to 9 and 0 pick them. Slate, Forest, Teal, Navy and Cyan stay in the palette for saved drawings. */
+export const SHOWN_COLORS: readonly PaletteIndex[] = [1, 3, 4, 5, 6, 7, 10, 12, 13, 14];
+
 export type ShortcutAction =
   | { type: "tool"; tool: Tool }
   | { type: "undo" }
@@ -27,9 +30,8 @@ export function keyToAction(input: KeyInput): ShortcutAction | null {
   if (key === "b") return { type: "tool", tool: "pen" };
   if (key === "e") return { type: "tool", tool: "eraser" };
   if (key === "z") return { type: "undo" };
-  if (key === "0") return { type: "color", index: 10 };
-  if (key.length === 1 && key >= "1" && key <= "9") {
-    return { type: "color", index: Number(key) };
-  }
+  const slot = key.length === 1 ? "1234567890".indexOf(key) : -1;
+  const index = SHOWN_COLORS[slot];
+  if (slot >= 0 && index !== undefined) return { type: "color", index };
   return null;
 }
