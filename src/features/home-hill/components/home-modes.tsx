@@ -321,7 +321,7 @@ export function HomeModes({
                 {dCopy.action}
               </Link>
               {/* At 1180 px and up the links move under the hill row; this copy keeps its space, unseen. */}
-              <LegalLinks className="min-[1180px]:invisible" />
+              <LegalLinks className="max-[1179px]:hidden min-[1180px]:invisible" />
             </div>
           </div>
         </section>
@@ -414,7 +414,7 @@ export function HomeModes({
       </div>
 
       <HillRow wide={wide} renderBillboard={renderSlot} />
-      <div className="hidden px-6 pb-3 min-[1180px]:flex">
+      <div className="flex px-3 pb-3 min-[700px]:px-6">
         <LegalLinks />
       </div>
     </main>

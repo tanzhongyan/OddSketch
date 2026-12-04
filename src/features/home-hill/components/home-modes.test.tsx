@@ -69,6 +69,37 @@ describe("home hill row placement", () => {
   });
 });
 
+describe("home legal links", () => {
+  /** Class tokens of the legal nav under the Daily Dig button and of the wrapper of the bottom one. */
+  function legalParts(html: string) {
+    const navs = [...html.matchAll(/<nav\b[^>]*aria-label="Legal"[^>]*class="([^"]*)"/g)];
+    const bottom = html.match(/<div class="([^"]*)"[^>]*><nav[^>]*aria-label="Legal"/);
+    return {
+      count: navs.length,
+      dailyTokens: (navs[0]?.[1] ?? "").split(" "),
+      bottomWrapperTokens: (bottom?.[1] ?? "").split(" "),
+      bottomIndex: bottom?.index ?? -1,
+    };
+  }
+
+  it("shows one legal nav below 1180 px, after the bottom billboard, and hides the Daily Dig copy there", () => {
+    const html = render();
+    const { count, dailyTokens, bottomWrapperTokens, bottomIndex } = legalParts(html);
+    expect(count).toBe(2);
+    expect(dailyTokens).toContain("max-[1179px]:hidden");
+    expect(dailyTokens).toContain("min-[1180px]:invisible");
+    expect(bottomWrapperTokens).toContain("flex");
+    expect(bottomWrapperTokens).not.toContain("hidden");
+    expect(bottomIndex).toBeGreaterThan(html.indexOf("data-bottom-reserved"));
+  });
+
+  it("keeps the Daily Dig copy present but invisible at 1180 px and up", () => {
+    const { dailyTokens } = legalParts(render());
+    expect(dailyTokens).toContain("min-[1180px]:invisible");
+    expect(dailyTokens).not.toContain("hidden");
+  });
+});
+
 describe("home billboards on the server", () => {
   it("mounts no billboard before the width is known, so no slot claims a view on the server", () => {
     const renderBillboard = vi.fn(
