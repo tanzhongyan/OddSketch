@@ -85,7 +85,7 @@ export const site = {
     // TEMPLATE-BRAND(contact): the address users write to about their data.
     contactEmail,
     supportEmail,
-    effectiveDate: "2026-12-01",
+    effectiveDate: "2026-12-04",
     privacy: [
       {
         heading: "What we collect",
@@ -126,7 +126,7 @@ export const site = {
       {
         heading: "How long",
         body: [
-          "Daily drawings, room results and votes for 30 days. Request drawings for 90 days. Your account until you ask us to delete it. Payment records as long as tax law requires.",
+          "Daily drawings, room results and votes for 30 days. Request drawings for 90 days, unless they are pinned to the billboard. Your account until you ask us to delete it. Payment records as long as tax law requires.",
         ],
       },
       {

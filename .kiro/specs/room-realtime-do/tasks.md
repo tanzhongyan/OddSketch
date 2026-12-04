@@ -93,7 +93,7 @@
   - Proof: `make test-workers` (a view of a live room parses with `adminRoomViewSchema`; an unknown code gets 404 on all three; a missing secret gets 401)
   - _Requirements: 9.1 to 9.4_
 
-- [ ] 10. Spike S2 load run (open: the local run passed; the preview Worker run is an owner step)
+- [x] 10. Spike S2 load run (local run passed; owner confirmed the preview run 2026-12-04)
   - Files: create `workers/scripts/load.ts`; modify `ARCHITECTURE.md` (spike result next to the cost table)
   - Produces: an 8-client, 5-minute run against `make workers-dev` and the preview Worker, printing median and p95 relay latency and incoming message count
   - Proof: `bun workers/scripts/load.ts --url ws://127.0.0.1:8787 --minutes 5` exits 0 only when the median is under 150 ms

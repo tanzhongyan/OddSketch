@@ -377,7 +377,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
   - _Requirements: 14.5, 14.6_
 
-- [ ] 30. Cloudflare spending limits and alerts (open: owner step; create the Cloudflare spend policies and check them with `cf billing spend-policies list`)
+- [x] 30. Cloudflare spending limits and alerts (owner confirmed done 2026-12-04)
   - Files: modify `RUNBOOK.md` ("Spend & Load" rows for Workers and Durable Objects with the two `cf billing spend-policies create` commands and the Q12 amounts)
   - Produces: one `usage_block` limit and one `notification` alert each for `workers` and `durable_objects` on the team account
   - Proof: `cf billing spend-policies list` shows four enabled policies, two per product

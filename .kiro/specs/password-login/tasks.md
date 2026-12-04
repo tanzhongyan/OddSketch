@@ -32,7 +32,7 @@
   - Step 2: `make test-unit` FAIL. Step 3: implement. Step 4: `make test-unit` PASS. Commit.
   - _Requirements: P1.1, P3.1-P3.5, P4.1-P4.3, P5.1, P6.1, P7.2_
 
-- [ ] 2. Form, slot, password page and runbook (open: local Mailpit check and the Supabase dashboard steps are owner-only; the code is done)
+- [x] 2. Form, slot, password page and runbook (owner confirmed the Mailpit and dashboard steps 2026-12-04)
   - Files: create `src/features/auth/components/email-sign-in.tsx`, `email-sign-in.test.tsx`, its stories, `src/app/account/password/page.tsx`; modify `src/features/auth/use-sign-in.ts`, `src/shared/components/crayon/link-cta.tsx`, `src/features/account/components/account-panel.tsx`, `OPERATIONS.md`.
   - Consumes: task 1's functions and flag.
   - Step 1: failing tests: flag off renders no "or use email"; flag on shows it under the Google button; each error code shows the spec's exact copy; the password page rejects 5 characters and mismatched fields; the account panel shows "Signed in with email".

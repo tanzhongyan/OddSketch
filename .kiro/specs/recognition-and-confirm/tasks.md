@@ -73,7 +73,7 @@
   - Proof: `bun run test:unit src/features/doodle-recognition/bench src/features/doodle-recognition/benchmark.test.ts`
   - _Requirements: 1.5, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
 
-- [ ] 9. Spike S1 run and record, owner step (open: owner step; run spike S1 on a phone with 200 doodles)
+- [x] 9. Spike S1 run and record, owner step (owner confirmed done 2026-12-04)
   - Files: modify `.kiro/specs/TRACKER.md` (T1b) and `GAME_DESIGN.md` (Q4 notes only; the owner closes Q4)
   - Owner step, no Proof: Zhong Yan runs `/dev/s1` on 200 team doodles on a mid-range phone and writes the results into T1b and the Q4 notes
   - Check: T1b and the Q4 notes each list, for the vector and the raster input, the top-1 and top-3 accuracy, the median and 95th percentile inference time and the model size. Each pass bar of Requirement 1.5 is marked passed or failed.
