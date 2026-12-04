@@ -201,7 +201,8 @@
   * {
     @apply border-border outline-ring/50;
   }
-  /* Lined notebook paper: blue rules every 33 px and a red margin at 72 px (phones drop the margin). */
+  /* Lined notebook paper: blue rules every 33 px and a red margin at 72 px (phones drop the margin).
+     One 33 px tile repeats down the page; a page-tall gradient is slow to repaint in WebKit. */
   body {
     @apply bg-background text-foreground;
     background-image:
@@ -211,14 +212,13 @@
         var(--color-paper-margin) 71px 73px,
         transparent 73px
       ),
-      repeating-linear-gradient(transparent 0 31px, var(--color-paper-line) 31px 33px);
+      linear-gradient(transparent 0 31px, var(--color-paper-line) 31px 33px);
+    background-size: 100% 33px;
+    background-repeat: repeat-y;
   }
   @media (max-width: 699px) {
     body {
-      background-image: repeating-linear-gradient(
-        transparent 0 31px,
-        var(--color-paper-line) 31px 33px
-      );
+      background-image: linear-gradient(transparent 0 31px, var(--color-paper-line) 31px 33px);
     }
   }
   html {
