@@ -18,7 +18,6 @@
       "!packages/shared/contract/room-messages.protocol.json",
       "!workers/worker-configuration.d.ts",
       "!scripts/repo-policy.mjs",
-      "!docs/design/prototypes",
       "!public/models",
       "!public/peek",
       "!.kiro/steering",

@@ -23,4 +23,4 @@
 - [ ] Docs are updated in this pull request (`ARCHITECTURE.md`, README, ADR).
 - [ ] Any new dependency is explained in the description.
 - [ ] Any new top-level directory is in `layout.allow` in `scripts/repo-policy.json`.
-- [ ] Cosmetics, animations or sound effects: the description links the `docs/design/DESIGN.md` section they follow.
+- [ ] Cosmetics, animations or sound effects: the description links the `DESIGN.md` section they follow.

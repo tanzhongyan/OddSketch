@@ -1,23 +1,20 @@
 #!/usr/bin/env node
 /**
- * Dev-only visual capture. Screenshots the approved prototype (docs/design/prototypes/dir-2.html)
- * and the built routes at 375x812 and 1440x900 in light and dark.
+ * Dev-only visual capture. Screenshots the built routes at 375x812 and 1440x900 in light and dark.
  *
- *   node scripts/visual-capture.mjs [proto|built|all] [outDir]
+ *   node scripts/visual-capture.mjs [outDir]
  *
- * Needs `next dev` on :3000 and `make mock-rooms` on :8788 for the built half.
- * Output defaults to test-results/visual-capture/{proto,before}; set SHOTS_BUILT=after
- * to write the built half to shots/after, SHOTS_ONLY=daily to capture only matching states, and
- * SHOTS_MOTION=1 to keep animations on in the built half.
+ * Needs `next dev` on :3000 and `make mock-rooms` on :8788.
+ * Output defaults to test-results/visual-capture/before; set SHOTS_BUILT=after to write to
+ * shots/after, SHOTS_ONLY=daily to capture only matching states, and SHOTS_MOTION=1 to keep
+ * animations on.
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 
-const which = process.argv[2] ?? "all";
 const root = resolve(import.meta.dirname, "..");
-const shotsDir = process.argv[3] ?? resolve(root, "test-results/visual-capture");
+const shotsDir = process.argv[2] ?? resolve(root, "test-results/visual-capture");
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const builtDir = process.env.SHOTS_BUILT ?? "before";
 /** Only states whose label contains this text, e.g. SHOTS_ONLY=daily. */
@@ -63,56 +60,6 @@ async function state(label, fn) {
     await fn();
   } catch (e) {
     failures.push(`${label}: ${String(e.message).split("\n")[0]}`);
-  }
-}
-
-async function captureProto(browser) {
-  const url = pathToFileURL(resolve(root, "docs/design/prototypes/dir-2.html")).href;
-  // [name, hash, demo chip label or null]
-  const screens = [
-    ["home", "home", null],
-    ["daily-draw", "daily", "Draw (round 3)"],
-    ["daily-dig", "daily", "Dig"],
-    ["daily-summary", "daily", "End of day"],
-    ["daily-offtheme", "daily", "Off-theme guess"],
-    ["draw-requests", "draw", "Requests"],
-    ["draw-draw", "draw", "Draw a request"],
-    ["draw-vote", "draw", "Vote"],
-    ["draw-board", "draw", "Billboard"],
-    ["multi-holder", "multiplayer", "Your turn (holder)"],
-    ["multi-spectator", "multiplayer", "Spectator view"],
-    ["multi-winner", "multiplayer", "Winner"],
-    ["shop-tools", "shop", "Tools"],
-    ["shop-sponsor", "shop", "Sponsor gifts"],
-    ["profile-guest", "profile", "Guest view"],
-    ["profile-linked", "profile", "Linked account (wins shown)"],
-  ];
-  for (const size of sizes) {
-    for (const theme of themes) {
-      const ctx = await browser.newContext({
-        viewport: { width: size.w, height: size.h },
-        colorScheme: theme,
-        reducedMotion: "reduce",
-      });
-      await ctx.addInitScript((t) => localStorage.setItem("os-theme", t), theme);
-      const page = await ctx.newPage();
-      await page.goto(url);
-      for (const [name, hash, chip] of screens) {
-        await state(`proto ${name} ${size.w} ${theme}`, async () => {
-          await page.evaluate((h) => {
-            location.hash = h;
-          }, hash);
-          await wait(500);
-          if (chip) {
-            await page.locator("#demoBtn").click();
-            await page.locator("#demoPanel .chip", { hasText: chip }).first().click();
-            await wait(900);
-          }
-          await shot(page, "proto", name, size, theme);
-        });
-      }
-      await ctx.close();
-    }
   }
 }
 
@@ -209,8 +156,7 @@ async function captureBuilt(browser) {
 
 const browser = await chromium.launch();
 try {
-  if (which === "proto" || which === "all") await captureProto(browser);
-  if (which === "built" || which === "all") await captureBuilt(browser);
+  await captureBuilt(browser);
 } finally {
   await browser.close();
 }

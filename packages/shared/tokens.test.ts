@@ -22,7 +22,7 @@ function cells(row: string): string[] {
 
 /** Every token value named in the tables of DESIGN.md section 2. */
 function designValues(): DesignValue[] {
-  const doc = readFileSync(new URL("../../docs/design/DESIGN.md", import.meta.url), "utf8");
+  const doc = readFileSync(new URL("../../DESIGN.md", import.meta.url), "utf8");
   const section = doc.split("\n## 2.")[1]?.split("\n## ")[0];
   if (!section) throw new Error("DESIGN.md has no section 2");
   const values: DesignValue[] = [];

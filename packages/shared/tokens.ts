@@ -6,7 +6,7 @@
  * generated file by hand. `make contrast` fails any text pair below WCAG 2.2 AA
  * in either theme.
  *
- * Values are the Crayon World palette of `docs/design/DESIGN.md` section 2,
+ * Values are the Crayon World palette of DESIGN.md section 2,
  * converted from hex to `oklch()`. The tokens unit test fails when the two disagree.
  */
 export interface ThemeValues {

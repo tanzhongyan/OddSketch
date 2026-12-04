@@ -14,5 +14,5 @@ Which suite is which (projects are defined in `vitest.config.ts`):
 Property-based tests:
 
 - When a Kiro spec states a property ("for every X, Y holds"), write it as a property-based test, not a few hand-picked examples.
-- The product's PBT targets are the Property-based tests row of the Kiro usage plan in `docs/product/hackathon-plan.md`. Read them there.
-- No property-based testing library is installed yet. Adding one is a new direct dependency, so follow the dependency rule in `AGENTS.md`.
+- The product's PBT targets are the Property-based tests row of the Kiro usage plan in `README.md`.
+- `fast-check` is installed. Write property tests with it, for example `src/features/ad-bounties/lib/ranking.test.ts`.

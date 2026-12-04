@@ -18,7 +18,7 @@ When starting a new feature, go through these steps in order, and finish each be
 
 This file overrides the skills where they differ:
 
-- Output goes to `.kiro/specs/<kebab-name>/`, never to `docs/` (the upstream skills default to a docs/superpowers folder).
+- Output goes to `.kiro/specs/<kebab-name>/`.
 - If a skill names a tool, sub-skill or harness that Kiro does not have (for example a Skill tool, TodoWrite, `executing-plans` or `subagent-driven-development`), skip it and do the step yourself in this session.
 - Do not start implementing from the brainstorm or the plan. Implementation starts when the owner runs the tasks.
 

@@ -8,7 +8,7 @@ Doodle it. An AI names your drawing. The rarer the answer, the deeper you dig.
 
 OddSketch is a doodle game for the browser. You draw on a small pixel canvas, an AI that runs on your own device guesses what you drew, and the guess decides what happens next. There is nothing to install, and you can play as a guest.
 
-**Play it:** there is no public deployment yet. Run the game locally with the steps in [DEVELOPMENT.md](DEVELOPMENT.md).
+**Play it:** there is no public deployment yet. You can run the game locally with the steps in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## How to play
 
@@ -38,30 +38,27 @@ The Draw tab holds Doodle Requests. A Request is a short description, sometimes 
 
 Spend points in the shop on pen trails, tools for the dig, characters and profile frames, plus power-ups such as Peek, which shows real doodles of the rarest answer in the current theme. A day that used a power-up carries a "Dug with help" mark. The profile shows what you own, what you have equipped, your history and your power-up stock. Supporters can sponsor the game on the sponsor page for an exclusive cosmetic and bonus points.
 
-## Screenshots
+## Built for Kiroween
 
-Every screen has Storybook stories, so you can see them without a database. Run `bun run storybook` and open:
+OddSketch is our entry in the Kiroween 2026 Resurrection category.
 
-- **Daily Dig result:** `Daily dig/DailySummary`, the shaft with seven drawings at their depths.
-- **Ghost Rooms match:** `Ghost rooms/MatchScreen`, a player drawing while the fuse burns.
-- **Billboard:** `Doodle Requests/BillboardGrid`, pinned drawings from a Doodle Request.
+Handheld doodle chat and 90s paint software died with their hardware. OddSketch brings them back to the web with three things they never had. An AI in your browser reads your doodle. A worldwide daily run of seven themes rewards the rarest answers. Brands pay for Doodle Requests that players answer with their own drawings.
 
-## Built with
+| Kiro feature         | How we use it                                                                                                                                                                   | Evidence for the write-up                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Steering             | Turn these product docs into product, tech and structure steering files; point Kiro at the repo's AGENTS.md rules                                                               | Before and after of a Kiro answer with and without steering |
+| Specs                | One spec per pillar (daily dig, ghost rooms, Doodle Requests) plus a shared canvas-engine spec, each with requirements, design and tasks                                        | Spec files, and how tasks mapped to commits                 |
+| Hooks                | On save: lint and typecheck the file. On spec task done: run affected tests. On schema change: generate the migration.                                                          | Hook files and time saved                                   |
+| Property-based tests | Tier-to-depth and layer lookup, stroke recording round-trip, points ledger never negative, OpenSkill ranking lists only entries with enough duels, no repeat answers in a match | Bugs PBT caught that unit tests missed                      |
+| MCP                  | Supabase MCP for schema and data checks; a browser MCP for responsive screenshots                                                                                               | Workflows MCP made possible                                 |
+| Powers               | Evaluate the available powers for Supabase, testing and frontend best practices                                                                                                 | Which powers we kept and why                                |
+| IDE vs CLI vs Crew   | IDE for spec work, CLI for hooks and batch runs; trial Crew for parallel pillar work                                                                                            | Comparison notes                                            |
 
-| Layer    | Choice                                                         |
-| -------- | -------------------------------------------------------------- |
-| App      | Next.js 16 (App Router), React 19, TypeScript, tRPC 11, Bun    |
-| Data     | Supabase Auth and Postgres through Drizzle ORM                 |
-| Rooms    | Cloudflare Workers with one Durable Object per room            |
-| Drawing  | Canvas 2D on a 320x240 pixel buffer, replayable stroke records |
-| AI guess | Pretrained QuickDraw classifier running in the browser         |
-| UI       | Tailwind CSS 4, shadcn/ui, Storybook                           |
-| Hosting  | Vercel (app), hosted Supabase, Cloudflare (rooms)              |
+## For developers
 
-## Learn more
-
-- [DEVELOPMENT.md](DEVELOPMENT.md): run the game locally, commands, environment variables, database workflow.
-- [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md): how to propose and land a change.
-- [ARCHITECTURE.md](ARCHITECTURE.md) and [runbook](docs/runbook.md): code map and operations.
-- [docs/](docs/README.md): product docs, design notes and decisions.
-- [SECURITY.md](.github/SECURITY.md) and [LICENSE](LICENSE).
+- [DEVELOPMENT.md](DEVELOPMENT.md): run the game locally, commands, environment variables, database workflow, Storybook.
+- [ARCHITECTURE.md](ARCHITECTURE.md): code map, request flow, stack and decisions.
+- [OPERATIONS.md](OPERATIONS.md): deploy, environments, integrations and the runbook.
+- [GAME_DESIGN.md](GAME_DESIGN.md) and [DESIGN.md](DESIGN.md): rules, economy, brand and motion.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
+- [LICENSE](LICENSE).

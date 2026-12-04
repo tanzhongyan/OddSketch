@@ -1,6 +1,6 @@
 import type { Guess } from "./types";
 
-/** Spike S1 pass bars from docs/product/tech-stack.md. */
+/** Spike S1 pass bars from ARCHITECTURE.md. */
 export const S1_BARS = {
   top3Rate: 0.8,
   modelBytes: 10 * 1024 * 1024,

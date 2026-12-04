@@ -6,7 +6,6 @@
       ".kiro",
       ".storybook",
       ".zap",
-      "docs",
       "drizzle",
       "e2e",
       "packages",
@@ -27,15 +26,7 @@
     ]
   },
   "docs": {
-    "exclude": [
-      "docs/plans/**",
-      "docs/specs/**",
-      "docs/archive/**",
-      ".kiro/log.md",
-      ".kiro/specs/**",
-      ".kiro/skills/**",
-      ".worktrees/**"
-    ],
+    "exclude": [".kiro/log.md", ".kiro/specs/**", ".kiro/skills/**", ".worktrees/**"],
     "externalPrefixes": [],
     "ignorePaths": [
       ".next",

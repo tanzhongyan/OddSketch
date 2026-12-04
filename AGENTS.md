@@ -1,6 +1,6 @@
 # Repository Engineering Guide
 
-This is the single agent instruction file for the repository. Cursor, Claude Code, Codex, Copilot, and Gemini all read it. Do not add CLAUDE.md, GEMINI.md, .cursorrules, or .github/copilot-instructions.md; `make policy` rejects them. The one exception is `.kiro/steering/`, which holds Kiro-specific steering that points back to this file and `docs/product/` and must not restate repo rules. Keep personal editor workflows out of the repository.
+This is the single agent instruction file for the repository. Kiro is the agent harness; Cursor, Codex, Copilot and others can read it too. Do not add CLAUDE.md, GEMINI.md, .cursorrules, or .github/copilot-instructions.md; `make policy` rejects them. `.kiro/steering/` holds Kiro-specific steering that points back to this file and must not restate repo rules. Keep personal editor workflows out of the repository.
 
 ## Stack
 
@@ -26,7 +26,7 @@ This is the single agent instruction file for the repository. Cursor, Claude Cod
   - Use tokens from `packages/shared/tokens.ts` (`make tokens`) and primitives from `src/shared/components/ui/`.
 - Filter every user-owned query and mutation by `ctx.ownerId`, or gate privileged views with `adminProcedure`. Prove tenant isolation with tests.
 - Run `make db-generate` after changing `src/server/db/schema.ts`. `make db-check` fails on unmigrated schema drift.
-- Add new top-level folders only via `scripts/repo-policy.json`, and give the rationale for every new direct dependency in the pull request description (policy in `docs/decisions/0003-frontend-dependency-policy.md`).
+- Add new top-level folders only via `scripts/repo-policy.json`, and give the rationale for every new direct dependency in the pull request description (policy in the Decisions section of `ARCHITECTURE.md`).
 
 ## Verification Gates
 
@@ -41,7 +41,7 @@ Run `make doctor` on first setup, `make verify` while working, and `make check` 
 7. `make tokens`, `make contrast`, `make brand-check` — design tokens, WCAG 2.2 AA contrast, brand wiring
 8. `make db-check` — Drizzle snapshot and schema drift verification
 
-See `docs/recipes/` for opt-in auth providers, global payment adapters, observability/replay, AI metering/evals/crons, Uniwind mobile tokens, and waitlists.
+See `OPERATIONS.md` for deploy, integrations and the runbook, `DEVELOPMENT.md` for setup and commands, and `GAME_DESIGN.md` and `DESIGN.md` for the product.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

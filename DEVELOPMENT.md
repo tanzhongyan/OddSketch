@@ -1,6 +1,24 @@
 # Development
 
-Setup, commands, configuration and the database workflow for developers. Repo rules and gates are in [AGENTS.md](AGENTS.md); the code map is in [ARCHITECTURE.md](ARCHITECTURE.md); operations are in [runbook](docs/runbook.md).
+Setup, commands, configuration and the database workflow for developers. Repo rules and gates are in [AGENTS.md](AGENTS.md); the code map is in [ARCHITECTURE.md](ARCHITECTURE.md); deploy, integrations and the runbook are in [OPERATIONS.md](OPERATIONS.md); the rules of the game are in [GAME_DESIGN.md](GAME_DESIGN.md).
+
+## Contents
+
+- [Local setup](#local-setup)
+- [Local game](#local-game)
+- [Environments](#environments)
+- [Mock room server](#mock-room-server)
+- [Spike S1 procedure](#spike-s1-procedure)
+- [Database setup](#database-setup)
+- [Retention cleanup](#retention-cleanup)
+- [Configuration](#configuration)
+- [Realtime](#realtime)
+- [Seed data cleanup](#seed-data-cleanup)
+- [What the repository gives you](#what-the-repository-gives-you)
+- [After creating your repo](#after-creating-your-repo)
+- [Browse the screens](#browse-the-screens)
+- [Commands](#commands)
+- [Project layout](#project-layout)
 
 ## Local setup
 
@@ -83,7 +101,7 @@ Follow these setup steps in order:
 > `*.db.test.ts` suites (run by `make test`) require compose Postgres only (`postgresql://postgres:password@localhost:5432/OddSketch`) and do not need `supabase start`.
 > Smoke checks run RLS verification against local Supabase Postgres (via `smoke-rls`).
 
-Identity comes from Supabase access tokens sent as `Authorization: Bearer <token>`. Request headers never set identity. Production and preview boot fail unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (see [auth recipes](docs/recipes/auth-providers.md)).
+Identity comes from Supabase access tokens sent as `Authorization: Bearer <token>`. Request headers never set identity. Production and preview boot fail unless `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set (see Integrations in [OPERATIONS.md](OPERATIONS.md)).
 
 ## Local game
 
@@ -204,7 +222,7 @@ Spike S1 checks that the pretrained DoodleNet model reads doodles from our palet
 4. Read the JSON: top-1 and top-3 hits, `modelBytes`, median and p95 inference milliseconds and a `verdict`. Use "Download JSON" to keep it.
 5. Repeat for a few classes. Run it once on a mid-range phone on the LAN, since the speed bar is for that device.
 
-Pass bars (`docs/product/tech-stack.md`): top-3 rate of at least 80% over 200 doodles, model under 10 MB, inference under 50 ms. The tally logic is `src/features/doodle-recognition/benchmark.ts`.
+Pass bars (see Day-1 spikes in `ARCHITECTURE.md`): top-3 rate of at least 80% over 200 doodles, model under 10 MB, inference under 50 ms. The tally logic is `src/features/doodle-recognition/benchmark.ts`.
 
 ## Database setup
 
@@ -319,7 +337,7 @@ Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent
 
 ## Realtime
 
-Chat and stroke traffic goes over WebSockets to the Cloudflare Worker and Room Durable Objects, not through tRPC. Limits and costs are in [docs/product/tech-stack.md](docs/product/tech-stack.md).
+Chat and stroke traffic goes over WebSockets to the Cloudflare Worker and Room Durable Objects, not through tRPC. Limits and costs are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Seed data cleanup
 
@@ -369,7 +387,11 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 1. Run `make doctor` to verify runtime tools, `.env`, DB reachability, and migration state.
 2. Run `make template-debt` to view every `TEMPLATE-TODO` marker you need to resolve.
 3. Run `make brand-check` to inspect `TEMPLATE-BRAND` slots (name, URLs, legal copy, colors).
-4. Check `docs/recipes/` (including [mobile-tokens](docs/recipes/mobile-tokens.md)) to plug in Better Auth / Supabase Auth, additional global payment providers, AI metering/evals/crons, Uniwind tokens, or a pre-launch waitlist. Need to skip Storybook or payments on a project? Remove `.storybook/` + `src/**/*.stories.tsx` or `src/server/payments/` + `src/app/api/webhooks/` cleanly.
+4. Read Integrations in [OPERATIONS.md](OPERATIONS.md) to set up auth, payments, email and analytics. To skip Storybook or payments, remove `.storybook/` + `src/**/*.stories.tsx` or `src/server/payments/` + `src/app/api/webhooks/` cleanly.
+
+## Browse the screens
+
+Every screen has Storybook stories, so you can see it without a database. Run `make stories` and open the story you want, for example `Daily dig/DailySummary`, `Ghost rooms/MatchScreen` or `Doodle Requests/BillboardGrid`.
 
 ## Commands
 
@@ -424,6 +446,6 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 | `drizzle/`               | Generated SQL migrations and snapshots                      |
 | `e2e/`                   | Playwright smoke, crawler, and axe specs                    |
 | `.storybook/`            | Storybook configuration and mock tRPC/theme providers       |
-| `docs/`                  | ADRs, dependency ledger, and copy-paste integration recipes |
+| `.kiro/`                 | Specs, steering, hooks and skills for the Kiro agent        |
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the code map and [runbook](docs/runbook.md) for operations.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the code map and [OPERATIONS.md](OPERATIONS.md) for operations.

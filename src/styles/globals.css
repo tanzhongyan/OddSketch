@@ -17,7 +17,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Fuse balloon and room motion (docs/design/motion-and-strata.md section 6). */
+/* Fuse balloon and room motion (DESIGN.md, "Motion and strata" section 6). */
 @theme {
   --animate-balloon-breathe: balloon-breathe 1.4s ease-in-out infinite;
   --animate-balloon-wobble: balloon-wobble 0.6s steps(6, end) infinite;

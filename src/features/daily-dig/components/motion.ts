@@ -1,7 +1,7 @@
 import { MAX_TOTAL_METRES } from "../layers";
 import type { Tier } from "../run/model";
 
-// Numbers from docs/design/motion-and-strata.md sections 1 to 5. Components read them from here.
+// Numbers from DESIGN.md "Motion and strata" sections 1 to 5. Components read them from here.
 
 /** Shaft scale: pixels per metre. */
 export const SHAFT_PX_PER_METRE = 3;
