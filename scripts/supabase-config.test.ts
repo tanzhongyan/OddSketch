@@ -6,6 +6,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 function parseTomlSections(content: string): Record<string, Record<string, string>> {
   const sections: Record<string, Record<string, string>> = {};
+  const seen = new Set<string>();
   let current = "";
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.replace(/\s+#.*$/, "").trim();
@@ -18,6 +19,9 @@ function parseTomlSections(content: string): Record<string, Record<string, strin
     }
     const kv = line.match(/^([A-Za-z0-9_]+)\s*=\s*(.+)$/);
     if (kv?.[1] && kv[2] !== undefined) {
+      const key = `${current}.${kv[1]}`;
+      if (seen.has(key)) throw new Error(`duplicate TOML key ${key}`);
+      seen.add(key);
       const table = sections[current] ?? {};
       table[kv[1]] = kv[2].trim();
       sections[current] = table;
