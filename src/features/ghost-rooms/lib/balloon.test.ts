@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { balloonScale, balloonStage, fuseCord, secondsLeft } from "./balloon";
+import {
+  balloonScale,
+  balloonStage,
+  fuseCord,
+  inflateTrack,
+  nextFuseChangeMs,
+  secondsLeft,
+} from "./balloon";
 
 describe("balloon", () => {
   it("changes stage at 40, 66 and 85 percent", () => {
@@ -46,5 +53,48 @@ describe("balloon", () => {
     expect(fuseCord(0.5).spark[0]).toBeLessThan(fuseCord(0.25).spark[0]);
     expect(fuseCord(-1)).toEqual(fuseCord(0));
     expect(fuseCord(2)).toEqual(fuseCord(1));
+  });
+});
+
+describe("inflateTrack", () => {
+  const at = (share: number) => {
+    const { keyframes } = inflateTrack(false);
+    const next = Math.max(
+      1,
+      keyframes.findIndex((k) => k.offset >= share),
+    );
+    const a = keyframes[next - 1];
+    const b = keyframes[next];
+    if (!a || !b) return Number.NaN;
+    return a.scale + ((b.scale - a.scale) * (share - a.offset)) / (b.offset - a.offset);
+  };
+
+  it("matches balloonScale along the whole fuse", () => {
+    for (const share of [0, 0.2, 0.5, 0.66, 0.75, 0.9, 1]) {
+      expect(at(share)).toBeCloseTo(balloonScale(share, false));
+    }
+    expect(inflateTrack(false).easing).toBe("linear");
+  });
+
+  it("steps ten times to 1.6 under reduced motion", () => {
+    const track = inflateTrack(true);
+    expect(track.easing).toBe("steps(10, jump-end)");
+    expect(track.keyframes.at(-1)?.scale).toBeCloseTo(balloonScale(1, true));
+  });
+});
+
+describe("nextFuseChangeMs", () => {
+  it("waits for the next stage, then for the fuse to run out", () => {
+    expect(nextFuseChangeMs(10_000, 0, false)).toBeCloseTo(4000);
+    expect(nextFuseChangeMs(10_000, 4000, false)).toBeCloseTo(2600);
+    expect(nextFuseChangeMs(10_000, 7000, false)).toBeCloseTo(1500);
+    expect(nextFuseChangeMs(10_000, 9000, false)).toBeCloseTo(1000);
+    expect(nextFuseChangeMs(10_000, 10_000, false)).toBeNull();
+  });
+
+  it("also waits for each seconds number when asked", () => {
+    expect(nextFuseChangeMs(10_000, 0, true)).toBe(1000);
+    expect(nextFuseChangeMs(10_000, 250, true)).toBe(750);
+    expect(nextFuseChangeMs(10_000, 3900, true)).toBeCloseTo(100);
   });
 });

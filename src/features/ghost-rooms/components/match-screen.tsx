@@ -5,6 +5,7 @@ import { ThingsThatCount, useSoundSetting } from "~/features/daily-dig";
 import { GuessBubble } from "~/shared/components/crayon/guess-bubble";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
+import { useFuseNow } from "../hooks/use-fuse-now";
 import { type BalloonStage, balloonScale, balloonStage } from "../lib/balloon";
 import { clampHandle } from "../lib/handle";
 import { TICK_GAP_MS } from "../lib/pumpkin-motion";
@@ -27,8 +28,11 @@ export interface MatchScreenProps {
   role: ReturnType<typeof selectRole>;
   /** The four-letter room code, shown on the room card. */
   code: string;
-  /** Local clock reading for the fuse; `performance.now()` in the app. */
-  now: number;
+  /**
+   * A fixed clock reading to draw the fuse still at, for previews. Without it the fuse runs live
+   * from `performance.now()`.
+   */
+  now?: number;
   reducedMotion: boolean;
   /** The Holder's drawing surface, shown instead of the watcher canvas. */
   holderBoard: React.ReactNode;
@@ -102,7 +106,8 @@ export function MatchScreen({
     return () => document.removeEventListener("visibilitychange", onChange);
   }, []);
 
-  const share = turn ? fuseShare(turn, now) : 0;
+  const liveNow = useFuseNow(now === undefined ? turn : null, reducedMotion);
+  const share = turn ? fuseShare(turn, now ?? liveNow) : 0;
   const stage: BalloonStage = balloonStage(share);
   const ticking = outcome === "running" && visible && turn != null;
   useEffect(() => {
@@ -256,6 +261,7 @@ export function MatchScreen({
                   seq={turn.seq}
                   outcome={outcome}
                   reducedMotion={reducedMotion}
+                  startedAt={now === undefined ? turn.startedAt : undefined}
                 />
               )}
             </div>

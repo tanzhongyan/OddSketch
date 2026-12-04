@@ -1,11 +1,16 @@
+"use client";
+
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { cn } from "~/shared/lib/utils";
+import { useNow } from "../hooks/use-now";
 import {
   type BalloonStage,
   balloonScale,
   balloonStage,
   FUSE_FULL_PATH,
   fuseCord,
+  inflateTrack,
   secondsLeft,
 } from "../lib/balloon";
 import { CRACK_DRAW_MS, CRACK_PATHS, CRACKS_BY_STAGE } from "../lib/pumpkin-motion";
@@ -20,6 +25,11 @@ export interface FuseBalloonProps {
   seq?: number;
   outcome?: BalloonOutcome;
   reducedMotion?: boolean;
+  /**
+   * Local clock reading at which the fuse started. When set, a running fuse inflates and burns in
+   * real time from it; without it the pumpkin is drawn still at `share`.
+   */
+  startedAt?: number;
   /** The seconds and stepping bar under reduced motion; off when the screen shows its own count. */
   showSeconds?: boolean;
   className?: string;
@@ -112,6 +122,43 @@ function Face({ stage, popped }: { stage: BalloonStage; popped: boolean }) {
   );
 }
 
+/** When the fuse stops, the pumpkin settles from its last size to rest. */
+const SETTLE_MS = 200;
+const SETTLE_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
+
+/**
+ * Inflates the element with one browser animation over the whole fuse, placed at the time already
+ * burnt, so growing the pumpkin needs no React render.
+ */
+function useInflation(
+  ref: RefObject<HTMLDivElement | null>,
+  live: boolean,
+  startedAt: number,
+  fuseMs: number,
+  reducedMotion: boolean,
+) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!live || !el || typeof el.animate !== "function") return;
+    const track = inflateTrack(reducedMotion);
+    const inflate = el.animate(track.keyframes, {
+      duration: Math.max(1, fuseMs),
+      easing: track.easing,
+      fill: "forwards",
+    });
+    inflate.currentTime = Math.max(0, performance.now() - startedAt);
+    return () => {
+      const from = getComputedStyle(el).scale;
+      inflate.cancel();
+      if (reducedMotion || !el.isConnected) return;
+      el.animate([{ scale: from === "none" ? "1" : from }, { scale: "1" }], {
+        duration: SETTLE_MS,
+        easing: SETTLE_EASING,
+      });
+    };
+  }, [ref, live, startedAt, fuseMs, reducedMotion]);
+}
+
 /**
  * The fuse as a crayon pumpkin balloon. It inflates with the share of the fuse used, and its
  * face, cracks and motion change by stage, so colour is never the only signal. A seconds number
@@ -123,17 +170,28 @@ export function FuseBalloon({
   seq = 0,
   outcome = "running",
   reducedMotion = false,
+  startedAt,
   showSeconds = true,
   className,
 }: FuseBalloonProps) {
-  const stage = balloonStage(share);
+  const timed = startedAt !== undefined;
+  const live = outcome === "running" && timed;
+  // Only the smooth cord needs a fast clock; under reduced motion it steps with the seconds.
+  const now = useNow(live && !reducedMotion);
+  const inflateRef = useRef<HTMLDivElement>(null);
+  useInflation(inflateRef, live, startedAt ?? 0, fuseMs, reducedMotion);
+  const used =
+    live && !reducedMotion
+      ? Math.min(1, Math.max(0, (now - (startedAt ?? 0)) / Math.max(1, fuseMs)))
+      : share;
+  const stage = balloonStage(used);
   const popped = outcome === "popped";
-  const scale = outcome === "running" ? balloonScale(share, reducedMotion) : 1;
+  const scale = outcome === "running" ? balloonScale(used, reducedMotion) : 1;
   const hot = stage === "worried" || stage === "panicked";
-  const left = secondsLeft(fuseMs, share);
+  const left = secondsLeft(fuseMs, used);
   const cracks = outcome === "running" ? CRACKS_BY_STAGE[stage] : 0;
   // Under reduced motion the cord steps once a second instead of burning smoothly.
-  const cordShare = reducedMotion ? 1 - (left * 1000) / Math.max(1, fuseMs) : share;
+  const cordShare = reducedMotion ? 1 - (left * 1000) / Math.max(1, fuseMs) : used;
   const label = popped
     ? "The pumpkin popped"
     : outcome === "passed"
@@ -147,7 +205,7 @@ export function FuseBalloon({
     <div
       data-fuse-balloon
       data-fuse-seq={seq}
-      data-fuse-share={share.toFixed(3)}
+      data-fuse-share={used.toFixed(3)}
       className={cn("flex flex-col items-center gap-1", className)}
     >
       <div
@@ -157,8 +215,12 @@ export function FuseBalloon({
       >
         <div
           key={seq}
-          className="size-full origin-center transition-[scale] duration-200 motion-reduce:transition-none"
-          style={{ scale }}
+          ref={inflateRef}
+          className={cn(
+            "size-full origin-center",
+            !timed && "transition-[scale] duration-200 motion-reduce:transition-none",
+          )}
+          style={live ? undefined : { scale }}
         >
           <div
             className={cn(

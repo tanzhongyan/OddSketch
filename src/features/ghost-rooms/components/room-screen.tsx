@@ -10,7 +10,6 @@ import { useDockHidden } from "~/shared/hooks/use-floating-dock";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { useExpiring } from "../hooks/use-expiring";
 import { useGhostRoom } from "../hooks/use-ghost-room";
-import { useNow } from "../hooks/use-now";
 import { useRoomPowerUp } from "../hooks/use-room-power-up";
 import { roomCategories } from "../lib/categories";
 import { roomErrorText } from "../lib/room-error-text";
@@ -31,8 +30,6 @@ const POWER_UP_NOTICE_MS = 3000;
 export function RoomScreen({ code }: { code: string }) {
   const { state, store, available, missing, role } = useGhostRoom(code);
   const reducedMotion = usePrefersReducedMotion();
-  const fuseRunning = state.turn !== null && state.turn.endedAt === null;
-  const now = useNow(fuseRunning);
   const banner = useExpiring(state.result, state.result?.turnId, RESULT_BANNER_MS);
   const hostNotice = useExpiring(
     state.hostToast?.handle ?? null,
@@ -107,7 +104,6 @@ export function RoomScreen({ code }: { code: string }) {
           state={state}
           role={role}
           code={code}
-          now={now}
           reducedMotion={reducedMotion}
           banner={banner}
           hostNotice={hostNotice}
