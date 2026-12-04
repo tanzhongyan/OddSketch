@@ -47,7 +47,9 @@ export function InventoryGrid({ slots, onOpen }: InventoryGridProps) {
                   <TryOnTitle
                     name={slot.item.name}
                     selected={false}
-                    art={<ItemThumb item={slot.item} className="h-[80%] w-auto max-w-[80%]" />}
+                    art={
+                      <ItemThumb item={slot.item} className="h-[80%] w-auto max-w-[80%] max-h-24" />
+                    }
                   />
                   <span className="flex flex-wrap items-center gap-1">
                     <RarityTag rarity={slot.starter ? "starter" : slot.item.rarity} />

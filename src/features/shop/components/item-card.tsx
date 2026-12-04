@@ -215,7 +215,7 @@ export function ItemCard({
 }: ItemCardProps) {
   const sponsor = item.obtain === "sponsor";
   if (wide) {
-    const art = <ItemThumb item={item} className="h-[80%] w-auto max-w-[80%]" />;
+    const art = <ItemThumb item={item} className="h-[80%] w-auto max-w-[80%] max-h-24" />;
     const well = (
       <span className="grid aspect-[4/3] w-full place-items-center rounded-md border-2 border-border bg-chip">
         {art}
@@ -294,7 +294,7 @@ export function ItemCard({
         name={item.name}
         selected={selected}
         onTryOn={onTryOn ? () => onTryOn(item) : undefined}
-        art={<ItemThumb item={item} className="h-[80%] w-auto max-w-[80%]" />}
+        art={<ItemThumb item={item} className="h-[80%] w-auto max-w-[80%] max-h-24" />}
       />
       <span className="flex flex-wrap items-center gap-1">
         <RarityTag rarity={starter ? "starter" : item.rarity} />
