@@ -77,10 +77,17 @@ export function ScribbleLayer() {
           ctx.globalAlpha = 1;
         }
       }
+      // An empty canvas still costs a repaint of the page on every scroll in WebKit, so it is
+      // hidden while there is nothing on it.
+      canvas.style.visibility = strokes.length > 0 ? "visible" : "hidden";
       frame = strokes.length > 0 ? requestAnimationFrame(paint) : 0;
     };
     const kick = () => {
       if (!frame) frame = requestAnimationFrame(paint);
+    };
+    // With no strokes the canvas is clear and hidden, so scrolling has nothing to move.
+    const onScroll = () => {
+      if (strokes.length > 0) kick();
     };
 
     const fitTouch = () => {
@@ -158,7 +165,7 @@ export function ScribbleLayer() {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onEnd);
     window.addEventListener("pointercancel", onEnd);
-    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", resize);
     return () => {
       cancelAnimationFrame(frame);
@@ -167,7 +174,7 @@ export function ScribbleLayer() {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
-      window.removeEventListener("scroll", kick);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", resize);
       root.style.touchAction = "";
       strokes = [];

@@ -351,10 +351,10 @@ export function HomeModes({
               line={HOME_COPY.multiplayer.line}
             >
               <li className="inline-flex items-center gap-1.5">
-                <span
-                  aria-hidden="true"
-                  className="size-3 shrink-0 rounded-full border-2 border-shadow bg-success motion-safe:animate-live-pulse"
-                />
+                <span aria-hidden="true" className="relative size-3 shrink-0">
+                  <span className="absolute inset-0 rounded-full bg-[color-mix(in_oklch,var(--color-success)_30%,transparent)] opacity-0 motion-safe:animate-live-pulse" />
+                  <span className="relative block size-full rounded-full border-2 border-shadow bg-success" />
+                </span>
                 <b className="text-foreground">{live.lead}</b>
                 {live.rest ? ` · ${live.rest}` : null}
               </li>

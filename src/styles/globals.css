@@ -73,9 +73,16 @@
       opacity: 0;
     }
   }
+  /* A halo the size of the 12 px dot reaches 5 px past each side at its peak. */
   @keyframes live-pulse {
+    0%,
+    100% {
+      scale: 1;
+      opacity: 0;
+    }
     50% {
-      box-shadow: 0 0 0 5px color-mix(in oklch, var(--color-success) 30%, transparent);
+      scale: calc(22 / 12);
+      opacity: 1;
     }
   }
 
