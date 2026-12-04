@@ -96,4 +96,24 @@ describe("supabase/config.toml local auth and realtime settings", () => {
       expect(toml[`${prefix}.auth.external.discord`]).toBeUndefined();
     },
   );
+
+  it.each(["preview", "production"] as const)(
+    "lets [remotes.%s] redirect only to real hosts, never a placeholder",
+    (remote) => {
+      const auth = toml[`remotes.${remote}.auth`];
+      const urls = [auth?.site_url ?? "", auth?.additional_redirect_urls ?? ""].join(" ");
+      expect(urls).toMatch(/https:\/\//);
+      expect(urls).not.toMatch(/\.example\b|\[canonical|localhost|127\.0\.0\.1/);
+    },
+  );
+
+  it("allows every preview deploy and the production hosts", () => {
+    expect(toml["remotes.preview.auth"]?.additional_redirect_urls).toContain(
+      "https://odd-sketch-*-tanzhongyans-projects.vercel.app/**",
+    );
+    expect(toml["remotes.production.auth"]?.site_url).toBe('"https://oddsketch.io"');
+    expect(toml["remotes.production.auth"]?.additional_redirect_urls).toBe(
+      '["https://oddsketch.io/**", "https://www.oddsketch.io/**"]',
+    );
+  });
 });

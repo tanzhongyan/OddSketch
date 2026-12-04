@@ -82,7 +82,7 @@ export function EmailSignIn({ logIn = logInWithPassword }: EmailSignInProps) {
       <Button
         type="button"
         variant="link"
-        className="min-h-11 justify-start px-0 text-base"
+        className="min-h-11 justify-start px-0 text-base text-brand-purple-ink"
         onClick={() => setOpen(true)}
       >
         or use email
@@ -150,7 +150,7 @@ export function EmailSignIn({ logIn = logInWithPassword }: EmailSignInProps) {
         <Button
           type="button"
           variant="link"
-          className="min-h-11 justify-start px-0"
+          className="min-h-11 justify-start px-0 text-brand-purple-ink"
           disabled={busy}
           onClick={forgot}
         >

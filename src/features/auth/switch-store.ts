@@ -21,11 +21,14 @@ import {
   type SwitchProvider,
   saveIntent,
   settleSwitch,
+  signedInPlayerId,
   startSwitch,
+  watchSwitch,
 } from "./switch";
 
 const PROVIDER_LABEL: Record<LinkProvider, string> = { google: "Google" };
 const SIGN_IN_FAILED = "Sign-in did not finish. Try again.";
+const GUEST_LOST_MESSAGE = "We couldn't bring back your guest progress. You are a new guest.";
 const NO_PROGRESS: GuestProgress = { points: 0, digs: 0 };
 
 /** The one caller that settles sign-ins: it merges a kept guest, refetches and reads players. */
@@ -198,7 +201,7 @@ export async function chooseStay(): Promise<void> {
   set(CLOSED);
   await activeSettle?.refresh();
   if (result.ok) toast.success("Still playing as a guest. Your progress stays here.");
-  else toast.error("We could not go back to your guest. Try again.");
+  else toast.error(GUEST_LOST_MESSAGE);
 }
 
 /**
@@ -214,13 +217,15 @@ export async function logInAndSwitch(email: string, password: string): Promise<E
   if (!result.ok) return result;
   if (!settle) return { ok: true };
   const guest = result.guest;
-  if (!guest) {
+  const playerId = guest ? await signedInPlayerId() : null;
+  if (!guest || !playerId) {
     toast.success(`Signed in as ${(await settle.refresh()) ?? "your player"}.`);
     return { ok: true };
   }
   const intent: SwitchIntent = {
     provider: "email",
     stage: "choosing",
+    playerId,
     guest,
     progress,
     at: Date.now(),
@@ -236,7 +241,10 @@ export async function logInAndSwitch(email: string, password: string): Promise<E
 
 let settling: Promise<void> | null = null;
 
-/** Settles a link return and a kept switch once per page load, whichever caller comes first. */
+/**
+ * Settles a link return and a kept switch once per page load, whichever caller comes first, then
+ * watches auth changes so a pending switch never outlives the session it was made for.
+ */
 export function settleOnce(): Promise<void> {
   settling ??= (async () => {
     const settle = activeSettle;
@@ -246,9 +254,13 @@ export function settleOnce(): Promise<void> {
     if (link?.kind === "conflict") openConflict(link.provider);
     else if (link) await announce(link);
     const kept = await settleSwitch(settle.mergeGuest);
+    watchSwitch();
     if (kept?.kind === "choose") openChoice(kept.intent);
     else if (kept?.kind === "switched") {
       await announce({ kind: "merged", provider: kept.provider, result: kept.result });
+    } else if (kept?.kind === "guest_lost") {
+      await settle.refresh();
+      toast.error(GUEST_LOST_MESSAGE);
     } else if (kept) await announce(kept);
   })();
   return settling;

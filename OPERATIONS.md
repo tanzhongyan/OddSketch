@@ -53,7 +53,8 @@ Every variable named here is in the matrix in [DEVELOPMENT.md](DEVELOPMENT.md), 
   1. Create one project per environment (preview, production). Use the transaction pooler for `DATABASE_URL` and the direct connection for `DATABASE_DIRECT_URL`.
   2. Push the auth config with `supabase config push --project-ref <ref>`, then switch the JWT signing keys to asymmetric in the dashboard. `src/server/auth/verify.ts` checks tokens against the project's JWKS, and no request header sets identity.
   3. Turn on anonymous sign-ins and manual linking.
-  4. Email sign-in has its own steps in "Turning on email sign-in".
+  4. Owner step after any change to the redirect URLs: run `supabase config push --project-ref <ref>` once for the preview ref and once for the production ref. Or set Authentication > URL Configuration in the dashboard to the same values: preview site URL `https://odd-sketch-git-main-tanzhongyans-projects.vercel.app` with redirect `https://odd-sketch-*-tanzhongyans-projects.vercel.app/**`; production site URL `https://oddsketch.io` with redirects `https://oddsketch.io/**` and `https://www.oddsketch.io/**`. A sign-in that returns to a URL not on the list lands on the site URL, on another origin, and the player arrives signed out.
+  5. Email sign-in has its own steps in "Turning on email sign-in".
 
 ### Vercel and Edge Config
 
@@ -74,7 +75,7 @@ Every variable named here is in the matrix in [DEVELOPMENT.md](DEVELOPMENT.md), 
 - **What it does:** lets a guest link a Google account through Supabase Auth.
 - **Required:** no for guest play; yes for linked accounts, Request voting and admin sign-in.
 - **Env keys:** `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
-- **Setup:** create an OAuth client of type Web application. Add `https://<ref>.supabase.co/auth/v1/callback` (and `http://127.0.0.1:54321/auth/v1/callback` locally) as redirect URIs. Put the client id and secret in the environment, then run `supabase config push`.
+- **Setup:** create an OAuth client of type Web application. It must list `https://<ref>.supabase.co/auth/v1/callback` for the preview ref and for the production ref (and `http://127.0.0.1:54321/auth/v1/callback` locally) as redirect URIs. Put the client id and secret in the environment, then run `supabase config push`.
 - **The "continue to `<ref>.supabase.co`" text:** Google's consent screen names the redirect host, so players see the Supabase project address instead of OddSketch. There are two fixes, and the owner picks one:
   - **Supabase custom auth domain.** A paid Supabase add-on. Auth then runs on a domain you own, such as `auth.oddsketch.io`, and the consent screen shows that domain.
   - **Google OAuth consent-screen branding.** Set the app name, logo, homepage and privacy links on the consent screen, then submit it for brand verification. A verified app shows its own name and logo. The text can still show the Supabase host until verification completes.

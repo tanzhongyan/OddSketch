@@ -8,6 +8,7 @@ const supabase = vi.hoisted(() => ({
   signInWithOAuth: vi.fn(),
   signOut: vi.fn(),
   adminSignOut: vi.fn(),
+  onAuthStateChange: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({ createClient: supabase.createClient }));
@@ -30,14 +31,16 @@ function memoryStorage(): Storage {
 }
 
 let local: Storage;
+let replaceState: ReturnType<typeof vi.fn>;
 
 /** A page load: the same browser storage, a fresh copy of the module, as after the OAuth redirect. */
 async function pageLoad(href = "https://a.example/daily") {
+  replaceState = vi.fn();
   vi.stubGlobal("window", {
     localStorage: local,
     sessionStorage: memoryStorage(),
     location: { href, origin: "https://a.example" },
-    history: { state: null, replaceState: vi.fn() },
+    history: { state: null, replaceState },
   });
   vi.resetModules();
   return import("./switch");
@@ -59,6 +62,24 @@ const signedIn = (session: unknown) =>
 const merged = { merged: true, points: 40, items: 0 };
 const progress = { points: 40, digs: 1 };
 
+/** Starts the Google trip as the guest and returns the URL the provider sends the player back to. */
+async function startTrip(from = "https://a.example/daily?x=1"): Promise<string> {
+  signedIn(guestSession);
+  const mod = await pageLoad(from);
+  expect(await mod.startSwitch("google", progress)).toEqual({ ok: true });
+  const call = supabase.signInWithOAuth.mock.calls.at(-1)?.[0] as {
+    options: { redirectTo: string };
+  };
+  return call.options.redirectTo;
+}
+
+type AuthListener = (event: string, session: unknown) => void;
+const authListener = (): AuthListener => {
+  const listener = supabase.onAuthStateChange.mock.calls.at(-1)?.[0] as AuthListener | undefined;
+  if (!listener) throw new Error("no auth listener");
+  return listener;
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   local = memoryStorage();
@@ -68,7 +89,9 @@ beforeEach(() => {
   supabase.signInWithOAuth.mockResolvedValue({ data: {}, error: null });
   supabase.setSession.mockResolvedValue({ data: {}, error: null });
   supabase.signOut.mockResolvedValue({ error: null });
+  supabase.signInAnonymously.mockResolvedValue({ data: {}, error: null });
   supabase.adminSignOut.mockResolvedValue({ error: null });
+  supabase.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
 });
 
 afterEach(() => {
@@ -76,17 +99,15 @@ afterEach(() => {
 });
 
 describe("the Google switch across the OAuth redirect", () => {
-  it("keeps the guest before the trip and merges once on return", async () => {
-    signedIn(guestSession);
-    const before = await pageLoad("https://a.example/daily?x=1");
-    expect(await before.startSwitch("google", progress)).toEqual({ ok: true });
-    expect(supabase.signInWithOAuth).toHaveBeenCalledWith({
-      provider: "google",
-      options: { redirectTo: "https://a.example/daily?x=1" },
-    });
+  it("returns to the same page with a nonce for this trip, then merges once", async () => {
+    const back = await startTrip();
+    const url = new URL(back);
+    expect(`${url.origin}${url.pathname}`).toBe("https://a.example/daily");
+    expect(url.searchParams.get("x")).toBe("1");
+    expect(url.searchParams.get("switch")).toMatch(/^[\w-]{16,}$/);
 
     signedIn(playerSession);
-    const after = await pageLoad();
+    const after = await pageLoad(back);
     const mergeGuest = vi.fn().mockResolvedValue(merged);
     expect(await after.settleSwitch(mergeGuest)).toEqual({
       kind: "switched",
@@ -95,24 +116,33 @@ describe("the Google switch across the OAuth redirect", () => {
     });
     expect(mergeGuest).toHaveBeenCalledTimes(1);
     expect(mergeGuest).toHaveBeenCalledWith("guest-access");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "https://a.example/daily?x=1");
     expect(supabase.signInAnonymously).not.toHaveBeenCalled();
     expect(supabase.signOut).not.toHaveBeenCalled();
   });
 
-  it("never merges twice: a reload after the merge finds nothing to finish", async () => {
-    signedIn(guestSession);
-    await (await pageLoad()).startSwitch("google", progress);
+  it("never merges on a page load that is not this trip's return", async () => {
+    await startTrip();
     signedIn(playerSession);
     const mergeGuest = vi.fn().mockResolvedValue(merged);
-    await (await pageLoad()).settleSwitch(mergeGuest);
-    expect(await (await pageLoad()).settleSwitch(mergeGuest)).toBeNull();
+    const other = await pageLoad("https://a.example/daily?switch=someone-elses-nonce-0000");
+    expect(await other.settleSwitch(mergeGuest)).toBeNull();
+    expect(mergeGuest).not.toHaveBeenCalled();
+    expect(other.readIntent()).toBeNull();
+  });
+
+  it("never merges twice: a reload after the merge finds nothing to finish", async () => {
+    const back = await startTrip();
+    signedIn(playerSession);
+    const mergeGuest = vi.fn().mockResolvedValue(merged);
+    await (await pageLoad(back)).settleSwitch(mergeGuest);
+    expect(await (await pageLoad(back)).settleSwitch(mergeGuest)).toBeNull();
     expect(mergeGuest).toHaveBeenCalledTimes(1);
   });
 
   it("shares one merge between a double click and a second caller", async () => {
-    signedIn(guestSession);
+    await startTrip();
     const mod = await pageLoad();
-    await mod.startSwitch("google", progress);
     const intent = mod.readIntent();
     if (!intent) throw new Error("no intent");
     let resolve: (value: typeof merged) => void = () => {};
@@ -125,11 +155,10 @@ describe("the Google switch across the OAuth redirect", () => {
   });
 
   it("goes back to the kept guest, never signed out, when the trip returns with no session", async () => {
-    signedIn(guestSession);
-    await (await pageLoad()).startSwitch("google", progress);
+    const back = await startTrip();
     signedIn(null);
     const mergeGuest = vi.fn();
-    expect(await (await pageLoad()).settleSwitch(mergeGuest)).toEqual({ kind: "failed" });
+    expect(await (await pageLoad(back)).settleSwitch(mergeGuest)).toEqual({ kind: "failed" });
     expect(supabase.setSession).toHaveBeenCalledWith({
       access_token: "guest-access",
       refresh_token: "guest-refresh",
@@ -138,13 +167,21 @@ describe("the Google switch across the OAuth redirect", () => {
     expect(supabase.signInAnonymously).not.toHaveBeenCalled();
   });
 
+  it("says the guest progress is lost when the kept guest cannot come back", async () => {
+    const back = await startTrip();
+    signedIn(null);
+    supabase.setSession.mockResolvedValue({
+      data: {},
+      error: { message: "Invalid Refresh Token" },
+    });
+    expect(await (await pageLoad(back)).settleSwitch(vi.fn())).toEqual({ kind: "guest_lost" });
+    expect(supabase.signInAnonymously).toHaveBeenCalledTimes(1);
+  });
+
   it("stays the guest when the trip was cancelled at Google", async () => {
-    signedIn(guestSession);
-    await (await pageLoad()).startSwitch("google", progress);
+    const back = await startTrip();
     const mergeGuest = vi.fn();
-    expect(
-      await (await pageLoad("https://a.example/#error=access_denied")).settleSwitch(mergeGuest),
-    ).toEqual({
+    expect(await (await pageLoad(`${back}#error=access_denied`)).settleSwitch(mergeGuest)).toEqual({
       kind: "failed",
     });
     expect(mergeGuest).not.toHaveBeenCalled();
@@ -160,27 +197,80 @@ describe("the Google switch across the OAuth redirect", () => {
   });
 
   it("reports a merge the server refused", async () => {
-    signedIn(guestSession);
-    await (await pageLoad()).startSwitch("google", progress);
+    const back = await startTrip();
     signedIn(playerSession);
     const mergeGuest = vi.fn().mockRejectedValue(new Error("guest_token_invalid"));
-    expect(await (await pageLoad()).settleSwitch(mergeGuest)).toEqual({
+    expect(await (await pageLoad(back)).settleSwitch(mergeGuest)).toEqual({
       kind: "merge_failed",
       provider: "google",
     });
   });
 });
 
-describe("a pending choice", () => {
-  it("asks again after a reload while signed in to the other account", async () => {
+describe("watching a pending switch", () => {
+  it("forgets the intent on a sign-out", async () => {
+    await startTrip();
     const mod = await pageLoad();
-    const intent = {
-      provider: "email" as const,
-      stage: "choosing" as const,
+    mod.watchSwitch();
+    authListener()("SIGNED_OUT", null);
+    expect(mod.readIntent()).toBeNull();
+  });
+
+  it("forgets a pending trip on a sign-in the trip did not start", async () => {
+    await startTrip();
+    const mod = await pageLoad();
+    mod.watchSwitch();
+    authListener()("SIGNED_IN", { ...playerSession, user: { id: "someone", is_anonymous: false } });
+    expect(mod.readIntent()).toBeNull();
+  });
+
+  it("keeps the latest guest session when supabase-js refreshes it", async () => {
+    await startTrip();
+    const mod = await pageLoad();
+    mod.watchSwitch();
+    authListener()("TOKEN_REFRESHED", {
+      access_token: "guest-access-2",
+      refresh_token: "guest-refresh-2",
+      user: { id: "guest-1", is_anonymous: true },
+    });
+    expect(mod.readIntent()?.guest).toEqual({
+      id: "guest-1",
+      accessToken: "guest-access-2",
+      refreshToken: "guest-refresh-2",
+    });
+  });
+
+  it("keeps a pending choice while the chosen player's session refreshes", async () => {
+    const mod = await pageLoad();
+    mod.saveIntent({
+      provider: "email",
+      stage: "choosing",
       guest: { id: "guest-1", accessToken: "guest-access", refreshToken: "guest-refresh" },
       progress,
+      playerId: "player-1",
       at: Date.now(),
-    };
+    });
+    mod.watchSwitch();
+    authListener()("TOKEN_REFRESHED", playerSession);
+    authListener()("SIGNED_IN", playerSession);
+    expect(mod.readIntent()?.stage).toBe("choosing");
+    authListener()("SIGNED_IN", { ...playerSession, user: { id: "other", is_anonymous: false } });
+    expect(mod.readIntent()).toBeNull();
+  });
+});
+
+describe("a pending choice", () => {
+  const intent = {
+    provider: "email" as const,
+    stage: "choosing" as const,
+    guest: { id: "guest-1", accessToken: "guest-access", refreshToken: "guest-refresh" },
+    progress,
+    playerId: "player-1",
+    at: Date.now(),
+  };
+
+  it("asks again after a reload while signed in to the other account", async () => {
+    const mod = await pageLoad();
     mod.saveIntent(intent);
     signedIn(playerSession);
     const mergeGuest = vi.fn();
@@ -191,19 +281,29 @@ describe("a pending choice", () => {
   it("Stay a guest restores the guest and signs this device out of the other account", async () => {
     signedIn(playerSession);
     const mod = await pageLoad();
-    expect(
-      await mod.restoreGuest({
-        id: "guest-1",
-        accessToken: "guest-access",
-        refreshToken: "guest-refresh",
-      }),
-    ).toEqual({ ok: true });
+    expect(await mod.restoreGuest(intent.guest)).toEqual({ ok: true });
     expect(supabase.setSession).toHaveBeenCalledWith({
       access_token: "guest-access",
       refresh_token: "guest-refresh",
     });
     expect(supabase.adminSignOut).toHaveBeenCalledWith("player-access", "local");
     expect(supabase.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("reports a guest that cannot come back, and still leaves a guest session", async () => {
+    signedIn(playerSession);
+    supabase.setSession.mockResolvedValue({
+      data: {},
+      error: { message: "Invalid Refresh Token" },
+    });
+    supabase.signOut.mockImplementation(async () => {
+      signedIn(null);
+      return { error: null };
+    });
+    const mod = await pageLoad();
+    expect(await mod.restoreGuest(intent.guest)).toEqual({ ok: false, message: "guest_lost" });
+    expect(supabase.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(supabase.signInAnonymously).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -213,6 +313,7 @@ describe("parseIntent", () => {
     stage: "switching",
     guest: { id: "g", accessToken: "a", refreshToken: "r" },
     progress: { points: 1, digs: 0 },
+    nonce: "n0nce-n0nce-n0nce-1",
     at: 1_000,
   };
 
@@ -227,13 +328,15 @@ describe("parseIntent", () => {
     ["a string count", JSON.stringify({ ...good, progress: { points: "1", digs: 0 } })],
     ["a boolean count", JSON.stringify({ ...good, progress: { points: true, digs: 0 } })],
     ["no refresh token", JSON.stringify({ ...good, guest: { id: "g", accessToken: "a" } })],
+    ["a trip with no nonce", JSON.stringify({ ...good, nonce: undefined })],
   ])("rejects %s", async (_name, raw) => {
     const { parseIntent } = await pageLoad();
     expect(parseIntent(raw, 2_000)).toBeNull();
   });
 
-  it("rejects a stale intent", async () => {
+  it("rejects an intent older than ten minutes", async () => {
     const { parseIntent } = await pageLoad();
-    expect(parseIntent(JSON.stringify(good), 1_000 + 31 * 60 * 1000)).toBeNull();
+    expect(parseIntent(JSON.stringify(good), 1_000 + 9 * 60 * 1000)).toEqual(good);
+    expect(parseIntent(JSON.stringify(good), 1_000 + 11 * 60 * 1000)).toBeNull();
   });
 });

@@ -374,8 +374,8 @@ project_id = "env(SUPABASE_PREVIEW_PROJECT_REF)"
 enabled = false
 
 [remotes.preview.auth]
-site_url = "https://preview.oddsketch.example"
-additional_redirect_urls = ["https://preview.oddsketch.example/**"]
+site_url = "https://odd-sketch-git-main-tanzhongyans-projects.vercel.app"
+additional_redirect_urls = ["https://odd-sketch-*-tanzhongyans-projects.vercel.app/**"]
 enable_anonymous_sign_ins = true
 enable_manual_linking = true
 
@@ -395,8 +395,8 @@ project_id = "env(SUPABASE_PRODUCTION_PROJECT_REF)"
 enabled = false
 
 [remotes.production.auth]
-site_url = "https://oddsketch.example"
-additional_redirect_urls = ["https://oddsketch.example/**"]
+site_url = "https://oddsketch.io"
+additional_redirect_urls = ["https://oddsketch.io/**", "https://www.oddsketch.io/**"]
 enable_anonymous_sign_ins = true
 enable_manual_linking = true
 

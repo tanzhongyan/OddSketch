@@ -23,30 +23,38 @@ export interface GuestProgress {
 
 export type SwitchProvider = LinkProvider | "email";
 
-/**
- * A switch to an existing player, kept across the OAuth redirect and reloads.
- * `switching`: the trip to the other account is under way; the return finishes the merge.
- * `choosing`: signed in to the other account, waiting for Switch or Stay a guest.
- */
-export interface SwitchIntent {
+interface IntentBase {
   provider: SwitchProvider;
-  stage: "switching" | "choosing";
   guest: KeptGuest;
   progress: GuestProgress;
   /** When the switch started, in epoch milliseconds. */
   at: number;
 }
 
+/**
+ * A switch to an existing player, kept across the OAuth redirect and reloads.
+ * `switching`: the trip to the other account is under way; only the return that carries `nonce`
+ * finishes the merge. `choosing`: signed in to `playerId`, waiting for Switch or Stay a guest.
+ */
+export type SwitchIntent =
+  | (IntentBase & { stage: "switching"; nonce: string })
+  | (IntentBase & { stage: "choosing"; playerId: string });
+
 export type SwitchSettle =
   | { kind: "switched"; provider: SwitchProvider; result: MergeResult }
   | { kind: "merge_failed"; provider: SwitchProvider }
   | { kind: "choose"; intent: SwitchIntent }
   | { kind: "failed" }
+  | { kind: "guest_lost" }
   | null;
 
 const INTENT_KEY = "oddsketch-switch";
-/** An intent older than this is stale: the guest token in it has expired. */
-const INTENT_MAX_AGE_MS = 30 * 60 * 1000;
+/** The query parameter that ties an OAuth return to the trip `startSwitch` began. */
+const NONCE_PARAM = "switch";
+/** An intent older than this is stale: no OAuth trip or choice takes that long. */
+const INTENT_MAX_AGE_MS = 10 * 60 * 1000;
+/** `restoreGuest` could not bring the kept guest back; a new guest session replaced it. */
+export const GUEST_LOST = "guest_lost";
 
 function localStore(): Storage | null {
   try {
@@ -74,19 +82,24 @@ export function parseIntent(raw: string | null, now: number): SwitchIntent | nul
   const guest = v.guest as Record<string, unknown> | undefined;
   const progress = v.progress as Record<string, unknown> | undefined;
   if (v.provider !== "google" && v.provider !== "email") return null;
-  if (v.stage !== "switching" && v.stage !== "choosing") return null;
   if (!guest || !isText(guest.id) || !isText(guest.accessToken) || !isText(guest.refreshToken)) {
     return null;
   }
   if (!progress || !isCount(progress.points) || !isCount(progress.digs)) return null;
   if (!isCount(v.at) || now - v.at > INTENT_MAX_AGE_MS || v.at > now) return null;
-  return {
+  const base: IntentBase = {
     provider: v.provider,
-    stage: v.stage,
     guest: { id: guest.id, accessToken: guest.accessToken, refreshToken: guest.refreshToken },
     progress: { points: progress.points, digs: progress.digs },
     at: v.at,
   };
+  if (v.stage === "switching" && isText(v.nonce)) {
+    return { ...base, stage: "switching", nonce: v.nonce };
+  }
+  if (v.stage === "choosing" && isText(v.playerId)) {
+    return { ...base, stage: "choosing", playerId: v.playerId };
+  }
+  return null;
 }
 
 export function readIntent(now = Date.now()): SwitchIntent | null {
@@ -102,6 +115,12 @@ export function saveIntent(intent: SwitchIntent): void {
 
 export function clearIntent(): void {
   localStore()?.removeItem(INTENT_KEY);
+}
+
+interface SessionLike {
+  access_token: string;
+  refresh_token: string;
+  user: { id: string; is_anonymous?: boolean };
 }
 
 /** The signed-in user, or null with no session. */
@@ -132,9 +151,20 @@ export async function keepGuest(): Promise<KeptGuest | null> {
   }
 }
 
+/** The signed-in player's id, or null for a guest or no session. */
+export async function signedInPlayerId(): Promise<string | null> {
+  try {
+    const user = await sessionUser();
+    return user && !user.anonymous ? user.id : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Goes back to the kept guest and signs this device out of the other account. Falls back to a new
- * guest only when the kept one cannot be restored, so the visitor is never left signed out.
+ * Goes back to the kept guest and signs this device out of the other account. When the kept guest
+ * cannot come back it starts a new guest, so the visitor is never left signed out, and reports
+ * `guest_lost` so the caller can say so.
  */
 export async function restoreGuest(guest: KeptGuest): Promise<LinkResult> {
   try {
@@ -154,7 +184,28 @@ export async function restoreGuest(guest: KeptGuest): Promise<LinkResult> {
   } catch {
     // Fall through to a new guest.
   }
-  return ensureGuestSession();
+  await ensureGuestSession();
+  return { ok: false, message: GUEST_LOST };
+}
+
+/** `wanted` (or the current page) with this trip's nonce in the query. */
+function returnUrlWithNonce(wanted: string | undefined, nonce: string): string | undefined {
+  const base = safeReturnUrl(wanted);
+  if (!base) return undefined;
+  const url = new URL(base);
+  url.searchParams.set(NONCE_PARAM, nonce);
+  return url.toString();
+}
+
+/** The nonce in the address bar, removed from it so a reload cannot replay it. */
+function takeReturnNonce(): string | null {
+  if (typeof window === "undefined") return null;
+  const url = new URL(window.location.href);
+  const nonce = url.searchParams.get(NONCE_PARAM);
+  if (nonce === null) return null;
+  url.searchParams.delete(NONCE_PARAM);
+  window.history.replaceState(window.history.state, "", url.toString());
+  return nonce;
 }
 
 /**
@@ -168,9 +219,17 @@ export async function startSwitch(
 ): Promise<LinkResult> {
   const guest = await keepGuest();
   if (!guest) return { ok: false, message: "no_guest_session" };
-  saveIntent({ provider, stage: "switching", guest, progress, at: options?.now ?? Date.now() });
+  const nonce = crypto.randomUUID();
+  saveIntent({
+    provider,
+    stage: "switching",
+    nonce,
+    guest,
+    progress,
+    at: options?.now ?? Date.now(),
+  });
   try {
-    const redirectTo = safeReturnUrl(options?.redirectTo);
+    const redirectTo = returnUrlWithNonce(options?.redirectTo, nonce);
     const { error } = await getSupabaseBrowserClient().auth.signInWithOAuth({
       provider,
       ...(redirectTo ? { options: { redirectTo } } : {}),
@@ -203,12 +262,17 @@ export function finishSwitch(intent: SwitchIntent, mergeGuest: MergeGuest): Prom
 }
 
 /**
- * Settles a kept switch on page load. A finished trip merges the guest; a trip that came back
- * without the other account goes back to the guest; a pending choice asks again.
+ * Settles a kept switch on page load. Only the return of this trip merges the guest; a trip that
+ * came back without the other account goes back to the guest; a pending choice asks again.
  */
 export async function settleSwitch(mergeGuest: MergeGuest): Promise<SwitchSettle> {
+  const nonce = takeReturnNonce();
   const intent = readIntent();
   if (!intent) return null;
+  if (intent.stage === "switching" && nonce !== intent.nonce) {
+    clearIntent();
+    return null;
+  }
   let user: Awaited<ReturnType<typeof sessionUser>>;
   try {
     user = await sessionUser();
@@ -216,15 +280,58 @@ export async function settleSwitch(mergeGuest: MergeGuest): Promise<SwitchSettle
     user = null;
   }
   if (!user || user.anonymous || user.id === intent.guest.id) {
-    if (!user) await restoreGuest(intent.guest);
+    const restored = user ? null : await restoreGuest(intent.guest);
     clearIntent();
+    if (restored && !restored.ok) return { kind: "guest_lost" };
     return intent.stage === "switching" ? { kind: "failed" } : null;
   }
-  if (intent.stage === "choosing") return { kind: "choose", intent };
+  if (intent.stage === "choosing") {
+    if (user.id === intent.playerId) return { kind: "choose", intent };
+    clearIntent();
+    return null;
+  }
   try {
     const result = await finishSwitch(intent, mergeGuest);
     return { kind: "switched", provider: intent.provider, result };
   } catch {
     return { kind: "merge_failed", provider: intent.provider };
+  }
+}
+
+/** Keeps a pending intent honest as auth changes on this page. */
+function onAuthChange(event: string, session: SessionLike | null): void {
+  const intent = readIntent();
+  if (!intent) return;
+  if (event === "SIGNED_OUT") {
+    clearIntent();
+    return;
+  }
+  if (!session) return;
+  if (session.user.id === intent.guest.id) {
+    // supabase-js rotated the guest's tokens; the kept copy must follow or it can never come back.
+    saveIntent({
+      ...intent,
+      guest: {
+        id: intent.guest.id,
+        accessToken: session.access_token,
+        refreshToken: session.refresh_token,
+      },
+    });
+    return;
+  }
+  if (event !== "SIGNED_IN") return;
+  // The trip's own return is read by settleSwitch on the next page load, never here.
+  if (intent.stage === "switching" || session.user.id !== intent.playerId) clearIntent();
+}
+
+/** Watches auth changes for a pending switch. Returns the unsubscribe. */
+export function watchSwitch(): () => void {
+  try {
+    const { data } = getSupabaseBrowserClient().auth.onAuthStateChange((event, session) =>
+      onAuthChange(event, session),
+    );
+    return () => data.subscription.unsubscribe();
+  } catch {
+    return () => undefined;
   }
 }

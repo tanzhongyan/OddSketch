@@ -23,12 +23,14 @@ const session = vi.hoisted(() => ({
   keepGuest: vi.fn(),
   restoreGuest: vi.fn(),
   saveIntent: vi.fn(),
+  signedInPlayerId: vi.fn(),
 }));
 vi.mock("./switch", async (original) => ({
   ...(await original<typeof import("./switch")>()),
   keepGuest: session.keepGuest,
   restoreGuest: session.restoreGuest,
   saveIntent: session.saveIntent,
+  signedInPlayerId: session.signedInPlayerId,
 }));
 
 import { createElement } from "react";
@@ -71,6 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   session.keepGuest.mockResolvedValue(guest);
   session.restoreGuest.mockResolvedValue({ ok: true });
+  session.signedInPlayerId.mockResolvedValue("player-1");
   email.logInWithPassword.mockResolvedValue({ ok: true, guest });
 });
 
@@ -80,7 +83,12 @@ describe("email log-in from a guest with progress", () => {
     expect(await logInAndSwitch("player@example.com", "secret1")).toEqual({ ok: true });
     expect(settle.mergeGuest).not.toHaveBeenCalled();
     expect(session.saveIntent).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: "email", stage: "choosing", guest }),
+      expect.objectContaining({
+        provider: "email",
+        stage: "choosing",
+        guest,
+        playerId: "player-1",
+      }),
     );
     await vi.waitFor(() =>
       expect(readDialog()).toMatchObject({
@@ -107,6 +115,16 @@ describe("email log-in from a guest with progress", () => {
     expect(session.restoreGuest).toHaveBeenCalledWith(guest);
     expect(settle.mergeGuest).not.toHaveBeenCalled();
     expect(readDialog()).toEqual({ open: false });
+  });
+
+  it("says plainly when the guest cannot come back", async () => {
+    settleWith({ points: 40, digs: 1 });
+    session.restoreGuest.mockResolvedValue({ ok: false, message: "guest_lost" });
+    await logInAndSwitch("player@example.com", "secret1");
+    await chooseStay();
+    expect(toast.error).toHaveBeenCalledWith(
+      "We couldn't bring back your guest progress. You are a new guest.",
+    );
   });
 });
 
