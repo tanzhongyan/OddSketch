@@ -1,0 +1,101 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { facingFor, layoutCards, sideFor } from "./card-layout";
+
+const GAP = 8;
+const sizes = fc.constantFrom({ cardW: 96, cardH: 72 }, { cardW: 64, cardH: 48 });
+const roundsArb = fc.array(fc.integer({ min: 0, max: 4000 }), { minLength: 1, maxLength: 12 });
+
+function boxes(
+  input: { cardW: number; cardH: number; centreX: number; offsetX: number },
+  depthPx: number[],
+  tagW: number[],
+) {
+  return layoutCards({ ...input, gap: GAP, depthPx, tagW }).map((c, i) => {
+    const tag = tagW[i] ?? 0;
+    const left = c.side === "left";
+    const x0 =
+      (left ? input.centreX - input.offsetX - input.cardW : input.centreX + input.offsetX) -
+      (c.facing === "left" ? tag : 0);
+    const x1 =
+      (left ? input.centreX - input.offsetX : input.centreX + input.offsetX + input.cardW) +
+      (c.facing === "right" ? tag : 0);
+    return { x0, x1, top: c.top, bottom: c.top + input.cardH, c };
+  });
+}
+
+describe("layoutCards properties", () => {
+  it("P1: no two card boxes overlap and every pair sharing a column keeps an 8 px gap", () => {
+    fc.assert(
+      fc.property(
+        sizes,
+        roundsArb,
+        fc.array(fc.nat(40), { minLength: 12, maxLength: 12 }),
+        (s, depths, tags) => {
+          const input = { ...s, centreX: 210, offsetX: 120 };
+          const bs = boxes(input, depths, tags);
+          bs.forEach((a, i) => {
+            for (const b of bs.slice(i + 1)) {
+              const sharesX = a.x0 < b.x1 && b.x0 < a.x1;
+              if (!sharesX) continue;
+              const vertGap = Math.max(b.top - a.bottom, a.top - b.bottom);
+              expect(vertGap).toBeGreaterThanOrEqual(GAP);
+            }
+          });
+        },
+      ),
+    );
+  });
+
+  it("P2: no neighbouring pair has the left card facing right while the right card faces left", () => {
+    fc.assert(
+      fc.property(roundsArb, (depths) => {
+        const cards = layoutCards({
+          cardW: 96,
+          cardH: 72,
+          gap: GAP,
+          centreX: 210,
+          offsetX: 120,
+          depthPx: depths,
+          tagW: depths.map(() => 0),
+        });
+        for (let i = 0; i + 1 < cards.length; i++) {
+          // Neighbours on the shaft: the card on the left side and the one on the right side.
+          const pair = [cards[i], cards[i + 1]];
+          const left = pair.find((c) => c?.side === "left");
+          const right = pair.find((c) => c?.side === "right");
+          expect(left && right).toBeTruthy();
+          expect(!(left?.facing === "right" && right?.facing === "left")).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it("P3: dotTop is the true depth and top is never above dotTop minus half the card", () => {
+    fc.assert(
+      fc.property(sizes, roundsArb, (s, depths) => {
+        const cards = layoutCards({
+          ...s,
+          centreX: 210,
+          offsetX: 120,
+          gap: GAP,
+          depthPx: depths,
+          tagW: depths.map(() => 0),
+        });
+        cards.forEach((c, i) => {
+          expect(c.dotTop).toBe(depths[i]);
+          expect(c.top).toBeGreaterThanOrEqual((depths[i] ?? 0) - s.cardH / 2);
+        });
+      }),
+    );
+  });
+
+  it("P4: sides alternate and facing follows the 6-step cycle for any index", () => {
+    fc.assert(
+      fc.property(fc.nat(200), (i) => {
+        expect(sideFor(i)).toBe(i % 2 === 0 ? "left" : "right");
+        expect(facingFor(i)).toBe(facingFor(i % 6));
+      }),
+    );
+  });
+});

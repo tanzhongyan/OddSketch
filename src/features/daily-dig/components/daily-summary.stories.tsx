@@ -157,3 +157,28 @@ export const FramedRounds: Story = {
     },
   },
 };
+
+/** Seven rounds where several dig only 0-5 m, so the cards bunch near the top of the shaft. */
+export const Bunched: Story = (() => {
+  const { summary } = sampleRun([
+    "nugget",
+    "crystal",
+    "relic",
+    "pebble",
+    "crumb",
+    "nugget",
+    "crumb",
+  ]);
+  const metres = [40, 2, 3, 1, 4, 0, 5];
+  const totalMetres = metres.reduce((sum, m) => sum + m, 0);
+  return {
+    args: {
+      summary: {
+        ...summary,
+        totalMetres,
+        rounds: summary.rounds.map((r, i) => ({ ...r, metres: metres[i] ?? 0 })),
+      },
+      reduceMotion: true,
+    },
+  };
+})();

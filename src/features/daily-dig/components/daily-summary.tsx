@@ -17,8 +17,9 @@ import { Skeleton } from "~/shared/components/ui/skeleton";
 import { usePrefersReducedMotion } from "~/shared/hooks/use-reduced-motion";
 import { cn } from "~/shared/lib/utils";
 import { layerById } from "../layers";
-import type { LoadStatus, RunSummary } from "../run/model";
+import type { LoadStatus, RunSummary, Tier } from "../run/model";
 import { bestRound, cumulativeDepths, tierToken } from "../run/view";
+import { layoutCards } from "./card-layout";
 import { ConfettiBurst } from "./confetti-burst";
 import {
   RM_FADE_MS,
@@ -67,6 +68,32 @@ const FALLBACK_WIDTH_PX = 320;
 const FALLBACK_VIEW_PX = 480;
 
 const POWER_UP_ICON = { peek: Eye, hint: Lightbulb, extra_time: Timer } as const;
+
+const WIDE_QUERY = "(min-width: 1180px)";
+/** Space a card's tags take on its facing side, estimated. Shortcut: measure the tag once shots show it, or the layout can leave a gap or overlap. */
+const BEST_TAG_PX = 96;
+const TAG_GAP_PX = 4;
+
+/** Whether the viewport is 1180 px wide or more. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mql = window.matchMedia(WIDE_QUERY);
+    const update = () => setWide(mql.matches);
+    update();
+    mql.addEventListener("change", update);
+    return () => mql.removeEventListener("change", update);
+  }, []);
+  return wide;
+}
+
+/** Width the tags of one round take beside its card: tier dot, power-up mark, Best find tag. */
+function tagWidth(
+  round: { tier: Tier | null; powerUp?: PowerUpId | null },
+  isBest: boolean,
+): number {
+  return (round.tier !== null ? 16 : 0) + (round.powerUp ? 28 : 0) + (isBest ? BEST_TAG_PX : 0);
+}
 
 /** Marks a run that used a power-up, wherever its total or rank shows. */
 function HelpTag() {
@@ -151,6 +178,7 @@ function SummaryBody({
   const [skipped, setSkipped] = useState(false);
   const ms = progress * SUMMARY_TOTAL_MS;
   const box = useBox();
+  const wide = useWide();
 
   const layer = layerById(summary.layer);
   const depths = useMemo(() => cumulativeDepths(summary.rounds), [summary.rounds]);
@@ -180,8 +208,24 @@ function SummaryBody({
   const slam = hit ? slamScale(msSinceSlam) : 1;
   const shake = hit ? shakeOffsetPx(msSinceSlam) : 0;
 
+  // Cards sit beside the depth dot, on the side the cycle gives them, and move down when they
+  // would touch the card above. Positions are relative to the dot, which sits at the true depth.
+  const cardW = wide ? 96 : 64;
+  const cardH = cardW * 0.75;
+  const placed = layoutCards({
+    depthPx: depths.map((m) => m * pxPerMetre),
+    cardW,
+    cardH,
+    tagW: summary.rounds.map((r) => tagWidth(r, best === r)),
+    gap: 8,
+    centreX: 0,
+    offsetX: wide ? 56 : 40,
+  });
+
   const markers: ShaftMarker[] = summary.rounds.map((round, i) => {
     const depth = depths[i] ?? 0;
+    const depthPx = depth * pxPerMetre;
+    const card = placed[i];
     const shown = done || descend * summary.totalMetres >= depth;
     // The camera reaches this card at a fixed time, so the pop can be timed from there.
     const shownAt =
@@ -190,56 +234,83 @@ function SummaryBody({
         : SUMMARY.cameraTopMs;
     const pop = done ? 1 : cardPopScale(ms - shownAt);
     const tilt = ((i % 3) - 1) * SUMMARY_CARD_TILT_DEG;
+    const cardLeft = card?.x ?? 0;
+    const cardTop = (card?.top ?? depthPx - cardH / 2) - depthPx;
+    // How far the card was pushed down from its true-depth position, and the line joining it.
+    const shift = cardTop + cardH / 2;
+    const inner = (card?.side ?? "left") === "left" ? cardLeft + cardW : cardLeft;
+    const lineLen = Math.hypot(inner, shift);
+    const lineAngle = (Math.atan2(shift, inner) * 180) / Math.PI;
+    const tagStyle =
+      (card?.facing ?? "right") === "right"
+        ? { left: cardLeft + cardW + TAG_GAP_PX }
+        : { right: TAG_GAP_PX - cardLeft };
     return {
       metres: depth,
       node: (
         <div
           className={cn(
-            "flex items-center gap-1",
+            "relative size-0",
             reduced && "transition-[opacity,scale] duration-150 motion-reduce:transition-none",
           )}
           style={{
             opacity: shown ? 1 : 0,
             scale: reduced ? (shown ? 1 : 0.6) : pop,
             transitionDuration: reduced ? `${RM_FADE_MS}ms` : undefined,
-            translate: `${i % 2 === 0 ? -48 : 48}px 0`,
             rotate: `${tilt}deg`,
           }}
         >
-          <div className="w-[48px] min-[1180px]:w-[72px]">
+          <span
+            aria-hidden="true"
+            className="absolute -top-[5px] -left-[5px] size-2.5 rounded-full border-2 border-border bg-foreground"
+          />
+          {shift > 0.5 ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-0 left-0 h-[2px] origin-left bg-border"
+              style={{ width: lineLen, rotate: `${lineAngle}deg` }}
+            />
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label={`Round ${round.round}: ${round.label ? guessText(round.label) : "nothing dug up"}, ${round.metres} metres, open drawing`}
+            className="absolute h-auto rounded-none p-0"
+            style={{ left: cardLeft, top: cardTop, width: cardW, height: cardH }}
+          >
             {round.tier !== null && round.drawing ? (
               <FramedDrawing frame={round.frame ?? null}>
                 <StaticCanvas strokes={round.drawing} fill pen={round.pen ?? "plain-crayon"} />
               </FramedDrawing>
             ) : (
               <span
-                role="img"
-                aria-label="Nothing dug up"
-                className="flex aspect-[4/3] items-center justify-center rounded-[6px_10px_6px_12px] border-3 border-border bg-muted font-heading text-xl text-muted-foreground"
+                aria-hidden="true"
+                className="flex size-full items-center justify-center rounded-[6px_10px_6px_12px] border-3 border-border bg-muted font-heading text-xl text-muted-foreground"
               >
                 ✕
               </span>
             )}
+          </Button>
+          <div
+            className="absolute flex items-center gap-1"
+            style={{ ...tagStyle, top: cardTop, height: cardH }}
+          >
+            {round.tier !== null ? (
+              <span
+                className={cn("size-3 rounded-full border-2 border-border", tierDot[round.tier])}
+                role="img"
+                aria-label={round.tier}
+              />
+            ) : null}
+            {round.powerUp ? <PowerUpMark id={round.powerUp} /> : null}
+            {best === round && crownShown ? (
+              <span style={{ translate: `0 ${done ? 0 : crownDropPx(ms - SUMMARY_SLAM_AT_MS)}px` }}>
+                <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs">
+                  👑 Best find
+                </LabelTag>
+              </span>
+            ) : null}
           </div>
-          {round.tier !== null ? (
-            <span
-              className={cn("size-3 rounded-full border-2 border-border", tierDot[round.tier])}
-              role="img"
-              aria-label={round.tier}
-            />
-          ) : null}
-          {round.powerUp ? <PowerUpMark id={round.powerUp} /> : null}
-          {best === round && crownShown ? (
-            <span style={{ translate: `0 ${done ? 0 : crownDropPx(ms - SUMMARY_SLAM_AT_MS)}px` }}>
-              <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs">
-                👑 Best find
-              </LabelTag>
-            </span>
-          ) : null}
-          <span className="sr-only">
-            Round {round.round}: {round.label ? guessText(round.label) : "nothing dug up"},{" "}
-            {round.metres} metres
-          </span>
         </div>
       ),
     };
