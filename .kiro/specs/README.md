@@ -38,6 +38,7 @@ Status is "done" when every task box is ticked, and "open (N)" with the count of
 | [home-hill](home-hill/)                                 | The home hill: one hill, hill billboards, legal footer, sign links    | open (8): before and after shots      |
 | [password-login](password-login/)                       | Email and password sign-in behind a flag                              | open (1): owner cloud steps           |
 | [payments](payments/)                                   | Payment port, Stripe and Adyen adapters, webhooks                     | done                                  |
+| [partner-applications](partner-applications/)           | Brand partner page, web application and admin review                  | open                                  |
 | [perf-free-tier](perf-free-tier/)                       | Speed on Vercel Hobby and the Supabase free tier                      | open (8)                              |
 | [platform](platform/)                                   | Auth, schema, ledger, retention, deploy                               | open (1): Cloudflare spend policies   |
 | [platform-restructure](platform-restructure/)           | Index of the restructure specs                                        | done (no task list)                   |
