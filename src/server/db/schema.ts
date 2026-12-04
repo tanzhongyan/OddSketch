@@ -142,18 +142,22 @@ export const rooms = pgTable(
 ).enableRLS();
 
 /** Standings of a finished ghost-rooms match. `room_code` has no foreign key on purpose. */
-export const matchResults = pgTable("match_results", (d) => ({
-  id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
-  matchId: d.varchar("match_id", { length: 64 }).notNull().unique(),
-  roomCode: d.char("room_code", { length: 4 }).notNull(),
-  endedAt: d.timestamp("ended_at", { withTimezone: true }).notNull(),
-  winnerId: d
-    .uuid("winner_id")
-    .notNull()
-    .references(() => players.id),
-  standings: d.jsonb("standings").notNull(),
-  createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-})).enableRLS();
+export const matchResults = pgTable(
+  "match_results",
+  (d) => ({
+    id: d.integer().primaryKey().generatedByDefaultAsIdentity(),
+    matchId: d.varchar("match_id", { length: 64 }).notNull().unique(),
+    roomCode: d.char("room_code", { length: 4 }).notNull(),
+    endedAt: d.timestamp("ended_at", { withTimezone: true }).notNull(),
+    winnerId: d
+      .uuid("winner_id")
+      .notNull()
+      .references(() => players.id),
+    standings: d.jsonb("standings").notNull(),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [index("match_results_standings_gin").using("gin", t.standings)],
+).enableRLS();
 
 /** A Doodle Request. Status is `varchar` with a check so a new value is a one-line change. */
 export const campaigns = pgTable(
@@ -329,6 +333,9 @@ export const votes = pgTable(
   }),
   (t) => [
     unique("votes_voter_pair_uniq").on(t.voterId, t.adLowId, t.adHighId),
+    index("votes_campaign_voter_idx").on(t.campaignId, t.voterId),
+    index("votes_ad_low_idx").on(t.adLowId),
+    index("votes_ad_high_idx").on(t.adHighId),
     foreignKey({
       name: "votes_ad_low_campaign_fk",
       columns: [t.adLowId, t.campaignId],
@@ -350,7 +357,7 @@ export const votes = pgTable(
 
 /**
  * Append-only points ledger. The balance is the sum of `delta`. The database rejects
- * update and delete through a custom trigger in drizzle/0000_schema.sql.
+ * update and delete through a custom trigger in drizzle/0000_init.sql.
  * No foreign key to `players`, so retry-safe tests can insert under a random player id.
  */
 export const pointsLedger = pgTable(
@@ -365,6 +372,7 @@ export const pointsLedger = pgTable(
   }),
   (t) => [
     check("points_ledger_delta_nonzero", sql`${t.delta} <> 0`),
+    index("points_ledger_player_reason_created_idx").on(t.playerId, t.reason, t.createdAt),
     uniqueIndex("points_ledger_player_reason_ref_uniq")
       .on(t.playerId, t.reason, t.refKey)
       .where(sql`${t.refKey} is not null`),
@@ -493,7 +501,7 @@ export const adminAllowlist = pgTable(
 ).enableRLS();
 
 /**
- * Append-only admin audit log. A trigger in drizzle/0000_schema.sql rejects
+ * Append-only admin audit log. A trigger in drizzle/0000_init.sql rejects
  * every update and every delete of a row younger than 365 days.
  */
 export const adminAudit = pgTable(
@@ -534,7 +542,7 @@ export const powerUps = pgTable(
 
 /**
  * Append-only held stock of power-ups: the sum of `delta` per player and power-up. A trigger in
- * drizzle/0000_schema.sql rejects update and delete.
+ * drizzle/0000_init.sql rejects update and delete.
  */
 export const powerUpLedger = pgTable(
   "power_up_ledger",

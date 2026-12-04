@@ -13,9 +13,9 @@ describe("seed migration", () => {
     expect(readFileSync(path.join(root, SEED_MIGRATION_FILE), "utf8")).toBe(seedMigrationSql());
   });
 
-  it("inserts 46 cosmetics and 3 power-ups", () => {
+  it("inserts 53 cosmetics and 3 power-ups", () => {
     const [cosmetics = "", powerUps = ""] = seedMigrationSql().split("--> statement-breakpoint");
-    expect(cosmetics.match(/^\('/gm)).toHaveLength(46);
+    expect(cosmetics.match(/^\('/gm)).toHaveLength(53);
     expect(powerUps.match(/^\('/gm)).toHaveLength(3);
   });
 });

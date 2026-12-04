@@ -10,6 +10,7 @@ Deploy, environments, integrations and the runbook for OddSketch. Variables are 
 - [Where to look](#where-to-look)
 - [Rollback](#rollback)
 - [Restore](#restore)
+- [Reset a remote database](#reset-a-remote-database)
 - [Rotate secrets](#rotate-secrets)
 - [Incident](#incident)
 - [Launch checklist](#launch-checklist)
@@ -142,6 +143,17 @@ Hosted Supabase takes the database backups.
 3. Test restores quarterly and before launch.
 
 Last drill: [date, by whom, result].
+
+## Reset a remote database
+
+Use this only before launch, while the database holds no data worth keeping. After launch, forward-fix with a new migration (see "Rollback").
+
+1. Set `DATABASE_DIRECT_URL_<REF>` for the project in your shell, with `<REF>` the Supabase project ref in upper case. The URL host must name that ref (`db.<ref>.supabase.co`, or a pooler URL whose user is `postgres.<ref>`).
+2. Run `bun scripts/db-reset-remote.ts --ref <ref>`. It refuses a ref without a matching variable, prints the schemas and `auth.users` rows it will drop, and waits for you to type `RESET <ref>`.
+3. In one transaction it drops `public` and `drizzle`, recreates `public` with Supabase's grants and default privileges, and deletes every `auth.users` row. Then it runs `bun run db:migrate` and prints the cosmetic and power-up counts.
+4. The catalogue and power-ups arrive with `drizzle/0001_seed.sql`, so no seeder run is needed. The deploy runs only `make db-migrate`.
+5. Reset preview first and check the preview app, then reset production, then push to `main`.
+6. Clear the Durable Object state, which still holds rooms for players that no longer exist. Either delete the stored objects with `bunx wrangler delete --env <env>` and redeploy, or add a migration tag to `workers/wrangler.jsonc` that deletes and recreates `RoomDO` and `LobbyDO` (`deleted_classes`, then `new_sqlite_classes`).
 
 ## Rotate secrets
 

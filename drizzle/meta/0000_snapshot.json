@@ -1,5 +1,5 @@
 {
-  "id": "1a6c835f-cffe-4056-8982-4d9c0224ad38",
+  "id": "a3f5467c-178a-4762-99e1-e7b5eff2b045",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -32,6 +32,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "frame": {
+          "name": "frame",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
         },
         "moderation_state": {
           "name": "moderation_state",
@@ -1011,6 +1017,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "frame": {
+          "name": "frame",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pen": {
+          "name": "pen",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1539,7 +1557,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "match_results_standings_gin": {
+          "name": "match_results_standings_gin",
+          "columns": [
+            {
+              "expression": "standings",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "match_results_winner_id_players_id_fk": {
           "name": "match_results_winner_id_players_id_fk",
@@ -1687,6 +1721,12 @@
           "type": "varchar(64)",
           "primaryKey": false,
           "notNull": true
+        },
+        "cosmetic_id": {
+          "name": "cosmetic_id",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
         },
         "amount_minor": {
           "name": "amount_minor",
@@ -2124,6 +2164,33 @@
         }
       },
       "indexes": {
+        "points_ledger_player_reason_created_idx": {
+          "name": "points_ledger_player_reason_created_idx",
+          "columns": [
+            {
+              "expression": "player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reason",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "points_ledger_player_reason_ref_uniq": {
           "name": "points_ledger_player_reason_ref_uniq",
           "columns": [
@@ -3032,7 +3099,59 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "votes_campaign_voter_idx": {
+          "name": "votes_campaign_voter_idx",
+          "columns": [
+            {
+              "expression": "campaign_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "voter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "votes_ad_low_idx": {
+          "name": "votes_ad_low_idx",
+          "columns": [
+            {
+              "expression": "ad_low_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "votes_ad_high_idx": {
+          "name": "votes_ad_high_idx",
+          "columns": [
+            {
+              "expression": "ad_high_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "votes_campaign_id_campaigns_id_fk": {
           "name": "votes_campaign_id_campaigns_id_fk",

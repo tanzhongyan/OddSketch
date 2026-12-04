@@ -341,7 +341,7 @@ Chat and stroke traffic goes over WebSockets to the Cloudflare Worker and Room D
 
 ## Seed data cleanup
 
-The test and demo data scripts mark generated players and campaigns with `is_seed = true` (the column is defined in `drizzle/0000_schema.sql`).
+The test and demo data scripts mark generated players and campaigns with `is_seed = true` (the column is defined in `drizzle/0000_init.sql`).
 
 Seed and unseed scripts refuse to run unless `DATABASE_URL` points at a local host (`localhost`, `127.0.0.1`, `::1`, `postgres`, `host.docker.internal`). Pass `--allow-remote` to target another host; it is refused when `VERCEL_ENV=production`.
 

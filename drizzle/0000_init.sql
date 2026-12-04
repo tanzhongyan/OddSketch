@@ -3,6 +3,7 @@ CREATE TABLE "ad_entries" (
 	"campaign_id" uuid NOT NULL,
 	"player_id" uuid NOT NULL,
 	"strokes" jsonb NOT NULL,
+	"frame" varchar(64),
 	"moderation_state" varchar(16) DEFAULT 'pending' NOT NULL,
 	"mu" double precision DEFAULT 25 NOT NULL,
 	"sigma" double precision DEFAULT 8.333333333333334 NOT NULL,
@@ -152,6 +153,8 @@ CREATE TABLE "daily_submissions" (
 	"tier" smallint,
 	"depth" integer NOT NULL,
 	"strokes" jsonb,
+	"frame" varchar(64),
+	"pen" varchar(64),
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "daily_submissions_player_date_round_uniq" UNIQUE("player_id","date","round"),
 	CONSTRAINT "daily_submissions_round_range" CHECK ("daily_submissions"."round" between 1 and 7),
@@ -241,6 +244,7 @@ CREATE TABLE "orders" (
 	"provider_ref" varchar(256),
 	"player_id" uuid NOT NULL,
 	"product_key" varchar(64) NOT NULL,
+	"cosmetic_id" varchar(64),
 	"amount_minor" integer NOT NULL,
 	"currency" char(3) NOT NULL,
 	"status" varchar(24) DEFAULT 'pending' NOT NULL,
@@ -460,10 +464,12 @@ CREATE INDEX "daily_submissions_date_round_label_valid_idx" ON "daily_submission
 CREATE INDEX "daily_submissions_date_round_idx" ON "daily_submissions" USING btree ("date","round");--> statement-breakpoint
 CREATE INDEX "examples_owner_idx" ON "examples" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "feedback_owner_idx" ON "feedback" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "match_results_standings_gin" ON "match_results" USING gin ("standings");--> statement-breakpoint
 CREATE INDEX "orders_player_idx" ON "orders" USING btree ("player_id");--> statement-breakpoint
 CREATE INDEX "orders_status_created_idx" ON "orders" USING btree ("status","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "player_bans_open_player_uniq" ON "player_bans" USING btree ("player_id") WHERE "player_bans"."lifted_at" is null;--> statement-breakpoint
 CREATE INDEX "player_bans_player_idx" ON "player_bans" USING btree ("player_id","banned_at");--> statement-breakpoint
+CREATE INDEX "points_ledger_player_reason_created_idx" ON "points_ledger" USING btree ("player_id","reason","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "points_ledger_player_reason_ref_uniq" ON "points_ledger" USING btree ("player_id","reason","ref_key") WHERE "points_ledger"."ref_key" is not null;--> statement-breakpoint
 CREATE INDEX "power_up_ledger_player_idx" ON "power_up_ledger" USING btree ("player_id","power_up_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "power_up_uses_ranked_round_uniq" ON "power_up_uses" USING btree ("player_id","date","round") WHERE "power_up_uses"."mode" = 'ranked';--> statement-breakpoint
@@ -473,9 +479,12 @@ CREATE INDEX "power_up_uses_player_day_idx" ON "power_up_uses" USING btree ("pla
 CREATE INDEX "product_events_name_created_idx" ON "product_events" USING btree ("name","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "product_events_activated_player_uniq" ON "product_events" USING btree ("player_id") WHERE "product_events"."name" = 'activated' and "product_events"."player_id" is not null;--> statement-breakpoint
 CREATE INDEX "vote_issuances_voter_campaign_idx" ON "vote_issuances" USING btree ("voter_id","campaign_id");--> statement-breakpoint
+CREATE INDEX "votes_campaign_voter_idx" ON "votes" USING btree ("campaign_id","voter_id");--> statement-breakpoint
+CREATE INDEX "votes_ad_low_idx" ON "votes" USING btree ("ad_low_id");--> statement-breakpoint
+CREATE INDEX "votes_ad_high_idx" ON "votes" USING btree ("ad_high_id");--> statement-breakpoint
 CREATE INDEX "webhook_events_order_idx" ON "webhook_events" USING btree ("order_id");
 --> statement-breakpoint
--- Append-only guards, carried over from old 0002, 0005, 0008 and 0019.
+-- Append-only guards: the ledgers and the audit log reject update, delete and truncate.
 create or replace function points_ledger_reject_change() returns trigger
 language plpgsql as $$
 begin

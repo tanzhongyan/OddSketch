@@ -5,29 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796284601774,
-      "tag": "0000_schema",
+      "when": 1796363630036,
+      "tag": "0000_init",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1796284662866,
+      "when": 1796363654039,
       "tag": "0001_seed",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796302529974,
-      "tag": "0002_ambiguous_master_mold",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1796302815573,
-      "tag": "0003_sudden_black_panther",
       "breakpoints": true
     }
   ]
