@@ -83,7 +83,13 @@ const TAG_GAP_PX = 4;
 /** The "N m" scale tags in the shaft: left inset and height, measured in the browser (`left-2`, text-sm, py-0.5). */
 const SCALE_TAG_LEFT_PX = 8;
 const SCALE_TAG_H_PX = 22;
-/** Width of a scale tag: 3 digits measured at 54 px, plus the padding. Shortcut: fixed per digit count, upgrade if 4-digit tags are measured wider. */
+/** Tilt of card `i` in degrees: cards alternate between -tilt, 0 and +tilt. */
+const cardTiltDeg = (i: number) => ((i % 3) - 1) * SUMMARY_CARD_TILT_DEG;
+
+/**
+ * Width reserved for a scale tag. Measured (offsetWidth): 3 digits 46 to 54 px, reserved 56; 4 digits
+ * 57 to 62 px (2000 m story, 320 and 1440 px), reserved 66. Shortcut: fixed per digit count, upgrade if 5-digit tags appear.
+ */
 function scaleTagWidth(metres: number): number {
   return metres >= 1000 ? 66 : 56;
 }
@@ -99,11 +105,12 @@ function layoutScene(input: {
   width: number;
   depths: number[];
   tagW: number[];
+  tiltDeg: number[];
   cardW: number;
   cardH: number;
   offsetX: number;
 }): { placed: PlacedCard[]; floorMetres: number } {
-  const { pxPerMetre: ppm, cardH } = input;
+  const { pxPerMetre: ppm } = input;
   let floor = input.minFloor;
   let placed: PlacedCard[] = [];
   for (let pass = 0; pass < 10; pass++) {
@@ -120,14 +127,15 @@ function layoutScene(input: {
     placed = layoutCards({
       depthPx: input.depths.map((m) => m * ppm),
       cardW: input.cardW,
-      cardH,
+      cardH: input.cardH,
       tagW: input.tagW,
       gap: 8,
       centreX: 0,
       offsetX: input.offsetX,
       blocked: scaleTags,
+      tiltDeg: input.tiltDeg,
     });
-    const lowestPx = placed.reduce((max, c) => Math.max(max, c.top + cardH), 0);
+    const lowestPx = placed.reduce((max, c) => Math.max(max, c.bottom), 0);
     const need = Math.ceil(lowestPx / ppm);
     if (need <= floor) break;
     floor = need;
@@ -261,6 +269,7 @@ function SummaryBody({
     width,
     depths,
     tagW: summary.rounds.map((r) => tagWidth(r, best === r)),
+    tiltDeg: summary.rounds.map((_, i) => cardTiltDeg(i)),
     cardW,
     cardH,
     offsetX: wide ? 56 : 40,
@@ -305,7 +314,7 @@ function SummaryBody({
         ? SUMMARY.cameraTopMs + (depth / summary.totalMetres) * SUMMARY.descendMs
         : SUMMARY.cameraTopMs;
     const pop = done ? 1 : cardPopScale(ms - shownAt);
-    const tilt = ((i % 3) - 1) * SUMMARY_CARD_TILT_DEG;
+    const tilt = cardTiltDeg(i);
     const cardLeft = card?.x ?? 0;
     const cardTop = (card?.top ?? depthPx - cardH / 2) - depthPx;
     // How far the card was pushed down from its true-depth position, and the line joining it.

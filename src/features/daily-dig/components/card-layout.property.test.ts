@@ -5,6 +5,14 @@ import { facingFor, layoutCards, sideFor } from "./card-layout";
 const GAP = 8;
 const sizes = fc.constantFrom({ cardW: 96, cardH: 72 }, { cardW: 64, cardH: 48 });
 const roundsArb = fc.array(fc.integer({ min: 0, max: 4000 }), { minLength: 1, maxLength: 12 });
+const tagArbP6 = fc.array(
+  fc.record({
+    top: fc.integer({ min: 0, max: 4000 }),
+    x0: fc.constantFrom(-100, -60, 60, 80),
+    w: fc.constantFrom(56, 66),
+  }),
+  { maxLength: 8 },
+);
 
 function boxes(
   input: { cardW: number; cardH: number; centreX: number; offsetX: number },
@@ -128,6 +136,88 @@ describe("layoutCards properties", () => {
             const vertGap = Math.max(b.top - bottom, top - b.bottom);
             expect(vertGap).toBeGreaterThanOrEqual(GAP);
           }
+        });
+      }),
+    );
+  });
+
+  it("P6: rotated card boxes (tilt about the dot) keep the 8 px gap from cards and tags", () => {
+    // Independent of the layout code: the corners of each card, as drawn, rotated about its dot.
+    const rotatedBox = (
+      b: { x0: number; x1: number; top: number; bottom: number },
+      pivotX: number,
+      pivotY: number,
+      deg: number,
+    ) => {
+      const r = (deg * Math.PI) / 180;
+      const pts = [
+        [b.x0, b.top],
+        [b.x1, b.top],
+        [b.x1, b.bottom],
+        [b.x0, b.bottom],
+      ].map(([x, y]) => {
+        const dx = (x ?? 0) - pivotX;
+        const dy = (y ?? 0) - pivotY;
+        return [
+          pivotX + dx * Math.cos(r) - dy * Math.sin(r),
+          pivotY + dx * Math.sin(r) + dy * Math.cos(r),
+        ];
+      });
+      const xs = pts.map((p) => p[0] ?? 0);
+      const ys = pts.map((p) => p[1] ?? 0);
+      return {
+        x0: Math.min(...xs),
+        x1: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys),
+      };
+    };
+    const tiltArb = fc.array(fc.double({ min: -6, max: 6, noNaN: true }), {
+      minLength: 12,
+      maxLength: 12,
+    });
+    fc.assert(
+      fc.property(sizes, roundsArb, tiltArb, tagArbP6, (s, depths, tilts, tags) => {
+        const blocked = tags.map((t) => ({
+          top: t.top,
+          bottom: t.top + 22,
+          x0: t.x0,
+          x1: t.x0 + t.w,
+        }));
+        const tiltDeg = tilts.slice(0, depths.length);
+        const cards = layoutCards({
+          ...s,
+          centreX: 0,
+          offsetX: 56,
+          gap: GAP,
+          depthPx: depths,
+          tagW: depths.map(() => 0),
+          blocked,
+          tiltDeg,
+        });
+        const boxes = cards.map((c, i) => {
+          const cx0 = c.x;
+          const cx1 = c.x + s.cardW;
+          return rotatedBox(
+            { x0: cx0, x1: cx1, top: c.top, bottom: c.top + s.cardH },
+            0,
+            c.dotTop,
+            tiltDeg[i] ?? 0,
+          );
+        });
+        boxes.forEach((a, i) => {
+          for (const b of blocked) {
+            if (!(a.x0 < b.x1 && b.x0 < a.x1)) continue;
+            expect(Math.max(b.top - a.bottom, a.top - b.bottom)).toBeGreaterThanOrEqual(GAP - 1e-6);
+          }
+          for (const b of boxes.slice(i + 1)) {
+            if (!(a.x0 < b.x1 && b.x0 < a.x1)) continue;
+            expect(Math.max(b.top - a.bottom, a.top - b.bottom)).toBeGreaterThanOrEqual(GAP - 1e-6);
+          }
+        });
+        // Each card's bottom is the lowest point of its rotated box, so the shaft can grow to it.
+        cards.forEach((c, i) => {
+          expect(c.bottom).toBeCloseTo(boxes[i]?.bottom ?? 0, 6);
         });
       }),
     );
