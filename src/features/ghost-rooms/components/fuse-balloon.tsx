@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefObject, useId, useLayoutEffect, useRef } from "react";
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { cn } from "~/shared/lib/utils";
 import { useNow } from "../hooks/use-now";
@@ -8,6 +8,7 @@ import {
   type BalloonStage,
   balloonScale,
   balloonStage,
+  cordTrack,
   FUSE_FULL_PATH,
   fuseCord,
   inflateTrack,
@@ -49,10 +50,74 @@ const stageMotion: Record<BalloonStage, string> = {
   panicked: "animate-balloon-shake",
 };
 
-/** The fuse cord from the stem with its spark; it shortens as the fuse burns. */
-function FuseCord({ share, reducedMotion }: { share: number; reducedMotion: boolean }) {
+/** The burning cord moves in 100 ms steps, as fine as the eye follows it. */
+const CORD_STEP_MS = 100;
+const CORD_TRACK = cordTrack();
+
+/**
+ * Burns the cord with two browser animations from the fuse start: a mask that shortens the full
+ * cord and the spark riding its end. Nothing re-renders while it burns.
+ */
+function useBurningCord(
+  mask: RefObject<SVGPathElement | null>,
+  spark: RefObject<SVGGElement | null>,
+  timing: { startedAt: number; fuseMs: number } | null,
+) {
+  const startedAt = timing?.startedAt;
+  const fuseMs = timing?.fuseMs ?? 0;
+  useLayoutEffect(() => {
+    const maskEl = mask.current;
+    const sparkEl = spark.current;
+    if (startedAt === undefined || !maskEl || !sparkEl || typeof maskEl.animate !== "function") {
+      return;
+    }
+    const options: KeyframeAnimationOptions = {
+      duration: Math.max(1, fuseMs),
+      easing: `steps(${Math.max(1, Math.round(fuseMs / CORD_STEP_MS))}, jump-end)`,
+      fill: "forwards",
+    };
+    const burns = [
+      maskEl.animate(
+        CORD_TRACK.map((f) => ({ strokeDashoffset: `${1 - f.left}`, offset: f.offset })),
+        options,
+      ),
+      sparkEl.animate(
+        CORD_TRACK.map((f) => ({
+          transform: `translate(${f.spark[0]}px, ${f.spark[1]}px)`,
+          offset: f.offset,
+        })),
+        options,
+      ),
+    ];
+    const at = Math.max(0, performance.now() - startedAt);
+    for (const burn of burns) burn.currentTime = at;
+    return () => {
+      for (const burn of burns) burn.cancel();
+    };
+  }, [mask, spark, startedAt, fuseMs]);
+}
+
+/**
+ * The fuse cord from the stem with its spark; it shortens as the fuse burns. With `timing` it
+ * burns on its own from the fuse start; otherwise it is drawn still at `share`.
+ */
+function FuseCord({
+  share,
+  reducedMotion,
+  timing,
+}: {
+  share: number;
+  reducedMotion: boolean;
+  timing?: { startedAt: number; fuseMs: number };
+}) {
+  const maskId = `fuse-cord-${useId().replace(/[^\w-]/g, "")}`;
+  const maskRef = useRef<SVGPathElement>(null);
+  const sparkRef = useRef<SVGGElement>(null);
+  useBurningCord(maskRef, sparkRef, timing ?? null);
   const cord = fuseCord(share);
   const [x, y] = cord.spark;
+  const left = CORD_TRACK.find((f) => f.offset >= share)?.left ?? 0;
+  const d = timing ? FUSE_FULL_PATH : cord.d;
   return (
     <g data-fuse-cord>
       <path
@@ -64,17 +129,34 @@ function FuseCord({ share, reducedMotion }: { share: number; reducedMotion: bool
         strokeLinecap="round"
         opacity="0.35"
       />
-      <path d={cord.d} fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" />
-      <path d={cord.d} fill="none" className="stroke-wood" strokeWidth="3" strokeLinecap="round" />
-      <path
-        d={cord.d}
-        fill="none"
-        className="stroke-wood-ink"
-        strokeWidth="3"
-        strokeDasharray="1.2 2.6"
-        opacity="0.6"
-      />
-      <g data-fuse-spark={`${x},${y}`} transform={`translate(${x} ${y})`}>
+      {timing ? (
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="40" y="-35" width="80" height="60">
+          <path
+            ref={maskRef}
+            d={FUSE_FULL_PATH}
+            fill="none"
+            stroke="white"
+            strokeWidth="6"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1 2"
+            strokeDashoffset={1 - left}
+          />
+        </mask>
+      ) : null}
+      <g mask={timing ? `url(#${maskId})` : undefined}>
+        <path d={d} fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" />
+        <path d={d} fill="none" className="stroke-wood" strokeWidth="3" strokeLinecap="round" />
+        <path
+          d={d}
+          fill="none"
+          className="stroke-wood-ink"
+          strokeWidth="3"
+          strokeDasharray="1.2 2.6"
+          opacity="0.6"
+        />
+      </g>
+      <g ref={sparkRef} data-fuse-spark={`${x},${y}`} transform={`translate(${x} ${y})`}>
         <g
           className={cn(!reducedMotion && "animate-fuse-spark")}
           style={{ transformBox: "fill-box", transformOrigin: "center" }}
@@ -176,22 +258,22 @@ export function FuseBalloon({
 }: FuseBalloonProps) {
   const timed = startedAt !== undefined;
   const live = outcome === "running" && timed;
-  // Only the smooth cord needs a fast clock; under reduced motion it steps with the seconds.
-  const now = useNow(live && !reducedMotion);
+  const burning = live && !reducedMotion;
+  // The share the balloon reports moves once a second; the drawing animates on its own.
+  const now = useNow(burning, 1000);
   const inflateRef = useRef<HTMLDivElement>(null);
   useInflation(inflateRef, live, startedAt ?? 0, fuseMs, reducedMotion);
-  const used =
-    live && !reducedMotion
-      ? Math.min(1, Math.max(0, (now - (startedAt ?? 0)) / Math.max(1, fuseMs)))
-      : share;
-  const stage = balloonStage(used);
+  const reported = burning
+    ? Math.min(1, Math.max(0, (now - (startedAt ?? 0)) / Math.max(1, fuseMs)))
+    : share;
+  const stage = balloonStage(share);
   const popped = outcome === "popped";
-  const scale = outcome === "running" ? balloonScale(used, reducedMotion) : 1;
+  const scale = outcome === "running" ? balloonScale(share, reducedMotion) : 1;
   const hot = stage === "worried" || stage === "panicked";
-  const left = secondsLeft(fuseMs, used);
+  const left = secondsLeft(fuseMs, share);
   const cracks = outcome === "running" ? CRACKS_BY_STAGE[stage] : 0;
   // Under reduced motion the cord steps once a second instead of burning smoothly.
-  const cordShare = reducedMotion ? 1 - (left * 1000) / Math.max(1, fuseMs) : used;
+  const cordShare = reducedMotion ? 1 - (left * 1000) / Math.max(1, fuseMs) : share;
   const label = popped
     ? "The pumpkin popped"
     : outcome === "passed"
@@ -205,7 +287,7 @@ export function FuseBalloon({
     <div
       data-fuse-balloon
       data-fuse-seq={seq}
-      data-fuse-share={used.toFixed(3)}
+      data-fuse-share={reported.toFixed(3)}
       className={cn("flex flex-col items-center gap-1", className)}
     >
       <div
@@ -249,7 +331,11 @@ export function FuseBalloon({
                 strokeWidth="2.5"
               />
               {outcome === "running" ? (
-                <FuseCord share={cordShare} reducedMotion={reducedMotion} />
+                <FuseCord
+                  share={cordShare}
+                  reducedMotion={reducedMotion}
+                  timing={burning ? { startedAt: startedAt ?? 0, fuseMs } : undefined}
+                />
               ) : null}
               <g
                 className={lobeFill}

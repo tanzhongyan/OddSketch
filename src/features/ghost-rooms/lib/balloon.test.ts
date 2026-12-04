@@ -2,11 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   balloonScale,
   balloonStage,
+  cordTrack,
   fuseCord,
   inflateTrack,
   nextFuseChangeMs,
   secondsLeft,
 } from "./balloon";
+
+describe("cordTrack", () => {
+  it("follows the cord's spark and shortens from whole to nothing", () => {
+    const track = cordTrack(8);
+    expect(track).toHaveLength(9);
+    for (const frame of track) expect(frame.spark).toEqual(fuseCord(frame.offset).spark);
+    expect(track[0]?.left).toBeCloseTo(1);
+    expect(track.at(-1)?.left).toBeCloseTo(0);
+    for (let i = 1; i < track.length; i++) {
+      expect(track[i]?.left).toBeLessThan(track[i - 1]?.left ?? 0);
+    }
+  });
+});
 
 describe("balloon", () => {
   it("changes stage at 40, 66 and 85 percent", () => {

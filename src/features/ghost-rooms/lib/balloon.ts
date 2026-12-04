@@ -104,3 +104,37 @@ export function fuseCord(share: number): { d: string; spark: Point } {
   const spark = mix(bend, mix(FUSE_BEND, FUSE_TO, t), t);
   return { d: pathOf(FUSE_FROM, bend, spark), spark: [round(spark[0]), round(spark[1])] };
 }
+
+/** Length along the whole cord from the stem to curve parameter `t`, as a share of the cord. */
+function cordLengthShare(t: number): number {
+  const steps = 64;
+  let total = 0;
+  let upTo = 0;
+  let prev = FUSE_FROM;
+  for (let i = 1; i <= steps; i++) {
+    const u = i / steps;
+    const point = mix(mix(FUSE_FROM, FUSE_BEND, u), mix(FUSE_BEND, FUSE_TO, u), u);
+    const piece = Math.hypot(point[0] - prev[0], point[1] - prev[1]);
+    total += piece;
+    if (u <= t) upTo += piece;
+    else if (u - 1 / steps < t) upTo += piece * ((t - (u - 1 / steps)) * steps);
+    prev = point;
+  }
+  return upTo / total;
+}
+
+export interface CordFrame {
+  /** Share of the fuse used. */
+  offset: number;
+  spark: Point;
+  /** Share of the whole cord's length still unburnt. */
+  left: number;
+}
+
+/** The burning cord sampled along the fuse, for animating it without re-rendering. */
+export function cordTrack(samples = 32): CordFrame[] {
+  return Array.from({ length: samples + 1 }, (_, i) => {
+    const offset = i / samples;
+    return { offset, spark: fuseCord(offset).spark, left: cordLengthShare(1 - offset) };
+  });
+}
