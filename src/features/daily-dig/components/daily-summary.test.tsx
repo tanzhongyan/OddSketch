@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SAMPLE_DATE, sampleRun } from "../run/fixtures";
-import { DailySummary } from "./daily-summary";
+import { DailySummary, isBigDay } from "./daily-summary";
 
 // The server-rendered test needs no data: the components below only fetch on the client.
 vi.mock("~/features/feedback", () => ({ RatingAsk: () => null }));
@@ -31,6 +31,20 @@ function render(tiers: Parameters<typeof sampleRun>[0]) {
     }),
   );
 }
+
+describe("isBigDay (confetti cannons)", () => {
+  it("is big when a round reached moonstone", () => {
+    const { summary } = sampleRun(["crumb", "moonstone", null]);
+    expect(isBigDay({ ...summary, beatPercent: 10 })).toBe(true);
+  });
+
+  it("is big when the day beat 90% of diggers, and not below", () => {
+    const { summary } = sampleRun(["crumb", null]);
+    expect(isBigDay({ ...summary, beatPercent: 90 })).toBe(true);
+    expect(isBigDay({ ...summary, beatPercent: 89 })).toBe(false);
+    expect(isBigDay({ ...summary, beatPercent: null })).toBe(false);
+  });
+});
 
 describe("DailySummary drawing cards", () => {
   it("names each card as a button with its round, guess, metres and 'open drawing'", () => {

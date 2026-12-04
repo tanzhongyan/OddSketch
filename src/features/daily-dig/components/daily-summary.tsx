@@ -21,6 +21,7 @@ import type { LoadStatus, RunSummary, Tier } from "../run/model";
 import { bestRound, cumulativeDepths, tierToken } from "../run/view";
 import { layoutCards } from "./card-layout";
 import { ConfettiBurst } from "./confetti-burst";
+import { DrawingViewer, type ViewerRound } from "./drawing-viewer";
 import {
   RM_FADE_MS,
   SHAFT_EXTRA_METRES,
@@ -42,6 +43,11 @@ import {
 } from "./summary-motion";
 import { tierDot } from "./tier-badge";
 import { useTimedProgress } from "./use-timed-progress";
+
+/** A big day: a round reached moonstone, or the day beat 90% of diggers. Sets the confetti cannons. */
+export function isBigDay(summary: RunSummary): boolean {
+  return summary.rounds.some((r) => r.tier === "moonstone") || (summary.beatPercent ?? -1) >= 90;
+}
 
 export interface DailySummaryProps {
   summary: RunSummary | undefined;
@@ -179,6 +185,9 @@ function SummaryBody({
   const ms = progress * SUMMARY_TOTAL_MS;
   const box = useBox();
   const wide = useWide();
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const focusRef = useRef<HTMLElement | null>(null);
+  const depthRef = useRef<HTMLParagraphElement>(null);
 
   const layer = layerById(summary.layer);
   const depths = useMemo(() => cumulativeDepths(summary.rounds), [summary.rounds]);
@@ -221,6 +230,17 @@ function SummaryBody({
     centreX: 0,
     offsetX: wide ? 56 : 40,
   });
+
+  const viewerRounds: ViewerRound[] = summary.rounds.map((r, i) => ({
+    round: r.round,
+    depthMetres: depths[i] ?? 0,
+    drawing: r.drawing ?? null,
+    frame: r.frame ?? null,
+    pen: r.pen ?? null,
+    label: r.label ?? null,
+    tier: r.tier,
+    best: best === r,
+  }));
 
   const markers: ShaftMarker[] = summary.rounds.map((round, i) => {
     const depth = depths[i] ?? 0;
@@ -277,6 +297,13 @@ function SummaryBody({
             aria-label={`Round ${round.round}: ${round.label ? guessText(round.label) : "nothing dug up"}, ${round.metres} metres, open drawing`}
             className="absolute h-auto rounded-none p-0"
             style={{ left: cardLeft, top: cardTop, width: cardW, height: cardH }}
+            onClick={(e) => {
+              // While the sequence runs, the tap bubbles up and only skips it.
+              if (!done) return;
+              e.stopPropagation();
+              focusRef.current = e.currentTarget;
+              setOpenIndex(i);
+            }}
           >
             {round.tier !== null && round.drawing ? (
               <FramedDrawing frame={round.frame ?? null}>
@@ -353,13 +380,27 @@ function SummaryBody({
       </div>
 
       <div className="relative flex min-w-0 flex-1 flex-col gap-3">
-        <ConfettiBurst seed={summary.date} count={confettiCount(summary)} play={hit} />
+        <ConfettiBurst
+          seed={summary.date}
+          count={confettiCount(summary)}
+          play={hit}
+          big={isBigDay(summary)}
+          anchor={depthRef}
+        />
+        <DrawingViewer
+          rounds={viewerRounds}
+          index={openIndex}
+          onIndexChange={setOpenIndex}
+          onClose={() => setOpenIndex(null)}
+          finalFocus={focusRef}
+        />
         {practice ? (
           <LabelTag tilt="left" className="font-heading text-xl">
             Practice, unranked
           </LabelTag>
         ) : null}
         <p
+          ref={depthRef}
           className="m-0 font-pixel text-7xl leading-none tabular-nums min-[700px]:text-8xl"
           style={{ color: `var(--color-${tierToken(best?.tier ?? null)})`, scale: slam }}
         >
