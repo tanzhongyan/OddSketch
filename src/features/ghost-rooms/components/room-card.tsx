@@ -1,7 +1,6 @@
 import type { LobbyCard } from "@repo/shared/contract";
 import Link from "next/link";
 import { focusOutline } from "~/shared/components/crayon/focus";
-import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
@@ -18,28 +17,35 @@ const STATE_LABEL: Record<RoomState, string> = {
   full: "Full",
 };
 
+const STATE_DOT: Record<RoomState, string> = {
+  open: "bg-success",
+  mid_match: "bg-pumpkin",
+  full: "bg-muted-foreground",
+};
+
 /** One public room: Room_Name, code, seats taken, Room_State and host. A full room is not a link. */
 export function RoomCard({ card, className }: RoomCardProps) {
   const state = roomCardState(card);
   const full = state === "full";
   const stateLabel = STATE_LABEL[state];
   const host = clampHandle(card.hostHandle);
-  const seats = `${card.playerCount} of ${card.maxPlayers} players`;
+  const seats = `${card.playerCount}/${card.maxPlayers} players`;
 
   const body = (
     <StickerCard
       className={cn("min-h-28 gap-1.5 px-4 py-3", full && "border-dashed opacity-85", className)}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <span data-room-name className="font-heading text-2xl leading-tight">
+        <span data-room-name className="min-w-0 font-heading text-2xl leading-tight">
           {card.name}
         </span>
-        <LabelTag
-          tilt="none"
-          className={cn("shrink-0 px-2 py-0.5 text-sm", state === "mid_match" && "bg-secondary")}
+        <span
+          data-room-status
+          className="inline-flex shrink-0 items-center gap-1.5 pt-1 text-sm font-bold text-foreground"
         >
+          <span aria-hidden="true" className={cn("size-2.5 rounded-full", STATE_DOT[state])} />
           {stateLabel}
-        </LabelTag>
+        </span>
       </div>
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-base text-foreground min-[700px]:text-sm">
         <span className="font-pixel text-base tracking-wider">{card.code}</span>
@@ -49,10 +55,10 @@ export function RoomCard({ card, className }: RoomCardProps) {
         <span>{seats}</span>
       </p>
       <p
-        className="m-0 truncate text-base text-muted-foreground min-[700px]:text-sm"
+        className="m-0 line-clamp-2 text-base wrap-break-word text-muted-foreground min-[700px]:text-sm"
         title={card.hostHandle}
       >
-        Host: {host}
+        Host: <span className="font-bold text-foreground">{host}</span>
       </p>
     </StickerCard>
   );

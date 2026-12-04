@@ -80,7 +80,7 @@ async function expectCardsClean(page: Page, expected: LobbyCard[], viewportWidth
       expect(a.linkHeight).toBeGreaterThanOrEqual(44);
       expect(a.linkName).toContain(card.name);
       expect(a.linkName).toContain(card.code);
-      expect(a.linkName).toContain(`${card.playerCount} of ${card.maxPlayers} players`);
+      expect(a.linkName).toContain(`${card.playerCount}/${card.maxPlayers} players`);
       expect(a.linkName).toContain(state === "mid_match" ? "In a match" : "Open");
     }
 

@@ -56,7 +56,7 @@ export function PlayerRoster({
             <PlayerAvatar character={player.character} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex min-w-0 flex-wrap items-center gap-1 text-sm font-bold">
-                <span className="truncate" title={player.handle}>
+                <span className="line-clamp-2 min-w-0 wrap-break-word" title={player.handle}>
                   {clampHandle(player.handle)}
                 </span>
                 {player.id === selfId ? (

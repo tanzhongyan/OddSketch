@@ -45,34 +45,39 @@ export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProp
         aria-hidden="true"
         className="size-9 shrink-0 object-contain"
       />
-      <span className="min-w-0 flex-1 truncate font-bold" title={player.handle}>
-        {clampHandle(player.handle)}
-      </span>
-      <span className="flex shrink-0 flex-wrap justify-end gap-1">
-        {isSelf ? (
-          <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
-            You
-          </LabelTag>
-        ) : null}
-        {isHost ? (
-          <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
-            Host
-          </LabelTag>
-        ) : null}
-        <LabelTag
-          tilt="none"
-          className={cn(
-            "px-1.5 py-0.5 text-xs",
-            player.ready ? "bg-mode-daily text-mode-daily-ink" : "border-dashed",
-          )}
+      <span className="flex min-w-0 flex-1 flex-col gap-1 min-[700px]:flex-row min-[700px]:items-center">
+        <span
+          className="line-clamp-2 min-w-0 flex-1 font-bold leading-tight wrap-break-word"
+          title={player.handle}
         >
-          {player.ready ? "Ready" : "Not ready"}
-        </LabelTag>
-        {player.connected ? null : (
-          <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
-            Away
+          {clampHandle(player.handle)}
+        </span>
+        <span className="flex flex-wrap gap-1 min-[700px]:shrink-0 min-[700px]:justify-end">
+          {isSelf ? (
+            <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
+              You
+            </LabelTag>
+          ) : null}
+          {isHost ? (
+            <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
+              Host
+            </LabelTag>
+          ) : null}
+          <LabelTag
+            tilt="none"
+            className={cn(
+              "px-1.5 py-0.5 text-xs",
+              player.ready ? "bg-mode-daily text-mode-daily-ink" : "border-dashed",
+            )}
+          >
+            {player.ready ? "Ready" : "Not ready"}
           </LabelTag>
-        )}
+          {player.connected ? null : (
+            <LabelTag tilt="none" className="px-1.5 py-0.5 text-xs">
+              Away
+            </LabelTag>
+          )}
+        </span>
       </span>
     </li>
   );
