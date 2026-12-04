@@ -26,8 +26,17 @@ mkdirSync(outDir, { recursive: true });
 
 const minimum = Number(process.env.LIGHTHOUSE_MIN_SCORE ?? 90);
 
+// Search pages must score 100 on SEO; the landing and legal page also gate speed and access.
+const checks = {
+  "/": ["performance", "accessibility", "seo"],
+  "/privacy": ["performance", "accessibility"],
+  "/daily": ["seo"],
+  "/rooms": ["seo"],
+};
+const minimumFor = (category) => (category === "seo" ? 100 : minimum);
+
 const failures = [];
-for (const path of ["/", "/privacy"]) {
+for (const [path, categories] of Object.entries(checks)) {
   const slug = path === "/" ? "home" : path.slice(1);
   const out = join(outDir, `lighthouse-${slug}.json`);
   runBin(
@@ -37,16 +46,17 @@ for (const path of ["/", "/privacy"]) {
       "--preset=desktop",
       `--output=json`,
       `--output-path=${out}`,
-      "--only-categories=performance,accessibility",
+      `--only-categories=${categories.join(",")}`,
       "--chrome-flags=--headless=new --no-sandbox",
     ],
     { env: { ...process.env, CHROME_PATH: executablePath } },
   );
   const report = JSON.parse(readFileSync(out, "utf8"));
-  for (const category of ["performance", "accessibility"]) {
+  for (const category of categories) {
     const score = Math.round((report.categories[category]?.score ?? 0) * 100);
-    console.log(`lighthouse: ${path} ${category} ${score} (min ${minimum})`);
-    if (score < minimum) failures.push(`${path} ${category} is ${score}, want >= ${minimum}`);
+    const min = minimumFor(category);
+    console.log(`lighthouse: ${path} ${category} ${score} (min ${min})`);
+    if (score < min) failures.push(`${path} ${category} is ${score}, want >= ${min}`);
   }
 }
 if (failures.length > 0) {
