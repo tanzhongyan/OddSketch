@@ -9,7 +9,8 @@ vi.mock("~/server/auth", () => ({
   },
 }));
 
-import { __resetAnalyticsRateLimitForTests, POST } from "~/app/api/analytics/route";
+import { POST } from "~/app/api/analytics/route";
+import { resetAnalyticsRateLimit } from "~/server/api/analytics-rate-limit";
 import { db } from "~/server/db";
 import { productEvents } from "~/server/db/schema";
 
@@ -17,7 +18,7 @@ const createdPlayerIds: string[] = [];
 const createdSlots: string[] = [];
 
 afterEach(async () => {
-  __resetAnalyticsRateLimitForTests();
+  await resetAnalyticsRateLimit();
   for (const id of createdPlayerIds.splice(0)) {
     await db.delete(productEvents).where(eq(productEvents.playerId, id));
   }

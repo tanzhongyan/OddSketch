@@ -1,11 +1,10 @@
 import { clientAnalyticsPayloadSchema } from "@repo/shared/analytics";
-import { like } from "drizzle-orm";
 import { trackServer } from "~/server/analytics";
+import { consumeAnalyticsRateLimit } from "~/server/api/analytics-rate-limit";
 import { parseJsonBody } from "~/server/api/parse";
-import { clientIpFrom, consumeRateLimit, rateLimitResponse } from "~/server/api/rate-limit";
+import { rateLimitResponse } from "~/server/api/rate-limit";
 import { getServerSession } from "~/server/auth";
 import { db } from "~/server/db";
-import { rateLimits } from "~/server/db/schema";
 import { logError, logRequest, requestIdFrom } from "~/server/log";
 import { recordProductEvent } from "~/server/product-events";
 import { env } from "~/shared/config/env";
@@ -26,11 +25,6 @@ function readAnonCookie(headers: Headers): string | null {
   return null;
 }
 
-/** Clear the analytics counters in tests, since they now live in the database. */
-export async function __resetAnalyticsRateLimitForTests(): Promise<void> {
-  await db.delete(rateLimits).where(like(rateLimits.key, "analytics:%"));
-}
-
 /**
  * Client event intake. Rate-limits by IP in the shared store, validates against the client-only
  * taxonomy, derives a per-session or per-visitor anonymous id server-side, and
@@ -38,13 +32,7 @@ export async function __resetAnalyticsRateLimitForTests(): Promise<void> {
  */
 export async function POST(request: Request) {
   const requestId = requestIdFrom(request.headers);
-  const limit = await consumeRateLimit(db, {
-    class: "analytics",
-    limit: 60,
-    windowMs: 60_000,
-    userId: null,
-    ip: clientIpFrom(request.headers),
-  });
+  const limit = await consumeAnalyticsRateLimit(request.headers);
   if (!limit.allowed) {
     return rateLimitResponse(limit, requestId);
   }
