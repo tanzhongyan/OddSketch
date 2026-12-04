@@ -353,6 +353,14 @@ class Run {
     if (this.s.timers.lobby !== undefined) this.timer("lobby", null);
     this.s = { ...this.s, name: null, lobbyDirty: false };
   }
+  /** Takes an emptied room off the public list for good: a later join keeps it private. */
+  unlistEmpty() {
+    this.unlist();
+    if (this.s.settings.visibility !== "public") return;
+    const settings: RoomSettings = { ...this.s.settings, visibility: "private" };
+    this.s = { ...this.s, settings };
+    this.broadcast({ type: "settings", settings });
+  }
   updatePlayer(id: string, patch: (p: Player) => Player) {
     this.s = { ...this.s, players: this.s.players.map((p) => (p.id === id ? patch(p) : p)) };
   }
@@ -469,7 +477,7 @@ class Run {
     this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY };
     this.lobby(now);
     if (!this.passTurnOf(userId, now)) this.checkEnd(now, false);
-    if (present(this.s).length === 0 && this.s.name !== null) this.unlist();
+    if (present(this.s).length === 0 && this.s.name !== null) this.unlistEmpty();
     this.persist();
   }
 
@@ -874,7 +882,7 @@ class Run {
       this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY };
       this.lobby(now);
     } else if (timer === "empty") {
-      if (Object.keys(this.s.conns).length === 0 && this.s.name !== null) this.unlist();
+      if (Object.keys(this.s.conns).length === 0 && this.s.name !== null) this.unlistEmpty();
       this.persist();
     } else if (timer === "expire") {
       if (Object.keys(this.s.conns).length === 0) this.fx.push({ kind: "destroy" });

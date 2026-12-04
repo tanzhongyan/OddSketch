@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { RECONNECT_GRACE_MS } from "../rates";
 import type { ClientMessage, ServerMessage } from "../room-messages";
 import { defaultSettings, type RoomSettings } from "../room-settings";
 import {
   checkProof,
+  EMPTY_ROOM_CARD_MS,
   INVALID_FRAMES_MAX,
   initialRoomState,
   lobbyCardOf,
@@ -775,6 +777,82 @@ describe("empty rooms", () => {
     h.send("b", { type: "leave" });
     h.advance(60_000);
     expect(h.state.name).toBe("Creaky Attic");
+  });
+
+  it("keeps a room off the list when a player rejoins it after it emptied", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.send("a", { type: "leave" });
+    h.reset();
+    h.join("a2", A, "Ada");
+    expect(h.of("reserve")).toEqual([]);
+    expect(h.of("lobby")).toEqual([]);
+    expect(h.state.name).toBeNull();
+    expect(h.state.settings.visibility).toBe("private");
+    expect(lobbyCardOf(h.state)).toBeNull();
+  });
+
+  it("keeps a room off the list when a player reconnects after the 30 s card timer", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.advance(EMPTY_ROOM_CARD_MS);
+    h.reset();
+    h.join("a2", A, "Ada");
+    expect(h.of("reserve")).toEqual([]);
+    expect(h.state.name).toBeNull();
+    expect(h.state.settings.visibility).toBe("private");
+  });
+
+  it("relists an emptied room only when the host makes it public again", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.send("a", { type: "leave" });
+    h.join("a2", A, "Ada");
+    h.reset();
+    h.send("a2", { type: "settings", settings: { ...h.state.settings, visibility: "public" } });
+    expect(h.of("reserve")).toHaveLength(1);
+  });
+});
+
+describe("the empty-room timer against the reconnect grace", () => {
+  it("runs longer than the grace, so a grace always ends before the card closes", () => {
+    expect(EMPTY_ROOM_CARD_MS).toBeGreaterThan(RECONNECT_GRACE_MS);
+  });
+
+  it("keeps a match going for players who reconnect inside the grace after everyone dropped", () => {
+    const h = harness({ visibility: "public", fuseSeconds: 60 }, "Creaky Attic");
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    h.startMatch("b", "c");
+    for (const conn of ["a", "b", "c"]) h.step({ kind: "leave", conn, now: h.now });
+    h.advance(RECONNECT_GRACE_MS - 1000);
+    h.join("a2", A);
+    h.join("b2", B);
+    h.reset();
+    h.advance(EMPTY_ROOM_CARD_MS);
+    expect(h.state.phase).toBe("playing");
+    expect(h.state.players.find((p) => p.id === A)?.out).toBe(false);
+    expect(h.state.players.find((p) => p.id === B)?.out).toBe(false);
+    expect(h.state.players.find((p) => p.id === C)?.out).toBe(true);
+    expect(h.state.name).toBe("Creaky Attic");
+    expect(h.of("lobby").some((e) => e.card === null)).toBe(false);
+  });
+
+  it("keeps the room unlisted for a player who reconnects after the card closed", () => {
+    const h = harness({ visibility: "public", fuseSeconds: 60 }, "Creaky Attic");
+    h.join("a", A);
+    h.join("b", B);
+    h.startMatch("b");
+    for (const conn of ["a", "b"]) h.step({ kind: "leave", conn, now: h.now });
+    h.advance(EMPTY_ROOM_CARD_MS);
+    expect(h.state.name).toBeNull();
+    h.reset();
+    h.join("a2", A);
+    expect(h.of("reserve")).toEqual([]);
+    expect(h.state.name).toBeNull();
+    expect(lobbyCardOf(h.state)).toBeNull();
   });
 });
 

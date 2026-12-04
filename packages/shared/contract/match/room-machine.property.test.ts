@@ -261,6 +261,77 @@ const midMatch: Action[] = [
   { kind: "start" },
 ];
 
+/** Leaves, drops, rejoins and waits that land on fuse, pause and grace deadlines in any order. */
+const churn: fc.Arbitrary<Action> = fc.oneof(
+  { arbitrary: leaveMsgAction, weight: 2 },
+  { arbitrary: fc.record({ kind: fc.constant("leave" as const), user: fc.nat(2) }), weight: 2 },
+  { arbitrary: fc.record({ kind: fc.constant("join" as const), user: fc.nat(2) }), weight: 2 },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("wait" as const),
+      ms: fc.constantFrom(0, 1, 2_999, 3_000, 8_000, 12_000, RECONNECT_GRACE_MS, 25_000),
+    }),
+    weight: 3,
+  },
+  {
+    arbitrary: fc.record({ kind: fc.constant("wait" as const), ms: fc.integer({ max: 25_000 }) }),
+    weight: 2,
+  },
+  {
+    arbitrary: fc.record({
+      kind: fc.constant("submit" as const),
+      user: fc.nat(2),
+      label: fc.constantFrom(...LABELS),
+    }),
+    weight: 1,
+  },
+);
+
+describe("turn properties under leaves and graces", () => {
+  it("each turn gets exactly one result, and only its Holder's hearts change", () => {
+    let passed = 0;
+    fc.assert(
+      fc.property(settings, fc.array(churn, { maxLength: 60 }), (s, actions) => {
+        const holders = new Map<string, string>();
+        const results = new Map<string, number>();
+        const started: string[] = [];
+        let before: RoomState | null = null;
+        run(s, [...midMatch, ...actions], (state, effects) => {
+          const prev = before;
+          before = state;
+          for (const e of effects) {
+            if (e.kind !== "broadcast") continue;
+            const m = e.message;
+            if (m.type === "turn_start") {
+              holders.set(m.turnId, m.holderId);
+              started.push(m.turnId);
+            }
+            if (m.type !== "turn_result") continue;
+            results.set(m.turnId, (results.get(m.turnId) ?? 0) + 1);
+            const holder = holders.get(m.turnId);
+            expect(holder).toBeDefined();
+            for (const p of prev?.players ?? []) {
+              if (p.id !== holder) expect(m.hearts[p.id]).toBe(p.hearts);
+            }
+          }
+          for (const count of results.values()) expect(count).toBe(1);
+          if (prev?.phase === "playing" && state.phase === "playing") {
+            const holder = prev.turn?.holderId;
+            for (const p of state.players) {
+              const was = prev.players.find((q) => q.id === p.id);
+              if (was && p.id !== holder) expect(p.hearts).toBe(was.hearts);
+            }
+          }
+        });
+        for (const turnId of started.slice(0, -1)) expect(results.get(turnId)).toBe(1);
+        if (started.length > 1) passed++;
+      }),
+      { numRuns: 300 },
+    );
+    expect(passed).toBeGreaterThan(0);
+  });
+});
+
 describe("leave room properties", () => {
   it("a leave from any player mid-match frees the seat at once, with no grace timer", () => {
     let exercised = 0;
