@@ -255,14 +255,15 @@ Art style: SVG with a 1.7 to 2.2 px dark outline, flat wax-colour fills, no grad
 
 Full timings, beats and reduced-motion variants are in section 12 below. Do not copy them here.
 
-| Rule            | Value                                                                                                                                                                                   |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wobble          | Stepped at 8 fps (125 ms), never a smooth tween                                                                                                                                         |
-| Dig             | Falling tool: it drops into a column of crayon blocks, bounces and spins with gravity, cracks each block over 1 to 4 hits and falls through. Under 2.5 s plus a short settle. Tap skips |
-| Fail            | 280 ms shake, scribble X, "Nothing dug up" plate                                                                                                                                        |
-| Fuse            | Linear inflation over the fuse time with a build-up in the last third; a 1.8 s pop on failure; seconds shown only with reduced motion                                                   |
-| Hover and press | 100 to 120 ms                                                                                                                                                                           |
-| Reduced motion  | No shake, crumbs, confetti, wobble or ambient loops. States cross-fade. The fuse shows a seconds number and steps size every 10 percent                                                 |
+| Rule            | Value                                                                                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wobble          | Stepped at 8 fps (125 ms), never a smooth tween                                                                                                                                                                                             |
+| Dig             | Falling tool: it drops into a column of crayon blocks, bounces and spins with gravity, cracks each block over 1 to 4 hits and falls through. Under 2.5 s plus a short settle. Tap skips                                                     |
+| Fail            | 280 ms shake, scribble X, "Nothing dug up" plate                                                                                                                                                                                            |
+| Fuse            | Linear inflation over the fuse time with a build-up in the last third; a 1.8 s pop on failure; seconds shown only with reduced motion                                                                                                       |
+| Hover and press | 100 to 120 ms                                                                                                                                                                                                                               |
+| Theme switch    | 200 ms cross-fade of the whole page via the View Transitions API (`changeThemeWithFade` in `src/shared/components/theme-choice.ts`, `::view-transition` rules in `src/styles/globals.css`). Instant under reduced motion or without the API |
+| Reduced motion  | No shake, crumbs, confetti, wobble or ambient loops. States cross-fade. The fuse shows a seconds number and steps size every 10 percent                                                                                                     |
 
 ## 7. Sound mood
 
