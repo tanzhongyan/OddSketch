@@ -1,6 +1,7 @@
 import { oklchToSrgb, type TokenName, tokens } from "@repo/shared/tokens";
 import { ImageResponse } from "next/og";
 import { site } from "~/shared/config/site";
+import { brandFonts } from "./og-fonts";
 import { routeOf, type SeoRoutePath } from "./routes";
 
 export const size = { width: 1200, height: 630 };
@@ -20,36 +21,6 @@ function rgb(name: TokenName): string {
   const { r, g, b } = oklchToSrgb(tokens[name].light);
   const channel = (v: number) => Math.round(v * 255);
   return `rgb(${channel(r)}, ${channel(g)}, ${channel(b)})`;
-}
-
-const FONT_CSS =
-  "https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Shantell+Sans:wght@500;700&family=Pixelify+Sans:wght@500";
-
-type Font = { name: string; data: ArrayBuffer; weight: 400 | 500 | 700; style: "normal" };
-
-/** Fetches the three brand fonts as TrueType once per server; falls back to the default font. */
-async function fetchFonts(): Promise<Font[]> {
-  const css = await fetch(FONT_CSS, { signal: AbortSignal.timeout(5000) }).then((r) => r.text());
-  const faces = [
-    ...css.matchAll(/font-family: '([^']+)';[^}]*?font-weight: (\d+);[^}]*?url\(([^)]+)\)/g),
-  ];
-  return Promise.all(
-    faces.map(async ([, name = "", weight, url = ""]) => ({
-      name,
-      data: await fetch(url, { signal: AbortSignal.timeout(5000) }).then((r) => r.arrayBuffer()),
-      weight: Number(weight) as Font["weight"],
-      style: "normal" as const,
-    })),
-  );
-}
-
-let fonts: Promise<Font[]> | null = null;
-function brandFonts(): Promise<Font[]> {
-  fonts ??= fetchFonts().catch(() => {
-    fonts = null;
-    return [];
-  });
-  return fonts;
 }
 
 const accentToken: Record<Accent, TokenName> = {
