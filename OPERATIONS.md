@@ -155,7 +155,12 @@ Use this only before launch, while the database holds no data worth keeping. Aft
 3. In one transaction it drops `public` and `drizzle`, recreates `public` with Supabase's grants and default privileges, and deletes every `auth.users` row. Then it runs `bun run db:migrate` and prints the cosmetic and power-up counts.
 4. The catalogue and power-ups arrive with `drizzle/0001_seed.sql`, so no seeder run is needed. The deploy runs only `make db-migrate`.
 5. Reset preview first and check the preview app, then reset production, then push to `main`.
-6. Clear the Durable Object state, which still holds rooms for players that no longer exist. Either delete the stored objects with `bunx wrangler delete --env <env>` and redeploy, or add a migration tag to `workers/wrangler.jsonc` that deletes and recreates `RoomDO` and `LobbyDO` (`deleted_classes`, then `new_sqlite_classes`).
+6. Clear the Durable Object state, which still holds rooms for players that no longer exist. Cloudflare deletes a class only when the deployed Worker no longer binds or exports it, so this takes two deploys per environment:
+   1. From `workers/`, deploy a stand-in Worker under the same name (`oddsketch-rooms-<env>`) with no Durable Object bindings or class exports. Give it the repo's migration list plus a new tag with `deleted_classes: ["RoomDO", "LobbyDO"]`. Rooms are offline until the next step.
+   2. Add that delete tag and a following tag with `new_sqlite_classes: ["RoomDO", "LobbyDO"]` to `workers/wrangler.jsonc`, then deploy the real Worker with `bunx wrangler deploy --env <env>` and the `--var` values from the workflow.
+   3. Check `/health` on the Worker, then push the config change to `main`.
+
+   The tag list in `workers/wrangler.jsonc` must match what Cloudflare has applied, which is v1 to v3 after the 2026-12-04 reset. A later reset adds new tags such as v4 and v5. A brand-new environment would receive all the tags in one upload, which is untested; reset it with `bunx wrangler delete --env <env>` and a fresh deploy instead.
 
 ## Rotate secrets
 
