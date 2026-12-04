@@ -99,6 +99,11 @@ export const env = createEnv({
     EDGE_CONFIG: z.string().min(1).optional(),
     /** HTTP base of the realtime Worker the server calls (`http://127.0.0.1:8787` locally). */
     WORKER_URL: z.string().url().optional(),
+    /** Google Search Console HTML tag token. Set, every page carries the verification meta tag. */
+    GOOGLE_SITE_VERIFICATION: z
+      .string()
+      .regex(/^[\w-]{10,100}$/)
+      .optional(),
   },
 
   /**
@@ -170,6 +175,7 @@ export const env = createEnv({
     FEATURE_FLAGS_OVERRIDE: process.env.FEATURE_FLAGS_OVERRIDE,
     EDGE_CONFIG: process.env.EDGE_CONFIG,
     WORKER_URL: process.env.WORKER_URL,
+    GOOGLE_SITE_VERIFICATION: process.env.GOOGLE_SITE_VERIFICATION,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL:
       process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL,

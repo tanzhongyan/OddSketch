@@ -111,6 +111,17 @@ Every variable named here is in the matrix in [DEVELOPMENT.md](DEVELOPMENT.md), 
 - **Env keys:** `SENTRY_DSN`.
 - **Setup:** paste the DSN into the environment. Source maps and browser breadcrumbs need `@sentry/nextjs` wrapped around `next.config.js`, which is a new dependency and needs its rationale in the pull request.
 
+### Google Search Console
+
+- **What it does:** shows how Google indexes the site and lets the owner ask for a recrawl. The site name and favicon in search results come from the home page's `WebSite` JSON-LD and the crayon icon (`src/app/icon.svg`, `src/app/favicon.ico`).
+- **Required:** no.
+- **Env keys:** `GOOGLE_SITE_VERIFICATION`.
+- **Setup:**
+  1. Owner step: add `https://oddsketch.io` as a URL-prefix property in Search Console and choose the HTML tag method. Copy only the `content` value into `GOOGLE_SITE_VERIFICATION` for production, redeploy, then press Verify. A Domain property verified by DNS needs no variable.
+  2. Submit `https://oddsketch.io/sitemap.xml` under Sitemaps.
+  3. Use URL Inspection on the home page and press Request indexing. Google refreshes the favicon and site name on its own crawl schedule, which can take a few weeks.
+  4. Check share previews with the platform debuggers: [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) (also refreshes WhatsApp), [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/), and Telegram's `@WebpageBot`.
+
 ### AI moderation key
 
 Not needed. Recognition runs in the browser, and no code reads an AI or moderation key. Request drawings go to staff review (`pending`), and staff-uploaded reference pictures are accepted after a type and size check. Three player reports hide a drawing until staff rule on it.

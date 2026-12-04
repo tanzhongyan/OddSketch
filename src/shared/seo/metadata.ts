@@ -11,6 +11,10 @@ export interface PageInput {
   description: string;
   /** Share image URL; leave it out to use the route's `opengraph-image`. */
   image?: string;
+  /** Alt text for `image`; defaults to the page title. */
+  imageAlt?: string;
+  /** Path for `og:url` when a share link carries a result, such as `/daily?depth=187`. The canonical stays on `path`. */
+  sharePath?: string;
   /** Defaults to true. A noindex page is also nofollow and has no canonical URL. */
   index?: boolean;
 }
@@ -38,14 +42,16 @@ export function pageMetadata(input: PageInput): Metadata {
   const index = (input.index ?? true) && indexingAllowed();
   const url = absoluteUrl(input.path);
   const title = fullTitle(input);
-  const images = input.image ? [{ url: input.image, ...OG_SIZE, alt: title }] : undefined;
+  const images = input.image
+    ? [{ url: input.image, ...OG_SIZE, alt: input.imageAlt ?? title }]
+    : undefined;
   return {
     title: { absolute: title },
     description: input.description,
     ...(index ? { alternates: { canonical: url } } : {}),
     openGraph: {
       type: "website",
-      url,
+      url: input.sharePath ? absoluteUrl(input.sharePath) : url,
       title,
       description: input.description,
       siteName: site.name,
@@ -77,6 +83,9 @@ export function rootMetadata(): Metadata {
       locale: site.locale,
     },
     twitter: { card: "summary_large_image", title: site.name, description: site.description },
+    ...(env.GOOGLE_SITE_VERIFICATION
+      ? { verification: { google: env.GOOGLE_SITE_VERIFICATION } }
+      : {}),
     ...(indexingAllowed() ? {} : { robots: NOINDEX }),
   };
 }

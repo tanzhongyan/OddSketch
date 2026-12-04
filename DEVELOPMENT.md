@@ -176,6 +176,7 @@ Set the callback URL to `http://127.0.0.1:54321/auth/v1/callback` in each OAuth 
 | `NEXT_PUBLIC_ROOMS_URL`                                                                                             | browser                                | `ws://127.0.0.1:8787`                                             | Req: `wss://` preview Worker host             | Req: `wss://` production Worker host             |
 | `FEATURE_FLAGS_OVERRIDE`                                                                                            | app server                             | JSON override, e.g. `{"cosmetics_shop":true,"sponsor_page":true}` | unset                                         | unset                                            |
 | `EDGE_CONFIG`                                                                                                       | app server                             | Optional Edge Config connection string for the flag store         | unset                                         | unset                                            |
+| `GOOGLE_SITE_VERIFICATION`                                                                                          | app server                             | unset                                                             | unset                                         | optional: Search Console HTML tag token          |
 | `PAYMENT_PROVIDER`                                                                                                  | app server                             | `stripe`                                                          | `stripe`                                      | `stripe`                                         |
 | `ADYEN_API_KEY`, `ADYEN_MERCHANT_ACCOUNT`, `ADYEN_HMAC_KEY`                                                         | app server                             | unset                                                             | optional, with `PAYMENT_PROVIDER=adyen`       | optional, with `PAYMENT_PROVIDER=adyen`          |
 | `ADYEN_ENVIRONMENT`, `ADYEN_LIVE_URL_PREFIX`                                                                        | app server                             | `test`                                                            | `test`                                        | Req `live` when an Adyen key is set              |
@@ -332,6 +333,7 @@ Copy `.env.example` to `.env`. **The environment schema lives at [`src/shared/co
 | `VERCEL_ENV`                                | No       | none     | Set automatically by Vercel (`production`, `preview`, `development`)                                                     |
 | `FEATURE_FLAGS_OVERRIDE`                    | No       | none     | JSON override for feature flags; a flag with no value is off everywhere (unset in preview and production)                |
 | `EDGE_CONFIG`                               | No       | none     | Optional Vercel Edge Config connection string for the flag store; the override wins; unset reads no store                |
+| `GOOGLE_SITE_VERIFICATION`                  | No       | none     | Google Search Console token from its HTML tag method; set, every page carries the `google-site-verification` meta tag    |
 
 Set `AGENT_HOOK_SKIP=1` to skip the agent stop hook (`make verify` when an agent finishes).
 
@@ -415,6 +417,7 @@ Every screen has Storybook stories, so you can see it without a database. Run `m
 | `make audit`         | Dependency vulnerability audit                                                              |
 | `make template-debt` | List `TEMPLATE-TODO` markers                                                                |
 | `make tokens`        | Generate CSS variables from `packages/shared/tokens.ts`                                     |
+| `make icons`         | Render the favicon, app icons and logo from `src/shared/brand/icon.ts`                      |
 | `make contrast`      | Fail token pairs below WCAG 2.2 AA                                                          |
 | `make brand-check`   | Verify brand wiring and list `TEMPLATE-BRAND` slots                                         |
 | `make licenses`      | License gate; generates `NOTICE`                                                            |

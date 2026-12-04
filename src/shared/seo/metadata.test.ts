@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { site } from "~/shared/config/site";
 import { pageMetadata, rootMetadata } from "./metadata";
 import { routeOf, seoRoutes } from "./routes";
@@ -41,6 +41,20 @@ describe("pageMetadata", () => {
     const image = { url: "/card.png", width: 1200, height: 630, alt: "Shop · OddSketch" };
     expect(metadata.openGraph?.images).toEqual([image]);
     expect(metadata.twitter?.images).toEqual([image]);
+  });
+
+  it("puts a shared result's path on og:url and its own alt on the image, keeping the canonical", () => {
+    const metadata = pageMetadata({
+      ...shop,
+      image: "/card.png",
+      imageAlt: "A result",
+      sharePath: "/shop?depth=12",
+    });
+    expect(metadata.alternates?.canonical).toBe(`${site.url}/shop`);
+    expect(metadata.openGraph?.url).toBe(`${site.url}/shop?depth=12`);
+    expect(metadata.openGraph?.images).toEqual([
+      { url: "/card.png", width: 1200, height: 630, alt: "A result" },
+    ]);
   });
 
   it("indexes by default and drops the canonical when a page is noindex", () => {
@@ -103,5 +117,33 @@ describe("rootMetadata", () => {
     expect(metadata.title).toEqual({ default: site.name, template: site.titleTemplate });
     expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
     expect(metadata.openGraph).toMatchObject({ siteName: site.name, locale: site.locale });
+  });
+
+  it("emits no Search Console tag while GOOGLE_SITE_VERIFICATION is unset", () => {
+    expect(rootMetadata().verification).toBeUndefined();
+  });
+});
+
+describe("rootMetadata with GOOGLE_SITE_VERIFICATION set", () => {
+  afterEach(() => {
+    vi.doUnmock("~/shared/config/env");
+    vi.resetModules();
+  });
+
+  it("emits the Search Console verification tag", async () => {
+    vi.resetModules();
+    vi.doMock("~/shared/config/env", async (importOriginal) => {
+      const { env } = await importOriginal<typeof import("~/shared/config/env")>();
+      return {
+        env: new Proxy(env, {
+          get: (target, key) =>
+            key === "GOOGLE_SITE_VERIFICATION"
+              ? "token_123-abc"
+              : target[key as keyof typeof target],
+        }),
+      };
+    });
+    const { rootMetadata: withToken } = await import("./metadata");
+    expect(withToken().verification).toEqual({ google: "token_123-abc" });
   });
 });

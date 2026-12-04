@@ -1,3 +1,4 @@
+import { iconFiles } from "~/shared/brand/icon";
 import { site } from "~/shared/config/site";
 import type { FaqItem } from "./faq";
 import { absoluteUrl } from "./metadata";
@@ -29,6 +30,21 @@ export function videoGameLd() {
   };
 }
 
+/** Other names people search for; Google picks the site name from `name` first. */
+const ALTERNATE_NAMES = ["Odd Sketch", "OddSketch doodle game"];
+
+/** schema.org `WebSite` for the home page, so search results show the site name. */
+export function websiteLd() {
+  return {
+    "@context": CONTEXT,
+    "@type": "WebSite",
+    name: site.name,
+    alternateName: ALTERNATE_NAMES,
+    url: `${site.url}/`,
+    inLanguage: "en",
+  };
+}
+
 /** schema.org `Organization` for the team behind the game. */
 export function organizationLd() {
   return {
@@ -36,7 +52,7 @@ export function organizationLd() {
     "@type": "Organization",
     name: site.name,
     url: site.url,
-    logo: absoluteUrl("/icon"),
+    logo: absoluteUrl(iconFiles.any512.url),
     email: site.legal.contactEmail,
   };
 }
