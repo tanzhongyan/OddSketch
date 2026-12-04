@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { env } from "~/shared/config/env";
 import { site } from "~/shared/config/site";
 
 /** What a route says about itself; the builder adds everything else. */
@@ -16,6 +17,13 @@ export interface PageInput {
 
 const OG_SIZE = { width: 1200, height: 630 } as const;
 
+/** False on Vercel preview deployments, which search engines must never index. */
+export function indexingAllowed(): boolean {
+  return env.VERCEL_ENV !== "preview";
+}
+
+const NOINDEX = { index: false, follow: false } as const;
+
 /** Absolute URL for a site path, matching the sitemap's form. */
 export function absoluteUrl(path: string): string {
   return `${site.url}${path === "/" ? "" : path}`;
@@ -27,7 +35,7 @@ function fullTitle(input: Pick<PageInput, "path" | "title">): string {
 
 /** Next metadata for one page: title, description, canonical, Open Graph, Twitter and robots. */
 export function pageMetadata(input: PageInput): Metadata {
-  const index = input.index ?? true;
+  const index = (input.index ?? true) && indexingAllowed();
   const url = absoluteUrl(input.path);
   const title = fullTitle(input);
   const images = input.image ? [{ url: input.image, ...OG_SIZE, alt: title }] : undefined;
@@ -50,7 +58,7 @@ export function pageMetadata(input: PageInput): Metadata {
       description: input.description,
       ...(images ? { images } : {}),
     },
-    robots: index ? { index: true, follow: true } : { index: false, follow: false },
+    robots: index ? { index: true, follow: true } : NOINDEX,
   };
 }
 
@@ -69,5 +77,6 @@ export function rootMetadata(): Metadata {
       locale: site.locale,
     },
     twitter: { card: "summary_large_image", title: site.name, description: site.description },
+    ...(indexingAllowed() ? {} : { robots: NOINDEX }),
   };
 }
