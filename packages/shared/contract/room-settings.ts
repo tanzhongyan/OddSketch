@@ -6,8 +6,8 @@ export const SETTING_LIMITS = {
   maxPlayers: { min: 2, max: 8, default: 8 },
   startingLives: { min: 1, max: 5, default: 2 },
   maxLives: { min: 1, max: 5, default: 3 },
-  fuseSeconds: { min: 8, max: 60, default: 30 },
-  fuseShrinkSeconds: { min: 0, max: 3, default: 1 },
+  fuseSeconds: { min: 8, max: 60, default: 45 },
+  fuseShrinkSeconds: { min: 0, max: 3, default: 2 },
   healPoints: { min: 100, max: 1000, default: 300 },
   maxPoints: { min: 500, max: 5000 },
 } as const;

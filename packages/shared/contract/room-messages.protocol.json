@@ -57,13 +57,13 @@
                 "maximum": 5
               },
               "fuseSeconds": {
-                "default": 30,
+                "default": 45,
                 "type": "integer",
                 "minimum": 8,
                 "maximum": 60
               },
               "fuseShrinkSeconds": {
-                "default": 1,
+                "default": 2,
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 3
@@ -544,13 +544,13 @@
                 "maximum": 5
               },
               "fuseSeconds": {
-                "default": 30,
+                "default": 45,
                 "type": "integer",
                 "minimum": 8,
                 "maximum": 60
               },
               "fuseShrinkSeconds": {
-                "default": 1,
+                "default": 2,
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 3
@@ -993,13 +993,13 @@
                 "maximum": 5
               },
               "fuseSeconds": {
-                "default": 30,
+                "default": 45,
                 "type": "integer",
                 "minimum": 8,
                 "maximum": 60
               },
               "fuseShrinkSeconds": {
-                "default": 1,
+                "default": 2,
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 3
