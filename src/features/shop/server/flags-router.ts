@@ -9,5 +9,5 @@ export const flagsRouter = createTRPCRouter({
   get: publicProcedure
     .use(limits.read)
     .output(contract.output)
-    .query(() => currentFlags()),
+    .query(async () => currentFlags()),
 });

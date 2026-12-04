@@ -20,7 +20,7 @@ export default async function Profile({
   // Fixtures are for dev and e2e only (?scenario=, never in production); the shop switch gates this page.
   await connection();
   const production = env.NODE_ENV === "production";
-  if (!isShopOpen()) notFound();
+  if (!(await isShopOpen())) notFound();
   const query = await searchParams;
   const scenario = Array.isArray(query.scenario) ? query.scenario[0] : query.scenario;
   return <ProfileScreen scenario={production || !scenario ? undefined : parseScenario(scenario)} />;

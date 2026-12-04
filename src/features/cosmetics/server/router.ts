@@ -23,8 +23,9 @@ export const cosmeticsRouter = createTRPCRouter({
     .use(limits.shop)
     .input(routeContract["cosmetics.buy"].input)
     .output(routeContract["cosmetics.buy"].output)
-    .mutation(({ ctx, input }) => {
-      if (!currentFlags().cosmetics_shop) throw appError("feature_disabled", "The shop is closed");
+    .mutation(async ({ ctx, input }) => {
+      if (!(await currentFlags()).cosmetics_shop)
+        throw appError("feature_disabled", "The shop is closed");
       return buyCosmetic(ctx.db, {
         playerId: ctx.ownerId,
         cosmeticId: input.cosmeticId,
@@ -48,7 +49,7 @@ export const sponsorRouter = createTRPCRouter({
     .output(routeContract["sponsor.tiers"].output)
     .query(async ({ ctx }) => {
       const view = await sponsorTiersFor(ctx.db, ctx.session?.id ?? null);
-      return { ...view, open: view.open && currentFlags().sponsor_page };
+      return { ...view, open: view.open && (await currentFlags()).sponsor_page };
     }),
 
   checkoutStatus: protectedProcedure
@@ -61,8 +62,9 @@ export const sponsorRouter = createTRPCRouter({
     .use(limits.shop)
     .input(routeContract["sponsor.checkout"].input)
     .output(routeContract["sponsor.checkout"].output)
-    .mutation(({ ctx, input }) => {
-      if (!currentFlags().sponsor_page) throw appError("feature_disabled", "Sponsoring is closed");
+    .mutation(async ({ ctx, input }) => {
+      if (!(await currentFlags()).sponsor_page)
+        throw appError("feature_disabled", "Sponsoring is closed");
       return startSponsorCheckout(ctx.db, {
         playerId: ctx.ownerId,
         tier: input.tier,

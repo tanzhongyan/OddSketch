@@ -329,5 +329,5 @@ export const paymentRoutes = {
 export const flagRoutes = {
   list: ownerRoute
     .output(routeContract["admin.flags.list"].output)
-    .query(() => currentFlagsWithSource()),
+    .query(async () => currentFlagsWithSource()),
 };

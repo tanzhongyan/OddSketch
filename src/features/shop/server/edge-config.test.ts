@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEdgeFlagCache, parseEdgeConfig } from "./edge-config";
 
 const CONNECTION = "https://edge-config.vercel.com/ecfg_abc123?token=tok_1";
@@ -21,80 +21,101 @@ describe("parseEdgeConfig", () => {
 
 describe("createEdgeFlagCache", () => {
   const json = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
+  const slow = (ms: number, body: unknown) => async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return json(body);
+  };
 
-  it("reads nothing and never fetches when no connection string is set", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads nothing and never fetches when no connection string is set", async () => {
     const fetcher = vi.fn();
-    const cache = createEdgeFlagCache({ connection: undefined, fetcher, now: () => 0 });
-    expect(cache.read()).toEqual({});
+    const cache = createEdgeFlagCache({ connection: undefined, fetcher });
+    expect(await cache.read()).toEqual({});
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("is empty on the first read, then holds the store values for 60 seconds", async () => {
-    let clock = 0;
+  it("awaits the fetch on a cold read, then serves cached values for 60 seconds", async () => {
     const fetcher = vi.fn(async () => json({ cosmetics_shop: true }));
-    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: () => clock });
-    expect(cache.read()).toEqual({});
-    await cache.refreshing();
-    clock = 59_000;
-    expect(cache.read()).toEqual({ cosmetics_shop: true });
+    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: Date.now });
+    expect(await cache.read()).toEqual({ cosmetics_shop: true });
+    vi.advanceTimersByTime(59_000);
+    expect(await cache.read()).toEqual({ cosmetics_shop: true });
     expect(fetcher).toHaveBeenCalledTimes(1);
-    clock = 61_000;
-    cache.read();
-    await cache.refreshing();
+  });
+
+  it("gives up after 500 ms on a slow cold fetch, then picks the value up later", async () => {
+    const fetcher = vi.fn(slow(1_000, { cosmetics_shop: true }));
+    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: Date.now });
+    const first = cache.read();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await first).toEqual({});
+    await vi.advanceTimersByTimeAsync(600);
+    expect(await cache.read()).toEqual({ cosmetics_shop: true });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns no values on a failed fetch and retries after 5 seconds", async () => {
+    const fetcher = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(json({ sponsor_page: true }));
+    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: Date.now });
+    expect(await cache.read()).toEqual({});
+    vi.advanceTimersByTime(4_000);
+    expect(await cache.read()).toEqual({});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_500);
+    expect(await cache.read()).toEqual({ sponsor_page: true });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the last good values when a refresh fails, and turns nothing on", async () => {
-    let clock = 0;
+  it("treats a non-ok or non-object response as a failed fetch", async () => {
+    for (const fetcher of [async () => json({}, false), async () => json([1])]) {
+      const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: Date.now });
+      expect(await cache.read()).toEqual({});
+    }
+  });
+
+  it("serves the last good values at once while a stale refresh runs, and when it fails", async () => {
     const fetcher = vi
       .fn()
-      .mockResolvedValueOnce(json({ sponsor_page: true }))
+      .mockResolvedValueOnce(json({ cosmetics_shop: true }))
+      .mockImplementationOnce(slow(3_000, { cosmetics_shop: false }))
       .mockRejectedValueOnce(new Error("offline"));
-    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: () => clock });
-    cache.read();
+    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: Date.now });
+    await cache.read();
+    vi.advanceTimersByTime(61_000);
+    expect(await cache.read()).toEqual({ cosmetics_shop: true });
+    await vi.advanceTimersByTimeAsync(3_100);
+    expect(await cache.read()).toEqual({ cosmetics_shop: false });
+    vi.advanceTimersByTime(61_000);
+    expect(await cache.read()).toEqual({ cosmetics_shop: false });
     await cache.refreshing();
-    clock = 61_000;
-    cache.read();
-    await cache.refreshing();
-    expect(cache.read()).toEqual({ sponsor_page: true });
+    expect(await cache.read()).toEqual({ cosmetics_shop: false });
   });
 
-  it("treats a failed first read or a non-object body as no values", async () => {
-    const bad = createEdgeFlagCache({
-      connection: CONNECTION,
-      fetcher: async () => json({}, false),
-      now: () => 0,
-    });
-    bad.read();
-    await bad.refreshing();
-    expect(bad.read()).toEqual({});
-    const array = createEdgeFlagCache({
-      connection: CONNECTION,
-      fetcher: async () => json([1]),
-      now: () => 0,
-    });
-    array.read();
-    await array.refreshing();
-    expect(array.read()).toEqual({});
-  });
-});
-
-describe("createEdgeFlagCache timeout", () => {
-  it("passes an abort signal and clears inFlight when the fetch hangs", async () => {
-    const CONN = "https://edge-config.vercel.com/ecfg_abc123?token=tok_1";
-    let clock = 0;
+  it("aborts a hung fetch and clears the in-flight refresh", async () => {
     const fetcher = vi.fn(
       (_url: unknown, init?: RequestInit) =>
         new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
         }),
     );
-    const cache = createEdgeFlagCache({ connection: CONN, fetcher, now: () => clock });
-    cache.read();
+    const cache = createEdgeFlagCache({ connection: CONNECTION, fetcher, now: Date.now });
+    const first = cache.read();
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(await first).toEqual({});
     await cache.refreshing();
-    clock = 61_000;
-    cache.read();
-    await cache.refreshing();
+    vi.advanceTimersByTime(6_000);
+    const second = cache.read();
+    await vi.advanceTimersByTimeAsync(2_100);
+    await second;
     expect(fetcher).toHaveBeenCalledTimes(2);
-  }, 10_000);
+  });
 });

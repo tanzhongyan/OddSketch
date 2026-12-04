@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default async function Board() {
   await connection();
-  const supportHref = currentFlags().sponsor_page ? "/sponsor" : null;
+  const supportHref = (await currentFlags()).sponsor_page ? "/sponsor" : null;
   return (
     <RequestScreen
       title="Doodle Requests"

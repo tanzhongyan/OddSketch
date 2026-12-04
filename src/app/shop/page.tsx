@@ -19,7 +19,7 @@ export default async function Shop({ searchParams }: { searchParams: Query }) {
   await connection();
   const query = await searchParams;
   const production = env.NODE_ENV === "production";
-  const open = shopFlagFromQuery(query.flag, production) ?? isShopOpen();
+  const open = shopFlagFromQuery(query.flag, production) ?? (await isShopOpen());
   if (!open) return <ShopClosed />;
   return (
     <ShopScreen

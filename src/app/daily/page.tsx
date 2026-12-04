@@ -24,6 +24,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Daily() {
   const today = await loadToday();
-  const supportHref = currentFlags().sponsor_page ? "/sponsor" : null;
+  const supportHref = (await currentFlags()).sponsor_page ? "/sponsor" : null;
   return <DailyPage initialToday={today} supportHref={supportHref} />;
 }

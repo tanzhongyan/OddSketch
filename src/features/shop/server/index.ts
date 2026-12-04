@@ -7,22 +7,22 @@ import { type FlagWithSource, readFlags, readFlagsWithSource } from "./flag";
 const edgeFlags = createEdgeFlagCache({ connection: env.EDGE_CONFIG });
 
 /** The kill switches for this request. */
-export function currentFlags(): Flags {
+export async function currentFlags(): Promise<Flags> {
   return readFlags({
     override: env.FEATURE_FLAGS_OVERRIDE,
     production: env.NODE_ENV === "production",
-    edge: edgeFlags.read(),
+    edge: await edgeFlags.read(),
   });
 }
 
 /** Each registered flag with its current value, safe default, and value source. */
-export function currentFlagsWithSource(): FlagWithSource[] {
+export async function currentFlagsWithSource(): Promise<FlagWithSource[]> {
   return readFlagsWithSource({
     override: env.FEATURE_FLAGS_OVERRIDE,
     production: env.NODE_ENV === "production",
-    edge: edgeFlags.read(),
+    edge: await edgeFlags.read(),
   });
 }
 
 /** Whether the cosmetics shop is open, read through the same source as the routers. */
-export const isShopOpen = (): boolean => currentFlags().cosmetics_shop;
+export const isShopOpen = async (): Promise<boolean> => (await currentFlags()).cosmetics_shop;

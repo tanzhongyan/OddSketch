@@ -24,10 +24,15 @@ interface EdgeFlagCacheOptions {
   now?: () => number;
 }
 
+const FIRST_READ_WAIT_MS = 500;
+const RETRY_MS = 5_000;
+const FETCH_TIMEOUT_MS = 2_000;
+
 /**
- * Flag values from Vercel Edge Config for callers that cannot await. `read()` returns the last
- * good values at once (none before the first fetch finishes) and starts one background refresh
- * once they are 60 seconds old. A failed fetch keeps the old values; it never turns a flag on.
+ * Flag values from Vercel Edge Config. The first `read()` on a cold instance waits up to 500 ms
+ * for the fetch; after that it returns the last good values at once and refreshes in the
+ * background every 60 seconds. A failed fetch retries after 5 seconds and keeps the last good
+ * values, or none (`{}`) when nothing was ever loaded, so the env override and flag defaults apply.
  * With no connection string it never fetches.
  */
 export function createEdgeFlagCache({
@@ -36,38 +41,51 @@ export function createEdgeFlagCache({
   now = Date.now,
 }: EdgeFlagCacheOptions) {
   const target = parseEdgeConfig(connection);
-  let values: Record<string, unknown> = {};
-  let fetchedAt = Number.NEGATIVE_INFINITY;
+  let values: Record<string, unknown> | null = null;
+  let nextFetchAt = Number.NEGATIVE_INFINITY;
   let inFlight: Promise<void> | null = null;
 
   const refresh = async (): Promise<void> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
       const response = await fetcher(target?.url ?? "", {
         headers: { authorization: `Bearer ${target?.token ?? ""}` },
         cache: "no-store",
-        signal: AbortSignal.timeout(2000),
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error(`edge config answered ${response.status}`);
       const body: unknown = await response.json();
-      if (body && typeof body === "object" && !Array.isArray(body)) {
-        values = body as Record<string, unknown>;
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        throw new Error("edge config body is not an object");
       }
+      values = body as Record<string, unknown>;
+      nextFetchAt = now() + CACHE_MS;
     } catch (error) {
+      nextFetchAt = now() + RETRY_MS;
       logError({
         requestId: "flags",
         event: "flags.edge_config_unreadable",
         error: error instanceof Error ? error.message : "read error",
       });
     } finally {
-      fetchedAt = now();
+      clearTimeout(timer);
       inFlight = null;
     }
   };
 
   return {
-    read(): Record<string, unknown> {
-      if (target && !inFlight && now() - fetchedAt >= CACHE_MS) inFlight = refresh();
-      return values;
+    async read(): Promise<Record<string, unknown>> {
+      if (target && !inFlight && now() >= nextFetchAt) inFlight = refresh();
+      if (values === null && inFlight) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const wait = new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, FIRST_READ_WAIT_MS);
+        });
+        await Promise.race([inFlight, wait]);
+        clearTimeout(timer);
+      }
+      return values ?? {};
     },
     /** Resolves when the refresh that `read()` started has finished. */
     async refreshing(): Promise<void> {

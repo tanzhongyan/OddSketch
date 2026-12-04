@@ -20,7 +20,7 @@ export default async function Sponsor({ searchParams }: { searchParams: Query })
   await connection();
   const query = await searchParams;
   const production = env.NODE_ENV === "production";
-  const open = shopFlagFromQuery(query.flag, production) ?? currentFlags().sponsor_page;
+  const open = shopFlagFromQuery(query.flag, production) ?? (await currentFlags()).sponsor_page;
   if (!open) return <SponsorClosed />;
   return (
     <SponsorPage
