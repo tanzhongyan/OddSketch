@@ -1,6 +1,5 @@
 // Public entry points consumed by `src/app/**`
 export { AdminShell } from "./components/admin-shell";
-export { AdminStepUp } from "./components/admin-step-up";
 export { DailyScheduleScreen, ThemesScreen } from "./screens/daily/daily-screens";
 export { FeedbackScreen } from "./screens/feedback/feedback-screen";
 export { OverviewScreen } from "./screens/overview/overview-screen";

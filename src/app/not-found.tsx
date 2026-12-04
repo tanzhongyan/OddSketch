@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminStepUp } from "~/features/admin";
+import { AdminStepUp } from "~/features/admin/components/admin-step-up";
 import { buttonVariants } from "~/shared/components/ui/button";
 
 export default function NotFound() {
