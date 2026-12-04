@@ -315,11 +315,18 @@ describe("turn properties under leaves and graces", () => {
             }
           }
           for (const count of results.values()) expect(count).toBe(1);
+          // Outside the Holder, hearts move only by the lap survival points crossing a heal mark.
           if (prev?.phase === "playing" && state.phase === "playing") {
             const holder = prev.turn?.holderId;
             for (const p of state.players) {
               const was = prev.players.find((q) => q.id === p.id);
-              if (was && p.id !== holder) expect(p.hearts).toBe(was.hearts);
+              if (!was || p.id === holder) continue;
+              const heals =
+                s.healPoints === null
+                  ? 0
+                  : Math.floor(p.points / s.healPoints) - Math.floor(was.points / s.healPoints);
+              const healed = was.out ? was.hearts : Math.min(s.maxLives, was.hearts + heals);
+              expect(p.hearts).toBe(healed);
             }
           }
         });
