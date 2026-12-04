@@ -75,40 +75,29 @@ export function ActionButton<T extends Item>({
   );
 }
 
+const tryOnButtonClass = cn(
+  "flex h-auto w-full cursor-pointer flex-col items-stretch justify-start rounded-md border-0 bg-transparent p-0 text-left font-normal whitespace-normal text-inherit transition-none hover:bg-transparent hover:text-inherit active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-transparent",
+  focusOutline,
+);
+
 /** The Try on control: the art and the name as one button, or plain when nothing can be tried. */
 export function TryOnTitle({
   name,
   art,
   selected,
-  feature = false,
   onTryOn,
 }: {
   name: string;
   art: ReactNode;
   selected: boolean;
-  /** The 2 by 2 tile: a bigger picture well and name. */
-  feature?: boolean;
   onTryOn?: () => void;
 }) {
   const well = (
-    <span
-      className={cn(
-        "grid w-full place-items-center rounded-md border-2 border-border bg-chip",
-        feature
-          ? "aspect-[16/9] min-[700px]:aspect-auto min-[700px]:min-h-48 min-[700px]:flex-1"
-          : "aspect-[4/3]",
-      )}
-    >
+    <span className="grid aspect-[4/3] w-full place-items-center rounded-md border-2 border-border bg-chip">
       {art}
     </span>
   );
-  const nameClass = cn(
-    "font-heading leading-tight text-balance",
-    feature ? "text-3xl min-[700px]:text-4xl" : "text-2xl",
-  );
-  const title = <span className={nameClass}>{name}</span>;
-  // The 2 by 2 tile is as tall as two rows, so its picture grows to fill the spare height.
-  const grow = feature && "min-[700px]:flex min-[700px]:flex-1 min-[700px]:flex-col";
+  const title = <span className="font-heading text-2xl leading-tight text-balance">{name}</span>;
   if (!onTryOn) {
     return (
       <>
@@ -118,20 +107,16 @@ export function TryOnTitle({
     );
   }
   return (
-    <h3 className={cn("m-0 font-normal", grow)}>
+    <h3 className="m-0 font-normal">
       <Button
         variant="ghost"
         aria-label={`Try on ${name}`}
         aria-pressed={selected}
         onClick={onTryOn}
-        className={cn(
-          "flex h-auto w-full cursor-pointer flex-col items-stretch justify-start gap-2 rounded-md border-0 bg-transparent p-0 text-left font-normal whitespace-normal text-inherit transition-none hover:bg-transparent hover:text-inherit active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-transparent",
-          feature && "min-[700px]:flex-1",
-          focusOutline,
-        )}
+        className={cn(tryOnButtonClass, "gap-2")}
       >
         {well}
-        <span aria-hidden="true" className={nameClass}>
+        <span aria-hidden="true" className="font-heading text-2xl leading-tight text-balance">
           {name}
         </span>
       </Button>
@@ -257,7 +242,10 @@ export interface ItemCardProps {
   className?: string;
   /** Two columns wide: the picture on the left, the text and the action on the right. */
   wide?: boolean;
-  /** The 2 by 2 shop tile: the same stack as a normal card with a bigger picture. */
+  /**
+   * The featured shop tile: stacked like a normal card on a phone; from 700 px two columns wide
+   * and one row tall, the picture on the left and the text and the action on the right.
+   */
   feature?: boolean;
   /** Replaces the shop's own action (the link to /sponsor) with a caller's control. */
   action?: ReactNode;
@@ -288,10 +276,23 @@ export function ItemCard({
         <RarityTag rarity={rarity} />
       </span>
     );
-  if (wide) {
-    const art = <ItemThumb item={item} className="h-[80%] w-auto max-w-[80%] max-h-24" />;
+  if (wide || feature) {
+    const art = (
+      <ItemThumb
+        item={item}
+        className={cn(
+          "h-[80%] w-auto max-w-[80%]",
+          feature ? "max-h-32 min-[700px]:max-h-28" : "max-h-24",
+        )}
+      />
+    );
     const well = (
-      <span className="grid aspect-[4/3] w-full place-items-center rounded-md border-2 border-border bg-chip">
+      <span
+        className={cn(
+          "grid aspect-[4/3] w-full place-items-center rounded-md border-2 border-border bg-chip",
+          feature && "min-[700px]:aspect-auto min-[700px]:h-36 min-[1100px]:h-40",
+        )}
+      >
         {art}
       </span>
     );
@@ -302,8 +303,10 @@ export function ItemCard({
         rarity={rarity}
         sponsor={sponsor}
         className={cn(
-          "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3",
-          sponsor && "pt-10",
+          feature
+            ? "flex flex-col gap-2 min-[700px]:grid min-[700px]:grid-cols-2 min-[700px]:items-start min-[700px]:gap-4"
+            : "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-3",
+          (sponsor || badge) && "pt-10",
           className,
         )}
       >
@@ -313,19 +316,23 @@ export function ItemCard({
             aria-label={`Try on ${item.name}`}
             aria-pressed={selected}
             onClick={() => onTryOn(item)}
-            className={cn(
-              "flex h-auto w-full cursor-pointer flex-col items-stretch justify-start rounded-md border-0 bg-transparent p-0 text-left font-normal whitespace-normal text-inherit transition-none hover:bg-transparent hover:text-inherit active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-transparent",
-              focusOutline,
-            )}
+            className={tryOnButtonClass}
           >
             {well}
           </Button>
         ) : (
           well
         )}
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2 self-stretch">
           <h3 className="m-0 font-normal">
-            <span className="font-heading text-2xl leading-tight text-balance">{item.name}</span>
+            <span
+              className={cn(
+                "font-heading leading-tight text-balance",
+                feature ? "text-3xl" : "text-2xl",
+              )}
+            >
+              {item.name}
+            </span>
           </h3>
           {tags}
           {item.description ? (
@@ -353,22 +360,13 @@ export function ItemCard({
       badge={badge}
       rarity={rarity}
       sponsor={sponsor}
-      className={cn(feature && "min-[700px]:gap-3 min-[700px]:px-4 min-[700px]:py-4", className)}
+      className={className}
     >
       <TryOnTitle
         name={item.name}
         selected={selected}
-        feature={feature}
         onTryOn={onTryOn ? () => onTryOn(item) : undefined}
-        art={
-          <ItemThumb
-            item={item}
-            className={cn(
-              "h-[80%] w-auto max-w-[80%]",
-              feature ? "max-h-32 min-[700px]:max-h-72" : "max-h-24",
-            )}
-          />
-        }
+        art={<ItemThumb item={item} className="h-[80%] w-auto max-w-[80%] max-h-24" />}
       />
       {tags}
       {item.description ? (

@@ -47,7 +47,7 @@ export const EquippedEpicDark: Story = {
 export const Refunded: Story = { args: { state: "revoked", item: pick("sticker-sheet") } };
 export const OnHold: Story = { args: { state: "suspended", item: pick("gold-sticker-pack") } };
 export const Sponsor: Story = { args: { state: "sponsor", item: pick("goldie") } };
-/** The 2 by 2 shop tile of a sponsor item, as it sits in a group. */
+/** The featured shop tile of a sponsor item: two columns wide and one row tall from 700 px. */
 export const SponsorFeature: Story = {
   args: { state: "sponsor", item: pick("goldie"), feature: true },
   decorators: [

@@ -69,3 +69,31 @@ describe("ItemCard wide", () => {
     expect(out).not.toContain("Sponsor USD");
   });
 });
+
+describe("ItemCard feature", () => {
+  const out = renderToStaticMarkup(
+    <ItemCard
+      feature
+      item={goldie}
+      state="sponsor"
+      balance={0}
+      onTryOn={() => {}}
+      onAct={() => {}}
+    />,
+  );
+
+  it("stacks on a phone and puts the capped picture beside the text from 700 px", () => {
+    expect(out).toContain("flex flex-col");
+    expect(out).toContain("min-[700px]:grid-cols-2");
+    expect(out).toContain("min-[700px]:h-36");
+    expect(out).not.toContain("row-span");
+  });
+
+  it("keeps the Try on control, the rarity edge, the ribbon and the USD price", () => {
+    expect(out).toContain('aria-label="Try on Goldie"');
+    expect(out).toContain("border-rarity-unobtainable-edge");
+    expect(out).toContain("Sponsored");
+    expect(out).toContain("Sponsor USD 4");
+    expect(out.indexOf("Try on Goldie")).toBeLessThan(out.indexOf("Sponsor USD 4"));
+  });
+});

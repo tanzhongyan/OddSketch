@@ -20,7 +20,7 @@ const meta: Meta<{ scenario: Scenario; initialFilters?: ShopFilters }> = {
 export default meta;
 type Story = StoryObj<{ scenario: Scenario; initialFilters?: ShopFilters }>;
 
-/** The default view: one group per item type, each with a heading and a rule, sponsors first as 2 by 2 tiles. */
+/** The default view: one group per item type, each with a heading and a rule, sponsors first as featured tiles. */
 export const All: Story = {};
 export const AllDark: Story = { globals: { theme: "dark" } };
 export const Filtered: Story = {

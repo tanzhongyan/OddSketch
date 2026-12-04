@@ -80,7 +80,7 @@ type ShopSection = { key: string; label: string; entries: ShopEntry[] };
 
 /**
  * The grid's sections. Item type sort gives one section per kind, headed by its name and a rule.
- * Rarity sort gives one unheaded section. Sponsor items share each section's grid as 2 by 2 tiles.
+ * Rarity sort gives one unheaded section. Sponsor items share each section's grid as featured tiles two columns wide.
  */
 function shopSections(entries: ShopEntry[], sort: ShopSort): ShopSection[] {
   if (entries.length === 0) return [];
@@ -340,7 +340,7 @@ export function ShopClient({
       <li
         key={entryKey}
         data-sponsor={sponsor ? "" : undefined}
-        className={cn("min-w-0", sponsor && "col-span-2 min-[700px]:row-span-2")}
+        className={cn("min-w-0", sponsor && "col-span-2")}
       >
         <ItemCard
           feature={sponsor}
