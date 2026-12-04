@@ -39,6 +39,11 @@ export type PromptRow = {
 
 const DAILY_PROMPT_TAG = "daily-prompt";
 
+/** Call from a request after a prompt write commits, so the next read sees it. */
+export function invalidateDailyPrompt(): void {
+  invalidateShared(DAILY_PROMPT_TAG);
+}
+
 /** A date's prompt from the shared cache. Every player sees the same prompt, so it holds no user data. */
 function readPrompt(db: Db, date: string): Promise<PromptRow> {
   return readShared(() => ensurePrompt(db, date), {
@@ -134,7 +139,7 @@ export async function overridePrompt(
   const themeIds = [...input.themeIds];
   const challenge = themeIds.some((id) => themeById(id)?.pool === "wildcard");
 
-  const stored = await db.transaction(async (tx) => {
+  return await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`daily_prompt:${input.date}`}))`);
     await tx
       .select({ date: dailyPrompts.date })
@@ -174,8 +179,6 @@ export async function overridePrompt(
     }
     return row;
   });
-  invalidateShared(DAILY_PROMPT_TAG);
-  return stored;
 }
 
 /**

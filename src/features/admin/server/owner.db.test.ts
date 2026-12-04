@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SUPER_ADMIN_ID = vi.hoisted(() => {
@@ -251,6 +252,7 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
       value: false,
       source: "console",
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/board");
     await caller.admin.flags.set({ name: "partner_form", value: true });
 
     const audits = await db

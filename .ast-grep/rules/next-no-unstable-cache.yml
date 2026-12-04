@@ -39,3 +39,35 @@ ignores:
   - "src/app/**/page.tsx"
 rule:
   pattern: "export const revalidate = $VALUE"
+---
+id: no-direct-revalidate
+message: "Invalidate through invalidateShared or invalidateSharedPath in src/server/shared-cache.ts, called from a router or route handler, never from a domain service or script."
+severity: error
+language: TypeScript
+files:
+  - "src/**"
+ignores:
+  - "src/server/shared-cache.ts"
+  - "src/**/*.test.ts"
+  - "src/**/*.test.tsx"
+rule:
+  any:
+    - pattern: revalidateTag
+    - pattern: revalidatePath
+    - pattern: updateTag
+---
+id: no-direct-revalidate-tsx
+message: "Invalidate through invalidateShared or invalidateSharedPath in src/server/shared-cache.ts, called from a router or route handler, never from a domain service or script."
+severity: error
+language: Tsx
+files:
+  - "src/**"
+ignores:
+  - "src/server/shared-cache.ts"
+  - "src/**/*.test.ts"
+  - "src/**/*.test.tsx"
+rule:
+  any:
+    - pattern: revalidateTag
+    - pattern: revalidatePath
+    - pattern: updateTag

@@ -21,3 +21,17 @@ valid:
   - "const el = <div />;"
 invalid:
   - "export const revalidate = 60;"
+---
+id: no-direct-revalidate
+valid:
+  - "invalidateShared('board');"
+invalid:
+  - "revalidateTag('board', 'max');"
+  - "revalidatePath('/board');"
+  - "updateTag('board');"
+---
+id: no-direct-revalidate-tsx
+valid:
+  - "const el = <div />;"
+invalid:
+  - "revalidatePath('/board');"

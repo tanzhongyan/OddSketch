@@ -27,8 +27,8 @@ export const adsRouter = createTRPCRouter({
     .input(routeContract["ads.report"].input)
     .output(routeContract["ads.report"].output)
     .mutation(async ({ ctx, input }) => {
-      await reportAd(ctx.db, ctx.session.id, input.adId);
-      invalidateBoard();
+      const hidden = await reportAd(ctx.db, ctx.session.id, input.adId);
+      if (hidden) invalidateBoard();
       return { ok: true as const };
     }),
 

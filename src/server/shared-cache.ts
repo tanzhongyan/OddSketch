@@ -1,4 +1,4 @@
-import { revalidateTag, unstable_cache } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 
 /** How long shared, user-independent reads may be served from the cache. */
 export const SHARED_CACHE_SECONDS = 60;
@@ -21,4 +21,9 @@ export function readShared<T>(
 /** Drops cached shared reads carrying `tag`, so the very next read goes to the database. */
 export function invalidateShared(tag: string): void {
   revalidateTag(tag, { expire: 0 });
+}
+
+/** Re-renders a statically cached page on its next visit, for changes its HTML shows. */
+export function invalidateSharedPath(path: string): void {
+  revalidatePath(path);
 }

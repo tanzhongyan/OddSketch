@@ -24,6 +24,7 @@ import { logError } from "~/server/log";
 import { applyStatusChange } from "~/server/payments/port/apply";
 import { createDbOrderStore } from "~/server/payments/port/db-store";
 import { entitlementHook, getOrderProvider } from "~/server/payments/port/registry";
+import { invalidateSharedPath } from "~/server/shared-cache";
 import { decodeCursor, encodeCursor } from "./cursor";
 
 const ownerRoute = superAdminProcedure.use(limits.admin);
@@ -350,6 +351,7 @@ export const flagRoutes = {
         });
       });
       await consoleFlags.reload();
+      invalidateSharedPath("/board");
       const after = (await currentFlagsWithSource()).find((row) => row.name === input.name);
       if (!after) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       return after;

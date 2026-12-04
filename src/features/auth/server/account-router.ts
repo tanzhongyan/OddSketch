@@ -1,4 +1,5 @@
 import { routeContract } from "@repo/shared/contract";
+import { invalidateBoard } from "~/features/ad-bounties/server";
 import { limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure } from "~/server/api/trpc";
 import { deleteAuthUser } from "~/server/auth/supabase-admin";
@@ -10,8 +11,8 @@ export const accountRouter = createTRPCRouter({
     .use(limits.write)
     .input(routeContract["account.mergeGuest"].input)
     .output(routeContract["account.mergeGuest"].output)
-    .mutation(({ ctx, input }) =>
-      mergeGuest(
+    .mutation(async ({ ctx, input }) => {
+      const merged = await mergeGuest(
         ctx.db,
         { playerId: ctx.ownerId, guestToken: input.guestToken },
         async (guestId) => {
@@ -25,6 +26,8 @@ export const accountRouter = createTRPCRouter({
             });
           }
         },
-      ),
-    ),
+      );
+      invalidateBoard();
+      return merged;
+    }),
 });

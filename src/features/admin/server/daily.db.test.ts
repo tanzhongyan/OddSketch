@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { THEMES, themeLabels } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
+import { getToday } from "~/features/daily-dig/server";
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
 import { db } from "~/server/db";
 import { adminAudit, dailyPrompts, dailySubmissions, players } from "~/server/db/schema";
@@ -41,6 +42,24 @@ function findOverlappingPair(): [string, string, string[]] {
 }
 
 describe("admin daily schedule and fail-rate routes", () => {
+  it("override and clearOverride show on the very next getToday read", async () => {
+    const { caller } = await staffCaller();
+    const date = "2028-05-02";
+    cleanupDates.push(date);
+    const playerId = randomUUID();
+    cleanupPlayers.push(playerId);
+    await db.insert(players).values({ id: playerId, handle: "Cache Tester" });
+    const now = new Date(`${date}T12:00:00Z`);
+    const rotation = (await getToday(db, now, playerId)).themes.map((t) => t.themeId);
+    const swapped = [...rotation].reverse();
+
+    await caller.admin.daily.override({ date, themeIds: swapped });
+    expect((await getToday(db, now, playerId)).themes.map((t) => t.themeId)).toEqual(swapped);
+
+    await caller.admin.daily.clearOverride({ date });
+    expect((await getToday(db, now, playerId)).themes.map((t) => t.themeId)).toEqual(rotation);
+  });
+
   it("schedule returns rotation days, override metadata from admin_audit, and played flag", async () => {
     const { staffId, caller } = await staffCaller();
     const d1 = "2028-04-10";

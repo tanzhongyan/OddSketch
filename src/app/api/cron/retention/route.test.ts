@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { inRequestScope } from "~/server/api/request-scope";
 import { cronAuthorized, unauthorized } from "~/server/cron";
 import { runRetention } from "~/server/retention";
-import { GET } from "./route";
+import { GET as handler } from "./route";
+
+const GET = inRequestScope(handler);
 
 vi.mock("~/server/cron", () => ({
   cronAuthorized: vi.fn(),

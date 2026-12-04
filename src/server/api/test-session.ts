@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import type { SessionUser } from "~/server/auth";
 import { db } from "~/server/db";
 import { adminAllowlist } from "~/server/db/schema";
+import { inRequestScope } from "./request-scope";
 import { appRouter } from "./root";
+
+export { inRequestScope };
+
 import { createCallerFactory } from "./trpc";
 
 type AppCaller = ReturnType<typeof appRouter.createCaller>;
@@ -27,7 +31,7 @@ export function callerAs(session: SessionUser | null, router: RouterArg = appRou
     requestId: "test",
     headers: new Headers(session ? { "x-real-ip": randomUUID() } : {}),
   };
-  return createCallerFactory(router)(ctx);
+  return inRequestScope(createCallerFactory(router)(ctx));
 }
 
 /** A linked session at AAL2 with a TOTP verification `ageMs` ago. Test-only. */

@@ -6,7 +6,7 @@ test("the board leads with open Requests, prize lists, and the cork pinned wall"
   page,
 }) => {
   await page.goto("/board");
-  await expect(page).toHaveTitle(/Draw/);
+  await expect(page).toHaveTitle(/Doodle Requests/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Doodle Requests");
   await expect(page.getByRole("heading", { name: "Open Requests" })).toBeVisible();
   await expect(page.getByRole("link", { name: /very large cup of cocoa/ })).toBeVisible();
@@ -156,7 +156,7 @@ test("Draw copy never uses the sponsor words; only the advertiser card outside m
   const advertiser = page.getByRole("complementary", { name: "Put your brand on the board" });
   await expect(advertiser.getByRole("link", { name: "Partner with us" })).toHaveAttribute(
     "href",
-    "/sponsor#advertise",
+    "/partner",
   );
 });
 

@@ -5,6 +5,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Drawing, makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf, earnPlayPoints, type Tx } from "~/features/points";
+import { inRequestScope } from "~/server/api/test-session";
 import { type Db, db } from "~/server/db";
 import {
   dailyPrompts,
@@ -25,6 +26,7 @@ import {
   getSummary,
   getToday,
   insertSubmission,
+  invalidateDailyPrompt,
   overridePrompt,
   type PromptRow,
   resultFromRow,
@@ -189,7 +191,7 @@ describe("admin override of a date", { timeout: 30_000 }, () => {
     expect(await ensurePrompt(db, date)).toEqual(row);
   });
 
-  it("getToday serves the cached prompt, and an override shows on the very next read", async () => {
+  it("getToday serves the cached prompt until the request invalidates it", async () => {
     const date = trackPrompt(freshDate());
     const now = new Date(`${date}T12:00:00Z`);
     const playerId = await newPlayer();
@@ -201,6 +203,8 @@ describe("admin override of a date", { timeout: 30_000 }, () => {
     expect((await getToday(db, now, playerId)).themes).toEqual(first.themes);
 
     await overridePrompt(db, { date, themeIds: overrideIds, actorId: randomUUID() });
+    expect((await getToday(db, now, playerId)).themes).toEqual(first.themes);
+    inRequestScope({ invalidate: invalidateDailyPrompt }).invalidate();
     const after = await getToday(db, now, playerId);
     expect(after.themes.map((t) => t.themeId)).toEqual(overrideIds);
   });

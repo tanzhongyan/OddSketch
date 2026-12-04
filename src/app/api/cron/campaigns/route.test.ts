@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runCampaignTransitions } from "~/features/ad-bounties/server/campaigns";
+import { inRequestScope } from "~/server/api/request-scope";
 import { db } from "~/server/db";
-import { GET } from "./route";
+import { GET as handler } from "./route";
+
+const GET = inRequestScope(handler);
 
 vi.mock("~/features/ad-bounties/server/campaigns", () => ({
   runCampaignTransitions: vi.fn(),

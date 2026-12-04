@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   clearOverride,
+  invalidateDailyPrompt,
   overridePrompt,
   scheduleView,
   themeFailRates,
@@ -137,6 +138,7 @@ export const dailyRoutes = {
           });
         },
       });
+      invalidateDailyPrompt();
       const [view] = await scheduleView(ctx.db, { from: row.date, to: row.date });
       const source = view?.source ?? "override";
       return {
@@ -168,6 +170,7 @@ export const dailyRoutes = {
           });
         },
       });
+      invalidateDailyPrompt();
       return {
         date: row.date,
         themeIds: row.themeIds,

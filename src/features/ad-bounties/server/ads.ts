@@ -326,8 +326,9 @@ export async function listBillboard(db: Db | Tx, campaignId?: string): Promise<A
   };
 }
 
-export async function reportAd(db: Db | Tx, reporterId: string, adId: string): Promise<void> {
-  await withTx(db, async (tx) => {
+/** Records a report; resolves true when it was the one that hid the drawing. */
+export async function reportAd(db: Db | Tx, reporterId: string, adId: string): Promise<boolean> {
+  return await withTx(db, async (tx) => {
     const [ad] = await tx
       .select({
         id: adEntries.id,
@@ -363,8 +364,8 @@ export async function reportAd(db: Db | Tx, reporterId: string, adId: string): P
       .where(eq(adReports.adId, adId));
 
     const count = countRow?.count ?? 0;
-    if (count >= REPORT_AUTO_HIDE_THRESHOLD) {
-      await tx.update(adEntries).set({ moderationState: "hidden" }).where(eq(adEntries.id, adId));
-    }
+    if (count < REPORT_AUTO_HIDE_THRESHOLD) return false;
+    await tx.update(adEntries).set({ moderationState: "hidden" }).where(eq(adEntries.id, adId));
+    return true;
   });
 }
