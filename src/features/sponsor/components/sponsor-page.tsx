@@ -1,6 +1,6 @@
 "use client";
 
-import type { SponsorTierId } from "@repo/shared/contract";
+import { formatUsdMinor, type SponsorTierId } from "@repo/shared/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useSignIn } from "~/features/auth";
@@ -22,12 +22,7 @@ import { FIXTURE_PORTS } from "~/shared/lib/fixture-ports";
 import { cn } from "~/shared/lib/utils";
 import { useTRPCClient } from "~/trpc/react";
 import { checkoutBanner, nextPollMs } from "../checkout-status";
-import {
-  createFixtureSponsorPort,
-  formatMinorPrice,
-  type SponsorPort,
-  type SponsorScenario,
-} from "../fixtures";
+import { createFixtureSponsorPort, type SponsorPort, type SponsorScenario } from "../fixtures";
 import { createTrpcSponsorPort } from "../trpc-port";
 
 /** Settled reads of a query, successes and failures alike. */
@@ -306,7 +301,7 @@ export function SponsorPage({
         {data && data.tiers.length > 0 ? (
           <ul className="m-0 grid list-none gap-4 p-0 min-[700px]:grid-cols-2">
             {data.tiers.flatMap((tier) => {
-              const price = formatMinorPrice(tier.priceMinor, tier.currency);
+              const price = formatUsdMinor(tier.priceMinor);
               const disabled = !linkedLoaded || checkout.isPending || (isLinked && !ageConfirmed);
               return tier.items.map(({ cosmetic, owned }) => {
                 const pending =

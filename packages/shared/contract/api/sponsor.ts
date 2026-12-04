@@ -6,6 +6,29 @@ export const SPONSOR_TIER_IDS = ["usd-2", "usd-4", "usd-10"] as const;
 export const sponsorTierIdSchema = z.enum(SPONSOR_TIER_IDS);
 export type SponsorTierId = z.infer<typeof sponsorTierIdSchema>;
 
+/** Each tier's price in US cents. Checkout, the shop and the sponsor page all read it here. */
+export const SPONSOR_TIER_PRICE_MINOR: Record<SponsorTierId, number> = {
+  "usd-2": 200,
+  "usd-4": 400,
+  "usd-10": 1000,
+};
+
+/** US cents as `USD 2`, or `USD 2.50` when there are cents. Integer maths only. */
+export function formatUsdMinor(amountMinor: number): string {
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
+    throw new RangeError(`Not a USD minor amount: ${amountMinor}`);
+  }
+  const major = Math.trunc(amountMinor / 100).toLocaleString("en-US");
+  const cents = amountMinor % 100;
+  return cents === 0 ? `USD ${major}` : `USD ${major}.${String(cents).padStart(2, "0")}`;
+}
+
+/** The price of a tier id such as `usd-4`, or null for an id outside the contract. */
+export function sponsorTierPrice(tier: string): string | null {
+  const parsed = sponsorTierIdSchema.safeParse(tier);
+  return parsed.success ? formatUsdMinor(SPONSOR_TIER_PRICE_MINOR[parsed.data]) : null;
+}
+
 export const sponsorTierViewSchema = z.strictObject({
   tier: sponsorTierIdSchema,
   /** Price in minor units of `currency`. */

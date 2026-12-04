@@ -6,9 +6,9 @@ import {
   type PowerUpId,
   type PowerUpOffer,
   type PowerUpsListOutput,
+  sponsorTierPrice,
 } from "@repo/shared/contract";
 import { STARTER_SET, saleState } from "~/features/cosmetics";
-import { sponsorTierLabel } from "./item-copy";
 import type { Cosmetic, CosmeticKind, InventoryItem } from "./ports";
 
 export const KIND_LABEL: Record<CosmeticKind, string> = {
@@ -130,8 +130,8 @@ export function itemAction(
     case "owned":
       return make("equip", "Equip");
     case "sponsor": {
-      const tier = isOffer(item) ? "" : sponsorTierLabel(item.sponsorTier ?? "");
-      return make("sponsor", tier ? `Sponsor ${tier}` : "Sponsor");
+      const price = isOffer(item) ? null : sponsorTierPrice(item.sponsorTier ?? "");
+      return make("sponsor", price ? `Sponsor ${price}` : "Sponsor");
     }
     case "too-poor":
       return make("short", `Need ${pointsShort(price, balance).toLocaleString("en")} more points`);

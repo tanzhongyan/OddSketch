@@ -1,8 +1,8 @@
-import type {
-  SponsorCheckoutInput,
-  SponsorTierId,
-  SponsorTiersOutput,
-  SponsorTierView,
+import {
+  SPONSOR_TIER_PRICE_MINOR,
+  type SponsorCheckoutInput,
+  type SponsorTiersOutput,
+  type SponsorTierView,
 } from "@repo/shared/contract";
 import { CATALOGUE_SEED, SPONSOR_TIERS } from "~/features/cosmetics";
 
@@ -11,19 +11,6 @@ export type SponsorScenario = (typeof SCENARIOS)[number];
 
 export function parseSponsorScenario(value: unknown): SponsorScenario {
   return SCENARIOS.find((scenario) => scenario === value) ?? "ok";
-}
-
-const PRICE_MINOR: Record<SponsorTierId, number> = {
-  "usd-2": 200,
-  "usd-4": 400,
-  "usd-10": 1000,
-};
-
-/** Formats an integer minor-unit price (`500`, `"USD"`) as `"USD 2"`. */
-export function formatMinorPrice(priceMinor: number, currency: string): string {
-  const major = priceMinor / 100;
-  const formatted = Number.isInteger(major) ? String(major) : major.toFixed(2);
-  return `${currency} ${formatted}`;
 }
 
 /** The three sponsor tiers from the catalogue seed and tier definitions. */
@@ -35,7 +22,7 @@ const FIXTURE_SPONSOR_TIERS: SponsorTierView[] = SPONSOR_TIERS.map((entry) => {
   });
   return {
     tier: entry.tier,
-    priceMinor: PRICE_MINOR[entry.tier],
+    priceMinor: SPONSOR_TIER_PRICE_MINOR[entry.tier],
     currency: "USD",
     items,
     bonusPoints: entry.bonusPoints,
