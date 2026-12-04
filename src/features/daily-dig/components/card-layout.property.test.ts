@@ -90,6 +90,49 @@ describe("layoutCards properties", () => {
     );
   });
 
+  it("P5: no card box overlaps a blocked box (scale tag), with an 8 px gap, for any rounds and tags", () => {
+    const tagArb = fc.array(
+      fc.record({
+        top: fc.integer({ min: 0, max: 4000 }),
+        h: fc.constant(22),
+        x0: fc.constantFrom(-100, -60, 60, 80),
+        w: fc.constantFrom(56, 40),
+      }),
+      { maxLength: 8 },
+    );
+    fc.assert(
+      fc.property(sizes, roundsArb, tagArb, (s, depths, tags) => {
+        const blocked = tags.map((t) => ({
+          top: t.top,
+          bottom: t.top + t.h,
+          x0: t.x0,
+          x1: t.x0 + t.w,
+        }));
+        const cards = layoutCards({
+          ...s,
+          centreX: 0,
+          offsetX: 56,
+          gap: GAP,
+          depthPx: depths,
+          tagW: depths.map(() => 0),
+          blocked,
+        });
+        cards.forEach((c) => {
+          const cx0 = c.x;
+          const cx1 = c.x + s.cardW;
+          const top = c.top;
+          const bottom = c.top + s.cardH;
+          for (const b of blocked) {
+            const sharesX = cx0 < b.x1 && b.x0 < cx1;
+            if (!sharesX) continue;
+            const vertGap = Math.max(b.top - bottom, top - b.bottom);
+            expect(vertGap).toBeGreaterThanOrEqual(GAP);
+          }
+        });
+      }),
+    );
+  });
+
   it("P4: sides alternate and facing follows the 6-step cycle for any index", () => {
     fc.assert(
       fc.property(fc.nat(200), (i) => {

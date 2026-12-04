@@ -20,6 +20,14 @@ export interface PlacedCard {
   dotTop: number;
 }
 
+/** A fixed box in the same pixel space as the cards, such as a depth scale tag. Cards never cover it. */
+export interface BlockedBox {
+  top: number;
+  bottom: number;
+  x0: number;
+  x1: number;
+}
+
 export interface CardLayoutInput {
   depthPx: readonly number[];
   cardW: number;
@@ -29,6 +37,8 @@ export interface CardLayoutInput {
   gap: number;
   centreX: number;
   offsetX: number;
+  /** Boxes the cards must clear, such as the scale tags. */
+  blocked?: readonly BlockedBox[];
 }
 
 // Rounds 1 to 6 use these six entries; round 7 onwards repeats the cycle every 6 rounds.
@@ -46,8 +56,8 @@ export function facingFor(i: number): Facing {
 
 export function layoutCards(input: CardLayoutInput): PlacedCard[] {
   const { cardW, cardH, gap, centreX, offsetX } = input;
-  // Boxes already placed, used to push each later card clear of them.
-  const placed: { top: number; bottom: number; x0: number; x1: number }[] = [];
+  // Boxes the later cards must clear: the blocked boxes, then each card placed so far.
+  const placed: BlockedBox[] = [...(input.blocked ?? [])];
   return input.depthPx.map((dotTop, i) => {
     const side = sideFor(i);
     const facing = facingFor(i);

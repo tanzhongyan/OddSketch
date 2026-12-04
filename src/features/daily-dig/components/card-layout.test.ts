@@ -22,6 +22,23 @@ describe("facingFor", () => {
   });
 });
 
+describe("layoutCards with blocked boxes (scale tags)", () => {
+  it("moves a card down past a scale tag it would cover, leaving an 8 px gap", () => {
+    // A tag 22 px tall at y 90 to 112, on the left side where card 0 sits.
+    const blocked = [{ top: 90, bottom: 112, x0: 210 - 120 - 96, x1: 210 - 120 - 96 + 56 }];
+    const [first] = layoutCards({ ...base, depthPx: [100], tagW: [0], blocked });
+    expect(first?.top).toBe(120);
+    expect(first?.dotTop).toBe(100);
+  });
+
+  it("leaves a card alone when it clears the tag horizontally", () => {
+    // Left card spans x -6 to 90; this tag starts at 95, so the two do not share a column.
+    const blocked = [{ top: 90, bottom: 112, x0: 95, x1: 120 }];
+    const [first] = layoutCards({ ...base, depthPx: [100], tagW: [0], blocked });
+    expect(first?.top).toBe(64);
+  });
+});
+
 describe("layoutCards", () => {
   it("keeps the true depth on the dot and the card centred on it when nothing is in the way", () => {
     const [first] = layoutCards({ ...base, depthPx: [300], tagW: [40] });

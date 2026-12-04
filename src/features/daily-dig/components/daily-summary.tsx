@@ -19,12 +19,13 @@ import { cn } from "~/shared/lib/utils";
 import { layerById } from "../layers";
 import type { LoadStatus, RunSummary, Tier } from "../run/model";
 import { bestRound, cumulativeDepths, tierToken } from "../run/view";
-import { layoutCards } from "./card-layout";
+import { type BlockedBox, layoutCards, type PlacedCard } from "./card-layout";
 import { ConfettiBurst } from "./confetti-burst";
 import { DrawingViewer, type ViewerRound } from "./drawing-viewer";
 import {
   RM_FADE_MS,
   SHAFT_EXTRA_METRES,
+  SHAFT_SCALE_STEP_METRES,
   SUMMARY,
   SUMMARY_CARD_TILT_DEG,
   SUMMARY_TOTAL_MS,
@@ -76,9 +77,63 @@ const FALLBACK_VIEW_PX = 480;
 const POWER_UP_ICON = { peek: Eye, hint: Lightbulb, extra_time: Timer } as const;
 
 const WIDE_QUERY = "(min-width: 1180px)";
-/** Space a card's tags take on its facing side, estimated. Shortcut: measure the tag once shots show it, or the layout can leave a gap or overlap. */
-const BEST_TAG_PX = 96;
+/** Width of the "👑 Best find" tag on one line, measured in the browser (offsetWidth, text-xs). */
+const BEST_TAG_PX = 87;
 const TAG_GAP_PX = 4;
+/** The "N m" scale tags in the shaft: left inset and height, measured in the browser (`left-2`, text-sm, py-0.5). */
+const SCALE_TAG_LEFT_PX = 8;
+const SCALE_TAG_H_PX = 22;
+/** Width of a scale tag: 3 digits measured at 54 px, plus the padding. Shortcut: fixed per digit count, upgrade if 4-digit tags are measured wider. */
+function scaleTagWidth(metres: number): number {
+  return metres >= 1000 ? 66 : 56;
+}
+
+/**
+ * Lays out the cards around the scale tags. The shaft's ground grows (in whole metres) until
+ * every card sits inside it, because a card pushed past the last tag needs ground to sit on.
+ * shortcut: the loop is capped at 10 passes; cards only ever move down past tags, so it settles in 2 or 3.
+ */
+function layoutScene(input: {
+  minFloor: number;
+  pxPerMetre: number;
+  width: number;
+  depths: number[];
+  tagW: number[];
+  cardW: number;
+  cardH: number;
+  offsetX: number;
+}): { placed: PlacedCard[]; floorMetres: number } {
+  const { pxPerMetre: ppm, cardH } = input;
+  let floor = input.minFloor;
+  let placed: PlacedCard[] = [];
+  for (let pass = 0; pass < 10; pass++) {
+    const scaleTags: BlockedBox[] = [];
+    for (let m = SHAFT_SCALE_STEP_METRES; m <= floor; m += SHAFT_SCALE_STEP_METRES) {
+      const x0 = SCALE_TAG_LEFT_PX - input.width / 2;
+      scaleTags.push({
+        top: m * ppm - SCALE_TAG_H_PX / 2,
+        bottom: m * ppm + SCALE_TAG_H_PX / 2,
+        x0,
+        x1: x0 + scaleTagWidth(m),
+      });
+    }
+    placed = layoutCards({
+      depthPx: input.depths.map((m) => m * ppm),
+      cardW: input.cardW,
+      cardH,
+      tagW: input.tagW,
+      gap: 8,
+      centreX: 0,
+      offsetX: input.offsetX,
+      blocked: scaleTags,
+    });
+    const lowestPx = placed.reduce((max, c) => Math.max(max, c.top + cardH), 0);
+    const need = Math.ceil(lowestPx / ppm);
+    if (need <= floor) break;
+    floor = need;
+  }
+  return { placed, floorMetres: floor };
+}
 
 /** Whether the viewport is 1180 px wide or more. */
 function useWide() {
@@ -197,10 +252,19 @@ function SummaryBody({
   const width = box.width || FALLBACK_WIDTH_PX;
   const viewPx = box.height || FALLBACK_VIEW_PX;
   const pxPerMetre = width / 100;
-  const floorMetres = Math.max(
-    summary.totalMetres + SHAFT_EXTRA_METRES,
-    Math.ceil(viewPx / pxPerMetre),
-  );
+  const cardW = wide ? 96 : 64;
+  const cardH = cardW * 0.75;
+  // Cards and the depth scale tags are laid out together; the ground grows until every card fits.
+  const { placed, floorMetres } = layoutScene({
+    minFloor: Math.max(summary.totalMetres + SHAFT_EXTRA_METRES, Math.ceil(viewPx / pxPerMetre)),
+    pxPerMetre,
+    width,
+    depths,
+    tagW: summary.rounds.map((r) => tagWidth(r, best === r)),
+    cardW,
+    cardH,
+    offsetX: wide ? 56 : 40,
+  });
   const shaftPx = floorMetres * pxPerMetre;
 
   const descend = reduced ? 1 : clamp01((ms - SUMMARY.cameraTopMs) / SUMMARY.descendMs);
@@ -218,19 +282,7 @@ function SummaryBody({
   const shake = hit ? shakeOffsetPx(msSinceSlam) : 0;
 
   // Cards sit beside the depth dot, on the side the cycle gives them, and move down when they
-  // would touch the card above. Positions are relative to the dot, which sits at the true depth.
-  const cardW = wide ? 96 : 64;
-  const cardH = cardW * 0.75;
-  const placed = layoutCards({
-    depthPx: depths.map((m) => m * pxPerMetre),
-    cardW,
-    cardH,
-    tagW: summary.rounds.map((r) => tagWidth(r, best === r)),
-    gap: 8,
-    centreX: 0,
-    offsetX: wide ? 56 : 40,
-  });
-
+  // would touch the card above or a scale tag. Positions are relative to the dot, at the true depth.
   const viewerRounds: ViewerRound[] = summary.rounds.map((r, i) => ({
     round: r.round,
     depthMetres: depths[i] ?? 0,
@@ -332,7 +384,7 @@ function SummaryBody({
             {round.powerUp ? <PowerUpMark id={round.powerUp} /> : null}
             {best === round && crownShown ? (
               <span style={{ translate: `0 ${done ? 0 : crownDropPx(ms - SUMMARY_SLAM_AT_MS)}px` }}>
-                <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs">
+                <LabelTag tilt="right" className="px-1.5 py-0.5 text-xs whitespace-nowrap">
                   👑 Best find
                 </LabelTag>
               </span>
@@ -401,7 +453,7 @@ function SummaryBody({
         ) : null}
         <p
           ref={depthRef}
-          className="m-0 font-pixel text-7xl leading-none tabular-nums min-[700px]:text-8xl"
+          className="m-0 w-fit font-pixel text-7xl leading-none tabular-nums min-[700px]:text-8xl"
           style={{ color: `var(--color-${tierToken(best?.tier ?? null)})`, scale: slam }}
         >
           {totalShown} m
