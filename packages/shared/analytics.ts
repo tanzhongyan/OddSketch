@@ -30,6 +30,7 @@ export const serverAnalyticsEvents = z.enum([
   "ai_response",
   "ai_feedback",
   "vote",
+  "partner_applied",
 ]);
 
 /** Full product event taxonomy across client and server. */

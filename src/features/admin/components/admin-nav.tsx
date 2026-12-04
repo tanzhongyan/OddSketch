@@ -62,6 +62,7 @@ const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     items: [
       { label: "Users", href: "/admin/users" },
       { label: "Feedback", href: "/admin/feedback" },
+      { label: "Partners", href: "/admin/partners" },
     ],
   },
   {

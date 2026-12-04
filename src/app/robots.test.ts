@@ -55,6 +55,8 @@ describe("robots and sitemap", () => {
 
   it("the sitemap lists the play routes that were missing", async () => {
     const paths = (await sitemap()).map((entry) => new URL(entry.url).pathname);
-    expect(paths).toEqual(expect.arrayContaining(["/daily", "/rooms", "/shop", "/sponsor"]));
+    expect(paths).toEqual(
+      expect.arrayContaining(["/daily", "/rooms", "/shop", "/sponsor", "/partner"]),
+    );
   });
 });

@@ -101,6 +101,18 @@ export const seoRoutes = [
     ogSubtitle: "Keep the graveyard open. Get a gold cosmetic.",
   },
   {
+    path: "/partner",
+    title: "Partner with us",
+    description:
+      "Brands post a Doodle Request and players draw their logo, mascot or product. Players vote, and the winning drawings stay pinned on the board.",
+    index: true,
+    changeFrequency: "monthly",
+    priority: 0.4,
+    ogTitle: "Get players to draw your ad.",
+    ogSubtitle: "Post a Doodle Request. Players draw it and vote.",
+    ogAccent: "draw",
+  },
+  {
     path: "/privacy",
     modified: site.legal.effectiveDate,
     title: "Privacy",

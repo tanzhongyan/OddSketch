@@ -6,6 +6,7 @@ import { cosmeticsRouter, sponsorRouter } from "~/features/cosmetics/server/rout
 import { dailyRouter } from "~/features/daily-dig/server/router";
 import { feedbackRouter } from "~/features/feedback/server/router";
 import { roomsRouter } from "~/features/ghost-rooms/server/router";
+import { partnersRouter } from "~/features/partners/server/router";
 import { pointsRouter } from "~/features/points/server/router";
 import { powerUpsRouter } from "~/features/power-ups/server/router";
 import { profileRouter } from "~/features/profile/server/router";
@@ -32,6 +33,7 @@ export const appRouter = createTRPCRouter({
   profile: profileRouter,
   powerups: powerUpsRouter,
   account: accountRouter,
+  partners: partnersRouter,
 });
 
 // export type definition of API

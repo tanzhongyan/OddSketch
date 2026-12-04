@@ -798,3 +798,39 @@ export const rateLimits = pgTable(
   }),
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 ).enableRLS();
+
+/** Brand applications from `/partner`. Public submissions; only staff read them. */
+export const partnerApplications = pgTable(
+  "partner_applications",
+  (d) => ({
+    id: d.uuid("id").primaryKey().defaultRandom(),
+    brand: d.text("brand").notNull(),
+    contactName: d.text("contact_name").notNull(),
+    email: d.text("email").notNull(),
+    website: d.text("website"),
+    idea: d.text("idea").notNull(),
+    timing: d.varchar("timing", { length: 16 }).notNull(),
+    status: d.varchar("status", { length: 16 }).notNull().default("new"),
+    adminNote: d.text("admin_note"),
+    handledBy: d.uuid("handled_by"),
+    createdAt: d.timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: d.timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  }),
+  (t) => [
+    index("partner_applications_status_created_idx").on(t.status, t.createdAt.desc()),
+    index("partner_applications_repeat_idx").on(sql`lower(${t.email})`, t.brand, t.createdAt),
+    check("partner_applications_timing_values", sql`${t.timing} in ('asap', 'month', 'later')`),
+    check(
+      "partner_applications_status_values",
+      sql`${t.status} in ('new', 'contacted', 'approved', 'declined', 'archived')`,
+    ),
+  ],
+).enableRLS();
+
+/** Flag values a Super_Admin set in the console. `FEATURE_FLAGS_OVERRIDE` still wins over them. */
+export const flagSettings = pgTable("flag_settings", (d) => ({
+  name: d.varchar("name", { length: 64 }).primaryKey(),
+  value: d.boolean("value").notNull(),
+  updatedBy: d.uuid("updated_by").notNull(),
+  updatedAt: d.timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+})).enableRLS();

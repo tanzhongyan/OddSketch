@@ -58,20 +58,7 @@ export const BOARD_COPY = {
     title: "Put your brand on the board",
     line: "Post a Doodle Request and players draw your brand, then vote on the best.",
     action: "Partner with us",
-    href: "/sponsor#advertise",
+    href: "/partner",
   },
 } as const satisfies Record<"board" | "request" | "draw" | "vote", BoardIntroCopy> &
   Record<string, unknown>;
-
-/** The advertiser section on `/sponsor`, the target of the Board's "Partner with us" button. */
-export const ADVERTISER_COPY = {
-  title: "Put your brand on the board",
-  line: "Post a Doodle Request. Players draw it, vote on the best, and the winners stay pinned on the board.",
-  points: [
-    "Your name and link on the Request",
-    "Your reference picture beside every canvas",
-    "Winning drawings pinned on the public wall",
-  ],
-  action: "Email us",
-  subject: "Doodle Request partnership",
-} as const;

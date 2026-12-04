@@ -35,11 +35,11 @@ describe("Board copy", () => {
     );
   });
 
-  it("sends advertisers to the advertiser section on /sponsor", () => {
+  it("sends advertisers to /partner", () => {
     expect(BOARD_COPY.advertiser).toMatchObject({
       title: "Put your brand on the board",
       action: "Partner with us",
-      href: "/sponsor#advertise",
+      href: "/partner",
     });
   });
 });

@@ -91,6 +91,7 @@ export const site = {
         heading: "What we collect",
         body: [
           "A guest id for your device. If you sign in: your name, email address and profile picture from Google. Your handle, cosmetics, points, daily results, Request drawings, votes and feedback notes.",
+          "Partner applications: when a brand applies on the partner page, we keep the brand name, contact name, work email, website, idea and timing. We use them only to reply and set up the Request, and only staff can read them. We delete declined and archived applications 180 days after their last change.",
         ],
       },
       {

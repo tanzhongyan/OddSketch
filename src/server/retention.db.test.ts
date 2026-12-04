@@ -14,6 +14,7 @@ import {
   dailySubmissions,
   inventory,
   matchResults,
+  partnerApplications,
   players,
   pointsLedger,
   productEvents,
@@ -24,6 +25,7 @@ import {
 import {
   ADMIN_AUDIT_RETENTION_MS,
   ADS_RETENTION_MS,
+  CLOSED_PARTNER_APPLICATIONS_RETENTION_MS,
   IMPRESSIONS_RETENTION_MS,
   MATCH_RESULTS_RETENTION_MS,
   PRODUCT_EVENTS_RETENTION_MS,
@@ -768,6 +770,7 @@ describe("runRetention", () => {
       impressionsDeleted: 0,
       auditDeleted: 0,
       productEventsDeleted: 0,
+      partnerApplicationsDeleted: 0,
       errors: {},
     });
   });
@@ -820,6 +823,7 @@ describe("runRetention", () => {
       impressionsDeleted: 0,
       auditDeleted: 0,
       productEventsDeleted: 0,
+      partnerApplicationsDeleted: 0,
       errors: {},
     });
   });
@@ -991,6 +995,46 @@ describe("product events retention", () => {
     const left = await db.select().from(productEvents).where(eq(productEvents.playerId, playerId));
     expect(left.map((row) => row.createdAt.getTime())).toEqual([cutoff + 60_000]);
     await db.delete(productEvents).where(eq(productEvents.playerId, playerId));
+  });
+});
+
+describe("partner application retention", () => {
+  it("deletes declined and archived applications 180 days after their last change", async () => {
+    const now = new Date();
+    const old = new Date(now.getTime() - CLOSED_PARTNER_APPLICATIONS_RETENTION_MS - 60_000);
+    const recent = new Date(now.getTime() - CLOSED_PARTNER_APPLICATIONS_RETENTION_MS + 60_000);
+    const brand = `Retention ${randomUUID()}`;
+    const row = (status: string, updatedAt: Date) => ({
+      brand,
+      contactName: status,
+      email: "brand@example.com",
+      idea: "Draw our logo",
+      timing: "later",
+      status,
+      createdAt: old,
+      updatedAt,
+    });
+    await db
+      .insert(partnerApplications)
+      .values([
+        row("declined", old),
+        row("archived", old),
+        row("declined", recent),
+        row("new", old),
+        row("contacted", old),
+        row("approved", old),
+      ]);
+
+    const report = await runRetention(db, now);
+    expect(report.errors).toEqual({});
+    expect(report.partnerApplicationsDeleted).toBe(2);
+    const left = await db
+      .select()
+      .from(partnerApplications)
+      .where(eq(partnerApplications.brand, brand));
+    expect(left.map((r) => r.status).sort()).toEqual(["approved", "contacted", "declined", "new"]);
+    expect(left.find((r) => r.status === "declined")?.updatedAt.getTime()).toBe(recent.getTime());
+    await db.delete(partnerApplications).where(eq(partnerApplications.brand, brand));
   });
 });
 
@@ -1382,6 +1426,7 @@ describe("Property P6: retention touches exactly the expired rows", { timeout: 3
               impressionsDeleted: 0,
               auditDeleted: 0,
               productEventsDeleted: 0,
+              partnerApplicationsDeleted: 0,
               errors: {},
             });
           } finally {

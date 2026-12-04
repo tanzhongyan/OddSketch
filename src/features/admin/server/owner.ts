@@ -14,7 +14,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { SPONSOR_TIERS } from "~/features/cosmetics";
-import { currentFlagsWithSource } from "~/features/shop/server";
+import { consoleFlags, currentFlagsWithSource, setConsoleFlag } from "~/features/shop/server";
 import { limits } from "~/server/api/rate-limit";
 import { superAdminProcedure } from "~/server/api/trpc";
 import { recordAudit } from "~/server/auth/audit";
@@ -325,9 +325,33 @@ export const paymentRoutes = {
     }),
 };
 
-/** Read-only feature flags registry with value sources (Super_Admin only). */
+/** Feature flags registry with value sources, and the console switch (Super_Admin only). */
 export const flagRoutes = {
   list: ownerRoute
     .output(routeContract["admin.flags.list"].output)
     .query(async () => currentFlagsWithSource()),
+
+  set: ownerRoute
+    .input(routeContract["admin.flags.set"].input)
+    .output(routeContract["admin.flags.set"].output)
+    .mutation(async ({ ctx, input }) => {
+      const before = (await currentFlagsWithSource()).find((row) => row.name === input.name);
+      await ctx.db.transaction(async (tx) => {
+        await setConsoleFlag(tx, { ...input, actorId: ctx.ownerId });
+        await recordAudit(tx, {
+          actorId: ctx.ownerId,
+          actorRole: ctx.adminRole,
+          action: "flag.set",
+          targetType: "flag",
+          targetId: input.name,
+          detail: { before: before?.value ?? null, after: input.value },
+          result: "ok",
+          requestId: ctx.requestId,
+        });
+      });
+      consoleFlags.invalidate();
+      const after = (await currentFlagsWithSource()).find((row) => row.name === input.name);
+      if (!after) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return after;
+    }),
 };

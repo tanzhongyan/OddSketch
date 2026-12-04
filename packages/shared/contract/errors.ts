@@ -143,7 +143,7 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
   },
   feature_disabled: {
     trpc: "NOT_FOUND",
-    when: "a shop or sponsor procedure while its feature flag is off",
+    when: "a shop, sponsor or partner procedure while its feature flag is off",
   },
   public_rooms_full: {
     trpc: "CONFLICT",

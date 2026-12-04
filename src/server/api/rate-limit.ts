@@ -1,3 +1,4 @@
+import { PARTNER_APPLY_DAILY_MAX } from "@repo/shared/contract";
 import { TRPCError } from "@trpc/server";
 import { lt, sql } from "drizzle-orm";
 import type { Db } from "~/server/db";
@@ -143,6 +144,8 @@ interface RateLimitOptions {
   keyPrefix: string;
   /** `memory` counts per server instance with no database write; `shared` holds across instances. */
   store?: "shared" | "memory";
+  /** `ip` counts only under the caller's address, at `limit`, whether or not it has a session. */
+  scope?: "user" | "ip";
 }
 
 type MemoryLimiters = {
@@ -182,7 +185,10 @@ function rateLimit(opts: RateLimitOptions) {
         }
       : null;
   return middleware(async ({ ctx, next }) => {
-    const who = { userId: ctx.ownerId, ip: clientIpFrom(ctx.headers) };
+    const who = {
+      userId: opts.scope === "ip" ? null : ctx.ownerId,
+      ip: clientIpFrom(ctx.headers),
+    };
     const result = memory
       ? consumeMemoryRateLimit(memory, who)
       : await consumeRateLimit(ctx.db, {
@@ -213,6 +219,12 @@ export const limits = {
   read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read", store: "memory" }),
   write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
   shop: rateLimit({ limit: 20, windowMs: 3_600_000, keyPrefix: "shop" }),
+  partnerApply: rateLimit({
+    limit: PARTNER_APPLY_DAILY_MAX,
+    windowMs: 86_400_000,
+    keyPrefix: "partner.apply",
+    scope: "ip",
+  }),
   admin: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "admin" }),
 } as const;
 

@@ -5,6 +5,7 @@ export * from "./api/cosmetics";
 export * from "./api/daily";
 export * from "./api/feedback";
 export * from "./api/flags";
+export * from "./api/partners";
 export * from "./api/points";
 export * from "./api/power-ups";
 export * from "./api/profile";

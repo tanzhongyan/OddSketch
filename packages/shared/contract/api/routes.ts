@@ -25,8 +25,13 @@ import {
   adminFeedbackListOutputSchema,
   adminFeedbackMarkInputSchema,
   adminFeedbackRowSchema,
+  adminFlagRowSchema,
   adminFlagsListOutputSchema,
+  adminFlagsSetInputSchema,
   adminItemSchema,
+  adminPartnersListInputSchema,
+  adminPartnersListOutputSchema,
+  adminPartnersUpdateInputSchema,
   adminPaymentsIssuesInputSchema,
   adminPaymentsIssuesOutputSchema,
   adminPaymentsReconcileInputSchema,
@@ -95,6 +100,7 @@ import {
 } from "./daily";
 import { feedbackItemSchema, feedbackSubmitResultSchema, submitFeedbackSchema } from "./feedback";
 import { flagsSchema } from "./flags";
+import { partnerApplicationSchema, partnerApplyInputSchema } from "./partners";
 import { pointsBalanceSchema } from "./points";
 import {
   powerUpsBuyInputSchema,
@@ -147,6 +153,7 @@ export type LimitClass =
   | "adView"
   | "vote"
   | "shop"
+  | "partnerApply"
   | "admin";
 
 export type RouteSpec = {
@@ -627,6 +634,20 @@ export const routeContract = {
     input: adminFeedbackMarkInputSchema,
     output: adminFeedbackRowSchema,
   },
+  "admin.partners.list": {
+    kind: "query",
+    level: "admin",
+    limit: "admin",
+    input: adminPartnersListInputSchema,
+    output: adminPartnersListOutputSchema,
+  },
+  "admin.partners.update": {
+    kind: "mutation",
+    level: "admin",
+    limit: "admin",
+    input: adminPartnersUpdateInputSchema,
+    output: partnerApplicationSchema,
+  },
   "admin.analytics.overview": {
     kind: "query",
     level: "admin",
@@ -683,12 +704,26 @@ export const routeContract = {
     input: none,
     output: adminFlagsListOutputSchema,
   },
+  "admin.flags.set": {
+    kind: "mutation",
+    level: "superAdmin",
+    limit: "admin",
+    input: adminFlagsSetInputSchema,
+    output: adminFlagRowSchema,
+  },
   "feedback.submit": {
     kind: "mutation",
     level: "protected",
     limit: "write",
     input: submitFeedbackSchema,
     output: feedbackSubmitResultSchema,
+  },
+  "partners.submit": {
+    kind: "mutation",
+    level: "public",
+    limit: "partnerApply",
+    input: partnerApplyInputSchema,
+    output: okSchema,
   },
   "feedback.listMine": {
     kind: "query",

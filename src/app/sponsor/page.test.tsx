@@ -9,18 +9,17 @@ vi.mock("~/features/shop/server", () => ({
 }));
 
 describe("/sponsor with sponsor_page off", () => {
-  it("renders the closed notice and the advertiser email, with no purchase UI", async () => {
+  it("renders the closed notice with no purchase UI and no advertiser section", async () => {
     const html = renderToStaticMarkup(await Sponsor({ searchParams: Promise.resolve({}) }));
 
     expect(html).toContain("Sponsoring is closed for now");
-    expect(html).toContain('id="advertise"');
-    expect(html).toContain("Put your brand on the board");
-    const mailto = `mailto:${site.legal.contactEmail}?subject=Doodle%20Request%20partnership`;
-    expect(html).toContain(`href="${mailto}"`);
+    expect(html).not.toContain('id="advertise"');
+    expect(html).not.toContain("Put your brand on the board");
+    expect(html).not.toContain(site.legal.contactEmail);
 
     expect(html).not.toMatch(/checkbox|I am 18 or older|Sponsor USD|checkout/i);
     expect(html).not.toContain("<button");
     const links = [...html.matchAll(/href="([^"]*)"/g)].map((match) => match[1]);
-    expect(links).toEqual(["/", mailto]);
+    expect(links).toEqual(["/"]);
   });
 });

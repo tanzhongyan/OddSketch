@@ -246,7 +246,19 @@ export function PaymentsScreen() {
 /** Connected Owner Feature Flags screen (`/admin/flags`). */
 export function FlagsScreen() {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const query = useQuery(trpc.admin.flags.list.queryOptions(undefined, { retry: false }));
+  const [toggleError, setToggleError] = useState<string | null>(null);
+  const setMutation = useMutation(
+    trpc.admin.flags.set.mutationOptions({
+      onSuccess: (row) => {
+        setToggleError(null);
+        showAuditToast({ title: `${row.name} is ${row.value ? "on" : "off"}` });
+        void queryClient.invalidateQueries({ queryKey: trpc.admin.flags.list.queryKey() });
+      },
+      onError: (err) => setToggleError(extractErrorInfo(err).message),
+    }),
+  );
 
   return (
     <FlagsView
@@ -254,6 +266,9 @@ export function FlagsScreen() {
       loading={query.isLoading}
       error={query.error ? extractErrorInfo(query.error) : null}
       onRetry={() => void query.refetch()}
+      onToggle={(name, value) => setMutation.mutate({ name, value })}
+      savingName={setMutation.isPending ? (setMutation.variables?.name ?? null) : null}
+      toggleError={toggleError}
     />
   );
 }

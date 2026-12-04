@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { PartnerApplication } from "../api/partners";
 import type { DoodleRequest, ReferenceImage, RequestPrizes } from "../api/requests";
 import type {
   AdminRoomView,
@@ -22,6 +23,22 @@ const USER_B = FIXTURE_IDS.userB;
 const CAMPAIGN_ID = FIXTURE_IDS.campaign;
 const AD_LEFT = FIXTURE_IDS.adLeft;
 const AD_RIGHT = FIXTURE_IDS.adRight;
+
+/** One partner application as staff see it. */
+export const partnerApplicationFixture = {
+  id: "5b0f3c1e-8a47-4d2b-9f61-3c2e7a9d1b40",
+  brand: "Grave Grounds Coffee",
+  contactName: "Ada Lee",
+  email: "ada@gravegrounds.example",
+  website: "https://gravegrounds.example/",
+  idea: "Draw our ghost mug at the beach",
+  timing: "month",
+  status: "new",
+  adminNote: null,
+  handledBy: null,
+  createdAt: "2026-11-20T09:00:00.000Z",
+  updatedAt: "2026-11-20T09:00:00.000Z",
+} satisfies PartnerApplication;
 
 /** A short valid drawing: one diagonal stroke. */
 export const fixtureDrawing: z.output<typeof drawingSchema> = [
@@ -346,7 +363,12 @@ export const routeFixtures = {
   },
   "sponsor.checkoutStatus": { status: "paid" },
   "sponsor.checkout": { url: "https://checkout.example.com/session/cs_test_123" },
-  "flags.get": { cosmetics_shop: true, sponsor_page: false, password_login: false },
+  "flags.get": {
+    cosmetics_shop: true,
+    sponsor_page: false,
+    password_login: false,
+    partner_form: true,
+  },
   "account.mergeGuest": { merged: true, points: 120, items: 1 },
   "admin.whoami": { step: "ready", role: "staff" },
   "admin.hideAd": { ok: true },
@@ -847,7 +869,22 @@ export const routeFixtures = {
     { name: "cosmetics_shop", value: false, safeDefault: false, source: "default" },
     { name: "sponsor_page", value: false, safeDefault: false, source: "default" },
     { name: "password_login", value: false, safeDefault: false, source: "default" },
+    { name: "partner_form", value: true, safeDefault: true, source: "default" },
   ],
+  "admin.flags.set": { name: "partner_form", value: false, safeDefault: true, source: "console" },
+  "partners.submit": { ok: true },
+  "admin.partners.list": {
+    items: [partnerApplicationFixture],
+    nextCursor: null,
+    newCount: 1,
+  },
+  "admin.partners.update": {
+    ...partnerApplicationFixture,
+    status: "approved",
+    adminNote: "Call on Monday",
+    handledBy: USER_B,
+    updatedAt: "2026-11-21T09:00:00.000Z",
+  },
   "feedback.submit": { success: true, id: 1 },
   "feedback.listMine": [
     {

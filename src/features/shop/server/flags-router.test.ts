@@ -15,6 +15,7 @@ vi.mock("~/shared/config/env", async (importOriginal) => {
   };
 });
 vi.mock("~/server/auth/players", () => ({ ensurePlayer: async () => {} }));
+vi.mock("./console-flags", () => ({ consoleFlags: { read: async () => ({}) } }));
 
 import { callerAs } from "~/server/api/test-session";
 import { flagsRouter } from "./flags-router";
@@ -22,23 +23,25 @@ import { flagsRouter } from "./flags-router";
 const call = () => callerAs(null, flagsRouter).get();
 
 describe("flags.get", () => {
-  it("answers a caller with no session with both flags off in production by default", async () => {
+  it("answers a caller with no session with each safe default in production", async () => {
     flagEnv.FEATURE_FLAGS_OVERRIDE = undefined;
     flagEnv.NODE_ENV = "production";
     await expect(call()).resolves.toEqual({
       cosmetics_shop: false,
       sponsor_page: false,
       password_login: false,
+      partner_form: true,
     });
   });
 
-  it("answers every flag off outside production when nothing is set", async () => {
+  it("answers each safe default outside production when nothing is set", async () => {
     flagEnv.FEATURE_FLAGS_OVERRIDE = undefined;
     flagEnv.NODE_ENV = "development";
     await expect(call()).resolves.toEqual({
       cosmetics_shop: false,
       sponsor_page: false,
       password_login: false,
+      partner_form: true,
     });
   });
 
@@ -50,6 +53,7 @@ describe("flags.get", () => {
       cosmetics_shop: true,
       sponsor_page: false,
       password_login: true,
+      partner_form: true,
     });
   });
 
@@ -61,6 +65,7 @@ describe("flags.get", () => {
       cosmetics_shop: false,
       sponsor_page: true,
       password_login: false,
+      partner_form: true,
     });
   });
 });

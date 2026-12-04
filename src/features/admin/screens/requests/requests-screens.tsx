@@ -11,9 +11,10 @@ import { extractErrorInfo } from "../../lib/format";
 import { RequestDetailView } from "./request-detail-view";
 import { RequestForm } from "./request-form";
 import {
-  defaultRequestFormValues,
   mapServerRequestError,
+  prefilledRequestFormValues,
   type RequestFieldErrors,
+  type RequestPrefill,
   type RequestStatus,
 } from "./request-helpers";
 import { RequestsListView } from "./requests-list-view";
@@ -65,8 +66,8 @@ export function RequestsListScreen() {
   );
 }
 
-/** Connected New Request screen (`/admin/requests/new`). */
-export function RequestNewScreen() {
+/** Connected New Request screen (`/admin/requests/new`), optionally prefilled from a partner. */
+export function RequestNewScreen({ prefill = {} }: { prefill?: RequestPrefill }) {
   const trpc = useTRPC();
   const router = useRouter();
   const [serverErrors, setServerErrors] = useState<RequestFieldErrors>({});
@@ -104,7 +105,7 @@ export function RequestNewScreen() {
 
       <RequestForm
         mode="create"
-        initialValues={defaultRequestFormValues()}
+        initialValues={prefilledRequestFormValues(prefill)}
         pending={createMutation.isPending}
         serverErrors={serverErrors}
         onSubmit={(payload) => createMutation.mutate(payload)}

@@ -30,7 +30,6 @@ export type {
 } from "./types";
 
 // UI exports
-export { AdvertiserSection } from "./components/advertiser-section";
 export { BillboardGridSkeleton } from "./components/billboard-grid";
 export { BillboardView } from "./components/billboard-view";
 export { CampaignView } from "./components/campaign-view";

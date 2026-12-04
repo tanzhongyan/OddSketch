@@ -27,7 +27,15 @@ import "~/features/cosmetics/server"; // registers the sponsor entitlement hook 
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
 import { recordAudit } from "~/server/auth/audit";
 import { db } from "~/server/db";
-import { inventory, orderStatusAudit, orders, players, webhookEvents } from "~/server/db/schema";
+import {
+  adminAudit,
+  flagSettings,
+  inventory,
+  orderStatusAudit,
+  orders,
+  players,
+  webhookEvents,
+} from "~/server/db/schema";
 
 const cleanup = {
   players: [] as string[],
@@ -208,10 +216,49 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
 
   it("admin.flags.list returns every registered flag with its safeDefault and source", async () => {
     const flags = await superCaller().admin.flags.list();
-    expect(flags.map((f) => f.name)).toEqual(["cosmetics_shop", "sponsor_page", "password_login"]);
+    expect(flags.map((f) => f.name)).toEqual([
+      "cosmetics_shop",
+      "sponsor_page",
+      "password_login",
+      "partner_form",
+    ]);
     for (const flag of flags) {
-      expect(flag.safeDefault).toBe(false);
-      expect(["global_config", "env_override", "default"]).toContain(flag.source);
+      expect(flag.safeDefault).toBe(flag.name === "partner_form");
+      expect(["global_config", "env_override", "console", "default"]).toContain(flag.source);
     }
+  });
+
+  it("admin.flags.set stores a console value, audits it and hides it from Staff", async () => {
+    const staffId = randomUUID();
+    await grantStaffForTest(staffId);
+    await expect(
+      callerAs(aal2Session(staffId)).admin.flags.set({ name: "partner_form", value: false }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    const caller = superCaller();
+    await expect(caller.admin.flags.set({ name: "partner_form", value: false })).resolves.toEqual({
+      name: "partner_form",
+      value: false,
+      safeDefault: true,
+      source: "console",
+    });
+    const listed = await caller.admin.flags.list();
+    expect(listed.find((f) => f.name === "partner_form")).toMatchObject({
+      value: false,
+      source: "console",
+    });
+    await caller.admin.flags.set({ name: "partner_form", value: true });
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.action, "flag.set"), eq(adminAudit.targetId, "partner_form")));
+    expect(audits.map((a) => a.detail)).toEqual(
+      expect.arrayContaining([
+        { before: true, after: false },
+        { before: false, after: true },
+      ]),
+    );
+    await db.delete(flagSettings).where(eq(flagSettings.name, "partner_form"));
   });
 });

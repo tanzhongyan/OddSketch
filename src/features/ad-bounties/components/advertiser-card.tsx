@@ -5,7 +5,7 @@ import { BOARD_COPY } from "../copy";
 
 const copy = BOARD_COPY.advertiser;
 
-/** The one advertiser card every Board screen ends with; "Partner with us" opens `/sponsor`. */
+/** The one advertiser card every Board screen ends with; "Partner with us" opens `/partner`. */
 export function AdvertiserCard() {
   return (
     <aside aria-labelledby="advertiser-card" className="w-full">

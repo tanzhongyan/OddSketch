@@ -86,6 +86,47 @@ export function defaultRequestFormValues(now = new Date()): RequestFormValues {
   };
 }
 
+/** Values a new Request starts from, such as a partner application's brand, website and idea. */
+export interface RequestPrefill {
+  brand?: string;
+  website?: string;
+  idea?: string;
+}
+
+/**
+ * The default form with the prefill applied. The idea becomes one line; nothing is cut, so the
+ * form's own checks show staff what to shorten.
+ */
+export function prefilledRequestFormValues(
+  prefill: RequestPrefill,
+  now = new Date(),
+): RequestFormValues {
+  const values = defaultRequestFormValues(now);
+  return {
+    ...values,
+    description: prefill.idea?.replace(/\s+/g, " ").trim() ?? values.description,
+    requesterName: prefill.brand?.trim() ?? values.requesterName,
+    link: prefill.website?.trim() ?? values.link,
+  };
+}
+
+/** Reads `brand`, `website` and `idea` from a page's search params, ignoring repeats and blanks. */
+export function requestPrefillFrom(
+  query: Record<string, string | string[] | undefined>,
+): RequestPrefill {
+  const read = (key: keyof RequestPrefill) => {
+    const value = query[key];
+    const text = Array.isArray(value) ? value[0] : value;
+    return text?.trim() ? text.slice(0, 1000) : undefined;
+  };
+  const prefill: RequestPrefill = {};
+  for (const key of ["brand", "website", "idea"] as const) {
+    const value = read(key);
+    if (value !== undefined) prefill[key] = value;
+  }
+  return prefill;
+}
+
 export function requestRowToFormValues(row: RequestRow): RequestFormValues {
   return {
     description: row.description,

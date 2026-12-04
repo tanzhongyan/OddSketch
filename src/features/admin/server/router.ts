@@ -5,6 +5,7 @@ import { analyticsRoutes } from "./analytics";
 import { dailyRoutes, themeFailRatesRoute } from "./daily";
 import { adminFeedbackRoutes } from "./feedback";
 import { auditRoutes, flagRoutes, paymentRoutes } from "./owner";
+import { adminPartnerRoutes } from "./partners";
 import { requestRoutes, requestsGroupRoutes } from "./requests";
 import { roomRoutes } from "./rooms";
 import { catalogRoutes, powerupRoutes } from "./shop";
@@ -29,6 +30,7 @@ export const adminRouter = createTRPCRouter({
   powerups: createTRPCRouter(powerupRoutes),
   users: createTRPCRouter(userRoutes),
   feedback: createTRPCRouter(adminFeedbackRoutes),
+  partners: createTRPCRouter(adminPartnerRoutes),
   analytics: createTRPCRouter(analyticsRoutes),
   staff: createTRPCRouter(staffRoutes),
   audit: createTRPCRouter(auditRoutes),

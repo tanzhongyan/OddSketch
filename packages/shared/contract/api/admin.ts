@@ -21,6 +21,7 @@ import {
 import { ROUNDS_PER_RUN, roundSchema } from "./daily";
 import { FEEDBACK_KINDS } from "./feedback";
 import { FLAG_NAMES, type FlagName } from "./flags";
+import { PARTNER_NOTE_MAX, partnerApplicationSchema, partnerStatusSchema } from "./partners";
 import {
   MAX_SLOTS,
   referenceImageSchema,
@@ -83,7 +84,9 @@ export const ADMIN_ACTIONS = [
   "user.ban",
   "user.unban",
   "feedback.mark",
+  "partner.update",
   "payment.reconcile",
+  "flag.set",
 ] as const;
 export const adminActionSchema = z.enum(ADMIN_ACTIONS);
 export type AdminAction = z.infer<typeof adminActionSchema>;
@@ -603,6 +606,31 @@ export const adminFeedbackMarkInputSchema = z.strictObject({
   handled: z.boolean(),
 });
 
+// ── Partner applications ─────────────────────────────────────────────────────
+
+export const adminPartnersListInputSchema = z.strictObject({
+  status: partnerStatusSchema.optional(),
+  q: z.string().trim().max(200).optional(),
+  cursor: cursorSchema.optional(),
+});
+export const adminPartnersListOutputSchema = z.strictObject({
+  items: z.array(partnerApplicationSchema),
+  nextCursor: cursorSchema.nullable(),
+  /** Applications still `new`, whatever the filter. */
+  newCount: z.number().int().min(0),
+});
+
+/** Changes the status, the private note, or both. A blank note clears it. */
+export const adminPartnersUpdateInputSchema = z
+  .strictObject({
+    id: uuidSchema,
+    status: partnerStatusSchema.optional(),
+    note: z.string().trim().max(PARTNER_NOTE_MAX).optional(),
+  })
+  .refine((input) => input.status !== undefined || input.note !== undefined, {
+    message: "Change the status or the note",
+  });
+
 // ── Analytics & Revenue ──────────────────────────────────────────────────────
 
 export const adminAnalyticsOverviewInputSchema = makeDateRangeSchema();
@@ -704,7 +732,7 @@ export const adminPaymentsReconcileOutputSchema = z.strictObject({
   after: orderStatusSchema,
 });
 
-export const FLAG_SOURCES = ["global_config", "env_override", "default"] as const;
+export const FLAG_SOURCES = ["global_config", "env_override", "console", "default"] as const;
 export const flagSourceSchema = z.enum(FLAG_SOURCES);
 export const adminFlagRowSchema = z.strictObject({
   name: z.enum(FLAG_NAMES as [FlagName, ...FlagName[]]),
@@ -713,6 +741,10 @@ export const adminFlagRowSchema = z.strictObject({
   source: flagSourceSchema,
 });
 export const adminFlagsListOutputSchema = z.array(adminFlagRowSchema);
+export const adminFlagsSetInputSchema = z.strictObject({
+  name: z.enum(FLAG_NAMES as [FlagName, ...FlagName[]]),
+  value: z.boolean(),
+});
 
 export type RequestRow = z.infer<typeof requestRowSchema>;
 export type RequestDetail = z.infer<typeof requestDetailSchema>;

@@ -7,6 +7,7 @@ import {
   campaigns,
   dailySubmissions,
   matchResults,
+  partnerApplications,
   productEvents,
   rooms,
   voteIssuances,
@@ -24,6 +25,7 @@ export const VOTE_ISSUANCES_RETENTION_MS = 24 * 60 * 60 * 1000;
 export const IMPRESSIONS_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 export const ADMIN_AUDIT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000;
 export const PRODUCT_EVENTS_RETENTION_MS = 400 * 24 * 60 * 60 * 1000;
+export const CLOSED_PARTNER_APPLICATIONS_RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
 
 export interface RetentionReport {
   strokesCleared: number;
@@ -35,6 +37,7 @@ export interface RetentionReport {
   impressionsDeleted: number;
   auditDeleted: number;
   productEventsDeleted: number;
+  partnerApplicationsDeleted: number;
   errors: Record<string, string>;
 }
 
@@ -64,6 +67,7 @@ export async function releaseExpiredRoomCode(
  * 5. Deletes `votes` whose campaign voting ended more than 30 days ago.
  * 6. Deletes `admin_audit` rows older than 365 days.
  * 7. Deletes `vote_issuances` older than 1 day and `ad_impressions` older than 90 days.
+ * 8. Deletes declined and archived `partner_applications` 180 days after their last change.
  *
  * Each rule executes independently in its own try/catch. A failing rule reports
  * its error in `errors` without halting subsequent rules.
@@ -79,6 +83,7 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     impressionsDeleted: 0,
     auditDeleted: 0,
     productEventsDeleted: 0,
+    partnerApplicationsDeleted: 0,
     errors: {},
   };
 
@@ -184,6 +189,22 @@ export async function runRetention(db: Db, now: Date): Promise<RetentionReport> 
     report.productEventsDeleted = deleted.length;
   } catch (error) {
     report.errors.productEvents = error instanceof Error ? error.message : String(error);
+  }
+
+  try {
+    const cutoff = new Date(now.getTime() - CLOSED_PARTNER_APPLICATIONS_RETENTION_MS);
+    const deleted = await db
+      .delete(partnerApplications)
+      .where(
+        and(
+          inArray(partnerApplications.status, ["declined", "archived"]),
+          lt(partnerApplications.updatedAt, cutoff),
+        ),
+      )
+      .returning({ id: partnerApplications.id });
+    report.partnerApplicationsDeleted = deleted.length;
+  } catch (error) {
+    report.errors.partnerApplications = error instanceof Error ? error.message : String(error);
   }
 
   return report;

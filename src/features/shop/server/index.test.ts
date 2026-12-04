@@ -6,6 +6,7 @@ vi.mock("~/shared/config/env", () => ({
 vi.mock("./edge-config", () => ({
   createEdgeFlagCache: () => ({ read: async () => ({ cosmetics_shop: true }) }),
 }));
+vi.mock("./console-flags", () => ({ consoleFlags: { read: async () => ({}) } }));
 
 import { isShopOpen } from "./index";
 
