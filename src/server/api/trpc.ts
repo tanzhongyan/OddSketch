@@ -7,6 +7,7 @@ import { resolveAdminAccess } from "~/server/auth/admin";
 import { recordAudit } from "~/server/auth/audit";
 import { isPlayerBanned } from "~/server/auth/bans";
 import { ensurePlayer } from "~/server/auth/players";
+import { createReadyCache } from "~/server/auth/ready-cache";
 import { db } from "~/server/db";
 import { logError, logRequest, requestIdFrom } from "~/server/log";
 import { env } from "~/shared/config/env";
@@ -80,6 +81,8 @@ const timingMiddleware = t.middleware(async ({ ctx, path, type, next }) => {
   return result;
 });
 
+const ensureReady = createReadyCache(ensurePlayer);
+
 export const createCallerFactory = t.createCallerFactory;
 export const createTRPCRouter = t.router;
 export const middleware = t.middleware;
@@ -92,7 +95,7 @@ export const protectedProcedure = publicProcedure.use(async ({ ctx, type, next }
   if (!ctx.session) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "Authentication required" });
   }
-  if ((await ensurePlayer(ctx.db, ctx.session)) === "merged") {
+  if ((await ensureReady(ctx.db, ctx.session)) === "merged") {
     throw new TRPCError({ code: "UNAUTHORIZED", message: "This guest session has been merged" });
   }
   if (type === "mutation" && (await isPlayerBanned(ctx.db, ctx.session.id))) {

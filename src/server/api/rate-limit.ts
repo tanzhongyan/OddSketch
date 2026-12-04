@@ -4,7 +4,7 @@ import type { Db } from "~/server/db";
 import { rateLimits } from "~/server/db/schema";
 import { logError } from "~/server/log";
 import { env } from "~/shared/config/env";
-import type { RateLimitResult } from "./memory-limiter";
+import { createMemoryRateLimiter, type RateLimitResult } from "./memory-limiter";
 import { middleware, RateLimitError } from "./trpc";
 
 export interface ClientIpOptions {
@@ -137,19 +137,60 @@ export async function consumeRateLimit(db: Db, spec: ConsumeSpec): Promise<RateL
   }
 }
 
+interface RateLimitOptions {
+  limit: number;
+  windowMs: number;
+  keyPrefix: string;
+  /** `memory` counts per server instance with no database write; `shared` holds across instances. */
+  store?: "shared" | "memory";
+}
+
+type MemoryLimiters = {
+  user: ReturnType<typeof createMemoryRateLimiter>;
+  ip: ReturnType<typeof createMemoryRateLimiter>;
+};
+
 /**
- * Middleware enforcing a shared-store rate limit. Compose after the auth procedure so the caller's
- * id is known: `.use(limits.<class>)`.
+ * Counts one call in this instance's memory: under the caller's id, and under its address at
+ * `IP_LIMIT_FACTOR` times the limit. Cheap enough for reads; each instance keeps its own counts.
  */
-function rateLimit(opts: { limit: number; windowMs: number; keyPrefix: string }) {
+function consumeMemoryRateLimit(
+  limiters: MemoryLimiters,
+  spec: Pick<ConsumeSpec, "userId" | "ip">,
+): RateLimitResult {
+  const results: RateLimitResult[] = [];
+  if (spec.userId) results.push(limiters.user.check(spec.userId));
+  if (spec.ip) results.push(limiters.ip.check(spec.ip));
+  const refused = results.find((result) => !result.allowed);
+  if (refused) return refused;
+  return results.reduce((low, next) => (next.remaining < low.remaining ? next : low));
+}
+
+/**
+ * Middleware enforcing a rate limit. Compose after the auth procedure so the caller's id is
+ * known: `.use(limits.<class>)`.
+ */
+function rateLimit(opts: RateLimitOptions) {
+  const memory: MemoryLimiters | null =
+    opts.store === "memory"
+      ? {
+          user: createMemoryRateLimiter({ limit: opts.limit, windowMs: opts.windowMs }),
+          ip: createMemoryRateLimiter({
+            limit: opts.limit * IP_LIMIT_FACTOR,
+            windowMs: opts.windowMs,
+          }),
+        }
+      : null;
   return middleware(async ({ ctx, next }) => {
-    const result = await consumeRateLimit(ctx.db, {
-      class: opts.keyPrefix,
-      limit: opts.limit,
-      windowMs: opts.windowMs,
-      userId: ctx.ownerId,
-      ip: clientIpFrom(ctx.headers),
-    });
+    const who = { userId: ctx.ownerId, ip: clientIpFrom(ctx.headers) };
+    const result = memory
+      ? consumeMemoryRateLimit(memory, who)
+      : await consumeRateLimit(ctx.db, {
+          class: opts.keyPrefix,
+          limit: opts.limit,
+          windowMs: opts.windowMs,
+          ...who,
+        });
     if (!result.allowed) {
       throw new TRPCError({
         code: "TOO_MANY_REQUESTS",
@@ -169,7 +210,7 @@ export const limits = {
   roomCreate: rateLimit({ limit: 10, windowMs: 600_000, keyPrefix: "room.create" }),
   roomJoin: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "room.join" }),
   adView: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "ad.view" }),
-  read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read" }),
+  read: rateLimit({ limit: 120, windowMs: 60_000, keyPrefix: "read", store: "memory" }),
   write: rateLimit({ limit: 30, windowMs: 60_000, keyPrefix: "write" }),
   shop: rateLimit({ limit: 20, windowMs: 3_600_000, keyPrefix: "shop" }),
   admin: rateLimit({ limit: 60, windowMs: 60_000, keyPrefix: "admin" }),
