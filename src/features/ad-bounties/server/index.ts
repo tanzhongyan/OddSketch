@@ -8,5 +8,7 @@ export {
   reviewReports,
   type StaffActor,
 } from "./admin";
+export { submitAd } from "./ads";
 export { advanceCampaign, seedCampaign, updateDraft } from "./campaigns";
 export { referencePicture } from "./reference";
+export { castVote, getDuel } from "./votes";

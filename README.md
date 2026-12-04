@@ -10,6 +10,8 @@ OddSketch is a doodle game you play in your browser. You draw on a small pixel c
 
 ## How to play
 
+![Drawing in a Daily Dig round: a circle on the canvas, the Ghost's live guess "circle 88%", and the Bury it button that hands the guess in.](public/readme/daily-dig.webp)
+
 1. Pick a mode on the home page.
 2. Draw with the pen. Pick a colour, switch pen size, erase, undo or clear.
 3. While you draw, the Ghost shows its best guess.
@@ -40,9 +42,13 @@ A burnt fuse costs a heart. Each answer works only once per match. The last play
 
 ## Doodle Requests and the Board
 
+![The Board: three open Doodle Requests, a ghost in a cocoa cup and a running loaf of bread as reference pictures, each with its requester, prizes and time left.](public/readme/board.webp)
+
 The Draw tab holds Doodle Requests. A Request asks everyone to draw one thing in 30 seconds. Some come with a reference picture.
 
 When drawing closes, players vote between two drawings at a time and earn points for voting. The favourite drawings get pinned to the Board. Tap one to watch it being drawn again.
+
+![A vote duel: the haunted loaf Request on the left and two players' loaf drawings side by side, each with a This one button.](public/readme/board-vote.webp)
 
 ## Free to play
 

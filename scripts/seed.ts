@@ -13,6 +13,7 @@ import { assertLocalDev } from "../src/shared/config/dev-guard";
 import { env } from "../src/shared/config/env";
 import { seedDevAccounts } from "./dev-accounts";
 import { assertDevAccountTarget, assertSeedTarget } from "./seed-guard";
+import { seedDemoRequests } from "./seed-requests";
 
 assertLocalDev();
 assertSeedTarget(process.env, process.argv.slice(2));
@@ -70,7 +71,10 @@ const powerUpRows = await seedPowerUps(db);
 
 const remote = process.argv.slice(2).includes("--allow-remote");
 let devAccounts = "dev accounts skipped for a remote target";
+let requests = "demo Requests skipped for a remote target";
 if (!remote) {
+  const seeded = await seedDemoRequests(db, new Date());
+  requests = `${seeded.created} of ${seeded.campaignIds.length} demo Requests added`;
   assertDevAccountTarget(process.env);
   devAccounts = (await supabaseAuthUp(env.NEXT_PUBLIC_SUPABASE_URL))
     ? await seedDevAccounts(db, env)
@@ -78,6 +82,6 @@ if (!remote) {
 }
 
 console.log(
-  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items and ${powerUpRows.inserted} power-ups added; ${devAccounts}`,
+  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items and ${powerUpRows.inserted} power-ups added; ${requests}; ${devAccounts}`,
 );
 process.exit(0);
