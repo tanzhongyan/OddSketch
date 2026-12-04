@@ -1,6 +1,7 @@
 import { AdSlot } from "~/shared/components/ad-slot";
 import { CorkBoard } from "~/shared/components/crayon/cork-board";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { BOARD_COPY } from "../copy";
 import type { PinnedDrawing } from "../types";
 import { BillboardGrid } from "./billboard-grid";
 
@@ -26,9 +27,7 @@ export function PinnedWall({
     <section aria-labelledby="pinned-wall" className={className}>
       <CorkBoard title={title} titleId="pinned-wall" panelClassName="flex flex-col gap-4 p-4">
         <StickerCard variant="panel" className="w-fit max-w-2xl px-3.5 py-2">
-          <p className="m-0 text-sm text-foreground">
-            Winning drawings from closed Requests. Hover or tab to one to watch it replay.
-          </p>
+          <p className="m-0 text-base text-foreground">{BOARD_COPY.pinnedNote}</p>
         </StickerCard>
 
         {pinned.length === 0 ? (

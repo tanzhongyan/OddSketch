@@ -5,7 +5,6 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { Button } from "~/shared/components/ui/button";
 import type { Duel } from "../types";
 import { DuelCard } from "./duel-card";
-import { HowVotingWorks } from "./how-voting-works";
 import { ReferencePicture } from "./reference-picture";
 
 export interface VoteDuelProps {
@@ -14,8 +13,6 @@ export interface VoteDuelProps {
   isCasting: boolean;
   /** Where "done" sends the player back to. */
   backHref: string;
-  /** Optional story override for the "How voting works" disclosure. */
-  noteDefaultOpen?: boolean;
   onPick(winnerId: string): void;
   onSkip(): void;
   onReport(adId: string): void;
@@ -23,15 +20,14 @@ export interface VoteDuelProps {
 
 /**
  * Blind 1v1 voting screen: reference picture and description beside the duel from 1024 px and
- * above it below that; two drawings side by side from 640 px and stacked below that; collapsible
- * "How voting works" note open on the first visit. Never exposes artist, rating or vote counts.
+ * above it below that; two drawings side by side from 640 px and stacked below that. Never exposes
+ * artist, rating or vote counts.
  */
 export function VoteDuel({
   duel,
   voted,
   isCasting,
   backHref,
-  noteDefaultOpen,
   onPick,
   onSkip,
   onReport,
@@ -49,7 +45,6 @@ export function VoteDuel({
             Back to the Request
           </CrayonLink>
         </StickerCard>
-        <HowVotingWorks defaultOpen={noteDefaultOpen} />
       </div>
     );
   }
@@ -75,16 +70,10 @@ export function VoteDuel({
         </StickerCard>
       </aside>
 
-      {/* Blind 1v1 duel & "How voting works" note */}
+      {/* Blind 1v1 duel */}
       <div className="flex min-w-0 flex-col gap-4">
         <StickerCard className="flex flex-col gap-4 p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <div>
-              <h2 className="m-0 font-heading text-3xl leading-tight">Pick the better drawing</h2>
-              <p className="m-0 mt-0.5 text-sm text-muted-foreground">
-                Tap one. Your votes decide what goes up on the wall.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1">
             <p
               role="status"
               className="m-0 rounded-[10px_4px_10px_4px] border-2 border-border bg-secondary px-3 py-1 font-pixel text-lg font-bold text-foreground"
@@ -125,8 +114,6 @@ export function VoteDuel({
             </Button>
           </div>
         </StickerCard>
-
-        <HowVotingWorks defaultOpen={noteDefaultOpen} />
       </div>
     </div>
   );

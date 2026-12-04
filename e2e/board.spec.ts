@@ -102,7 +102,7 @@ test("an unknown Request shows the empty grave", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "This grave is empty" })).toBeVisible();
 });
 
-test("the vote screen shows How voting works on first visit, judges 10 duels with a skip, and collapses on reload", async ({
+test("the vote screen keeps How it works collapsed until opened by keyboard, and judges 10 duels with a skip", async ({
   page,
 }) => {
   await page.goto("/board");
@@ -110,14 +110,16 @@ test("the vote screen shows How voting works on first visit, judges 10 duels wit
   await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002$/);
   await page.getByRole("link", { name: "Vote" }).click();
 
-  const noteToggle = page.getByRole("button", { name: "How voting works" });
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Pick the drawing you like more." }),
+  ).toBeVisible();
+  const noteToggle = page.getByRole("button", { name: "How it works" });
+  await expect(noteToggle).toHaveAttribute("aria-expanded", "false");
+  await noteToggle.focus();
+  await page.keyboard.press("Enter");
   await expect(noteToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    page.getByText("Every drawing gets 10 duels before any drawing gets more."),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Each counted vote earns 2 points when the Request closes, up to 40 a day."),
-  ).toBeVisible();
+  await expect(page.getByText("Every drawing gets 10 duels first.")).toBeVisible();
+  await expect(page.getByText("Each counted vote earns 2 points, up to 40 a day.")).toBeVisible();
 
   // Blind duel check: no artist names shown in main
   const voteText = (await page.locator("main").textContent()) ?? "";
@@ -130,22 +132,6 @@ test("the vote screen shows How voting works on first visit, judges 10 duels wit
     await page.getByRole("button", { name: `This one, the ${side} drawing` }).click();
     await expect(page.getByText(`${i + 1} judged`)).toBeVisible();
   }
-
-  // SPA return navigation: "How voting works" starts collapsed on revisit
-  await page.getByRole("link", { name: "Back", exact: true }).click();
-  await expect(page).toHaveURL(/\/board\/0b6f1c1e-3c7e-4f0a-9d53-1a1a1a1a0002$/);
-  await page.getByRole("link", { name: "Vote" }).click();
-  await expect(page.getByRole("button", { name: "How voting works" })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
-
-  // Reload: "How voting works" also starts collapsed after a full reload
-  await page.reload({ waitUntil: "networkidle" });
-  await expect(page.getByRole("button", { name: "How voting works" })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
 });
 
 test("opening vote on a live Request says Voting is not open yet", async ({ page }) => {
@@ -158,11 +144,18 @@ test("the admin area is a plain 404 until the staff gate exists", async ({ page 
   expect(response?.status()).toBe(404);
 });
 
-test("Draw copy never uses the sponsor words", async ({ page }) => {
+test("Draw copy never uses the sponsor words; only the advertiser card outside main does", async ({
+  page,
+}) => {
   await page.goto("/board");
   await expect(page.getByRole("heading", { name: "Open Requests" })).toBeVisible();
   const text = ((await page.locator("main").textContent()) ?? "").toLowerCase();
   expect(text).not.toMatch(/\b(ads?|advert|sponsor|brand|bounty)\b/);
+  const advertiser = page.getByRole("complementary", { name: "Put your brand on the board" });
+  await expect(advertiser.getByRole("link", { name: "Partner with us" })).toHaveAttribute(
+    "href",
+    "/sponsor#advertise",
+  );
 });
 
 test("the home notice board renders on CorkBoard and links to /board", async ({ page }) => {

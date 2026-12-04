@@ -9,6 +9,7 @@ export {
 } from "./lib/client-rules";
 export type { CampaignStatus } from "./lib/lifecycle";
 export { pairKey } from "./lib/pairing";
+export { BOARD_COPY } from "./copy";
 export type { SeedCampaignInput, SubmitAdInput } from "./schemas/ad-bounties";
 export {
   AD_ROUND_MS,
@@ -29,6 +30,7 @@ export type {
 } from "./types";
 
 // UI exports
+export { AdvertiserSection } from "./components/advertiser-section";
 export { BillboardGridSkeleton } from "./components/billboard-grid";
 export { BillboardView } from "./components/billboard-view";
 export { CampaignView } from "./components/campaign-view";

@@ -131,7 +131,7 @@ export function DrawAdForm({
         <StickerCard className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
           <p role="status" className="m-0 text-sm font-bold text-foreground">
             {!started
-              ? "You get 30 seconds once you press Start."
+              ? "Ready when you are."
               : timeUp
                 ? "Time is up. Send what you have."
                 : `${Math.ceil(msLeft / 1000)} seconds left`}
@@ -185,11 +185,9 @@ export function DrawAdForm({
               Start
             </CrayonButton>
           )}
-          <p className="m-0 text-sm text-muted-foreground">
-            {started && controller.strokes.length === 0 && !isSubmitting
-              ? "Draw something to send it."
-              : "We check drawings for safe content before they go up."}
-          </p>
+          {started && controller.strokes.length === 0 && !isSubmitting ? (
+            <p className="m-0 text-sm text-muted-foreground">Draw something to send it.</p>
+          ) : null}
         </StickerCard>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { BillboardView, RequestScreen } from "~/features/ad-bounties";
+import { BillboardView, BOARD_COPY, RequestScreen } from "~/features/ad-bounties";
 import { currentFlags } from "~/features/shop/server";
 
 export const metadata: Metadata = {
@@ -15,12 +15,8 @@ export default async function Board() {
   return (
     <RequestScreen
       title="Doodle Requests"
-      line={
-        <>
-          <b className="text-foreground">Solo</b>
-          <span className="max-[699px]:hidden"> · someone asked for a drawing, everyone votes</span>
-        </>
-      }
+      line={<b className="text-foreground">Solo</b>}
+      intro={BOARD_COPY.board}
       backHref="/"
       backLabel="All modes"
     >

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RequestScreen, VoteDuelView } from "~/features/ad-bounties";
+import { BOARD_COPY, RequestScreen, VoteDuelView } from "~/features/ad-bounties";
 
 type Props = { params: Promise<{ campaign: string }> };
 
@@ -14,12 +14,8 @@ export default async function VoteCampaign({ params }: Props) {
   return (
     <RequestScreen
       title="Doodle Requests"
-      line={
-        <>
-          <b className="text-foreground">Vote</b>
-          <span className="max-[699px]:hidden"> · pick the drawing you like more</span>
-        </>
-      }
+      line={<b className="text-foreground">Vote</b>}
+      intro={BOARD_COPY.vote}
       backHref={`/board/${campaign}`}
       backLabel="Back"
     >

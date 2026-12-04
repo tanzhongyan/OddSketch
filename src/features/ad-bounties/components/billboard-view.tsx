@@ -51,23 +51,15 @@ export function BillboardView({ supportHref = null }: { supportHref?: string | n
   return (
     <div className="flex flex-col gap-8">
       <section aria-labelledby="open-requests" className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 id="open-requests" className="m-0 font-heading text-4xl leading-tight">
-            Open Requests
-          </h2>
-          <p className="m-0 max-w-[60ch] text-base text-muted-foreground">
-            Pick a Request, draw it in 30 seconds or vote on what others drew. Winners earn points
-            and cosmetics, never cash.
-          </p>
-        </div>
+        <h2 id="open-requests" className="m-0 font-heading text-3xl leading-tight">
+          Open Requests
+        </h2>
 
         {open.length === 0 ? (
           <StickerCard variant="dashed" role="status" className="max-w-lg gap-2 py-5">
-            <h3 className="m-0 font-heading text-2xl">No Request is open right now</h3>
-            <p className="m-0">
-              New Requests land often. While you wait, browse the winning drawings pinned below.
-            </p>
-            <CrayonLink href="#pinned-wall">See the pinned wall</CrayonLink>
+            <h3 className="m-0 font-heading text-2xl">Nothing is open right now</h3>
+            <p className="m-0 text-lg">New Requests land often.</p>
+            <CrayonLink href="#pinned-wall">See past winners</CrayonLink>
           </StickerCard>
         ) : (
           <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 min-[700px]:grid-cols-2 min-[1180px]:grid-cols-3">
