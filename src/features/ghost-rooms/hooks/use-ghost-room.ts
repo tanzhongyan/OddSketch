@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useTRPCClient } from "~/trpc/react";
 import { realClock } from "../realtime/clock";
 import { initialRoomState, type RoomState, selectRole } from "../realtime/room-state";
 import { acquireRoomStore, createRoomStore, type RoomStore } from "../realtime/room-store";
@@ -27,16 +28,17 @@ export function useGhostRoom(code: string): GhostRoom {
   const [store, setStore] = useState<RoomStore | null>(null);
   const [available, setAvailable] = useState(true);
   const [missing, setMissing] = useState(false);
+  const client = useTRPCClient();
 
   useEffect(() => {
     let live = true;
-    void roomExists(code).then((exists) => {
+    void roomExists(code, client).then((exists) => {
       if (live) setMissing(!exists);
     });
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, client]);
 
   useEffect(() => {
     const lease = acquireRoomStore(code, () => {

@@ -2,6 +2,7 @@ import {
   type LobbyChannel,
   lobbyMessageSchema,
   type RoomChannel,
+  type RouteInput,
   serverMessageSchema,
 } from "@repo/shared/contract";
 import type { ZodType } from "zod";
@@ -46,21 +47,41 @@ export const openRoomChannel = (code: string): RoomChannel | null =>
 
 export const openLobbyChannel = (): LobbyChannel | null => open("/lobby", lobbyMessageSchema);
 
-/** False when the realtime server says no room has this code; true when it has one or cannot say. */
-export async function roomExists(code: string): Promise<boolean> {
-  const base = roomsBaseUrl();
-  if (!base) return true;
-  try {
-    const query = await token().then((t) => (t ? `?token=${encodeURIComponent(t)}` : ""));
-    const response = await fetch(`${base.replace(/^ws/, "http")}/rooms/${code}${query}`);
-    return response.status !== 404;
-  } catch {
-    return true;
-  }
-}
-
 /** The mock room server's port (`make mock-rooms`); it has no tRPC route behind it. */
 const MOCK_ROOMS_PORT = "8788";
+
+const isMockRooms = (base: string) => new URL(base.replace(/^ws/, "http")).port === MOCK_ROOMS_PORT;
+
+/** The slice of the tRPC client the room check calls; the client from `useTRPCClient` fits it. */
+export interface RoomLookupClient {
+  rooms: { lookup: { query(input: RouteInput<"rooms.lookup">): Promise<unknown> } };
+}
+
+/**
+ * False when no live room has this code; true when one has or nobody can say. The app asks
+ * `rooms.lookup` on its own origin; only the mock room server is asked directly.
+ */
+export async function roomExists(code: string, client: RoomLookupClient): Promise<boolean> {
+  const base = roomsBaseUrl();
+  if (!base) return true;
+  if (isMockRooms(base)) {
+    try {
+      const query = await token().then((t) => (t ? `?token=${encodeURIComponent(t)}` : ""));
+      const response = await fetch(`${base.replace(/^ws/, "http")}/rooms/${code}${query}`);
+      return response.status !== 404;
+    } catch {
+      return true;
+    }
+  }
+  try {
+    await ensureGuestSession();
+    await client.rooms.lookup.query({ code });
+    return true;
+  } catch (error) {
+    const data = (error as { data?: { code?: unknown; appCode?: unknown } }).data;
+    return data?.appCode !== "room_not_found" && data?.code !== "BAD_REQUEST";
+  }
+}
 
 /**
  * Rooms are created through `rooms.create`. The HTTP adapter stays only for e2e runs against the
@@ -69,7 +90,7 @@ const MOCK_ROOMS_PORT = "8788";
 export function browserRoomDirectory(client: RoomsClient): RoomDirectory | null {
   const base = roomsBaseUrl();
   if (!base) return null;
-  if (new URL(base.replace(/^ws/, "http")).port === MOCK_ROOMS_PORT) {
+  if (isMockRooms(base)) {
     return createHttpRoomDirectory(base, fetch.bind(globalThis), token);
   }
   return createTrpcRoomDirectory(client);

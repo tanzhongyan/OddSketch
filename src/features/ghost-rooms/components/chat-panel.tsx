@@ -21,12 +21,14 @@ export interface ChatPanelProps {
 export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) {
   const [text, setText] = useState("");
   const [cooling, setCooling] = useState(false);
-  const endRef = useRef<HTMLLIElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
   const lastId = lines.at(-1)?.id;
 
+  // Scroll only the log, never the page, so joining a room keeps the page at the top.
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when a new line lands
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "nearest" });
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
   }, [lastId]);
 
   useEffect(() => {
@@ -43,6 +45,7 @@ export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) 
     >
       <h3 className="m-0 font-heading text-2xl leading-tight">Room chat</h3>
       <div
+        ref={logRef}
         role="log"
         aria-live="polite"
         className="max-h-40 min-h-16 flex-1 overflow-y-auto text-sm min-[1180px]:max-h-none"
@@ -57,7 +60,6 @@ export function ChatPanel({ lines, selfId, onSend, className }: ChatPanelProps) 
               {line.text}
             </li>
           ))}
-          <li ref={endRef} aria-hidden="true" />
         </ul>
       </div>
       <form

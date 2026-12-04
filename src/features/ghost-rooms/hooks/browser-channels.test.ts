@@ -9,7 +9,7 @@ vi.mock("~/features/auth", () => ({
   getSupabaseBrowserClient: () => ({}),
 }));
 
-const { browserRoomDirectory } = await import("./browser-channels");
+const { browserRoomDirectory, roomExists } = await import("./browser-channels");
 
 /** Which adapter a base URL gets: the tRPC client is called, or the mock server over fetch. */
 async function adapterFor(url: string | null): Promise<"none" | "trpc" | "http"> {
@@ -46,5 +46,41 @@ describe("browserRoomDirectory", () => {
     ["no Worker address", null, "none"],
   ] as const)("for %s", async (_name, url, expected) => {
     expect(await adapterFor(url)).toBe(expected);
+  });
+});
+
+describe("roomExists", () => {
+  const lookupClient = (answer: () => Promise<unknown>) => {
+    const query = vi.fn(answer);
+    return { client: { rooms: { lookup: { query } } }, query };
+  };
+
+  it("asks rooms.lookup on the app's own origin for the real Worker, never the Worker itself", async () => {
+    base = "wss://rooms.example.com";
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const { client, query } = lookupClient(async () => ({ code: "ABCD" }));
+    expect(await roomExists("ABCD", client)).toBe(true);
+    expect(query).toHaveBeenCalledWith({ code: "ABCD" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("says no for room_not_found or a malformed code, and yes when it cannot tell", async () => {
+    base = "wss://rooms.example.com";
+    const failing = (data: unknown) => lookupClient(() => Promise.reject({ data })).client;
+    expect(await roomExists("ZZZZ", failing({ appCode: "room_not_found" }))).toBe(false);
+    expect(await roomExists("abc1", failing({ code: "BAD_REQUEST" }))).toBe(false);
+    expect(await roomExists("ABCD", failing({ code: "INTERNAL_SERVER_ERROR" }))).toBe(true);
+  });
+
+  it("asks the mock room server directly", async () => {
+    base = "ws://localhost:8788";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+    const { client, query } = lookupClient(async () => ({}));
+    expect(await roomExists("ZZZZ", client)).toBe(false);
+    expect(query).not.toHaveBeenCalled();
   });
 });
