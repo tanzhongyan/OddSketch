@@ -22,6 +22,9 @@ export const LOBBY_UPDATE_MS = 2000;
 /** One chat message per second per player; extras are dropped before they cost fan-out work. */
 export const CHAT_MIN_INTERVAL_MS = 1000;
 
+/** One room name change per connection per this interval; extras are dropped. */
+export const RENAME_MIN_INTERVAL_MS = 5000;
+
 /** A dropped phone keeps its seat this long. Longer holds keep idle rooms awake and billed for duration. */
 export const RECONNECT_GRACE_MS = 20000;
 

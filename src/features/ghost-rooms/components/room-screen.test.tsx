@@ -24,6 +24,13 @@ vi.mock("../hooks/use-room-power-up", () => ({
   useRoomPowerUp: () => ({ activePanel: null }),
 }));
 vi.mock("~/features/auth", () => ({ linkProvider: () => undefined }));
+vi.mock("~/features/shop", () => ({
+  PortsProvider: ({ children }: { children: React.ReactNode }) => children,
+  useMe: () => ({ isPending: false, data: undefined }),
+  useRename: () => ({ mutateAsync: async () => ({ handle: "" }) }),
+  renameErrorMessage: () => "",
+  nameCheckMessage: () => "",
+}));
 vi.mock("~/features/power-ups", () => ({
   DepthHintList: () => null,
   PeekPanel: () => null,

@@ -9,7 +9,7 @@ vi.mock("~/features/auth", () => ({
   getSupabaseBrowserClient: () => ({}),
 }));
 
-const { browserRoomDirectory, roomExists } = await import("./browser-channels");
+const { browserRoomDirectory, openRoomChannel, roomExists } = await import("./browser-channels");
 
 /** Which adapter a base URL gets: the tRPC client is called, or the mock server over fetch. */
 async function adapterFor(url: string | null): Promise<"none" | "trpc" | "http"> {
@@ -82,5 +82,27 @@ describe("roomExists", () => {
     const { client, query } = lookupClient(async () => ({}));
     expect(await roomExists("ZZZZ", client)).toBe(false);
     expect(query).not.toHaveBeenCalled();
+  });
+});
+
+describe("openRoomChannel", () => {
+  it("opens the room socket with the token and the player's handle in the query", async () => {
+    base = "wss://rooms.example.com";
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor(url: string) {
+          urls.push(url);
+        }
+        close() {}
+      },
+    );
+    const channel = openRoomChannel("ABCD", () => "Moody Teapot 4821");
+    await vi.waitFor(() => expect(urls).toHaveLength(1));
+    expect(urls[0]).toBe(
+      "wss://rooms.example.com/rooms/ABCD?token=tok&handle=Moody%20Teapot%204821",
+    );
+    channel?.close();
   });
 });

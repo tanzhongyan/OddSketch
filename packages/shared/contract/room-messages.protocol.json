@@ -441,6 +441,25 @@
           "proof"
         ],
         "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "rename"
+          },
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "type",
+          "handle"
+        ],
+        "additionalProperties": false
       }
     ]
   },
@@ -1788,7 +1807,8 @@
               "cannot_start",
               "pool_too_small",
               "public_rooms_full",
-              "room_closed"
+              "room_closed",
+              "invalid_name"
             ]
           }
         },

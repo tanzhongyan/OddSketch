@@ -1,4 +1,5 @@
 import type { Player } from "@repo/shared/contract";
+import type { ReactNode } from "react";
 import { CATALOGUE_SEED } from "~/features/cosmetics";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { cn } from "~/shared/lib/utils";
@@ -14,11 +15,13 @@ export interface PlayerSlotProps {
   player: Player | null;
   isHost?: boolean;
   isSelf?: boolean;
+  /** A control under the name, such as Change name on the player's own seat. */
+  action?: ReactNode;
   className?: string;
 }
 
 /** One seat in the lobby: the character, a clamped handle and Host, Ready and You tags. */
-export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProps) {
+export function PlayerSlot({ player, isHost, isSelf, action, className }: PlayerSlotProps) {
   if (!player) {
     return (
       <li
@@ -34,7 +37,7 @@ export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProp
   return (
     <li
       className={cn(
-        "flex min-h-14 min-w-0 items-center gap-2.5 rounded-xl border-3 border-border bg-card px-3 py-2",
+        "flex min-h-14 min-w-0 flex-wrap items-center gap-2.5 rounded-xl border-3 border-border bg-card px-3 py-2",
         !player.connected && "opacity-60",
         className,
       )}
@@ -79,6 +82,7 @@ export function PlayerSlot({ player, isHost, isSelf, className }: PlayerSlotProp
           )}
         </span>
       </span>
+      {action ? <div className="basis-full pl-[2.875rem]">{action}</div> : null}
     </li>
   );
 }

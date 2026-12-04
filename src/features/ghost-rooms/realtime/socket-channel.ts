@@ -24,7 +24,7 @@ export interface SocketLike {
 }
 
 export interface SocketChannelOptions<R extends { type: string }> {
-  /** Full `ws://` or `wss://` address without the token. */
+  /** Full `ws://` or `wss://` address without the token or handle. */
   url: string;
   schema: z.ZodType<R>;
   createSocket(url: string): SocketLike;
@@ -33,6 +33,17 @@ export interface SocketChannelOptions<R extends { type: string }> {
   getToken?(): Promise<string | null>;
   /** Refreshes the session once after a refused upgrade. Resolves true when a new token exists. */
   refreshToken?(): Promise<boolean>;
+  /** The player's display name at each connect, or null to let the server pick one. */
+  getHandle?(): string | null;
+}
+
+/** The address with the token and the display name, when there are any, in the query. */
+function addressOf(url: string, token: string | null, handle: string | null): string {
+  const query = [
+    token ? `token=${encodeURIComponent(token)}` : null,
+    handle ? `handle=${encodeURIComponent(handle)}` : null,
+  ].filter((part) => part !== null);
+  return query.length > 0 ? `${url}?${query.join("&")}` : url;
 }
 
 /**
@@ -60,7 +71,7 @@ export function createSocketChannel<S, R extends { type: string }>(
       token = null;
     }
     if (stopped) return;
-    const url = token ? `${options.url}?token=${encodeURIComponent(token)}` : options.url;
+    const url = addressOf(options.url, token, options.getHandle?.() ?? null);
     let opened = false;
     const current = options.createSocket(url);
     socket = current;

@@ -6,6 +6,7 @@ import type {
 } from "@repo/shared/contract";
 import {
   GUESS_BROADCAST_MS,
+  RENAME_MIN_INTERVAL_MS,
   STROKE_BATCH_MS,
   STROKE_OPS_MAX,
   SYNC_MIN_INTERVAL_MS,
@@ -99,6 +100,22 @@ describe("createRoomStore", () => {
     clock.advance(1000);
     expect(store.chat("again")).toBe(true);
     expect(store.chat("   ")).toBe(false);
+  });
+
+  it("sends a rename at once and holds a quick second one until the server would take it", () => {
+    const { clock, ch, store } = playing();
+    const renames = () => ch.sent.filter((m) => m.type === "rename");
+    store.rename("Moody Teapot");
+    expect(renames()).toEqual([{ type: "rename", handle: "Moody Teapot" }]);
+    clock.advance(1000);
+    store.rename("Moody Kettle");
+    store.rename("Moody Spoon");
+    expect(renames()).toHaveLength(1);
+    clock.advance(RENAME_MIN_INTERVAL_MS - 1000);
+    expect(renames()).toEqual([
+      { type: "rename", handle: "Moody Teapot" },
+      { type: "rename", handle: "Moody Spoon" },
+    ]);
   });
 
   it("asks for a sync once on a stroke gap", () => {

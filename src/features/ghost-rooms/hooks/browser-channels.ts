@@ -27,7 +27,11 @@ async function refresh(): Promise<boolean> {
   }
 }
 
-function open<S, R extends { type: string }>(path: string, schema: ZodType<R>) {
+function open<S, R extends { type: string }>(
+  path: string,
+  schema: ZodType<R>,
+  getHandle?: () => string | null,
+) {
   const base = roomsBaseUrl();
   if (!base) return null;
   return createSocketChannel<S, R>({
@@ -38,12 +42,18 @@ function open<S, R extends { type: string }>(path: string, schema: ZodType<R>) {
     createSocket: (url) => new WebSocket(url) as unknown as SocketLike,
     getToken: token,
     refreshToken: refresh,
+    getHandle,
   });
 }
 
-/** The room socket for a code, or null when no Worker address is configured. */
-export const openRoomChannel = (code: string): RoomChannel | null =>
-  open(`/rooms/${code}`, serverMessageSchema);
+/**
+ * The room socket for a code, or null when no Worker address is configured. `getHandle` gives the
+ * player's profile name at each connect, so a reconnect after a rename keeps the new name.
+ */
+export const openRoomChannel = (
+  code: string,
+  getHandle?: () => string | null,
+): RoomChannel | null => open(`/rooms/${code}`, serverMessageSchema, getHandle);
 
 export const openLobbyChannel = (): LobbyChannel | null => open("/lobby", lobbyMessageSchema);
 

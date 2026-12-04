@@ -5,9 +5,9 @@ import {
   DISPLAY_NAME_CHANGES_PER_DAY,
   DISPLAY_NAME_MAX,
   DISPLAY_NAME_MIN,
-  type DisplayNameCheck,
 } from "@repo/shared/contract";
 import { type ComponentProps, useState } from "react";
+import { nameCheckMessage } from "~/features/shop";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import {
   Dialog,
@@ -17,12 +17,6 @@ import {
 } from "~/shared/components/ui/dialog";
 import { Input } from "~/shared/components/ui/input";
 import { Label } from "~/shared/components/ui/label";
-
-const REASON_TEXT: Record<Exclude<DisplayNameCheck, { ok: true }>["reason"], string> = {
-  length: `Use ${DISPLAY_NAME_MIN} to ${DISPLAY_NAME_MAX} characters.`,
-  characters: "Use letters, numbers, spaces, _ or - only.",
-  blocked: "Pick a friendlier name.",
-};
 
 const INPUT_ID = "display-name";
 const HINT_ID = "display-name-hint";
@@ -130,7 +124,7 @@ function EditNameForm({ currentName, pending, serverError, onSave, onClose }: Ed
       onSave={() => {
         const checked = checkDisplayName(value);
         if (!checked.ok) {
-          setLocalError(REASON_TEXT[checked.reason]);
+          setLocalError(nameCheckMessage(checked));
           return;
         }
         if (checked.name === currentName) {

@@ -37,6 +37,7 @@ export const ROOM_ERROR_CODES = [
   "pool_too_small",
   "public_rooms_full",
   "room_closed",
+  "invalid_name",
 ] as const;
 export type RoomErrorCode = (typeof ROOM_ERROR_CODES)[number];
 

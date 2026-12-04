@@ -8,6 +8,7 @@ import type {
 import {
   CHAT_MIN_INTERVAL_MS,
   GUESS_BROADCAST_MS,
+  RENAME_MIN_INTERVAL_MS,
   STROKE_BATCH_MS,
   STROKE_OPS_MAX,
   SYNC_MIN_INTERVAL_MS,
@@ -26,6 +27,8 @@ export interface RoomStore {
   leave(): void;
   /** Returns false when the chat interval has not passed or chat is off, so the caller keeps the text. */
   chat(text: string): boolean;
+  /** Shows a new display name to the room; one inside RENAME_MIN_INTERVAL_MS of the last waits, latest wins. */
+  rename(handle: string): void;
   /** Submits the Holder's current top-1 guess for the running turn. */
   submit(guess: { label: string; confidence: number }): void;
   /** Sends a signed Purchase_Proof for a power-up in the running turn. */
@@ -61,6 +64,9 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
   let cancelGuess: (() => void) | null = null;
   let lastSentGuess: string | null = null;
   let lastChatAt = Number.NEGATIVE_INFINITY;
+  let lastRenameAt = Number.NEGATIVE_INFINITY;
+  let pendingRename: string | null = null;
+  let cancelRename: (() => void) | null = null;
   /** Every op the holder drew this turn, kept so a reconnect or room restart can send it all again. */
   let opLog: CanvasOp[] = [];
   let logTurnId: string | null = null;
@@ -204,6 +210,19 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
       send({ type: "chat", text: trimmed.slice(0, 140) });
       return true;
     },
+    rename(handle) {
+      pendingRename = handle;
+      const sendRename = () => {
+        cancelRename = null;
+        if (pendingRename === null) return;
+        lastRenameAt = clock.now();
+        send({ type: "rename", handle: pendingRename });
+        pendingRename = null;
+      };
+      const wait = RENAME_MIN_INTERVAL_MS - (clock.now() - lastRenameAt);
+      if (wait <= 0) sendRename();
+      else cancelRename ??= clock.setTimeout(sendRename, wait);
+    },
     submit(guess) {
       const id = turnId();
       if (id) channel.send({ type: "submit", turnId: id, ...guess });
@@ -240,6 +259,7 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
     dispose() {
       cancelFlush?.();
       cancelGuess?.();
+      cancelRename?.();
       stopResend();
       cancelSyncRetry?.();
       offMessage();

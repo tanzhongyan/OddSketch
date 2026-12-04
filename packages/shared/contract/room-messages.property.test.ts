@@ -114,6 +114,10 @@ const clientMessage: fc.Arbitrary<ClientMessage> = fc.oneof(
     turnId,
     proof: fc.string({ minLength: 1, maxLength: 512 }),
   }),
+  fc.record({
+    type: fc.constant("rename" as const),
+    handle: fc.string({ minLength: 1, maxLength: 40 }),
+  }),
 );
 
 const snapshot: fc.Arbitrary<MessageOf<ServerMessage, "snapshot">> = fc.record({

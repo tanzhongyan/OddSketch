@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTRPCClient } from "~/trpc/react";
 import { realClock } from "../realtime/clock";
 import { initialRoomState, type RoomState, selectRole } from "../realtime/room-state";
@@ -22,10 +22,13 @@ export type GhostRoom = {
 
 /**
  * The live room for `code`. One store (and one socket) per code per tab: a second mount shares
- * it, and the socket closes when the last component using it unmounts.
+ * it, and the socket closes when the last component using it unmounts. `handle` is the player's
+ * profile name, sent at each connect; the socket waits while it is `undefined` (still loading).
  */
-export function useGhostRoom(code: string): GhostRoom {
+export function useGhostRoom(code: string, handle: string | null | undefined): GhostRoom {
   const [store, setStore] = useState<RoomStore | null>(null);
+  const handleRef = useRef<string | null>(handle ?? null);
+  const handleKnown = handle !== undefined;
   const [available, setAvailable] = useState(true);
   const [missing, setMissing] = useState(false);
   const client = useTRPCClient();
@@ -41,8 +44,13 @@ export function useGhostRoom(code: string): GhostRoom {
   }, [code, client]);
 
   useEffect(() => {
+    handleRef.current = handle ?? null;
+  }, [handle]);
+
+  useEffect(() => {
+    if (!handleKnown) return;
     const lease = acquireRoomStore(code, () => {
-      const channel = openRoomChannel(code);
+      const channel = openRoomChannel(code, () => handleRef.current);
       if (!channel) return unavailableStore;
       return createRoomStore(channel, realClock);
     });
@@ -52,7 +60,7 @@ export function useGhostRoom(code: string): GhostRoom {
       lease.release();
       setStore(null);
     };
-  }, [code]);
+  }, [code, handleKnown]);
 
   const subscribe = useCallback(
     (listener: () => void) => (store ? store.subscribe(listener) : noopSubscribe()),
@@ -72,6 +80,7 @@ const unavailableStore: RoomStore = {
   start() {},
   leave() {},
   chat: () => false,
+  rename() {},
   submit() {},
   sendPowerUp() {},
   pushOp() {},

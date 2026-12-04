@@ -33,6 +33,7 @@ export type {
 export { PortsProvider, useProfilePort } from "./ports-provider";
 export { shopFlagFromQuery } from "./server/flag";
 export {
+  nameCheckMessage,
   PROFILE_KEY,
   renameErrorMessage,
   useBalance,

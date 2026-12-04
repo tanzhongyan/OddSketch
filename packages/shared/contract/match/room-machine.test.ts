@@ -938,3 +938,71 @@ describe("a mid-match leave", () => {
     expect(h.last("a", "turn_result")).toBeUndefined();
   });
 });
+
+describe("renaming", () => {
+  const handleOf = (h: ReturnType<typeof harness>, id: string) =>
+    h.state.players.find((p) => p.id === id)?.handle;
+
+  it("cleans the new name, applies it and shows it to everyone in the lobby", () => {
+    const h = harness();
+    h.join("a", A, "Ada");
+    h.join("b", B, "Bo");
+    h.reset();
+    h.send("b", { type: "rename", handle: "  Bo\u0007 Peep " });
+    expect(handleOf(h, B)).toBe("Bo Peep");
+    expect(h.last("a", "presence")?.players.find((p) => p.id === B)?.handle).toBe("Bo Peep");
+    expect(h.of("persist")).toHaveLength(1);
+  });
+
+  it("refuses a name the chat filter masks, a too long or a blank one, and keeps the old one", () => {
+    const h = harness();
+    h.join("a", A, "Ada");
+    h.reset();
+    h.send("a", { type: "rename", handle: "big shit" });
+    h.send("a", { type: "rename", handle: "x".repeat(41) });
+    h.send("a", { type: "rename", handle: " \u0007 " });
+    expect(handleOf(h, A)).toBe("Ada");
+    expect(h.inbox("a").filter((m) => m.type === "error")).toEqual([
+      { type: "error", code: "invalid_name" },
+      { type: "error", code: "invalid_name" },
+      { type: "error", code: "invalid_name" },
+    ]);
+    expect(h.last("a", "presence")).toBeUndefined();
+  });
+
+  it("takes one rename per connection every 5 s and drops the rest", () => {
+    const h = harness();
+    h.join("a", A, "Ada");
+    h.send("a", { type: "rename", handle: "Ada One" });
+    h.advance(4999);
+    h.send("a", { type: "rename", handle: "Ada Two" });
+    expect(handleOf(h, A)).toBe("Ada One");
+    h.advance(1);
+    h.send("a", { type: "rename", handle: "Ada Three" });
+    expect(handleOf(h, A)).toBe("Ada Three");
+  });
+
+  it("updates the public lobby card when the host renames", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.advance(5000);
+    h.send("a", { type: "rename", handle: "Ada Lovelace" });
+    expect(h.of("lobby").at(-1)?.card).toMatchObject({ hostHandle: "Ada Lovelace" });
+  });
+
+  it("ignores a rename mid-match and takes it again once the match has ended", () => {
+    const h = harness({ startingLives: 1 });
+    h.join("a", A, "Ada");
+    h.join("b", B, "Bo");
+    h.startMatch("b");
+    h.reset();
+    h.send("a", { type: "rename", handle: "Ada Mid Turn" });
+    expect(handleOf(h, A)).toBe("Ada");
+    expect(h.inbox("b")).toEqual([]);
+    h.advance(15_000);
+    expect(h.last("a", "match_end")).toBeDefined();
+    expect(h.state.phase).toBe("lobby");
+    h.send("a", { type: "rename", handle: "Ada After" });
+    expect(handleOf(h, A)).toBe("Ada After");
+  });
+});

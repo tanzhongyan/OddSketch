@@ -6,6 +6,7 @@ import { cn } from "~/shared/lib/utils";
 import type { RoomCategory } from "../lib/categories";
 import { PUBLIC_CAP_MESSAGE, startBlockerText } from "../lib/lobby-rules";
 import type { RoomState, selectRole } from "../realtime/room-state";
+import { ChangeName } from "./change-name";
 import { ChatPanel } from "./chat-panel";
 import { InviteLink } from "./invite-link";
 import { PlayerSlot } from "./player-slot";
@@ -22,6 +23,8 @@ export interface LobbyProps {
   onStart: () => void;
   onSettings: (settings: RoomSettings) => void;
   onChat: (text: string) => boolean;
+  /** Saves the player's new name; resolves to the refusal to show, or null once saved. */
+  onRename?: (name: string) => Promise<string | null>;
   className?: string;
 }
 
@@ -40,6 +43,7 @@ export function Lobby({
   onStart,
   onSettings,
   onChat,
+  onRename,
   className,
 }: LobbyProps) {
   const { settings, players } = state;
@@ -86,12 +90,18 @@ export function Lobby({
           <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
             {Array.from({ length: seats }, (_, i) => {
               const player = players[i] ?? null;
+              const isSelf = player !== null && player.id === state.selfId;
               return (
                 <PlayerSlot
                   key={player?.id ?? `open-${i}`}
                   player={player}
                   isHost={player?.id === state.hostId}
-                  isSelf={player?.id === state.selfId}
+                  isSelf={isSelf}
+                  action={
+                    isSelf && onRename ? (
+                      <ChangeName current={player.handle} onSave={onRename} />
+                    ) : null
+                  }
                 />
               );
             })}

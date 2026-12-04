@@ -31,6 +31,7 @@ export * from "./match/hearts";
 export * from "./match/host";
 export * from "./match/profanity";
 export * from "./match/room-bonus";
+export * from "./match/room-handle";
 export * from "./match/room-machine";
 export * from "./match/room-themes";
 export * from "./match/standings";

@@ -1,6 +1,5 @@
 import {
-  filterText,
-  HANDLE_MAX_CHARS,
+  cleanRoomHandle,
   lobbyCardsResponseSchema,
   ROOM_THEMES,
   roomCodeSchema,
@@ -60,12 +59,11 @@ const unauthorized = () => new Response(null, { status: 401 });
 
 /** A display handle from the query, cleaned and clamped; the identity never comes from here. */
 function handleFrom(url: URL, userId: string): string {
-  const raw = (url.searchParams.get("handle") ?? "").replace(/\p{Cc}/gu, "").trim();
   // Empty, over the contract's length, or masked by the chat filter: show a Ghost name instead.
-  if (!raw || raw.length > HANDLE_MAX_CHARS || filterText(raw) !== raw) {
-    return `Ghost ${userId.slice(0, 4).toUpperCase()}`;
-  }
-  return raw;
+  return (
+    cleanRoomHandle(url.searchParams.get("handle") ?? "") ??
+    `Ghost ${userId.slice(0, 4).toUpperCase()}`
+  );
 }
 
 function withUser(

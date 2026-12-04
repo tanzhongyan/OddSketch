@@ -123,6 +123,7 @@ export const clientMessageFixtures: ByType<ClientMessage> = {
   chat: { type: "chat", text: "that is a lovely snail" },
   sync_request: { type: "sync_request", fromSeq: 38 },
   power_up: { type: "power_up", turnId: "turn-7", proof: purchaseProofFixture.token },
+  rename: { type: "rename", handle: "Moody Teapot" },
 };
 
 /** The cleared form of `guess`: the Holder wiped the canvas. */

@@ -59,4 +59,22 @@ describe("player handles", () => {
     const a = await connect("HNDM", USERS.a, handle);
     expect((await a.waitFor("presence")).players[0]?.handle).toBe(handle);
   });
+
+  it("strips control characters and spaces around the query handle", async () => {
+    await initRoom("HNDN", USERS.a, roomSettings());
+    const a = await connect("HNDN", USERS.a, "  Moody\u0007 Teapot ");
+    expect((await a.waitFor("presence")).players[0]?.handle).toBe("Moody Teapot");
+  });
+
+  it("shows a lobby rename to everyone in the room", async () => {
+    await initRoom("HNDP", USERS.a, roomSettings());
+    const a = await connect("HNDP", USERS.a, "Ada");
+    const b = await connect("HNDP", USERS.b, "Pat");
+    await a.waitFor("presence", (m) => m.players.length === 2);
+    b.send({ type: "rename", handle: "Pat the Great" });
+    const seen = await a.waitFor("presence", (m) =>
+      m.players.some((p) => p.handle === "Pat the Great"),
+    );
+    expect(seen.players.find((p) => p.id === USERS.b)?.handle).toBe("Pat the Great");
+  });
 });

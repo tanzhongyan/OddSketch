@@ -58,6 +58,49 @@ test("two players join a room, the host starts, and the watcher sees the match",
   await guest.context().close();
 });
 
+test("a player joins under their profile name and changes it from the lobby", async ({
+  browser,
+}) => {
+  const host = await (
+    await browser.newContext({ viewport: { width: 375, height: 812 } })
+  ).newPage();
+  const guest = await (await browser.newContext()).newPage();
+
+  await host.goto("/rooms");
+  await host.getByRole("button", { name: "Create a room" }).click();
+  await host.getByRole("button", { name: "Create room", exact: true }).click();
+  await expect(host).toHaveURL(/\/rooms\/[A-Z]{4}$/);
+  const code = host.url().split("/").pop() ?? "";
+  const players = host.getByRole("region", { name: "Players" });
+  await expect(players.getByText("Moody Teapot 4821", { exact: true })).toBeVisible();
+  await guest.goto(`/rooms/${code}`);
+  await expect(host.getByRole("heading", { name: /Players 3 of 8/ })).toBeVisible();
+
+  const change = players.getByRole("button", { name: "Change name" });
+  await change.click();
+  const field = players.getByLabel("New name");
+  await expect(field).toBeFocused();
+  await field.fill("ab");
+  await field.press("Enter");
+  await expect(players.getByRole("alert")).toHaveText("Use 3 to 20 characters.");
+  expect((await analyzeSettled(host)).violations).toEqual([]);
+
+  await field.fill("Big Spoon");
+  await field.press("Enter");
+  await expect(change).toBeFocused();
+  await expect(players.getByText("Big Spoon", { exact: true })).toBeVisible();
+  const guestPlayers = guest.getByRole("region", { name: "Players" });
+  await expect(guestPlayers.getByText("Big Spoon", { exact: true })).toBeVisible();
+
+  await host.reload();
+  await expect(
+    host.getByRole("region", { name: "Players" }).getByText("Big Spoon", { exact: true }),
+  ).toBeVisible();
+
+  await host.context().close();
+  await guest.context().close();
+});
+
 for (const size of [
   { name: "phone", width: 375, height: 812 },
   { name: "desktop", width: 1440, height: 900 },

@@ -65,6 +65,7 @@ describe("message unions", () => {
       "chat",
       "sync_request",
       "power_up",
+      "rename",
     ]);
     expect(typesOf(serverMessageSchema)).toContain("submit_rejected");
     expect(typesOf(serverMessageSchema)).toContain("match_credited");

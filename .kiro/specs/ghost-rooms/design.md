@@ -61,6 +61,7 @@ The Contract_Package defines two Zod unions keyed on `type`. Every message passe
 | `power_up`       | Holder | at most once per turn      | `{ turnId, proof }`. The Purchase_Proof that `powerups.use` returns for a room context.                 |
 | `chat`           | anyone | `CHAT_MIN_INTERVAL_MS`     | Not stored.                                                                                             |
 | `sync_request`   | anyone | on gap, once per 2 s       |                                                                                                         |
+| `rename`         | player | `RENAME_MIN_INTERVAL_MS`   | `{ handle }`. Lobby only. Cleaned by `cleanRoomHandle`; a refused name answers `invalid_name`.          |
 
 | Server to client          | Notes                                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |

@@ -8,6 +8,7 @@ const TEXT: Record<string, string> = {
   invalid_settings: "Those settings are not allowed.",
   pool_too_small: GENERIC,
   public_rooms_full: "All public rooms are in use, so this room stays private.",
+  invalid_name: "The room could not use that name. Try another one.",
 };
 
 /** Plain text for a room error code; unknown codes get the generic start message. */

@@ -76,6 +76,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     /** The Purchase_Proof that `powerups.use` returned for this turn. */
     proof: z.string().min(1).max(POWERUP_PROOF_MAX_CHARS),
   }),
+  /** The player's new display name; the Room object cleans it with `cleanRoomHandle`. */
+  z.strictObject({ type: z.literal("rename"), handle: z.string().min(1).max(HANDLE_MAX_CHARS) }),
 ]);
 
 export const MATCH_END_REASONS = [
@@ -190,6 +192,7 @@ export const MESSAGE_SIZE_CAPS = {
   chat: 1024,
   sync_request: 256,
   power_up: 1024,
+  rename: 256,
   hello: 512,
   snapshot: 196_608,
   presence: 8192,

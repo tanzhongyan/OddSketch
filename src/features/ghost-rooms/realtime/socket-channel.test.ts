@@ -24,7 +24,13 @@ const P1 = "00000001-0000-4000-8000-000000000001";
 const hello = (version: number) =>
   JSON.stringify({ type: "hello", protocolVersion: version, playerId: P1, hostId: P1 });
 
-function setup(extra: { refresh?: () => Promise<boolean>; token?: string | null } = {}) {
+function setup(
+  extra: {
+    refresh?: () => Promise<boolean>;
+    token?: string | null;
+    handle?: () => string | null;
+  } = {},
+) {
   const clock = createFakeClock();
   const sockets: FakeSocket[] = [];
   const channel = createSocketChannel<{ type: "start" }, ServerMessage>({
@@ -38,6 +44,7 @@ function setup(extra: { refresh?: () => Promise<boolean>; token?: string | null 
     },
     getToken: async () => extra.token ?? null,
     refreshToken: extra.refresh,
+    getHandle: extra.handle,
   });
   const statuses: string[] = [];
   channel.onStatus((s) => statuses.push(s));
@@ -60,6 +67,25 @@ describe("createSocketChannel", () => {
     expect(t.received).toHaveLength(1);
     t.channel.send({ type: "start" });
     expect(t.sockets[0]?.sent).toEqual(['{"type":"start"}']);
+  });
+
+  it("sends the player's current handle with the token on every connect", async () => {
+    let handle: string | null = "Moody Teapot 4821";
+    const t = setup({ token: "tok", handle: () => handle });
+    await tick();
+    expect(t.sockets[0]?.url).toBe("ws://x/rooms/ABCD?token=tok&handle=Moody%20Teapot%204821");
+    t.sockets[0]?.onopen?.();
+    handle = "Zoë & Co";
+    t.sockets[0]?.onclose?.();
+    t.clock.advance(60_000);
+    await tick();
+    expect(t.sockets[1]?.url).toBe("ws://x/rooms/ABCD?token=tok&handle=Zo%C3%AB%20%26%20Co");
+  });
+
+  it("leaves the handle out when there is none", async () => {
+    const t = setup({ handle: () => null });
+    await tick();
+    expect(t.sockets[0]?.url).toBe("ws://x/rooms/ABCD");
   });
 
   it("goes outdated on a different protocol version and does not reconnect", async () => {

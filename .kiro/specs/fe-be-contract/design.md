@@ -129,6 +129,7 @@ Both unions are `z.discriminatedUnion("type", [...])`. The names and payloads fo
 | `chat`           | `{ text }` (140 characters at most)                                   |
 | `sync_request`   | `{ fromSeq }`                                                         |
 | `power_up`       | `{ turnId, proof }` (the Purchase_Proof string from `powerups.use`)   |
+| `rename`         | `{ handle }` (40 characters at most)                                  |
 
 | Server to client    | Payload                                                                                                               |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -359,7 +360,7 @@ The lines for `frontend-design-direction/tasks.md`, `ghost-rooms/` and `room-rea
 
 | Constant                  | Values                                                                                                                                         | Source                                                  |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `ROOM_ERROR_CODES`        | `room_full`, `not_host`, `settings_locked`, `public_rooms_full`, `room_closed`                                                                 | ghost-rooms design; room-realtime-do 3.5, 9.2           |
+| `ROOM_ERROR_CODES`        | `room_full`, `not_host`, `settings_locked`, `public_rooms_full`, `room_closed`, `invalid_name`                                                 | ghost-rooms design; room-realtime-do 3.5, 9.2           |
 | `SUBMIT_REJECT_REASONS`   | `off_theme`                                                                                                                                    | room-realtime-do 1.14                                   |
 | `POWER_UP_REJECT_REASONS` | `malformed`, `bad_signature`, `expired`, `wrong_player`, `wrong_room`, `wrong_turn`, `not_holder`, `not_allowed`, `power_up_limit`, `replayed` | power-ups design "Purchase_Proof"; room-realtime-do 8.9 |
 | `APP_ERROR_CODES`         | every `appCode` of "Error codes" below                                                                                                         | the specs named in that table                           |

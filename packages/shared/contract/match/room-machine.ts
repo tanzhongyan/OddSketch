@@ -10,7 +10,13 @@ import {
   type ProofKey,
   verifyProof,
 } from "../power-ups";
-import { CHAT_MIN_INTERVAL_MS, LOBBY_UPDATE_MS, RECONNECT_GRACE_MS, TURN_PAUSE_MS } from "../rates";
+import {
+  CHAT_MIN_INTERVAL_MS,
+  LOBBY_UPDATE_MS,
+  RECONNECT_GRACE_MS,
+  RENAME_MIN_INTERVAL_MS,
+  TURN_PAUSE_MS,
+} from "../rates";
 import {
   type ClientMessage,
   type MessageOf,
@@ -26,6 +32,7 @@ import { fuseMs } from "./fuse";
 import { addPoints, applyTurnResult, SURVIVAL_POINTS_PER_LAP } from "./hearts";
 import { electHost } from "./host";
 import { filterText } from "./profanity";
+import { cleanRoomHandle } from "./room-handle";
 import type { RoomTheme } from "./room-themes";
 import { evaluateEnd, rankStandings } from "./standings";
 import { nextHolder } from "./turn-order";
@@ -63,6 +70,8 @@ interface Connection {
   windowCount: number;
   invalidFrames: number;
   lastSyncAt: number;
+  /** When this connection last changed its name; absent in state saved before renames existed. */
+  lastRenameAt?: number | null;
 }
 
 export interface RoomState {
@@ -414,6 +423,7 @@ class Run {
           windowCount: 0,
           invalidFrames: 0,
           lastSyncAt: now,
+          lastRenameAt: null,
         },
       },
     };
@@ -612,7 +622,25 @@ class Run {
       }
       case "power_up":
         return;
+      case "rename":
+        return this.rename(conn, from, message.handle, now);
     }
+  }
+
+  /** A new display name, in the lobby only, at most once per `RENAME_MIN_INTERVAL_MS` a connection. */
+  rename(conn: ConnId, from: string, raw: string, now: number) {
+    const c = this.s.conns[conn];
+    if (!c || this.s.phase !== "lobby") return;
+    const last = c.lastRenameAt ?? null;
+    if (last !== null && now - last < RENAME_MIN_INTERVAL_MS) return;
+    if (!this.s.players.some((p) => p.id === from)) return;
+    const handle = cleanRoomHandle(raw);
+    if (handle === null) return this.error(conn, "invalid_name");
+    this.s = { ...this.s, conns: { ...this.s.conns, [conn]: { ...c, lastRenameAt: now } } };
+    this.updatePlayer(from, (p) => ({ ...p, handle }));
+    this.presence();
+    if (from === this.s.hostId) this.lobby(now);
+    this.persist();
   }
 
   settings(conn: ConnId, from: string, next: RoomSettings, now: number) {

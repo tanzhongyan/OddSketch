@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { CATALOGUE_SEED } from "~/features/cosmetics";
 import { fixturePlayers, LONG_HANDLE, makePlayer } from "../testing/room-fixtures";
+import { ChangeName } from "./change-name";
 import { PlayerSlot } from "./player-slot";
 
 const meta: Meta<typeof PlayerSlot> = {
@@ -18,6 +19,20 @@ export default meta;
 type Story = StoryObj<typeof PlayerSlot>;
 
 export const HostSelf: Story = { args: { player: fixturePlayers[0], isHost: true, isSelf: true } };
+/** The player's own seat in the lobby, with Change name under the handle. */
+export const SelfWithChangeName: Story = {
+  args: {
+    player: fixturePlayers[0],
+    isHost: true,
+    isSelf: true,
+    action: (
+      <ChangeName
+        current={fixturePlayers[0]?.handle ?? ""}
+        onSave={async (name) => (name.toLowerCase() === "taken" ? "Try another name." : null)}
+      />
+    ),
+  },
+};
 export const NotReady: Story = { args: { player: fixturePlayers[1] } };
 export const Open: Story = { args: { player: null } };
 export const Away: Story = {

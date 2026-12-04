@@ -1,6 +1,11 @@
 "use client";
 
-import type { PowerUpId } from "@repo/shared/contract";
+import {
+  DISPLAY_NAME_MAX,
+  DISPLAY_NAME_MIN,
+  type DisplayNameCheck,
+  type PowerUpId,
+} from "@repo/shared/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -38,6 +43,17 @@ export function useMe() {
   const port = useProfilePort();
   const scope = usePortsScope();
   return useQuery({ queryKey: scopedKey(PROFILE_KEY, scope), queryFn: () => port.me(), retry: 1 });
+}
+
+const NAME_CHECK_MESSAGES: Record<Exclude<DisplayNameCheck, { ok: true }>["reason"], string> = {
+  length: `Use ${DISPLAY_NAME_MIN} to ${DISPLAY_NAME_MAX} characters.`,
+  characters: "Use letters, numbers, spaces, _ or - only.",
+  blocked: "Pick a friendlier name.",
+};
+
+/** The plain sentence for a name `checkDisplayName` refused, shown before anything is sent. */
+export function nameCheckMessage(check: Exclude<DisplayNameCheck, { ok: true }>): string {
+  return NAME_CHECK_MESSAGES[check.reason];
 }
 
 const RENAME_MESSAGES: Record<string, string> = {

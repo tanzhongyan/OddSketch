@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { linkProvider } from "~/features/auth";
 import { SoundToggle } from "~/features/daily-dig";
 import { DepthHintList, PeekPanel, PowerUpButton } from "~/features/power-ups";
+import { PortsProvider, renameErrorMessage, useMe, useRename } from "~/features/shop";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
 import { RedeemDialog } from "~/shared/components/crayon/redeem-dialog";
 import { useDockHidden } from "~/shared/hooks/use-floating-dock";
@@ -28,7 +29,29 @@ const POWER_UP_NOTICE_MS = 3000;
 
 /** `/rooms/[code]`: one socket from lobby to results, and the screen that fits the room's phase. */
 export function RoomScreen({ code }: { code: string }) {
-  const { state, store, available, missing, role } = useGhostRoom(code);
+  return (
+    <PortsProvider>
+      <Room code={code} />
+    </PortsProvider>
+  );
+}
+
+function Room({ code }: { code: string }) {
+  const me = useMe();
+  const { state, store, available, missing, role } = useGhostRoom(
+    code,
+    me.isPending ? undefined : (me.data?.handle ?? null),
+  );
+  const rename = useRename();
+  // The profile keeps the name for next time; the room shows it to everyone at once.
+  const saveName = (name: string) =>
+    rename.mutateAsync(name).then(
+      ({ handle }) => {
+        store?.rename(handle);
+        return null;
+      },
+      (error: unknown) => renameErrorMessage(error),
+    );
   const reducedMotion = usePrefersReducedMotion();
   const banner = useExpiring(state.result, state.result?.turnId, RESULT_BANNER_MS);
   const hostNotice = useExpiring(
@@ -156,6 +179,7 @@ export function RoomScreen({ code }: { code: string }) {
         onStart={() => store?.start()}
         onSettings={(settings) => store?.updateSettings(settings)}
         onChat={chat}
+        onRename={saveName}
       />
     );
   }

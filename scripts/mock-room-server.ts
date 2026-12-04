@@ -8,6 +8,7 @@
  * token's unverified `sub`, or a fresh id. Start with `make mock-rooms` (port MOCK_ROOMS_PORT, 8788).
  */
 import {
+  cleanRoomHandle,
   createProofKey,
   decodeProof,
   type LobbyCard,
@@ -402,7 +403,7 @@ const server = Bun.serve({
     if (!upgrading) return json({ code });
     const claims = claimsOf(url.searchParams.get("token"));
     const guestParam = url.searchParams.get("guest") === "1";
-    const handle = url.searchParams.get("handle")?.trim().slice(0, 40) || `Guest ${guestNo++}`;
+    const handle = cleanRoomHandle(url.searchParams.get("handle") ?? "") ?? `Guest ${guestNo++}`;
     const user = {
       id: claims?.sub ?? crypto.randomUUID(),
       handle,

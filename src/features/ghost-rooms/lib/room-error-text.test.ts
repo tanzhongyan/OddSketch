@@ -13,4 +13,9 @@ describe("roomErrorText", () => {
   it("keeps the other known messages", () => {
     expect(roomErrorText("not_host")).toBe("Only the host can do that.");
   });
+  it("says a refused room name is about the name, not the start", () => {
+    expect(roomErrorText("invalid_name")).toBe(
+      "The room could not use that name. Try another one.",
+    );
+  });
 });
