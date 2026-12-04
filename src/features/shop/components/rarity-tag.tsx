@@ -45,22 +45,7 @@ export function RarityTag({
   );
 }
 
-/** A plain chip for events like Halloween or Request, or the gold Sponsor chip. */
-export function EventTag({
-  children,
-  sponsor = false,
-}: {
-  children: ReactNode;
-  sponsor?: boolean;
-}) {
-  return (
-    <span
-      className={cn(
-        tagClassName,
-        sponsor ? "border-rarity-ink bg-sponsor-gold text-rarity-ink" : "bg-card text-foreground",
-      )}
-    >
-      {children}
-    </span>
-  );
+/** A plain chip for a kind of item without a rarity, such as a power-up. */
+export function EventTag({ children }: { children: ReactNode }) {
+  return <span className={cn(tagClassName, "bg-card text-foreground")}>{children}</span>;
 }

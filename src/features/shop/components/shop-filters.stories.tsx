@@ -25,11 +25,11 @@ type Story = StoryObj<{ initial: Filters }>;
 
 export const All: Story = {};
 export const Frames: Story = {
-  args: { initial: { kind: "frame", rarities: [], sort: "sponsor" } },
+  args: { initial: { kind: "frame", rarities: [], sort: "type" } },
 };
 export const LimitedAndEpic: Story = {
-  args: { initial: { kind: "all", rarities: ["epic", "limited"], sort: "sponsor" } },
+  args: { initial: { kind: "all", rarities: ["epic", "limited"], sort: "type" } },
 };
 export const PowerUps: Story = {
-  args: { initial: { kind: "power-up", rarities: [], sort: "sponsor" } },
+  args: { initial: { kind: "power-up", rarities: [], sort: "type" } },
 };

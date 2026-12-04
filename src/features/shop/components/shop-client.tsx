@@ -79,8 +79,8 @@ export function openingEntry(
 type ShopSection = { key: string; label: string; entries: ShopEntry[] };
 
 /**
- * The grid's sections. Item type sort gives one section per kind, headed by its name. The other
- * sorts give one unheaded section, so sponsor and regular items sit in a single continuous grid.
+ * The grid's sections. Item type sort gives one section per kind, headed by its name and a rule.
+ * Rarity sort gives one unheaded section. Sponsor items share each section's grid as 2 by 2 tiles.
  */
 function shopSections(entries: ShopEntry[], sort: ShopSort): ShopSection[] {
   if (entries.length === 0) return [];
@@ -98,20 +98,6 @@ function shopSections(entries: ShopEntry[], sort: ShopSort): ShopSection[] {
       });
   }
   return sections;
-}
-
-/** A group's sponsor items and the rest, each keeping the order sortShop gave it. */
-export function splitSponsor(entries: ShopEntry[]): {
-  sponsor: ShopEntry[];
-  rest: ShopEntry[];
-} {
-  const sponsor: ShopEntry[] = [];
-  const rest: ShopEntry[] = [];
-  for (const entry of entries) {
-    if (entry.type === "cosmetic" && entry.item.obtain === "sponsor") sponsor.push(entry);
-    else rest.push(entry);
-  }
-  return { sponsor, rest };
 }
 
 function mergeFilterSearch(current: string, next: Filters): string {
@@ -351,9 +337,13 @@ export function ShopClient({
     }
     const sponsor = entry.item.obtain === "sponsor";
     return (
-      <li key={entryKey} className="min-w-0">
+      <li
+        key={entryKey}
+        data-sponsor={sponsor ? "" : undefined}
+        className={cn("min-w-0", sponsor && "col-span-2 min-[700px]:row-span-2")}
+      >
         <ItemCard
-          wide={sponsor}
+          feature={sponsor}
           item={entry.item}
           state={itemState(entry.item, context)}
           balance={context.balance}
@@ -443,40 +433,31 @@ export function ShopClient({
           <h2 id="shop-grid-heading" className="sr-only">
             Shop items
           </h2>
-          {groups.map((group, index) => {
-            const { sponsor, rest } = splitSponsor(group.entries);
-            return (
-              <section
-                key={group.key}
-                aria-labelledby={group.label ? `shop-group-${group.key}` : "shop-grid-heading"}
-                className={cn(index > 0 && "mt-6 border-t-2 border-dashed border-border pt-4")}
-              >
-                {group.label ? (
+          {groups.map((group, index) => (
+            <section
+              key={group.key}
+              aria-labelledby={group.label ? `shop-group-${group.key}` : "shop-grid-heading"}
+              className={cn(index > 0 && "mt-8")}
+            >
+              {group.label ? (
+                <div className="mb-3 flex items-center gap-3">
                   <h3
                     id={`shop-group-${group.key}`}
-                    className="mb-3 font-heading text-3xl leading-none"
+                    className="m-0 shrink-0 font-heading text-3xl leading-none"
                   >
                     {group.label}
                   </h3>
-                ) : null}
-                {sponsor.length > 0 ? (
-                  <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] min-[700px]:gap-4">
-                    {sponsor.map(renderEntry)}
-                  </ul>
-                ) : null}
-                {rest.length > 0 ? (
-                  <ul
-                    className={cn(
-                      "m-0 grid list-none grid-flow-dense grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] min-[700px]:gap-4",
-                      sponsor.length > 0 && "mt-3 min-[700px]:mt-4",
-                    )}
-                  >
-                    {rest.map(renderEntry)}
-                  </ul>
-                ) : null}
-              </section>
-            );
-          })}
+                  <span
+                    aria-hidden="true"
+                    className="h-0 min-w-6 flex-1 border-t-2 border-border"
+                  />
+                </div>
+              ) : null}
+              <ul className="m-0 grid list-none grid-flow-dense grid-cols-2 gap-3 p-0 min-[700px]:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] min-[700px]:gap-4">
+                {group.entries.map(renderEntry)}
+              </ul>
+            </section>
+          ))}
         </div>
       </div>
       <RedeemDialog

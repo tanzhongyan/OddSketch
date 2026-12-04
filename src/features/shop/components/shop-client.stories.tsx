@@ -20,15 +20,17 @@ const meta: Meta<{ scenario: Scenario; initialFilters?: ShopFilters }> = {
 export default meta;
 type Story = StoryObj<{ scenario: Scenario; initialFilters?: ShopFilters }>;
 
+/** The default view: one group per item type, each with a heading and a rule, sponsors first as 2 by 2 tiles. */
 export const All: Story = {};
+export const AllDark: Story = { globals: { theme: "dark" } };
 export const Filtered: Story = {
-  args: { initialFilters: { kind: "frame", rarities: ["limited"], sort: "sponsor" } },
+  args: { initialFilters: { kind: "frame", rarities: ["limited"], sort: "type" } },
 };
 export const EmptyFilter: Story = {
-  args: { initialFilters: { kind: "pen", rarities: ["unobtainable"], sort: "sponsor" } },
+  args: { initialFilters: { kind: "pen", rarities: ["unobtainable"], sort: "type" } },
 };
-export const SortedByType: Story = {
-  args: { initialFilters: { kind: "all", rarities: [], sort: "type" } },
+export const Characters: Story = {
+  args: { initialFilters: { kind: "character", rarities: [], sort: "type" } },
 };
 export const SortedByRarity: Story = {
   args: { initialFilters: { kind: "all", rarities: [], sort: "rarity" } },

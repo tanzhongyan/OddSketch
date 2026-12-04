@@ -40,11 +40,11 @@ const entries = [
 const ids = (filters: ShopFilters) => filterItems(entries, filters).map((entry) => entry.id);
 
 describe("parseFilters", () => {
-  it("opens on All, no rarity, Sponsor first", () => {
+  it("opens on All, no rarity, Item type", () => {
     expect(parseFilters(new URLSearchParams(""))).toEqual({
       kind: "all",
       rarities: [],
-      sort: "sponsor",
+      sort: "type",
     });
   });
   it("reads a kind and a comma list of rarities in their fixed order", () => {
@@ -57,10 +57,10 @@ describe("parseFilters", () => {
       rarities: [],
     });
   });
-  it("reads the sort and falls back to Sponsor first on an unknown value", () => {
-    expect(parseFilters(new URLSearchParams("sort=type")).sort).toBe("type");
+  it("reads the sort and falls back to Item type on an unknown or retired value", () => {
     expect(parseFilters(new URLSearchParams("sort=rarity")).sort).toBe("rarity");
-    expect(parseFilters(new URLSearchParams("sort=price")).sort).toBe("sponsor");
+    expect(parseFilters(new URLSearchParams("sort=price")).sort).toBe("type");
+    expect(parseFilters(new URLSearchParams("sort=sponsor")).sort).toBe("type");
   });
   it("falls back to All and drops unknown or repeated rarities", () => {
     expect(parseFilters(new URLSearchParams("kind=hats&rarity=shiny,rare,rare"))).toMatchObject({
@@ -72,42 +72,43 @@ describe("parseFilters", () => {
 
 describe("filtersToSearch", () => {
   it("writes nothing for the default", () => {
-    expect(filtersToSearch({ kind: "all", rarities: [], sort: "sponsor" })).toBe("");
+    expect(filtersToSearch({ kind: "all", rarities: [], sort: "type" })).toBe("");
   });
   it("round-trips through parseFilters, sort included", () => {
-    const filters: ShopFilters = { kind: "pen", rarities: ["rare", "unobtainable"], sort: "type" };
+    const filters: ShopFilters = {
+      kind: "pen",
+      rarities: ["rare", "unobtainable"],
+      sort: "rarity",
+    };
     const search = filtersToSearch(filters);
-    expect(search).toBe("?kind=pen&rarity=rare,unobtainable&sort=type");
+    expect(search).toBe("?kind=pen&rarity=rare,unobtainable&sort=rarity");
     expect(parseFilters(new URLSearchParams(search))).toEqual(filters);
   });
 });
 
 describe("filterItems", () => {
   it("keeps every cosmetic and every Offer on All", () => {
-    expect(ids({ kind: "all", rarities: [], sort: "sponsor" })).toEqual(
+    expect(ids({ kind: "all", rarities: [], sort: "type" })).toEqual(
       entries.map((entry) => entry.id),
     );
   });
   it("hides Offers while any rarity is picked", () => {
-    expect(ids({ kind: "all", rarities: ["limited"], sort: "sponsor" })).toEqual([
-      "drill",
-      "chart",
-    ]);
+    expect(ids({ kind: "all", rarities: ["limited"], sort: "type" })).toEqual(["drill", "chart"]);
   });
   it("keeps one kind, narrowed by the picked rarities", () => {
-    expect(ids({ kind: "frame", rarities: [], sort: "sponsor" })).toEqual([
+    expect(ids({ kind: "frame", rarities: [], sort: "type" })).toEqual([
       "tape",
       "chart",
       "paws",
       "gold",
     ]);
-    expect(ids({ kind: "frame", rarities: ["limited", "epic"], sort: "sponsor" })).toEqual([
+    expect(ids({ kind: "frame", rarities: ["limited", "epic"], sort: "type" })).toEqual([
       "chart",
       "paws",
     ]);
   });
   it("keeps Offers only on Power-ups and ignores rarities there", () => {
-    expect(ids({ kind: "power-up", rarities: ["epic"], sort: "sponsor" })).toEqual(["peek"]);
+    expect(ids({ kind: "power-up", rarities: ["epic"], sort: "type" })).toEqual(["peek"]);
   });
 });
 
@@ -126,18 +127,6 @@ describe("sortShop", () => {
   const order = (sort: ShopFilters["sort"], starters?: string[]) =>
     sortShop(sample, sort, new Set(starters ?? [])).map((entry) => entry.id);
 
-  it("puts sponsor items first, cheapest USD first, then regular items by points", () => {
-    expect(order("sponsor")).toEqual([
-      "goldie-two",
-      "goldie",
-      "peek",
-      "drill",
-      "paws",
-      "spade",
-      "tape",
-    ]);
-  });
-
   it("orders by type pen, frame, tool, character, power-up, sponsor first inside each type", () => {
     expect(order("type")).toEqual([
       "goldie-two",
@@ -148,6 +137,21 @@ describe("sortShop", () => {
       "goldie",
       "peek",
     ]);
+  });
+
+  it("orders rarity highest first inside a type, before price", () => {
+    const cheapCommon = { ...cosmetic("cheap-common", "tool", "common"), pricePoints: 100 };
+    const dearRare = { ...cosmetic("dear-rare", "tool", "rare"), pricePoints: 900 };
+    const sponsorTool = {
+      ...cosmetic("gold-tool", "tool", "unobtainable"),
+      sponsorTier: "usd-10",
+    };
+    const ids = sortShop(
+      [cheapCommon, dearRare, sponsorTool].map(cosmeticEntry),
+      "type",
+      new Set(),
+    ).map((entry) => entry.id);
+    expect(ids).toEqual(["gold-tool", "dear-rare", "cheap-common"]);
   });
 
   it("orders by rarity, starters after common, Offers last", () => {

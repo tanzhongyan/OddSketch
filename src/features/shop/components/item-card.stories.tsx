@@ -33,15 +33,39 @@ type Story = StoryObj<typeof ItemCard>;
 
 export const Redeemable: Story = {};
 export const TriedOn: Story = { args: { selected: true } };
+export const TriedOnDark: Story = { args: { selected: true }, globals: { theme: "dark" } };
 export const TooPoor: Story = { args: { state: "too-poor", item: pick("pointy-pete") } };
 export const Guest: Story = { args: { state: "guest-redeem" } };
 export const Owned: Story = { args: { state: "owned", item: pick("toast-ghost") } };
 export const Equipped: Story = {
   args: { state: "equipped", item: pick("wobble-spade"), starter: true },
 };
+export const EquippedEpicDark: Story = {
+  args: { state: "equipped", item: pick("paw-prints") },
+  globals: { theme: "dark" },
+};
 export const Refunded: Story = { args: { state: "revoked", item: pick("sticker-sheet") } };
 export const OnHold: Story = { args: { state: "suspended", item: pick("gold-sticker-pack") } };
 export const Sponsor: Story = { args: { state: "sponsor", item: pick("goldie") } };
+/** The 2 by 2 shop tile of a sponsor item, as it sits in a group. */
+export const SponsorFeature: Story = {
+  args: { state: "sponsor", item: pick("goldie"), feature: true },
+  decorators: [
+    (Story) => (
+      <div className="w-[360px]">
+        <Story />
+      </div>
+    ),
+  ],
+};
+export const SponsorFeatureDark: Story = {
+  ...SponsorFeature,
+  globals: { theme: "dark" },
+};
+export const SponsorFeatureTriedOn: Story = {
+  ...SponsorFeature,
+  args: { state: "owned", item: pick("goldie"), feature: true, selected: true },
+};
 export const RequestPrize: Story = { args: { state: "request", item: pick("espresso-auger") } };
 export const EventOnly: Story = { args: { state: "event", item: pick("playtester-ribbon") } };
 export const SoldOut: Story = {

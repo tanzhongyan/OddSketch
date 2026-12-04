@@ -35,7 +35,7 @@ export function OfferCard({
 }: OfferCardProps) {
   const Icon = ICONS[offer.id];
   return (
-    <ShopCardShell state={state} tried={selected} className={className}>
+    <ShopCardShell state={state} badge={selected ? "selected" : null} className={className}>
       <TryOnTitle
         name={offer.name}
         selected={selected}

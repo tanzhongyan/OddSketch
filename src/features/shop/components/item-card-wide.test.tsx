@@ -19,7 +19,7 @@ const goldie: Cosmetic = {
 };
 
 describe("ItemCard wide", () => {
-  it("rings a tried sponsor card in ink, not purple", () => {
+  it("badges a tried sponsor card and keeps its rarity edge", () => {
     const out = renderToStaticMarkup(
       <ItemCard
         wide
@@ -31,8 +31,10 @@ describe("ItemCard wide", () => {
         action={<span>Sponsor USD 4</span>}
       />,
     );
-    expect(out).toContain("outline-foreground");
-    expect(out).not.toContain("outline-brand-purple");
+    expect(out).toContain('data-badge="trying"');
+    expect(out).toContain("Sponsored");
+    expect(out).toContain("border-rarity-unobtainable-edge");
+    expect(out).not.toContain("border-sponsor-gold");
   });
 
   it("lays the picture on the left and the text and the caller's action on the right", () => {

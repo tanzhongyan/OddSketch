@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import type { RefObject } from "react";
-import { type Cosmetic, type CosmeticKind, ItemThumb } from "~/features/shop";
+import { type Cosmetic, type CosmeticKind, ItemThumb, StatusBadge } from "~/features/shop";
 import { Button } from "~/shared/components/ui/button";
 import { Dialog, DialogContent } from "~/shared/components/ui/dialog";
 import { cn } from "~/shared/lib/utils";
@@ -22,7 +22,7 @@ const edgeClasses: Record<Cosmetic["rarity"], string> = {
 };
 
 const tileClass =
-  "flex min-h-11 flex-col items-center gap-1 rounded-md border-3 bg-card p-2 text-center text-sm font-bold";
+  "relative flex min-h-11 flex-col items-center gap-1 rounded-md border-3 bg-card p-2 text-center text-sm font-bold";
 
 export interface PickerTiles {
   owned: PickerTile[];
@@ -51,7 +51,7 @@ export function PickerContent({ kind, tiles, pendingId, onEquip }: PickerContent
       {tiles.owned.length > 0 ? (
         <section aria-label="Yours" className="flex flex-col gap-2">
           <h3 className="m-0 font-heading text-xl">Yours</h3>
-          <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0 min-[700px]:grid-cols-4">
+          <ul className="m-0 grid list-none grid-cols-3 gap-x-2 gap-y-5 p-0 pt-2 min-[700px]:grid-cols-4">
             {tiles.owned.map(({ item, equipped }) => (
               <li key={item.id} className="min-w-0">
                 <Button
@@ -67,16 +67,17 @@ export function PickerContent({ kind, tiles, pendingId, onEquip }: PickerContent
                     tileClass,
                     "h-auto w-full gap-1 whitespace-normal",
                     edgeClasses[item.rarity],
-                    equipped && "outline-3 outline-offset-2 outline-brand-purple",
                   )}
                 >
+                  {equipped ? (
+                    <StatusBadge
+                      badge="equipped"
+                      className="-top-3 right-auto left-1/2 -translate-x-1/2 whitespace-nowrap"
+                    />
+                  ) : null}
                   <ItemThumb item={item} alt="" className="size-12" />
                   <span className="w-full break-words [overflow-wrap:anywhere]">{item.name}</span>
-                  {pendingId === item.id ? (
-                    <span>Equipping...</span>
-                  ) : equipped ? (
-                    <span>Equipped</span>
-                  ) : null}
+                  {pendingId === item.id ? <span>Equipping...</span> : null}
                 </Button>
               </li>
             ))}

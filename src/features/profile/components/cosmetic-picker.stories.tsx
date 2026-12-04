@@ -46,6 +46,7 @@ export const WithOwnedItem: Story = {
     tiles: pickerOf("character", FIXTURE_CATALOGUE, withSpoon, STARTER_SET, today),
   },
 };
+export const WithOwnedItemDark: Story = { ...WithOwnedItem, globals: { theme: "dark" } };
 export const OwnedOnly: Story = {
   args: {
     tiles: { ...pickerOf("tool", FIXTURE_CATALOGUE, starters, STARTER_SET, today), locked: [] },

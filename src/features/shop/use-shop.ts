@@ -3,7 +3,12 @@
 import type { PowerUpId } from "@repo/shared/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { appCodeOf, type CosmeticsListOutput, type PowerUpsListOutput } from "./ports";
+import {
+  appCodeOf,
+  type CosmeticsListOutput,
+  type PowerUpsListOutput,
+  type Profile,
+} from "./ports";
 import { useProfilePort, useShopPort } from "./ports-provider";
 import { withEquipped, withPowerUpPurchase, withPurchase } from "./view-model";
 
@@ -31,6 +36,30 @@ export function redeemErrorMessage(error: unknown): string {
 export function useMe() {
   const port = useProfilePort();
   return useQuery({ queryKey: PROFILE_KEY, queryFn: () => port.me(), retry: 1 });
+}
+
+const RENAME_MESSAGES: Record<string, string> = {
+  name_invalid: "That name can't be used. Try another one.",
+  rate_limited: "You can change your name 3 times a day. Try again tomorrow.",
+};
+
+/** The plain sentence for a failed rename, from the contract app code. */
+export function renameErrorMessage(error: unknown): string {
+  const code = appCodeOf(error);
+  return (code && RENAME_MESSAGES[code]) ?? "Could not save your name. Try again in a moment.";
+}
+
+/** profile.rename: on success the cached profile, and so the header, shows the new name at once. */
+export function useRename() {
+  const port = useProfilePort();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => port.rename(name),
+    onSuccess: ({ handle }) => {
+      client.setQueryData<Profile>(PROFILE_KEY, (old) => (old ? { ...old, handle } : old));
+      void client.invalidateQueries({ queryKey: PROFILE_KEY });
+    },
+  });
 }
 
 /** The catalogue, inventory, power-ups and balance with redeem and equip actions that patch cache. */

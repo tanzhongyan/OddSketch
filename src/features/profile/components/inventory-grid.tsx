@@ -40,7 +40,6 @@ export function InventoryGrid({ slots, onOpen }: InventoryGridProps) {
               {slot.item ? (
                 <ShopCardShell
                   state="equipped"
-                  tried={false}
                   rarity={slot.starter ? "starter" : slot.item.rarity}
                   className="flex-1"
                 >

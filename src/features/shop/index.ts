@@ -3,7 +3,7 @@
 // UI exports
 export { ProfilePortrait, sceneOf } from "./components/cosmetic-scene";
 export { ItemThumb } from "./components/item-art";
-export { ItemCard, ShopCardShell, TryOnTitle } from "./components/item-card";
+export { ItemCard, ShopCardShell, StatusBadge, TryOnTitle } from "./components/item-card";
 export { PointsPill } from "./components/points-pill";
 export { RarityTag } from "./components/rarity-tag";
 export { ShopSkeleton } from "./components/shop-client";
@@ -33,9 +33,11 @@ export { PortsProvider, useProfilePort } from "./ports-provider";
 export { shopFlagFromQuery } from "./server/flag";
 export {
   PROFILE_KEY,
+  renameErrorMessage,
   useBalance,
   useCharacterArt,
   useMe,
+  useRename,
   useShop,
 } from "./use-shop";
 export {

@@ -10,7 +10,6 @@ import {
 import { KIND_LABEL } from "../view-model";
 
 const SORT_LABEL: Record<ShopSort, string> = {
-  sponsor: "Sponsor first",
   type: "Item type",
   rarity: "Rarity",
 };

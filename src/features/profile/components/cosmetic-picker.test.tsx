@@ -76,6 +76,13 @@ describe("PickerContent", () => {
     expect(out).toContain('aria-pressed="true"');
   });
 
+  it("badges the equipped tile and keeps its rarity edge, with no purple outline", () => {
+    const out = html();
+    expect(out.match(/data-badge="equipped"/g)?.length).toBe(1);
+    expect(out).not.toContain("outline-brand-purple");
+    expect(out).toContain("border-rarity-common-edge");
+  });
+
   it("shows locked items greyed with a lock and links them to the shop tab of the kind", () => {
     const out = html();
     expect(out).toContain('href="/shop?kind=tool"');

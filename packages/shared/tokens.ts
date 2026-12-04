@@ -213,6 +213,13 @@ const contrastPairs: ContrastPair[] = [
   { foreground: "rarity-epic-edge", background: "card", minimum: 3.0 },
   { foreground: "rarity-limited-edge", background: "card", minimum: 3.0 },
   { foreground: "rarity-unobtainable-edge", background: "card", minimum: 3.0 },
+  { foreground: "rarity-common-edge", background: "background", minimum: 3.0 },
+  { foreground: "rarity-rare-edge", background: "background", minimum: 3.0 },
+  { foreground: "rarity-epic-edge", background: "background", minimum: 3.0 },
+  { foreground: "rarity-limited-edge", background: "background", minimum: 3.0 },
+  { foreground: "rarity-unobtainable-edge", background: "background", minimum: 3.0 },
+  { foreground: "rarity-ink", background: "sponsor-gold", minimum: 4.5 },
+  { foreground: "ring", background: "card", minimum: 3.0 },
 ];
 
 const oklchPattern = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/;

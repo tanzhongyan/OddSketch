@@ -10,8 +10,8 @@ import type { ShopEntry } from "./view-model";
 export const SHOP_KINDS = ["all", ...COSMETIC_KINDS, "power-up"] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
 
-/** The Sort control: it orders the grid and never filters it. */
-export const SHOP_SORTS = ["sponsor", "type", "rarity"] as const;
+/** The Sort control: it orders the grid and never filters it. Item type is the default. */
+export const SHOP_SORTS = ["type", "rarity"] as const;
 export type ShopSort = (typeof SHOP_SORTS)[number];
 
 export interface ShopFilters {
@@ -21,7 +21,7 @@ export interface ShopFilters {
   sort: ShopSort;
 }
 
-const DEFAULT_SORT: ShopSort = "sponsor";
+const DEFAULT_SORT: ShopSort = "type";
 export const DEFAULT_FILTERS: ShopFilters = { kind: "all", rarities: [], sort: DEFAULT_SORT };
 
 const isKind = (value: string | null): value is ShopKind =>
@@ -72,9 +72,11 @@ const OFFER_RANK = STARTER_RANK + 1;
 const NO_PRICE = Number.MAX_SAFE_INTEGER;
 
 /**
- * Orders the grid by the Sort control. Sponsor items come before regular items inside every
- * group; sponsor items sort by USD price (the tier order) and regular items by points. Ties
- * fall back to name. `starters` holds the ids everyone owns from the first visit.
+ * Orders the grid by the Sort control. Item type groups by kind in TYPE_ORDER; inside a kind,
+ * sponsor items come first, then rarity from highest to lowest. Rarity orders by rarity alone,
+ * sponsor items first inside each rarity. Sponsor items then sort by USD price (the tier order),
+ * regular items by points, and ties by name. `starters` holds the ids everyone owns from the
+ * first visit.
  */
 export function sortShop(
   entries: readonly ShopEntry[],
@@ -89,20 +91,19 @@ export function sortShop(
         : -1;
     const price =
       entry.type === "offer" ? entry.offer.pricePoints : (entry.item.pricePoints ?? NO_PRICE);
-    const primary = (() => {
-      if (sort === "sponsor") return 0;
-      if (sort === "type") {
-        return entry.type === "offer"
-          ? TYPE_ORDER.indexOf("power-up")
-          : TYPE_ORDER.indexOf(entry.item.kind as (typeof TYPE_ORDER)[number]);
-      }
+    const rarity = (() => {
       if (entry.type === "offer") return OFFER_RANK;
       if (starters.has(entry.item.id)) return STARTER_RANK;
       return RARITY_ORDER.indexOf(entry.item.rarity as (typeof RARITY_ORDER)[number]);
     })();
+    const kind =
+      entry.type === "offer"
+        ? TYPE_ORDER.indexOf("power-up")
+        : TYPE_ORDER.indexOf(entry.item.kind as (typeof TYPE_ORDER)[number]);
     return {
-      primary,
+      primary: sort === "type" ? kind : rarity,
       sponsorFirst: sponsor ? 0 : 1,
+      rarity: sort === "type" ? rarity : 0,
       price: sponsor ? (tierIndex < 0 ? NO_PRICE : tierIndex) : price,
       name: entry.type === "offer" ? entry.offer.name : entry.item.name,
     };
@@ -113,6 +114,7 @@ export function sortShop(
     return (
       x.primary - y.primary ||
       x.sponsorFirst - y.sponsorFirst ||
+      x.rarity - y.rarity ||
       x.price - y.price ||
       x.name.localeCompare(y.name)
     );

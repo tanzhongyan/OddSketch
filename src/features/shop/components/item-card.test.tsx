@@ -48,13 +48,21 @@ describe("ItemCard", () => {
     expect(out.indexOf("Try on Big Spoon")).toBeLessThan(out.indexOf("Redeem for 300 pts"));
     expect(html("redeemable", {}, { selected: true })).toContain('aria-pressed="true"');
   });
-  it("rings a tried card in ink, not purple", () => {
+  it("badges a tried card Trying on and draws no selection outline", () => {
     const tried = html("redeemable", {}, { selected: true });
-    expect(tried).toContain("outline-foreground");
-    expect(tried).not.toContain("outline-brand-purple");
+    expect(tried).toContain('data-badge="trying"');
+    expect(tried).toContain("Trying on");
+    expect(tried).toContain("border-rarity-common-edge");
+    expect(tried).not.toMatch(/(?<!focus-visible:)outline-(foreground|brand-purple)/);
   });
-  it("draws no ink ring on an untried card", () => {
-    expect(html("redeemable")).not.toContain("outline-foreground");
+  it("badges an equipped card Equipped, and Trying on wins while it is tried", () => {
+    expect(html("equipped")).toContain('data-badge="equipped"');
+    expect(html("equipped", {}, { selected: true })).toContain('data-badge="trying"');
+    expect(html("equipped", {}, { selected: true })).not.toContain('data-badge="equipped"');
+  });
+  it("shows no badge on a card that is neither tried nor equipped", () => {
+    expect(html("redeemable")).not.toContain("data-badge");
+    expect(html("owned")).not.toContain("data-badge");
   });
   it("has no Try on control where nothing can be tried", () => {
     expect(html("owned", {}, { tryOn: false })).not.toContain("Try on");
@@ -87,10 +95,32 @@ describe("ItemCard", () => {
       rarity: "unobtainable",
       obtain: "sponsor",
     });
-    expect(out).toContain(">Sponsor<");
+    expect(out).toContain("Sponsored");
     expect(out).toContain('href="/sponsor"');
     expect(out).toContain("Sponsor USD 4");
     expect(out).not.toContain(" pts");
+  });
+  it("never calls a sponsor item Unobtainable", () => {
+    const out = html("sponsor", {
+      pricePoints: null,
+      sponsorTier: "usd-4",
+      rarity: "unobtainable",
+      obtain: "sponsor",
+    });
+    expect(out).not.toMatch(/unobtainable</i);
+    expect(
+      html("request", { rarity: "unobtainable", obtain: "request", pricePoints: null }),
+    ).toMatch(/>unobtainable</);
+  });
+  it("shows no price for a sponsor tier outside the contract", () => {
+    const out = html("sponsor", {
+      pricePoints: null,
+      sponsorTier: "sgd-15",
+      rarity: "unobtainable",
+      obtain: "sponsor",
+    });
+    expect(out).toContain(">Sponsor<");
+    expect(out).not.toContain("SGD");
   });
   it("marks a Request reward as a Request prize", () => {
     const out = html("request", { id: "espresso-auger", pricePoints: null });
@@ -121,14 +151,15 @@ describe("ItemCard rarity edge", () => {
     expect(out).toContain("border-4");
     expect(out).toContain(edge);
   });
-  it("draws the sponsor gold edge on a sponsor card", () => {
+  it("keeps the rarity edge on a sponsor card, with no gold border", () => {
     const out = html("sponsor", {
       pricePoints: null,
       sponsorTier: "usd-4",
       rarity: "unobtainable",
       obtain: "sponsor",
     });
-    expect(out).toContain("border-4 border-sponsor-gold");
+    expect(out).toContain("border-4 border-rarity-unobtainable-edge");
+    expect(out).not.toContain("border-sponsor-gold");
   });
   it("draws no rarity edge on a starter card", () => {
     const out = renderToStaticMarkup(
