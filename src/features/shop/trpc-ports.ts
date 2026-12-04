@@ -30,7 +30,7 @@ export interface ShopClient {
     buy: Purchase<typeof powerUpsBuyInputSchema, typeof powerUpsBuyOutputSchema>;
   };
   points: { balance: Query<"points.balance"> };
-  profile: { me: Query<"profile.me"> };
+  profile: { me: Query<"profile.me">; rename: Mutation<"profile.rename"> };
   daily: { history: Query<"daily.history">; summary: Query<"daily.summary"> };
 }
 
@@ -51,6 +51,7 @@ export function createTrpcPorts(client: ShopClient, now: () => Date = () => new 
     },
     profile: {
       me: () => client.profile.me.query(undefined),
+      rename: (name) => client.profile.rename.mutate({ name }),
       history: (limit) => client.daily.history.query({ limit }),
       async streak() {
         const [latest] = await client.daily.history.query({ limit: 1 });

@@ -71,6 +71,15 @@ export function generateHandle(random: () => number): string {
   return `${adjective} ${noun} ${digits}`;
 }
 
+const GENERATED_HANDLE = new RegExp(
+  `^(?:${ADJECTIVES.join("|")}) (?:${NOUNS.join("|")}) [0-9]{4}$`,
+);
+
+/** True for a handle `generateHandle` could have made, so the player has not chosen a name. */
+export function isGeneratedHandle(handle: string): boolean {
+  return GENERATED_HANDLE.test(handle);
+}
+
 const STARTER_IDS = Object.values(STARTER_SET);
 const STARTER_SQL = sql.join(
   STARTER_IDS.map((id) => sql`${id}`),

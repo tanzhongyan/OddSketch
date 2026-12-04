@@ -22,6 +22,8 @@ export const APP_ERROR_CODES = [
   "banned",
   "vote_cap_reached",
   "pair_not_issued",
+  "name_invalid",
+  "rate_limited",
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
 
@@ -162,6 +164,14 @@ export const APP_ERROR_TABLE: Record<AppErrorCode, { trpc: TrpcErrorCode; when: 
   pair_not_issued: {
     trpc: "CONFLICT",
     when: "votes.cast for a pair the server did not issue to the voter, or whose issue expired",
+  },
+  name_invalid: {
+    trpc: "BAD_REQUEST",
+    when: "profile.rename with a name that fails checkDisplayName",
+  },
+  rate_limited: {
+    trpc: "TOO_MANY_REQUESTS",
+    when: "profile.rename after DISPLAY_NAME_CHANGES_PER_DAY changes in this UTC day",
   },
 };
 

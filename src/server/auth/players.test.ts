@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { generateHandle } from "./players";
+import { generateHandle, isGeneratedHandle } from "./players";
 
 const cycling = (values: number[]) => {
   let index = 0;
@@ -27,5 +27,24 @@ describe("generateHandle", () => {
         },
       ),
     );
+  });
+});
+
+describe("isGeneratedHandle", () => {
+  it("P7b: is true for every handle generateHandle makes", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 0, max: 0.999999, noNaN: true }), { minLength: 1 }),
+        (values) => {
+          expect(isGeneratedHandle(generateHandle(cycling(values)))).toBe(true);
+        },
+      ),
+    );
+  });
+
+  it("is false for a chosen name", () => {
+    for (const name of ["Pixel Pal", "Moody Teapot", "Moody Teapot 48210", "Wild Teapot 4821"]) {
+      expect(isGeneratedHandle(name), name).toBe(false);
+    }
   });
 });

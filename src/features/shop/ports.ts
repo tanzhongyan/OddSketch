@@ -63,9 +63,11 @@ export interface ShopPort {
   buyPowerUp(input: PowerUpBuyInput): Promise<{ balance: number; held: number }>;
 }
 
-/** profile.me, daily.history and the streak read of daily.summary. */
+/** profile.me, profile.rename, daily.history and the streak read of daily.summary. */
 export interface ProfilePort {
   me(): Promise<Profile>;
+  /** Rejects with `name_invalid` or `rate_limited`. */
+  rename(name: string): Promise<{ handle: string }>;
   history(limit: number): Promise<DailyHistory>;
   /** The streak of the latest played date, 0 when none. */
   streak(): Promise<number>;

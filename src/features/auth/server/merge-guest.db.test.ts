@@ -375,3 +375,39 @@ describe("mergeGuest", () => {
     );
   });
 });
+
+describe("mergeGuest display name", () => {
+  const handleOf = async (id: string) =>
+    (await db.select({ handle: players.handle }).from(players).where(eq(players.id, id)))[0]
+      ?.handle;
+  const withHandle = async (id: string, handle: string) => {
+    await db.update(players).set({ handle }).where(eq(players.id, id));
+  };
+
+  it("carries a guest's chosen name to a player who still has a generated one", async () => {
+    const player = await newPlayer();
+    await withHandle(player, "Moody Teapot 4821");
+    const guest = await newGuest();
+    await withHandle(guest.id, "Pixel Pal");
+    await merge(player, guest.token);
+    expect(await handleOf(player)).toBe("Pixel Pal");
+  });
+
+  it("keeps the player's own chosen name", async () => {
+    const player = await newPlayer();
+    await withHandle(player, "Captain Crayon");
+    const guest = await newGuest();
+    await withHandle(guest.id, "Pixel Pal");
+    await merge(player, guest.token);
+    expect(await handleOf(player)).toBe("Captain Crayon");
+  });
+
+  it("keeps the player's name when the guest never chose one", async () => {
+    const player = await newPlayer();
+    await withHandle(player, "Sleepy Otter 0042");
+    const guest = await newGuest();
+    await withHandle(guest.id, "Jolly Waffle 1234");
+    await merge(player, guest.token);
+    expect(await handleOf(player)).toBe("Sleepy Otter 0042");
+  });
+});

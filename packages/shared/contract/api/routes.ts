@@ -103,7 +103,7 @@ import {
   powerUpsUseInputSchema,
   powerUpsUseOutputSchema,
 } from "./power-ups";
-import { profileSchema } from "./profile";
+import { profileRenameInputSchema, profileRenameOutputSchema, profileSchema } from "./profile";
 import {
   adsListInputSchema,
   adsListOutputSchema,
@@ -290,6 +290,13 @@ export const routeContract = {
     limit: "read",
     input: none,
     output: profileSchema,
+  },
+  "profile.rename": {
+    kind: "mutation",
+    level: "protected",
+    limit: "write",
+    input: profileRenameInputSchema,
+    output: profileRenameOutputSchema,
   },
   "powerups.list": {
     kind: "query",

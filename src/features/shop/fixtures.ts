@@ -1,5 +1,6 @@
 import {
   type AppErrorCode,
+  checkDisplayName,
   POWER_UP_DEFS,
   POWER_UP_IDS,
   POWER_UP_SEED_PRICES,
@@ -84,6 +85,8 @@ interface World {
   inventory: InventoryItem[];
   held: Partial<Record<PowerUpId, number>>;
   history: DailyHistory;
+  /** Set by a rename; the fixture handle until then. */
+  handle?: string;
 }
 
 const owned = (
@@ -310,13 +313,23 @@ export function createFixturePorts(options: FixtureOptions = {}): Ports {
         await guard();
         return {
           id: "11111111-1111-4111-8111-111111111111",
-          handle: "Moody Teapot 4821",
+          handle: read().handle ?? "Moody Teapot 4821",
+          tag: null,
           linked,
           provider: linked ? "google" : null,
           equipped: equippedMap(read()),
           wins: linked ? 3 : 0,
           matches: linked ? 9 : 0,
         };
+      },
+      async rename(name: string) {
+        await guard();
+        const checked = checkDisplayName(name);
+        if (!checked.ok) throw new PortError("name_invalid");
+        const world = read();
+        world.handle = checked.name;
+        write(world);
+        return { handle: checked.name };
       },
       async history(limit: number) {
         await guard();

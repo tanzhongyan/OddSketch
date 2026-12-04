@@ -271,12 +271,14 @@ export const routeFixtures = {
   "profile.me": {
     id: USER_A,
     handle: "Moody Teapot 4821",
+    tag: null,
     linked: true,
     provider: "google",
     equipped,
     wins: 3,
     matches: 9,
   },
+  "profile.rename": { handle: "Pixel Pal" },
   "powerups.list": {
     powerUps: [
       {

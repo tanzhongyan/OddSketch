@@ -26,7 +26,10 @@ function fakeClient() {
       buy: procedure(routeFixtures["powerups.buy"]),
     },
     points: { balance: procedure(routeFixtures["points.balance"]) },
-    profile: { me: procedure(routeFixtures["profile.me"]) },
+    profile: {
+      me: procedure(routeFixtures["profile.me"]),
+      rename: procedure(routeFixtures["profile.rename"]),
+    },
     daily: {
       history: procedure(routeFixtures["daily.history"]),
       summary: procedure(routeFixtures["daily.summary"]),
@@ -92,6 +95,13 @@ describe("createTrpcPorts profile", () => {
     expect(profileSchema.safeParse(await profile.me()).success).toBe(true);
     expect(dailyHistorySchema.safeParse(await profile.history(7)).success).toBe(true);
     expect(client.daily.history.query).toHaveBeenCalledWith({ limit: 7 });
+  });
+
+  it("renames with the raw name and passes the stored handle back", async () => {
+    const client = fakeClient();
+    const { profile } = createTrpcPorts(asClient(client));
+    expect(await profile.rename(" Pixel Pal ")).toEqual(routeFixtures["profile.rename"]);
+    expect(client.profile.rename.mutate).toHaveBeenCalledWith({ name: " Pixel Pal " });
   });
 
   it("reads the streak from the summary of the latest played date", async () => {
