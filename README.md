@@ -1,64 +1,78 @@
 # OddSketch
 
-[![CI](https://github.com/tanzhongyan/OddSketch/actions/workflows/ci.yml/badge.svg)](https://github.com/tanzhongyan/OddSketch/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/tanzhongyan/OddSketch/actions/workflows/codeql.yml/badge.svg)](https://github.com/tanzhongyan/OddSketch/actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-
 Doodle it. An AI names your drawing. The rarer the answer, the deeper you dig.
 
-OddSketch is a doodle game for the browser. You draw on a small pixel canvas, an AI that runs on your own device guesses what you drew, and the guess decides what happens next. There is nothing to install, and you can play as a guest.
+![The OddSketch home page: a crayon hill with signs for Daily Dig, Ghost Rooms and Doodle Requests, a ghost with a spade, and billboards.](public/readme/home.webp)
 
-**Play it:** there is no public deployment yet. You can run the game locally with the steps in [DEVELOPMENT.md](DEVELOPMENT.md).
+OddSketch is a doodle game you play in your browser. You draw on a small pixel canvas, and a tiny AI on your own device guesses what it is.
+
+**Play now at [oddsketch.io](https://oddsketch.io).** There is nothing to install, and you can play as a guest.
 
 ## How to play
 
-1. Open the home page and pick a mode.
-2. Draw with the pen on the 320x240 canvas. Pick one of 16 colours, switch between a thin and a thick pen, erase, undo or clear.
-3. While you draw, the AI shows its current top guess. Press the submit button (`Bury it` or `Pass it`) to hand in that guess. You never pick from a list.
-4. A guess that fits the round's theme counts. Anything else fails the round.
-5. Play points go to your balance. Spend them on cosmetics and power-ups in the shop. Points are never sold.
+1. Pick a mode on the home page.
+2. Draw with the pen. Pick a colour, switch pen size, erase, undo or clear.
+3. While you draw, the Ghost shows its best guess.
+4. Press the big button to hand in that guess. You never pick from a list.
+5. A guess that fits the theme counts. Rarer answers score more.
 
-Guests can play the Daily Dig and join rooms. Link a Google account to keep your points, spend them in the shop, vote on Doodle Requests and win cosmetics.
+## Daily Dig
 
-## The three modes
+![A Daily Dig round: the shaft on the left, a circle on the canvas, the Ghost guessing "circle", and today's seven themes on the right.](public/readme/daily-dig.webp)
 
-### Daily Dig
+A solo run of seven rounds, with 30 seconds to draw each one. Everyone in the world gets the same seven themes that day.
 
-A solo run of 7 rounds, 30 seconds each. Everyone gets the same 7 themes on the same UTC day, for example "Down on the farm". Each theme has a fixed rarity for every answer: a common answer digs a few metres, a rare one digs deep, and the rarest digs 70 m. Your 7 drawings are stacked into one shaft, which you can read against nine layers from Sunny Lawn down to Candy Core at 400 m. At the end you get a share card to copy. One ranked run counts per day, and practice runs are unranked. Your streak counts every UTC day with a ranked round.
+Each answer that fits the theme digs your shaft deeper. A common answer digs a few metres, and the rarest digs 70 m. Your drawings stack into one shaft through layers of crayon earth.
 
-### Ghost Rooms
+You get one ranked run a day, and the day resets at 00:00 UTC. Practice runs are for fun and are not ranked. At the end, copy a share card for your group chat.
 
-A multiplayer party game for up to 8 players. A ghost passes between the living players in turn. When it reaches you, draw something in the current category and pass it on before your fuse burns out. A fuse that burns out costs a heart. Each answer can be used once per match, and rarer answers earn more points. The last player with hearts wins. Hosts choose public or private rooms, hearts, fuse length, categories and chat. Rooms run live over WebSockets.
+![The Daily Dig on a phone: the round timer, a house drawn on the canvas, the Ghost guessing house, and the Bury it button.](public/readme/daily-dig-mobile.webp)
 
-### Doodle Requests and the billboard
+## Ghost Rooms
 
-The Draw tab holds Doodle Requests. A Request is a short description, sometimes with a reference picture, posted by the team or a partner. Linked players draw a 30-second answer. When submissions close, players vote in one-on-one duels, picking the left or right drawing or skipping. The top drawings are pinned to the billboard, where hovering or long-pressing replays the drawing. Every approved drawing earns entry points, and the top places win cosmetics.
+![A Ghost Rooms match: two players with hearts, a pumpkin with a burning fuse, a house on the canvas, and the Pass it button.](public/readme/ghost-room.webp)
 
-## Shop and profile
+A live party game for 2 to 8 players. Share the four-letter room code to invite friends.
 
-Spend points in the shop on pen trails, tools for the dig, characters and profile frames, plus power-ups such as Peek, which shows real doodles of the rarest answer in the current theme. A day that used a power-up carries a "Dug with help" mark. The profile shows what you own, what you have equipped, your history and your power-up stock. Supporters can sponsor the game on the sponsor page for an exclusive cosmetic and bonus points.
+A ghost passes from player to player. When it reaches you, draw something in the category before the fuse burns out. Then pass it on.
 
-## Built for Kiroween
+A burnt fuse costs a heart. Each answer works only once per match. The last player with hearts wins.
 
-OddSketch is our entry in the Kiroween 2026 Resurrection category.
+## Doodle Requests and the Board
 
-Handheld doodle chat and 90s paint software died with their hardware. OddSketch brings them back to the web with three things they never had. An AI in your browser reads your doodle. A worldwide daily run of seven themes rewards the rarest answers. Brands pay for Doodle Requests that players answer with their own drawings.
+The Draw tab holds Doodle Requests. A Request asks everyone to draw one thing in 30 seconds. Some come with a reference picture.
 
-| Kiro feature         | How we use it                                                                                                                                                                   | Evidence for the write-up                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Steering             | Turn these product docs into product, tech and structure steering files; point Kiro at the repo's AGENTS.md rules                                                               | Before and after of a Kiro answer with and without steering |
-| Specs                | One spec per pillar (daily dig, ghost rooms, Doodle Requests) plus a shared canvas-engine spec, each with requirements, design and tasks                                        | Spec files, and how tasks mapped to commits                 |
-| Hooks                | On save: lint and typecheck the file. On spec task done: run affected tests. On schema change: generate the migration.                                                          | Hook files and time saved                                   |
-| Property-based tests | Tier-to-depth and layer lookup, stroke recording round-trip, points ledger never negative, OpenSkill ranking lists only entries with enough duels, no repeat answers in a match | Bugs PBT caught that unit tests missed                      |
-| MCP                  | Supabase MCP for schema and data checks; a browser MCP for responsive screenshots                                                                                               | Workflows MCP made possible                                 |
-| Powers               | Evaluate the available powers for Supabase, testing and frontend best practices                                                                                                 | Which powers we kept and why                                |
-| IDE vs CLI vs Crew   | IDE for spec work, CLI for hooks and batch runs; trial Crew for parallel pillar work                                                                                            | Comparison notes                                            |
+When drawing closes, players vote between two drawings at a time and earn points for voting. The favourite drawings get pinned to the Board. Tap one to watch it being drawn again.
+
+## Free to play
+
+![The Shop: a preview of your ghost and spade, filters for tools, characters, pens, frames and power-ups, and pen trails with their prices.](public/readme/shop.webp)
+
+Every mode is free, as a guest or signed in with Google. Sign in to keep your points, vote on Requests and spend points in the Shop.
+
+- **Points:** you earn them only by playing. Points are never sold.
+- **Shop:** spend points on pen trails, dig tools, characters, frames and power-ups. Looks never change your score.
+- **Power-ups:** Peek shows real doodles of the rarest answer in a theme. A day that used one carries a "Dug with help" mark.
+- **Sponsoring:** an optional one-off payment of USD 2, 4 or 10. You get an exclusive cosmetic and bonus points. Nothing renews.
+
+## Built with Kiro
+
+OddSketch is our entry for Kiroween 2026, in the Resurrection category. A team of three built it in nine days.
+
+Handheld doodle chat and 90s paint programs died with their hardware. OddSketch brings them back to the web with an AI judge and a daily worldwide dig.
+
+We built it with Kiro:
+
+- **Specs:** each feature started as a Kiro spec with requirements, a design and tasks. Read them in [`.kiro/specs/`](.kiro/specs/).
+- **Steering:** short product, tech and structure notes in [`.kiro/steering/`](.kiro/steering/) keep Kiro on our rules.
+- **Hooks:** [`.kiro/hooks/`](.kiro/hooks/) run the tests after each task and guard secret files from edits.
 
 ## For developers
 
-- [DEVELOPMENT.md](DEVELOPMENT.md): run the game locally, commands, environment variables, database workflow, Storybook.
-- [ARCHITECTURE.md](ARCHITECTURE.md): code map, request flow, stack and decisions.
-- [OPERATIONS.md](OPERATIONS.md): deploy, environments, integrations and the runbook.
-- [GAME_DESIGN.md](GAME_DESIGN.md) and [DESIGN.md](DESIGN.md): rules, economy, brand and motion.
+- [DEVELOPMENT.md](DEVELOPMENT.md): run the game on your machine.
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code fits together.
+- [OPERATIONS.md](OPERATIONS.md): deploys, services and the runbook.
+- [GAME_DESIGN.md](GAME_DESIGN.md): rules, modes and the points economy.
+- [DESIGN.md](DESIGN.md): brand, colours and motion.
 - [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
-- [LICENSE](LICENSE).
+- [LICENSE](LICENSE): MIT.
