@@ -18,4 +18,18 @@ describe("seed migration", () => {
     expect(cosmetics.match(/^\('/gm)).toHaveLength(53);
     expect(powerUps.match(/^\('/gm)).toHaveLength(3);
   });
+
+  it("seeds every sponsor item on a USD tier, the state 0002 moves older databases to", () => {
+    expect(seedMigrationSql()).not.toContain("'sgd-");
+    for (const [id, tier] of [
+      ["gold-sticker-pack", "usd-2"],
+      ["goldie", "usd-4"],
+      ["golden-spoon", "usd-10"],
+    ]) {
+      const row = seedMigrationSql()
+        .split("\n")
+        .find((line) => line.startsWith(`('${id}',`));
+      expect(row, id).toContain(`'${tier}'`);
+    }
+  });
 });
