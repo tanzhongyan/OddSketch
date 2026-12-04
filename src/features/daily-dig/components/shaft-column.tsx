@@ -184,14 +184,15 @@ export function ShaftView({
   const joltRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
   const scale = contentWidth > 0 ? contentWidth / SHAFT_VIEW_WIDTH : 1;
-  const facePx = SKY_PX + metres * SHAFT_PX_PER_METRE * scale;
-  const contentPx = SKY_PX + SHAFT_FLOOR_METRES * SHAFT_PX_PER_METRE * scale;
+  // Depth `m` measured from the top of the sky, where the face, tool and effects are placed.
+  const metresToPx = (m: number) => SKY_PX + m * SHAFT_PX_PER_METRE * scale;
+  const facePx = metresToPx(metres);
+  const contentPx = metresToPx(SHAFT_FLOOR_METRES);
   const camera = Math.min(
     Math.max(0, facePx - viewHeight * FACE_AT),
     Math.max(0, contentPx - viewHeight),
   );
   const layer = layerById(layerOf(metres));
-  const metresToPx = (m: number) => m * SHAFT_PX_PER_METRE * scale;
 
   useEffect(() => {
     if (!hit) return;
@@ -259,8 +260,8 @@ export function ShaftView({
               style={{
                 left: "30%",
                 width: "40%",
-                top: metresToPx(metres),
-                height: metresToPx(targetMetres - metres) + 2,
+                top: facePx,
+                height: metresToPx(targetMetres) - facePx + 2,
                 background: stratumFill(LAYERS.indexOf(layer) + 1),
               }}
             />
@@ -269,20 +270,16 @@ export function ShaftView({
             ref={flashRef}
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-[20%] h-3 bg-white opacity-0"
-            style={{ top: metresToPx(metres) - 6 }}
+            style={{ top: facePx - 6 }}
           />
           <div
             aria-hidden="true"
             className="absolute left-1/2 -translate-x-1/2 -translate-y-full text-pumpkin"
-            style={{ top: metresToPx(metres) }}
+            style={{ top: facePx }}
           >
             {tool ?? <Shovel className="size-10 rotate-[135deg]" strokeWidth={2.5} />}
           </div>
-          <div
-            aria-hidden="true"
-            className="absolute left-1/2 size-0"
-            style={{ top: metresToPx(metres) }}
-          >
+          <div aria-hidden="true" className="absolute left-1/2 size-0" style={{ top: facePx }}>
             {overlay}
           </div>
         </div>
