@@ -22,7 +22,7 @@ import {
   type RenderBillboard,
   useWide,
 } from "./hill-billboards";
-import { DesktopLand, StackedGround } from "./land";
+import { DesktopLand, GrassLayer, RiverBand, StackedGround } from "./land";
 import { Cloud, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
 import { NoticeBoard } from "./notice-board";
 import { RoomActions } from "./room-actions";
@@ -251,13 +251,26 @@ export function HomeModes({
     "absolute -inset-x-3 -top-[70px] bottom-0 -z-10 min-[700px]:-inset-x-6",
     "min-[1180px]:hidden",
   );
+  // Shortcut: the grass runs 9999 px down from the Daily Dig ground top; main clips it below 1180 px
+  // (overflow-clip above), so it reaches the page bottom without measuring. Upgrade: measure main if the page ever scrolls inside a box.
+  // SVGs do not stretch between left and right insets, so the width is set explicitly.
+  const grass = cn(
+    "-z-10 top-0 h-[9999px] -left-3 w-[calc(100%+24px)] min-[700px]:-left-6 min-[700px]:w-[calc(100%+48px)] min-[1180px]:hidden",
+  );
+  // A river band centred on the boundary between two zones, below 1180 px.
+  const riverBand = cn(
+    "-z-10 absolute -top-5 -left-3 w-[calc(100%+24px)] min-[700px]:-left-6 min-[700px]:w-[calc(100%+48px)] min-[1180px]:hidden",
+  );
   const zone = cn(
-    "group/zone flex min-w-0 flex-col",
+    "group/zone relative flex min-w-0 flex-col",
     "min-[1180px]:row-span-2 min-[1180px]:grid min-[1180px]:grid-rows-subgrid",
   );
 
   return (
-    <main data-paper="" className="relative isolate flex flex-1 flex-col overflow-x-clip">
+    <main
+      data-paper=""
+      className="relative isolate flex flex-1 flex-col overflow-x-clip max-[1180px]:overflow-clip"
+    >
       <ScribbleLayer />
       <WobbleFilter />
       <DesktopLand
@@ -309,6 +322,7 @@ export function HomeModes({
             </div>
           </div>
           <div data-paper="" className={cn(ground, "pt-0")}>
+            <GrassLayer id="home-one-grass" className={grass} />
             <StackedGround id="home-g-daily" className={cn(groundBand, "-bottom-[46px]")} />
             <div className="flex w-full flex-col items-start gap-3 pt-3.5 min-[700px]:pl-[clamp(0px,3vw,48px)]">
               <Link
@@ -327,6 +341,7 @@ export function HomeModes({
         </section>
 
         <section data-paper="" aria-labelledby="home-rooms" className={zone}>
+          <RiverBand className={riverBand} />
           <div data-paper="" className={cn(sky, "pt-[46px]")}>
             <ModeSign
               mode="multiplayer"
@@ -370,12 +385,12 @@ export function HomeModes({
             )}
           </div>
           <div data-paper="" className={ground}>
-            <StackedGround id="home-g-rooms" river className={cn(groundBand, "-bottom-[46px]")} />
             <RoomActions rooms={rooms} />
           </div>
         </section>
 
         <section data-paper="" aria-labelledby="home-draw" className={zone}>
+          <RiverBand className={riverBand} />
           <div data-paper="" className={cn(sky, "pt-[46px]")}>
             <ModeSign
               mode="draw"
@@ -391,7 +406,6 @@ export function HomeModes({
             <NoticeBoard request={request} />
           </div>
           <div data-paper="" className={ground}>
-            <StackedGround id="home-g-draw" className={groundBand} />
             <div className="flex flex-wrap items-center gap-2">
               {request ? (
                 <Link
@@ -414,7 +428,8 @@ export function HomeModes({
       </div>
 
       <HillRow wide={wide} renderBillboard={renderSlot} />
-      <div className="flex px-3 pb-3 min-[700px]:px-6">
+      {/* z-[2] lifts this row above the zones' grass, which is 9999 px tall below the Daily Dig ground. */}
+      <div className="relative z-[2] flex px-3 pb-3 min-[700px]:px-6">
         <LegalLinks />
       </div>
     </main>

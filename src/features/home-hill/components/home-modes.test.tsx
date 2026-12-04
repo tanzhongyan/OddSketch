@@ -118,3 +118,25 @@ describe("home billboards on the server", () => {
     expect(html).not.toContain("data-probe");
   });
 });
+
+describe("home one hill", () => {
+  const count = (html: string, attr: string) => html.split(attr).length - 1;
+
+  /** The opening tag of the element carrying `attr`, so its class list can be checked. */
+  const tagOf = (html: string, attr: string) =>
+    html.match(new RegExp(`<[^>]*${attr}[^>]*>`))?.[0] ?? "";
+
+  it("renders one grass layer below 1180 px and hides it from 1180 px up", () => {
+    const html = render();
+    expect(count(html, "data-grass-layer")).toBe(1);
+    expect(tagOf(html, "data-grass-layer")).toContain("min-[1180px]:hidden");
+  });
+
+  it("renders two river bands below 1180 px and hides them from 1180 px up", () => {
+    const html = render();
+    expect(count(html, "data-river-band")).toBe(2);
+    for (const band of html.match(/<[^>]*data-river-band[^>]*>/g) ?? []) {
+      expect(band).toContain("min-[1180px]:hidden");
+    }
+  });
+});

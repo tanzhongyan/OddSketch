@@ -200,19 +200,50 @@ export function DesktopLand({ className, extend = 0 }: { className?: string; ext
 const SW = 400;
 const SH = 240;
 
+/** Plain grass with speckles, filling the box it sits in. `id` keeps the pattern id unique on the page. */
+export function GrassLayer({ id, className }: { id: string; className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      data-grass-layer=""
+      className={cn("pointer-events-none absolute inset-0 size-full", className)}
+    >
+      <Speckles id={`${id}-front`} hatch="stroke-hill-front-hatch" dot="fill-hill-front-dot" />
+      <rect width="100%" height="100%" className="fill-hill-front" />
+      <rect width="100%" height="100%" fill={`url(#${id}-front)`} />
+    </svg>
+  );
+}
+
+/** A full-width river band, 40 px tall, in the same river style as the desktop river. */
+export function RiverBand({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 400 40"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+      data-river-band=""
+      className={cn("pointer-events-none block h-10 w-full overflow-visible", className)}
+    >
+      <River
+        points={[
+          [-20, 20],
+          [120, 16],
+          [280, 24],
+          [420, 18],
+        ]}
+      />
+    </svg>
+  );
+}
+
 /**
- * The ground behind one stacked place: a back hill and a front hill. `river` adds the river.
+ * The ground behind the Daily Dig place: a back hill and a front hill.
  * `id` keeps the speckle pattern ids unique on the page.
  */
-export function StackedGround({
-  id,
-  river = false,
-  className,
-}: {
-  id: string;
-  river?: boolean;
-  className?: string;
-}) {
+export function StackedGround({ id, className }: { id: string; className?: string }) {
   const back: Point[] = [
     [-20, 40],
     [120, 22],
@@ -237,16 +268,6 @@ export function StackedGround({
     >
       <SpeckleDefs prefix={id} />
       <Band points={back} w={SW} h={SH} fill="fill-hill-back" dots={`${id}-back`} />
-      {river ? (
-        <River
-          points={[
-            [-40, 66],
-            [100, 58],
-            [220, 66],
-            [440, 60],
-          ]}
-        />
-      ) : null}
       <Band points={front} w={SW} h={SH} fill="fill-hill-front" dots={`${id}-front`} />
     </svg>
   );
