@@ -61,15 +61,22 @@ Every mode is free, as a guest or signed in with Google. Sign in to keep your po
 
 ## Built with Kiro
 
-OddSketch is our entry for Kiroween 2026, in the Resurrection category. A team of three built it in nine days.
+OddSketch is our entry for Kiroween 2026, in the Resurrection category.
 
 Handheld doodle chat and 90s paint programs died with their hardware. OddSketch brings them back to the web with an AI judge and a daily worldwide dig.
 
-We built it with Kiro:
+### Kiro features we used
 
-- **Specs:** each feature started as a Kiro spec with requirements, a design and tasks. Read them in [`.kiro/specs/`](.kiro/specs/).
-- **Steering:** short product, tech and structure notes in [`.kiro/steering/`](.kiro/steering/) keep Kiro on our rules.
-- **Hooks:** [`.kiro/hooks/`](.kiro/hooks/) run the tests after each task and guard secret files from edits.
+- **Specs:** every feature began as a Kiro spec, with requirements, a design and a task list. Kiro then built it task by task, tests first. All of them are in [`.kiro/specs/`](.kiro/specs/).
+- **Bugfix specs:** for bugs, Kiro found the root cause first, then wrote a regression test that failed before the fix and passed after it.
+- **Skills:** reusable instruction packs. Ours walk an idea through questions and options into a spec, then into a plan, before any code is written.
+- **Steering:** short rule files that keep Kiro on our product, tech and testing rules. Some are always on, and others load only for the files they cover.
+- **Hooks:** actions that fire on agent events. Ours run the tests when a task ends, make the database migration when the schema changes, and block edits to secret files.
+- **MCP:** connects Kiro to outside tools. Ours lets it read and query the local Supabase database.
+- **Custom agents:** a reviewer agent checks each change against its spec and for code quality. It reports problems and never edits the code itself.
+- **[Conductor mode](https://kiro.dev/blog/conductor-mode/) in Kiro Crew:** we gave one conductor chat a goal. It split the goal into tasks on one board, ran them in parallel worker chats, checked every result against its spec, and sent mistakes back. It ran the full checks before every push.
+- **Memory:** Kiro Crew remembers the rules we set once and applies them in every later chat.
+- **Permissions:** the agent runs in a sandbox. It can't push to `main` or touch secrets, so every change goes through a branch or past us first.
 
 ## For developers
 
