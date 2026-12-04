@@ -1,18 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Share2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
+import { useShareSheet } from "~/shared/components/share";
 import { Input } from "~/shared/components/ui/input";
 import { cn } from "~/shared/lib/utils";
+import { invitePayload } from "../lib/share";
 
 export interface InviteLinkProps {
   url: string;
+  code: string;
   className?: string;
 }
 
-/** The room's invite link with a copy button that confirms in text. */
-export function InviteLink({ url, className }: InviteLinkProps) {
+/** The room's invite link with a copy button that confirms in text, and the share sheet. */
+export function InviteLink({ url, code, className }: InviteLinkProps) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const share = useShareSheet(useMemo(() => invitePayload(code), [code]));
 
   useEffect(() => {
     if (state === "idle") return;
@@ -42,6 +47,11 @@ export function InviteLink({ url, className }: InviteLinkProps) {
       >
         Copy invite link
       </CrayonButton>
+      <CrayonButton tone="secondary" onClick={share.open}>
+        <Share2 aria-hidden="true" />
+        Share invite
+      </CrayonButton>
+      {share.sheet}
       <span role="status" className="text-sm text-muted-foreground">
         {state === "copied"
           ? "Copied"

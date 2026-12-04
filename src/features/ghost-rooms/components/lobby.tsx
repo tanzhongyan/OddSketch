@@ -73,7 +73,7 @@ export function Lobby({
               <LabelTag tilt="left">Chat {settings.chatEnabled ? "on" : "off"}</LabelTag>
             ) : null}
           </div>
-          <InviteLink url={inviteUrl} />
+          <InviteLink url={inviteUrl} code={code} />
         </StickerCard>
 
         <StickerCard role="region" aria-label="Players" className="gap-2 py-4">

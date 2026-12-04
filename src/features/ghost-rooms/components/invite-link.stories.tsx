@@ -4,7 +4,7 @@ import { InviteLink } from "./invite-link";
 const meta: Meta<typeof InviteLink> = {
   title: "Ghost rooms/InviteLink",
   component: InviteLink,
-  args: { url: "https://oddsketch.example/rooms/ABCD" },
+  args: { url: "https://oddsketch.example/rooms/ABCD", code: "ABCD" },
   decorators: [
     (Story) => (
       <div className="max-w-xl">

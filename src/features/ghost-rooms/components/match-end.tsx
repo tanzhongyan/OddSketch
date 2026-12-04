@@ -1,11 +1,16 @@
-import { Crown, Ghost } from "lucide-react";
+import { Crown, Ghost, Share2 } from "lucide-react";
+import { useMemo } from "react";
 import { RatingAsk } from "~/features/feedback";
 import { CrayonButton } from "~/shared/components/crayon/crayon-button";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
+import { type SharePayload, useShareSheet } from "~/shared/components/share";
+import { paintToPng } from "~/shared/lib/canvas-card";
 import { cn } from "~/shared/lib/utils";
 import { clampHandle } from "../lib/handle";
+import { resultPayload } from "../lib/share";
 import type { EndView } from "../realtime/room-state";
 import { Podium } from "./podium";
+import { buildResultCard, paintResultCard } from "./result-card";
 
 export interface MatchEndProps {
   end: EndView;
@@ -24,10 +29,33 @@ const reasonText: Record<EndView["reason"], string> = {
   nobody_left: "Every ghost ran out of hearts.",
 };
 
+function ShareResultButton({ payload }: { payload: SharePayload }) {
+  const { open, sheet } = useShareSheet(payload);
+  return (
+    <>
+      <CrayonButton tone="secondary" onClick={open}>
+        <Share2 aria-hidden="true" />
+        Share result
+      </CrayonButton>
+      {sheet}
+    </>
+  );
+}
+
 /** The end of a match: the winner, the podium, points saved for linked players and a link prompt for guests. */
 export function MatchEnd({ end, selfId, isGuest, onLink, onAgain, className }: MatchEndProps) {
   const winner = end.standings.find((s) => s.playerId === end.winnerId);
   const mine = selfId ? end.credited?.[selfId] : undefined;
+  const sharePayload = useMemo(
+    () =>
+      resultPayload(end, selfId, () => {
+        const card = buildResultCard(end, selfId);
+        return card
+          ? paintToPng((canvas) => paintResultCard(card, canvas), "oddsketch-ghost-rooms.png")
+          : Promise.resolve(null);
+      }),
+    [end, selfId],
+  );
   return (
     <div className={cn("mx-auto flex w-full max-w-xl flex-col items-center gap-4", className)}>
       <StickerCard className="w-full items-center gap-3 py-6 text-center">
@@ -56,6 +84,7 @@ export function MatchEnd({ end, selfId, isGuest, onLink, onAgain, className }: M
           <CrayonButton tone="daily" onClick={onAgain}>
             Back to the lobby
           </CrayonButton>
+          {sharePayload ? <ShareResultButton payload={sharePayload} /> : null}
           {isGuest ? (
             <CrayonButton tone="primary" onClick={onLink}>
               Link an account

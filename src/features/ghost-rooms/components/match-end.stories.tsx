@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { fixtureStandings, standingAda, standingBix } from "../testing/room-fixtures";
+import { fixtureStandings, ids, standingAda, standingBix } from "../testing/room-fixtures";
 import { MatchEnd } from "./match-end";
 
 const meta: Meta<typeof MatchEnd> = {
@@ -9,11 +9,11 @@ const meta: Meta<typeof MatchEnd> = {
     end: {
       matchId: "m1",
       reason: "last_standing",
-      winnerId: "u1",
+      winnerId: ids.u1,
       standings: fixtureStandings,
-      credited: { u1: 240, u2: 100 },
+      credited: { [ids.u1]: 240, [ids.u2]: 100 },
     },
-    selfId: "u1",
+    selfId: ids.u1,
     isGuest: false,
     onLink: () => {},
     onAgain: () => {},
@@ -28,7 +28,7 @@ export const Saving: Story = {
     end: {
       matchId: "m1",
       reason: "last_standing",
-      winnerId: "u1",
+      winnerId: ids.u1,
       standings: fixtureStandings,
       credited: null,
     },
@@ -36,17 +36,17 @@ export const Saving: Story = {
 };
 export const CappedCredit: Story = {
   args: {
-    selfId: "u2",
+    selfId: ids.u2,
     end: {
       matchId: "m1",
       reason: "max_points",
-      winnerId: "u1",
+      winnerId: ids.u1,
       standings: fixtureStandings,
-      credited: { u1: 240, u2: 20 },
+      credited: { [ids.u1]: 240, [ids.u2]: 20 },
     },
   },
 };
-export const NoPointsSaved: Story = { args: { selfId: "u3" } };
+export const NoPointsSaved: Story = { args: { selfId: ids.u3 } };
 export const NobodyLeft: Story = {
   args: {
     end: { matchId: "m1", reason: "pool_exhausted", winnerId: null, standings: [], credited: {} },
@@ -57,13 +57,13 @@ export const Tie: Story = {
     end: {
       matchId: "m1",
       reason: "pool_exhausted",
-      winnerId: "u1",
+      winnerId: ids.u1,
       standings: [
         { ...standingAda, place: 1 },
         { ...standingBix, place: 1, points: 240 },
       ],
-      credited: { u1: 240, u2: 240 },
+      credited: { [ids.u1]: 240, [ids.u2]: 240 },
     },
   },
 };
-export const Guest: Story = { args: { isGuest: true, selfId: "u3" } };
+export const Guest: Story = { args: { isGuest: true, selfId: ids.u3 } };
