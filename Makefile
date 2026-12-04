@@ -134,7 +134,7 @@ static-routes:
 	node scripts/static-routes.mjs
 
 # Fast gate for hooks: no database, no build.
-verify: typecheck typecheck-workers lint test-unit test-workers anti-slop policy tokens contrast brand-check db-check
+verify: typecheck typecheck-workers lint test-unit test-workers knip dupes anti-slop policy tokens contrast brand-check db-check
 
 # Full gate set used by CI. Tests need DATABASE_URL and a migrated database.
 check: typecheck typecheck-workers lint test test-workers build knip dupes anti-slop policy tokens contrast brand-check db-check

@@ -400,7 +400,7 @@ Every screen has Storybook stories, so you can see it without a database. Run `m
 | `make setup`         | Install dependencies and git hooks                                                          |
 | `make doctor`        | Check Node, Bun, `.env`, Postgres reachability, and migration status                        |
 | `make dev`           | Start the dev server                                                                        |
-| `make verify`        | Fast gate (no DB, no build): typecheck, lint, unit tests, policy, db-check                  |
+| `make verify`        | Fast gate (no DB, no build): typecheck, lint, unit tests, knip, dupes, policy, db-check     |
 | `make check`         | Full CI gate suite; requires `DATABASE_URL` and migrated Postgres                           |
 | `make test`          | Run all Vitest unit + `.db.test.ts` suites with coverage                                    |
 | `make test-unit`     | Run fast unit tests only (no DB required)                                                   |
