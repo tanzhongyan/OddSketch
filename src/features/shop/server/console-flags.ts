@@ -75,7 +75,7 @@ export function createConsoleFlagCache({ load, now = Date.now }: ConsoleFlagCach
 }
 
 /** Reads every console flag value, cancelled by Postgres after `STATEMENT_TIMEOUT_MS`. */
-export function loadConsoleFlags(db: Db) {
+function loadConsoleFlags(db: Db) {
   return db.transaction(async (tx) => {
     await tx.execute(sql.raw(`set local statement_timeout = ${STATEMENT_TIMEOUT_MS}`));
     return tx.select({ name: flagSettings.name, value: flagSettings.value }).from(flagSettings);
