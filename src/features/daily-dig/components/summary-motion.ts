@@ -10,7 +10,8 @@ const SUMMARY_SLAM_MS = 250;
 const SUMMARY_SLAM_SCALE = 1.6;
 export const SUMMARY_SHAKE_PX = 8;
 const SUMMARY_SHAKE_MS = 300;
-export const CONFETTI_MS = 1200;
+/** The whole burst, from the first bit to the last one landing. */
+export const CONFETTI_MS = 1600;
 const CARD_POP_MS = 300;
 const CROWN_DROP_PX = 28;
 /** The shaft window: 60% of the screen height, never taller than this. */
@@ -47,13 +48,13 @@ export function crownDropPx(msSinceCrown: number): number {
 }
 
 /**
- * Confetti bits for the summary: 40 to 60 on a normal day, twice that when a round is a
- * moonstone or the visitor is deeper than 90% of diggers. No metres, no confetti.
+ * Main-wave confetti bits for the summary: 70 to 100 on a normal day. On a big day (a moonstone
+ * round, or deeper than 90% of diggers) the main wave doubles, capped at 200. No metres, no confetti.
  */
 export function confettiCount(summary: RunSummary): number {
   if (summary.totalMetres === 0) return 0;
-  const base = 40 + Math.floor(seededRandom(summary.date)() * 21);
+  const base = 70 + Math.floor(seededRandom(summary.date)() * 31);
   const big =
     summary.rounds.some((r) => r.tier === "moonstone") || (summary.beatPercent ?? 0) >= 90;
-  return big ? base * 2 : base;
+  return big ? Math.min(200, base * 2) : base;
 }

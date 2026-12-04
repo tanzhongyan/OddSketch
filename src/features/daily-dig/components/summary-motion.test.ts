@@ -57,15 +57,16 @@ describe("confettiCount", () => {
     expect(confettiCount(sampleRun(Array(7).fill(null)).summary)).toBe(0);
   });
 
-  it("is between 40 and 60 on a normal day", () => {
+  it("is between 70 and 100 on a normal day", () => {
     const n = confettiCount(normal);
-    expect(n).toBeGreaterThanOrEqual(40);
-    expect(n).toBeLessThanOrEqual(60);
+    expect(n).toBeGreaterThanOrEqual(70);
+    expect(n).toBeLessThanOrEqual(100);
   });
 
-  it("doubles on a day with a moonstone round", () => {
+  it("doubles on a day with a moonstone round, capped at 200", () => {
     const moon = sampleRun(["moonstone", null, null, null, null, null, null]).summary;
-    expect(confettiCount(moon)).toBe(confettiCount(normal) * 2);
+    expect(confettiCount(moon)).toBe(Math.min(200, confettiCount(normal) * 2));
+    expect(confettiCount(moon)).toBeLessThanOrEqual(200);
   });
 
   it("doubles when the visitor is deeper than 90% of diggers", () => {
