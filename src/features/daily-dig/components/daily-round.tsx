@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { DrawingCanvas, ToolDock } from "~/features/canvas-engine";
 import { RecognitionControls } from "~/features/doodle-recognition";
 import { AdSlot } from "~/shared/components/ad-slot";
@@ -22,6 +22,7 @@ import { SoundToggle } from "./sound-toggle";
 import { ThingsThatCount } from "./things-that-count";
 import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
+import { useDesktopBoard } from "./use-desktop-board";
 import { useOwnedPens } from "./use-owned-pens";
 
 export type DailyRoundScreenView = Omit<
@@ -223,14 +224,6 @@ function Notice({
   );
 }
 
-const subscribeDesktop = (onStoreChange: () => void) => {
-  const mql = window.matchMedia("(min-width: 1180px)");
-  mql.addEventListener("change", onStoreChange);
-  return () => mql.removeEventListener("change", onStoreChange);
-};
-const getDesktopSnapshot = () => window.matchMedia("(min-width: 1180px)").matches;
-const getDesktopServerSnapshot = () => false;
-
 /**
  * The daily board, one view per phase of the run: the shaft on the left, the round header and
  * the stage in the middle, and today's prompts with the billboard on the right.
@@ -246,11 +239,7 @@ export function DailyRound({
   supportHref = null,
   className,
 }: DailyRoundProps) {
-  const isDesktop = useSyncExternalStore(
-    subscribeDesktop,
-    getDesktopSnapshot,
-    getDesktopServerSnapshot,
-  );
+  const isDesktop = useDesktopBoard();
   const { phase, round, theme, practice } = view;
   const owned = useOwnedPens();
   const last = view.lastResult;
@@ -297,7 +286,15 @@ export function DailyRound({
         <ThingsThatCount classes={classes} guessLabel={guessLabel} collapsible={false} />
       ) : null}
       {isDesktop ? (
-        <AdSlot slot="daily-side" drawing={null} supportHref={supportHref} className="shrink-0" />
+        <>
+          <AdSlot slot="daily-side" drawing={null} supportHref={supportHref} className="shrink-0" />
+          <AdSlot
+            slot="daily-bottom"
+            drawing={null}
+            supportHref={supportHref}
+            className="shrink-0"
+          />
+        </>
       ) : null}
     </aside>
   );

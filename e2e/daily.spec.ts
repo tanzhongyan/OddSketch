@@ -568,9 +568,13 @@ for (const scheme of SCHEMES) {
 
         const todayBox = await page.getByRole("region", { name: "Today's dig" }).boundingBox();
         const sideBox = await sideSlot.boundingBox();
-        expect(todayBox && sideBox).toBeTruthy();
-        if (todayBox && sideBox) {
+        const bottomBox = await bottomSlot.boundingBox();
+        expect(todayBox && sideBox && bottomBox).toBeTruthy();
+        if (todayBox && sideBox && bottomBox) {
           expect(sideBox.y).toBeGreaterThanOrEqual(todayBox.y + todayBox.height - 2);
+          // The Board_Card stacks right under the side billboard in the same column.
+          expect(bottomBox.y).toBeGreaterThanOrEqual(sideBox.y + sideBox.height - 2);
+          expect(Math.abs(bottomBox.x - sideBox.x)).toBeLessThanOrEqual(1);
         }
       } else {
         await expect(sideSlot).toHaveCount(0);
@@ -579,7 +583,7 @@ for (const scheme of SCHEMES) {
 
       await expectNoAxeViolations(page);
 
-      // Play into drawing phase and check daily-bottom sits below canvas and submit button without shifting them.
+      // Play into drawing phase; below 1180px daily-bottom sits under the canvas and submit button without shifting them.
       await startRound(page);
       const docTop = (locator: ReturnType<Page["locator"]>) =>
         locator.evaluate((el) => {
@@ -594,9 +598,11 @@ for (const scheme of SCHEMES) {
       const submitBefore = await docTop(
         page.getByRole("button", { name: /Draw something|Bury it/ }),
       );
-      const bottomBefore = await docTop(bottomSlot);
-      expect(bottomBefore.top).toBeGreaterThanOrEqual(submitBefore.bottom - 2);
-      expect(bottomBefore.top).toBeGreaterThanOrEqual(canvasBefore.bottom - 2);
+      if (size.width < 1180) {
+        const bottomBefore = await docTop(bottomSlot);
+        expect(bottomBefore.top).toBeGreaterThanOrEqual(submitBefore.bottom - 2);
+        expect(bottomBefore.top).toBeGreaterThanOrEqual(canvasBefore.bottom - 2);
+      }
 
       // Hiding the House_Card switches to Board_Card with zero document layout shift.
       const activeHouse = size.width >= 1180 ? sideSlot : bottomSlot;

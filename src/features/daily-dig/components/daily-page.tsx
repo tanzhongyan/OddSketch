@@ -17,6 +17,7 @@ import { DailySummary } from "./daily-summary";
 import { NextDigCountdown } from "./next-dig-countdown";
 import { RecognizerBridge } from "./recognizer-bridge";
 import { useDailyPowerUp, useDailyRound } from "./use-daily-round";
+import { useDesktopBoard } from "./use-desktop-board";
 import { useEquippedTool } from "./use-equipped-tool";
 
 /** The Doodle Requests board. */
@@ -42,6 +43,7 @@ export function DailyPage({
   bottomSlot?: ReactNode;
 }) {
   const hydrated = useSyncExternalStore(subscribeNoop, getHydrated, getNotHydrated);
+  const desktop = useDesktopBoard();
   const client = useTRPCClient();
   const port = useMemo(
     () =>
@@ -123,8 +125,9 @@ export function DailyPage({
       </div>
       {bottomSlot ? (
         <div className="px-2.5 min-[700px]:px-6">{bottomSlot}</div>
-      ) : !summaryPhase ? (
-        <div className="px-2.5 min-[700px]:px-6">
+      ) : !summaryPhase && !desktop ? (
+        // From 1180px the board's right column holds this slot.
+        <div className="px-2.5 min-[700px]:px-6 min-[1180px]:hidden">
           <AdSlot
             slot="daily-bottom"
             drawing={null}
