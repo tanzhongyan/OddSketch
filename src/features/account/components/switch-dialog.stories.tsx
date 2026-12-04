@@ -24,6 +24,7 @@ type Story = StoryObj<typeof SwitchDialogView>;
 export const Choosing: Story = {};
 export const LoadingPlayer: Story = { args: { player: null } };
 export const Switching: Story = { args: { pending: true } };
+export const Unfinished: Story = { args: { stage: "unfinished", provider: "google" } };
 export const GoogleConflict: Story = {
   args: { stage: "conflict", provider: "google", player: null },
 };

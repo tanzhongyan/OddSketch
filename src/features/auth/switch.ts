@@ -35,15 +35,17 @@ interface IntentBase {
  * A switch to an existing player, kept across the OAuth redirect and reloads.
  * `switching`: the trip to the other account is under way; only the return that carries `nonce`
  * finishes the merge. `choosing`: signed in to `playerId`, waiting for Switch or Stay a guest.
+ * `unfinished`: a trip came back signed in to `playerId` without its nonce, so the player confirms.
  */
 export type SwitchIntent =
   | (IntentBase & { stage: "switching"; nonce: string })
-  | (IntentBase & { stage: "choosing"; playerId: string });
+  | (IntentBase & { stage: "choosing" | "unfinished"; playerId: string });
 
 export type SwitchSettle =
   | { kind: "switched"; provider: SwitchProvider; result: MergeResult }
   | { kind: "merge_failed"; provider: SwitchProvider }
   | { kind: "choose"; intent: SwitchIntent }
+  | { kind: "unfinished"; intent: SwitchIntent }
   | { kind: "failed" }
   | { kind: "guest_lost" }
   | null;
@@ -96,8 +98,8 @@ export function parseIntent(raw: string | null, now: number): SwitchIntent | nul
   if (v.stage === "switching" && isText(v.nonce)) {
     return { ...base, stage: "switching", nonce: v.nonce };
   }
-  if (v.stage === "choosing" && isText(v.playerId)) {
-    return { ...base, stage: "choosing", playerId: v.playerId };
+  if ((v.stage === "choosing" || v.stage === "unfinished") && isText(v.playerId)) {
+    return { ...base, stage: v.stage, playerId: v.playerId };
   }
   return null;
 }
@@ -262,14 +264,17 @@ export function finishSwitch(intent: SwitchIntent, mergeGuest: MergeGuest): Prom
 }
 
 /**
- * Settles a kept switch on page load. Only the return of this trip merges the guest; a trip that
- * came back without the other account goes back to the guest; a pending choice asks again.
+ * Settles a kept switch on page load. Only the return of this trip merges on its own. A return that
+ * lost its nonce while a player is signed in asks first; with no session it goes back to the guest.
+ * A pending choice asks again.
  */
 export async function settleSwitch(mergeGuest: MergeGuest): Promise<SwitchSettle> {
   const nonce = takeReturnNonce();
   const intent = readIntent();
   if (!intent) return null;
-  if (intent.stage === "switching" && nonce !== intent.nonce) {
+  const thisTrip = intent.stage === "switching" && nonce === intent.nonce;
+  if (intent.stage === "switching" && nonce !== null && !thisTrip) {
+    // Another trip's return: this intent can never finish.
     clearIntent();
     return null;
   }
@@ -279,16 +284,39 @@ export async function settleSwitch(mergeGuest: MergeGuest): Promise<SwitchSettle
   } catch {
     user = null;
   }
-  if (!user || user.anonymous || user.id === intent.guest.id) {
-    const restored = user ? null : await restoreGuest(intent.guest);
+  if (!user) {
+    const restored = await restoreGuest(intent.guest);
     clearIntent();
-    if (restored && !restored.ok) return { kind: "guest_lost" };
+    if (!restored.ok) return { kind: "guest_lost" };
     return intent.stage === "switching" ? { kind: "failed" } : null;
   }
-  if (intent.stage === "choosing") {
-    if (user.id === intent.playerId) return { kind: "choose", intent };
+  if (user.anonymous || user.id === intent.guest.id) {
+    // Still a guest with no return yet: the trip may still come back before the intent expires.
+    if (intent.stage === "switching" && !thisTrip) return null;
     clearIntent();
-    return null;
+    return intent.stage === "switching" ? { kind: "failed" } : null;
+  }
+  if (intent.stage !== "switching") {
+    if (user.id !== intent.playerId) {
+      clearIntent();
+      return null;
+    }
+    return intent.stage === "choosing"
+      ? { kind: "choose", intent }
+      : { kind: "unfinished", intent };
+  }
+  if (!thisTrip) {
+    const { provider, guest, progress, at } = intent;
+    const unfinished: SwitchIntent = {
+      provider,
+      guest,
+      progress,
+      at,
+      stage: "unfinished",
+      playerId: user.id,
+    };
+    saveIntent(unfinished);
+    return { kind: "unfinished", intent: unfinished };
   }
   try {
     const result = await finishSwitch(intent, mergeGuest);

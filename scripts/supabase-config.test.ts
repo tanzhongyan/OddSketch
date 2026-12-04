@@ -107,9 +107,26 @@ describe("supabase/config.toml local auth and realtime settings", () => {
     },
   );
 
-  it("allows every preview deploy and the production hosts", () => {
-    expect(toml["remotes.preview.auth"]?.additional_redirect_urls).toContain(
-      "https://odd-sketch-*-tanzhongyans-projects.vercel.app/**",
+  it.each(["preview", "production"] as const)(
+    "names exact hosts in [remotes.%s], never a wildcard another account could match",
+    (remote) => {
+      const auth = toml[`remotes.${remote}.auth`];
+      const urls = [auth?.site_url ?? "", auth?.additional_redirect_urls ?? ""]
+        .join(" ")
+        .match(/https?:\/\/[^"\s,]+/g);
+      expect(urls?.length).toBeGreaterThan(0);
+      for (const url of urls ?? []) {
+        const host = url.replace(/^https?:\/\//, "").split("/")[0] ?? "";
+        expect(host, url).not.toContain("*");
+        expect(host, url).not.toMatch(/vercel\.app$/);
+      }
+    },
+  );
+
+  it("allows the fixed preview domain and the production hosts", () => {
+    expect(toml["remotes.preview.auth"]?.site_url).toBe('"https://preview.oddsketch.io"');
+    expect(toml["remotes.preview.auth"]?.additional_redirect_urls).toBe(
+      '["https://preview.oddsketch.io/**"]',
     );
     expect(toml["remotes.production.auth"]?.site_url).toBe('"https://oddsketch.io"');
     expect(toml["remotes.production.auth"]?.additional_redirect_urls).toBe(

@@ -131,6 +131,48 @@ describe("the Google switch across the OAuth redirect", () => {
     expect(other.readIntent()).toBeNull();
   });
 
+  it("asks before finishing when the return lost its nonce but a player is signed in", async () => {
+    await startTrip();
+    signedIn(playerSession);
+    const mergeGuest = vi.fn().mockResolvedValue(merged);
+    const lost = await pageLoad("https://a.example/daily?x=1");
+    const settled = await lost.settleSwitch(mergeGuest);
+    expect(settled).toMatchObject({
+      kind: "unfinished",
+      intent: { stage: "unfinished", playerId: "player-1", guest: { id: "guest-1" } },
+    });
+    expect(mergeGuest).not.toHaveBeenCalled();
+
+    // A reload asks again: the intent stays until its time runs out.
+    const again = await pageLoad("https://a.example/daily");
+    expect(await again.settleSwitch(mergeGuest)).toMatchObject({ kind: "unfinished" });
+    const intent = again.readIntent();
+    if (!intent) throw new Error("intent was dropped");
+    expect(await again.finishSwitch(intent, mergeGuest)).toEqual(merged);
+    expect(mergeGuest).toHaveBeenCalledTimes(1);
+    expect(mergeGuest).toHaveBeenCalledWith("guest-access");
+  });
+
+  it("goes back to the guest when the return lost its nonce and there is no session", async () => {
+    await startTrip();
+    signedIn(null);
+    const mergeGuest = vi.fn();
+    expect(await (await pageLoad()).settleSwitch(mergeGuest)).toEqual({ kind: "failed" });
+    expect(supabase.setSession).toHaveBeenCalledWith({
+      access_token: "guest-access",
+      refresh_token: "guest-refresh",
+    });
+    expect(mergeGuest).not.toHaveBeenCalled();
+  });
+
+  it("keeps the intent while the guest is still the session and the trip may yet return", async () => {
+    await startTrip();
+    signedIn(guestSession);
+    const mod = await pageLoad();
+    expect(await mod.settleSwitch(vi.fn())).toBeNull();
+    expect(mod.readIntent()?.stage).toBe("switching");
+  });
+
   it("never merges twice: a reload after the merge finds nothing to finish", async () => {
     const back = await startTrip();
     signedIn(playerSession);

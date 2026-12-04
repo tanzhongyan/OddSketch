@@ -47,12 +47,15 @@ export interface SwitchPlayer {
   points: number;
 }
 
-/** The shared switch dialog: `conflict` before the OAuth trip, `choosing` once signed in to it. */
+/**
+ * The shared switch dialog: `conflict` before the OAuth trip, `choosing` once signed in to it,
+ * `unfinished` when a trip came back without its nonce and the player confirms the merge.
+ */
 export type SwitchDialogState =
   | { open: false }
   | {
       open: true;
-      stage: "conflict" | "choosing";
+      stage: "conflict" | "choosing" | "unfinished";
       provider: SwitchProvider;
       /** The other account's player, once it is known. */
       player: SwitchPlayer | null;
@@ -143,7 +146,7 @@ function openConflict(provider: LinkProvider) {
 function openChoice(intent: SwitchIntent) {
   set({
     open: true,
-    stage: "choosing",
+    stage: intent.stage === "unfinished" ? "unfinished" : "choosing",
     provider: intent.provider,
     player: null,
     progress: intent.progress,
@@ -255,7 +258,7 @@ export function settleOnce(): Promise<void> {
     else if (link) await announce(link);
     const kept = await settleSwitch(settle.mergeGuest);
     watchSwitch();
-    if (kept?.kind === "choose") openChoice(kept.intent);
+    if (kept?.kind === "choose" || kept?.kind === "unfinished") openChoice(kept.intent);
     else if (kept?.kind === "switched") {
       await announce({ kind: "merged", provider: kept.provider, result: kept.result });
     } else if (kept?.kind === "guest_lost") {
