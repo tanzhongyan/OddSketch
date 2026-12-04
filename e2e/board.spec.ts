@@ -118,8 +118,10 @@ test("the vote screen keeps How it works collapsed until opened by keyboard, and
   await noteToggle.focus();
   await page.keyboard.press("Enter");
   await expect(noteToggle).toHaveAttribute("aria-expanded", "true");
-  await expect(page.getByText("Every drawing gets 10 duels first.")).toBeVisible();
-  await expect(page.getByText("Each counted vote earns 2 points, up to 40 a day.")).toBeVisible();
+  await expect(page.getByText(/^Every drawing gets 10 duels first\./)).toBeVisible();
+  await expect(
+    page.getByText("Each counted vote earns 2 points when the Request closes, up to 40 a day."),
+  ).toBeVisible();
 
   // Blind duel check: no artist names shown in main
   const voteText = (await page.locator("main").textContent()) ?? "";

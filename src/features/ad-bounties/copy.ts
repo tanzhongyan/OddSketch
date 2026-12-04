@@ -46,10 +46,10 @@ export const BOARD_COPY = {
     headline: "Pick the drawing you like more.",
     lead: "Tap or click a drawing to vote. Skip a pair if you cannot choose.",
     steps: [
-      "Sides are shuffled. You never see your own drawing.",
-      `Every drawing gets ${VOTE_MIN_DUELS} duels first.`,
+      "Sides are shuffled. You never see your own drawing or the same pair twice.",
+      `Every drawing gets ${VOTE_MIN_DUELS} duels first. Steady wins rank higher than lucky ones.`,
       "Always picking the same side voids your votes.",
-      `Each counted vote earns ${VOTE_POINTS} points, up to ${VOTE_POINTS_DAILY_MAX} a day.`,
+      `Each counted vote earns ${VOTE_POINTS} points when the Request closes, up to ${VOTE_POINTS_DAILY_MAX} a day.`,
     ],
   },
   howItWorks: "How it works",

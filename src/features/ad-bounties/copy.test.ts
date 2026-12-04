@@ -13,6 +13,14 @@ describe("Board copy", () => {
     expect(intro.steps.length).toBeLessThanOrEqual(4);
   });
 
+  it("keeps every voting rule players rely on", () => {
+    const rules = BOARD_COPY.vote.steps.join(" ");
+    expect(rules).toContain("never see your own drawing or the same pair twice");
+    expect(rules).toContain("Steady wins rank higher than lucky ones");
+    expect(rules).toContain("same side voids your votes");
+    expect(rules).toMatch(/earns \d+ points when the Request closes, up to \d+ a day/);
+  });
+
   it("uses touch-neutral wording and never says hover", () => {
     const text = JSON.stringify(BOARD_COPY).toLowerCase();
     expect(text).not.toMatch(/\bhover/);
