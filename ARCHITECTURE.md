@@ -199,11 +199,11 @@ The live "% of players drew this" in the daily screens is a count query over sto
 
 ### Payments, points, flags and admin
 
-- Payments: `.kiro/specs/payments-provider-port/requirements.md`. Points are never sold on their own. A sponsor purchase gives an exclusive cosmetic plus bonus points, and points buy power-ups and cosmetics (S17). The sponsor checkout starts only after the player ticks "I am 18 or older, or a parent or guardian agrees to this purchase" (S67).
+- Payments: `.kiro/specs/payments/requirements.md`. Points are never sold on their own. A sponsor purchase gives an exclusive cosmetic plus bonus points, and points buy power-ups and cosmetics (S17). The sponsor checkout starts only after the player ticks "I am 18 or older, or a parent or guardian agrees to this purchase" (S67).
 - Points economy: earning rates, caps and prices are in [GAME_DESIGN.md](GAME_DESIGN.md) "Points economy" (A21, A33 to A36). The numbers live once in the economy module of `packages/shared/contract/` (fe-be-contract task 19.8), and `earnPlayPoints` applies the caps on the server. Every points spend uses the shared `RedeemDialog` (S68).
 - Guest merge: a guest who signs in to an existing player sends both tokens to `account.mergeGuest`, which moves the points and items in one transaction (A37). Spec `app-shell-and-comfort`.
 - Flags: `.kiro/specs/feature-flags/requirements.md`. The cosmetics shop and the sponsor page are gated.
-- Admin: `.kiro/specs/admin-access/requirements.md` and `.kiro/specs/admin-console/requirements.md`. An admin signs in with a linked Google account, then a TOTP factor at AAL2. Super-admins come from `SUPER_ADMIN_USER_IDS` and grant staff roles in an allowlist table with an append-only audit log. Sessions last 8 h. Others see a plain 404 (S33).
+- Admin: `.kiro/specs/admin/requirements.md` and `.kiro/specs/admin/requirements.md`. An admin signs in with a linked Google account, then a TOTP factor at AAL2. Super-admins come from `SUPER_ADMIN_USER_IDS` and grant staff roles in an allowlist table with an append-only audit log. Sessions last 8 h. Others see a plain 404 (S33).
 
 ### Day-1 spikes
 

@@ -156,7 +156,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the Work
 
 #### Acceptance Criteria
 
-1. THE `supabase/config.toml` SHALL enable anonymous sign-in, manual identity linking, the Google and Discord providers with secrets read through `env()`, and TOTP multi-factor enrolment and verification.
+1. THE `supabase/config.toml` SHALL enable anonymous sign-in, manual identity linking, the Google providers with secrets read through `env()`, and TOTP multi-factor enrolment and verification.
 2. THE `supabase/config.toml` SHALL set `[realtime] enabled = false`.
 3. THE `make dev-all` target SHALL start local Supabase, apply the Drizzle migrations to it, start `wrangler dev` for `workers/` and start the Next.js dev server, and SHALL stop all three on Ctrl-C.
 4. WHEN `make dev-all` runs with a filled `.env` and `workers/.dev.vars`, THE developer SHALL be able to play a daily round, a room match with two browsers and a Request vote with no cloud service.

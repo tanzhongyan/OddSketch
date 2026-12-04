@@ -14,7 +14,7 @@ Related specs, one line each:
 - [recognition-and-confirm](../recognition-and-confirm/requirements.md): inference rates and the top-1 guess.
 - [daily-dig](../daily-dig/prompt-themes.md): the fixed prompt data module the Room_DO imports.
 - [power-ups](../power-ups/requirements.md): the Purchase_Proof format, the `powerups.use` route that returns it, the reject reasons and the void route that refunds a rejected proof.
-- [admin-console](../admin-console/requirements.md): the room screens that call the admin endpoints of Requirement 9.
+- [admin-console](../admin/requirements.md): the room screens that call the admin endpoints of Requirement 9.
 
 ## Glossary
 

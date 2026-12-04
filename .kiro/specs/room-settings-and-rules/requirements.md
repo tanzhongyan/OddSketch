@@ -18,7 +18,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 - **Category_Pool**: The list of category ids the match draws prompts from. Each id is a theme of the fixed prompt data module in the Contract_Package (a named group of QuickDraw classes with fixed tiers).
 - **Fuse_Balloon**: The crayon pumpkin balloon at the centre of the room screen that shows the Fuse by inflating (see `DESIGN.md` section 6).
 - **Lap**: One full pass of the turn order over living players.
-- **Linked_Player**: A player with a linked Google or Discord account.
+- **Linked_Player**: A player with a linked Google account.
 - **Guest**: A Supabase anonymous user.
 - **Power_Up**: An item redeemed with points that helps the Holder in one turn (power-ups spec).
 - **Purchase_Proof**: The short-lived signed proof of a power-up purchase, checked by the Room_DO (room-realtime-do).

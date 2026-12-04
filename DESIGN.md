@@ -309,7 +309,7 @@ Descriptions follow the same voice: plain, one line, drawable.
 
 ### 3. Points shop
 
-Prices, rarity, stock, end dates and the daily power-up perk of every item live in [catalogue.md](.kiro/specs/sponsor-and-cosmetics/catalogue.md), which staff then edit in the admin console. This section holds only the look and the animation brief. Rarer items get more animation: a common item has one trick, a rare one an extra beat, an epic one a full set and its own sound, and a limited one a second colour pass in dark mode.
+Prices, rarity, stock, end dates and the daily power-up perk of every item live in [catalogue.md](.kiro/specs/sponsor/catalogue.md), which staff then edit in the admin console. This section holds only the look and the animation brief. Rarer items get more animation: a common item has one trick, a rare one an extra beat, an epic one a full set and its own sound, and a limited one a second colour pass in dark mode.
 
 #### Dig tools
 

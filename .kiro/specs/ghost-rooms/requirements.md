@@ -35,7 +35,7 @@ This spec owns the room list rules, the `/rooms` page and the power-up screens o
 - **Fuse_Balloon**: The crayon pumpkin balloon that shows the Fuse by inflating (room-settings-and-rules Requirement 3).
 - **Tombstone**: An answer label already accepted in the current match.
 - **Spectator**: A person in the room who is not playing the current match.
-- **Linked_Player**: A player with a linked Google or Discord account.
+- **Linked_Player**: A player with a linked Google account.
 - **Guest**: A Supabase anonymous user.
 - **Room_Card**: One public room in the Lobby_DO list.
 - **Room_Name**: The display name the Lobby_DO gives a listed room from the fixed `ROOM_NAMES` list in the Contract_Package.

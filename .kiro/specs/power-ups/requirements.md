@@ -9,10 +9,10 @@ Related specs, each owning one side:
 - [daily-dig](../daily-dig/requirements.md): the round reducer events for pause and restart, the power-up button on the round screen and where the "Dug with help" mark shows.
 - [ghost-rooms](../ghost-rooms/requirements.md) and [room-settings-and-rules](../room-settings-and-rules/requirements.md): the Holder's power-up button and the room rules text.
 - [room-realtime-do](../room-realtime-do/requirements.md): proof verification and the fuse reset inside the Room Durable Object.
-- [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md): cosmetics that grant a free power-up each day.
+- [sponsor-and-cosmetics](../sponsor/requirements.md): cosmetics that grant a free power-up each day.
 - [shop-and-profile](../shop-and-profile/requirements.md): power-up cards in the shop, held counts on the profile and the shared `RedeemDialog`.
 - [fe-be-contract](../fe-be-contract/requirements.md): adds the `powerups.*` routes of this spec to `routeContract`.
-- [admin-console](../admin-console/requirements.md): the screen where staff edit power-up prices and switch power-ups off.
+- [admin-console](../admin/requirements.md): the screen where staff edit power-up prices and switch power-ups off.
 - [platform](../platform/requirements.md): the points ledger and its `LEDGER_REASONS` list, which gains `powerup_purchase` and `powerup_refund`.
 
 Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan builds the power-up button, the effect views and the Durable Object check.
@@ -30,7 +30,7 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 - **Use_Record**: the row that records one power-up use with its mode, context and how it was paid.
 - **Purchase_Proof**: a short-lived token that the app signs and the Room Durable Object verifies before it resets the fuse.
 - **Proof_Secret**: the server-only secret `POWERUP_PROOF_SECRET`, shared with the Worker as a binding.
-- **Linked_Player**: a player with a linked Google or Discord account (A4).
+- **Linked_Player**: a player with a linked Google account (A4).
 - **Redeem**: to spend points, a held unit or a Free_Grant on a Power_Up. Player copy says "Redeem", never "Buy" (S68).
 - **RedeemDialog**: the shared modal of shop-and-profile that confirms every points spend.
 - **Daily_Uses**: the player's Use_Records on the current UTC day that are not voided, in every Mode and however paid.

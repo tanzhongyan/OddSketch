@@ -51,7 +51,7 @@ The account feature exists because the header needs both auth and shop data. Sho
 ### Auth client additions (`src/features/auth/client.ts`)
 
 ```ts
-export type LinkProvider = "google" | "discord";
+export type LinkProvider = "google";
 export type LinkResult = { ok: true } | { ok: false; message: string };
 
 /** Existing. Now also stores the attempted provider under `oddsketch-link-attempt` in sessionStorage. */
@@ -134,9 +134,9 @@ export interface LinkCtaViewProps {
 
 | State    | Heading         | Body                                                                                                                                           | Buttons                                                    |
 | -------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Idle     | Save your bones | Link an account to keep your points, cosmetics and streak on any device.                                                                       | Google, Discord (`draw` tone)                              |
+| Idle     | Save your bones | Link an account to keep your points, cosmetics and streak on any device.                                                                       | Google (`draw` tone)                                       |
 | Pending  | Save your bones | same                                                                                                                                           | "Opening Google..." on the chosen one; both disabled       |
-| Error    | Save your bones | same, then the error in `text-error` with `role="alert"`                                                                                       | Google, Discord                                            |
+| Error    | Save your bones | same, then the error in `text-error` with `role="alert"`                                                                                       | Google                                                     |
 | Conflict | Save your bones | "That Google account already has a player." then muted "Your guest points and items move to that player. Your guest dig history stays behind." | Switch to that player (`draw`), Stay a guest (`secondary`) |
 
 There is no connected `LinkCta` wrapper; its ticket deletes it. The shop `LinkDialog`, the ad-bounties link prompt and the Account_Panel all render `LinkCtaView` with `useSignIn()`. Each in-flow prompt keeps its own `note`, for example "Redeeming points needs a linked account."
@@ -171,7 +171,7 @@ type AccountView =
   | {
       status: "linked";
       handle: string;
-      provider: "google" | "discord";
+      provider: "google";
       character: string | null;
       balance: number | null;
     };
@@ -612,7 +612,7 @@ Vercel sets `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` at build and runtime for
 
 **Terms**
 
-- The game: "OddSketch is a free doodle game run by {company}. You can play as a guest, or sign in with Google or Discord to keep your progress."
+- The game: "OddSketch is a free doodle game run by {company}. You can play as a guest, or sign in with Google to keep your progress."
 - Your drawings: "You keep the rights to what you draw. When you send a drawing to a Doodle Request, you let us show it in the game and in posts about the game."
 - Fair play: "Do not draw or write anything hateful, sexual or violent. Do not cheat, spam or attack the service. We remove drawings that break these rules and may block accounts that keep breaking them."
 - Points and cosmetics: "Points come from playing. You redeem them for power-ups and cosmetics in the game. Points and cosmetics have no cash value, are never sold on their own and never turn into money. There are no real prizes."
@@ -622,7 +622,7 @@ Vercel sets `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL` at build and runtime for
 
 **Privacy**
 
-- What we collect: "A guest id for your device. If you sign in: your name, email address and profile picture from Google or Discord. Your handle, cosmetics, points, daily results, Request drawings, votes and feedback notes."
+- What we collect: "A guest id for your device. If you sign in: your name, email address and profile picture from Google. Your handle, cosmetics, points, daily results, Request drawings, votes and feedback notes."
 - What we do not keep: "Room drawings and room chat are not stored after a match. We never see your card details."
 - Why: "To run your account, show scores and the billboard, keep the game fair and learn what to fix."
 - Google sign-in: "Sign in with Google shares your name, email address and profile picture. We use them only to run your account, and we never sell or share them."
@@ -646,7 +646,7 @@ Client storage keys:
 
 | Key                                 | Store          | Value                    | Written by                                             |
 | ----------------------------------- | -------------- | ------------------------ | ------------------------------------------------------ |
-| `oddsketch-link-attempt`            | sessionStorage | `google` or `discord`    | `linkProvider`, `signInWithProvider`                   |
+| `oddsketch-link-attempt`            | sessionStorage | `google`                 | `linkProvider`, `signInWithProvider`                   |
 | `oddsketch-guest-merge`             | sessionStorage | the Guest's access token | `signInWithProvider`; removed by `takeGuestMergeToken` |
 | `oddsketch-rating-asked:<userId>`   | localStorage   | UTC day, `YYYY-MM-DD`    | `RatingAsk`                                            |
 | `oddsketch-house-card-hidden-until` | localStorage   | epoch ms                 | House_Card hide                                        |

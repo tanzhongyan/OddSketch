@@ -23,7 +23,7 @@ Source rows: T3, T3b, T3c, T4, T5, T6, T10, T11 in `.kiro/specs/TRACKER.md`. Pro
 - Route bodies, game rules, tier data, vote rating maths, moderation calls.
 - Room message formats and turn rules ([room-realtime-do](../room-realtime-do/requirements.md)).
 - Prompt data, tiers and the outcome rules ([recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 5, [daily-dig](../daily-dig/requirements.md)). The platform owns only the tables.
-- Admin allowlist, TOTP and the admin screens ([admin-access](../admin-access/requirements.md), [admin-console](../admin-console/requirements.md)).
+- Admin allowlist, TOTP and the admin screens ([admin-access](../admin/requirements.md), [admin-console](../admin/requirements.md)).
 - Email and password login (`experience.md`: Out).
 - Any UI. The "Save your bones" modal belongs to the UI work; this spec provides the functions it calls.
 
@@ -64,7 +64,7 @@ _As a first-time visitor, I want to play without pressing anything, and later sa
 
 2.1 WHEN the app loads in the browser and no Supabase session exists THE SYSTEM SHALL sign in anonymously without any user action and without showing a screen.
 2.2 WHEN a session already exists in the browser THE SYSTEM SHALL reuse it and SHALL NOT create a second anonymous user.
-2.3 WHEN the player links Google or Discord THE SYSTEM SHALL use identity linking on the current anonymous user so that `sub` is unchanged afterwards (A3).
+2.3 WHEN the player links Google THE SYSTEM SHALL use identity linking on the current anonymous user so that `sub` is unchanged afterwards (A3).
 2.4 WHILE a browser session exists THE SYSTEM SHALL attach its current access token as `Authorization: Bearer` on every tRPC request, including after a token refresh.
 2.5 IF anonymous sign-in fails THEN THE SYSTEM SHALL leave the app usable for public pages and SHALL expose the failure to the caller of the bootstrap function instead of retrying in a loop.
 2.6 THE SYSTEM SHALL expose the sign-in, link and bootstrap behaviour as plain functions in `src/features/auth/` (planned) and SHALL NOT include any component. The call that runs the bootstrap on first load lives in the tRPC provider, `src/trpc/react.tsx`.
@@ -75,10 +75,10 @@ _As a pillar builder, I want one procedure per access level, so that a route's r
 
 3.1 THE SYSTEM SHALL provide `publicProcedure` (no identity needed), `protectedProcedure` (guest or better), `linkedProcedure` (linked or admin), `adminProcedure` (Staff or Super_Admin at AAL2) and `superAdminProcedure` (Super_Admin at AAL2), as admin-access Requirement 8 defines the last two.
 3.2 A session SHALL be `linked` exactly when the verified token's `is_anonymous` claim is `false`. A token without the claim SHALL count as not linked.
-3.3 THE SYSTEM SHALL NOT take an admin role from token claims. `adminProcedure` resolves the role from `SUPER_ADMIN_USER_IDS` and the `admin_allowlist` table on each request ([admin-access](../admin-access/requirements.md), Requirement 1).
+3.3 THE SYSTEM SHALL NOT take an admin role from token claims. `adminProcedure` resolves the role from `SUPER_ADMIN_USER_IDS` and the `admin_allowlist` table on each request ([admin-access](../admin/requirements.md), Requirement 1).
 3.4 IF a caller has no session on a `protectedProcedure` or `linkedProcedure` THEN THE SYSTEM SHALL reject with `UNAUTHORIZED`.
 3.5 IF a guest calls a `linkedProcedure` THEN THE SYSTEM SHALL reject with `FORBIDDEN` and the message `Link your account to do this`.
-3.6 IF a caller who is not an admin calls an `adminProcedure` THEN THE SYSTEM SHALL reject with `NOT_FOUND` ([admin-access](../admin-access/requirements.md), Requirement 6).
+3.6 IF a caller who is not an admin calls an `adminProcedure` THEN THE SYSTEM SHALL reject with `NOT_FOUND` ([admin-access](../admin/requirements.md), Requirement 6).
 3.7 THE SYSTEM SHALL NOT define `TRUST_IDENTITY_HEADER` in `src/shared/config/env.js`, `.env.example`, `README.md` or the boot guard, and tests SHALL inject a session into the tRPC context through a helper.
 
 ### 4. tRPC router skeleton (T3c)
@@ -183,7 +183,7 @@ _As a player, I want my points to be correct, so that I can trust what I can buy
 9.5 THE SYSTEM SHALL provide `spendPoints(tx, { playerId, cost, reason, refKey? })` that, in one transaction, locks the player's `players` row, reads the balance, and inserts a negative-delta row only when balance is at least `cost`.
 9.6 IF the balance is lower than `cost` THEN `spendPoints` SHALL insert nothing and return `{ ok: false, balance }`.
 9.7 For any sequence of earns and spends, including spends running at the same time, THE SYSTEM SHALL keep every player's balance at or above 0 (T10, property P1).
-9.8 WHEN a purchase route succeeds THE SYSTEM SHALL record the ledger row and the item grant in the same transaction, and a repeat with the same idempotency key SHALL charge once. The purchase routes are `cosmetics.buy` ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)), and `powerups.buy` and `powerups.use` ([power-ups](../power-ups/requirements.md)).
+9.8 WHEN a purchase route succeeds THE SYSTEM SHALL record the ledger row and the item grant in the same transaction, and a repeat with the same idempotency key SHALL charge once. The purchase routes are `cosmetics.buy` ([sponsor-and-cosmetics](../sponsor/requirements.md)), and `powerups.buy` and `powerups.use` ([power-ups](../power-ups/requirements.md)).
 9.9 A purchase route SHALL charge the price stored on the server for the item and SHALL ignore any client-supplied price.
 9.10 Points SHALL NOT be convertible into money or goods anywhere in the platform; they buy power-ups and cosmetics only (S17).
 9.11 THE SYSTEM SHALL export a `LEDGER_REASONS` constant from `src/features/points/server/ledger.ts` that lists these reasons: `daily` and `daily_streak` (daily-dig), `ad_approved` and `ad_place` (ad-bounties), `room_answer` and `room_win` (ghost-rooms), `shop_purchase` (`cosmetics.buy`), `powerup_purchase` and `powerup_refund` (power-ups), `sponsor_bonus` and `sponsor_bonus_revoke` (sponsor-and-cosmetics), `ad_vote` (ad-bounties), `guest_merge` (app-shell-and-comfort), and `admin_adjust` (admin-console). `earnPoints` and `spendPoints` SHALL reject a `reason` not in it.
@@ -246,7 +246,7 @@ _As the owner, I want one matrix of variables and one way to deploy each piece, 
 14.2 IF `VERCEL_ENV` is `production` or `preview` and a variable marked required for that environment is unset THEN THE SYSTEM SHALL fail at boot with a message naming the variable.
 14.3 THE `WORKER_SECRET`, `POWERUP_PROOF_SECRET` and `ADMIN_SESSION_SECRET` values SHALL be 32 random bytes or more, differ from each other, differ between preview and production, and `WORKER_SECRET` and `POWERUP_PROOF_SECRET` SHALL hold the same value in the app and the Worker of one environment.
 14.4 THE Vercel project SHALL build every pull request as a preview through its Git integration and SHALL deploy `main` to production only from the CI deploy workflow, in region `sin1` from `vercel.json`, with variables set per environment and deployment protection on preview URLs.
-14.5 THE hosted Supabase project for each environment SHALL enable anonymous sign-in, manual identity linking, Google and Discord providers, TOTP enrolment and verification, and asymmetric JWT signing keys, with Realtime unused.
+14.5 THE hosted Supabase project for each environment SHALL enable anonymous sign-in, manual identity linking, Google providers, TOTP enrolment and verification, and asymmetric JWT signing keys, with Realtime unused.
 14.6 THE Supabase Auth settings of each hosted project SHALL be kept in `supabase/config.toml` under `[remotes.<name>]` and applied with `supabase config push`, so a second push reports no change.
 14.7 WHEN a commit lands on `main`, THE CI deploy workflow SHALL run `make db-migrate` against the production `DATABASE_DIRECT_URL`, then deploy the Worker, then run `vercel deploy --prod`, and SHALL stop at the first failing step. WHEN a pull request runs preview checks, THE workflow SHALL first migrate the preview database.
 14.8 THE Worker SHALL deploy with `wrangler deploy --env preview` and `wrangler deploy --env production` from a CI workflow that uses a Cloudflare API token scoped to Workers scripts, with the `ROOM` and `LOBBY` Durable Object bindings and SQLite migrations from `workers/wrangler.jsonc`.
@@ -263,7 +263,7 @@ _As the owner, I want a launch checklist I can run line by line, so that "ready"
 
 ## Assumptions
 
-- **A1.** Linked means `is_anonymous === false` in the verified JWT claims. Why: Supabase sets the claim to true for anonymous users and false once any identity is linked; T3 defines Linked as "Google/Discord linked to the same id". Check it in spike S3 (`tech-stack.md`).
+- **A1.** Linked means `is_anonymous === false` in the verified JWT claims. Why: Supabase sets the claim to true for anonymous users and false once any identity is linked; T3 defines Linked as "Google linked to the same id". Check it in spike S3 (`tech-stack.md`).
 - **A2.** The browser keeps the session in Supabase's default browser storage and sends the access token as a bearer header. Server components calling tRPC have no token and therefore act as no login. Why: avoids `@supabase/ssr` (a new dependency) and every interactive call is made from the browser anyway.
 - **A3.** `players.id` has no database foreign key to `auth.users`, because the compose test database has no `auth` schema. The `players` row is created lazily (1.6), not by a trigger on `auth.users`.
 - **A4.** Unlisted mutations (`ads.report`, `cosmetics.equip`, `admin.*` writes) get 30 per minute. T4 does not give a number.

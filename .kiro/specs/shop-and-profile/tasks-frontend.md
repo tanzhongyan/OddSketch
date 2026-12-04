@@ -6,7 +6,7 @@
 
 **Tech Stack:** React 19, Next.js 16 App Router, tRPC 11 client, Tailwind 4 tokens, `src/shared/components/ui/` and `src/shared/components/crayon/`, Storybook 10, Vitest, Playwright with `@axe-core/playwright`.
 
-**Spec:** `.kiro/specs/shop-and-profile/requirements.md` and `design.md`. Backend: `.kiro/specs/sponsor-and-cosmetics/` and `.kiro/specs/power-ups/` (Weishen, `@weishenl`). This file is Zhong Yan's (`@tanzhongyan`); UI built by Claude Opus 5.5.
+**Spec:** `.kiro/specs/shop-and-profile/requirements.md` and `design.md`. Backend: `.kiro/specs/sponsor/` and `.kiro/specs/power-ups/` (Weishen, `@weishenl`). This file is Zhong Yan's (`@tanzhongyan`); UI built by Claude Opus 5.5.
 
 ## Global Constraints
 

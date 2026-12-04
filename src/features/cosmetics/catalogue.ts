@@ -25,7 +25,7 @@ const row = (
   grantsPowerUp: extra.grantsPowerUp ?? null,
 });
 
-/** The seed catalogue of `.kiro/specs/sponsor-and-cosmetics/catalogue.md`. */
+/** The seed catalogue of `.kiro/specs/sponsor/catalogue.md`. */
 export const CATALOGUE_SEED: readonly Cosmetic[] = [
   row(
     "wobble-spade",

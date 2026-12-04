@@ -13,7 +13,7 @@ Related specs, by topic:
 - [ad-bounties](../ad-bounties/requirements.md): Requests, reference pictures, prizes and the pinned drawings.
 - [daily-dig](../daily-dig/requirements.md): the Daily slots and the run summary that shows the rating ask.
 - [shop-and-profile](../shop-and-profile/requirements.md): the points balance, `profile.me` and the in-flow link prompt on Redeem.
-- [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md): the sponsor page at `/sponsor`, its age checkbox, what a refund revokes and the points caps.
+- [sponsor-and-cosmetics](../sponsor/requirements.md): the sponsor page at `/sponsor`, its age checkbox, what a refund revokes and the points caps.
 - [platform](../platform/requirements.md): token verification, the `players` table and the `guest_merge` ledger reason.
 - [feature-flags](../feature-flags/requirements.md): the `sponsor_page` flag.
 - [fe-be-contract](../fe-be-contract/requirements.md): the feedback route shapes.
@@ -21,10 +21,10 @@ Related specs, by topic:
 ## Glossary
 
 - **Guest**: A player on a Supabase anonymous session (decision A3).
-- **Linked_Player**: A player whose session has a linked Google or Discord identity.
+- **Linked_Player**: A player whose session has a linked Google identity.
 - **Account_Button**: The control at the top right of the header that opens the Account_Panel.
 - **Account_Panel**: The popover the Account_Button opens. It holds sign-in choices for a Guest, and the profile, points and sign-out for a Linked_Player.
-- **Identity_Conflict**: A link attempt whose Google or Discord identity already belongs to another player.
+- **Identity_Conflict**: A link attempt whose Google identity already belongs to another player.
 - **Guest_Merge**: Moving a Guest's points balance and owned items to the existing player the Guest signs in to after an Identity_Conflict.
 - **Kept_Guest_Token**: The Guest's access token, kept in sessionStorage just before "Switch to that player" and removed after the merge call.
 - **Feedback_Dock**: The floating feedback button at the bottom right of every page.
@@ -53,11 +53,11 @@ Related specs, by topic:
 #### Acceptance Criteria
 
 1. WHILE the player is a Guest, THE header SHALL show an Account_Button labelled "Sign in" at its right end on every page.
-2. WHEN a Guest activates "Sign in", THE Account_Panel SHALL open. It SHALL show the heading "Save your bones", one line on what linking keeps, and a Google and a Discord button.
+2. WHEN a Guest activates "Sign in", THE Account_Panel SHALL open. It SHALL show the heading "Save your bones", one line on what linking keeps, and a Google button.
 3. WHEN a Guest picks a provider, THE client SHALL call `linkProvider` from `~/features/auth` and return to the current page. The player keeps the same user id (decision A3).
-4. WHILE the provider redirect is starting, THE chosen button SHALL read "Opening Google..." or "Opening Discord...", and both buttons SHALL be disabled.
+4. WHILE the provider redirect is starting, THE chosen button SHALL read "Opening Google...", and both buttons SHALL be disabled.
 5. WHEN the player returns from a successful link, THE client SHALL refetch the profile and balance. It SHALL show the toast "Signed in as <handle>. Your guest progress came with you."
-6. WHEN the player returns with an Identity_Conflict, THE Account_Panel SHALL open with "That Google account already has a player." (or Discord) and "Your guest points and items move to that player. Your guest dig history stays behind." It SHALL offer "Switch to that player" and "Stay a guest".
+6. WHEN the player returns with an Identity_Conflict, THE Account_Panel SHALL open with "That Google account already has a player." and "Your guest points and items move to that player. Your guest dig history stays behind." It SHALL offer "Switch to that player" and "Stay a guest".
 7. WHEN the player activates "Switch to that player", THE client SHALL store the Kept_Guest_Token, then sign in to that player through `signInWithProvider` from `~/features/auth` (Requirement 16).
 8. WHEN the player returns from a cancelled or failed sign-in, THE client SHALL show the toast "Sign-in did not finish. Try again." It SHALL remove the error parameters from the address.
 9. WHILE the session is still loading, THE header SHALL reserve the Account_Button's width, so the header does not shift when it appears.
@@ -70,7 +70,7 @@ Related specs, by topic:
 
 1. WHILE the player is a Linked_Player, THE Account_Button SHALL show the player's avatar, and from 1440 px wide also the handle.
 2. THE avatar SHALL show the equipped character's art. Without character art it SHALL show the handle's first letter in a crayon circle.
-3. WHEN a Linked_Player opens the Account_Panel, THE panel SHALL show the avatar, the handle, the provider line and the points balance. The provider line reads "Signed in with Google" or "Signed in with Discord".
+3. WHEN a Linked_Player opens the Account_Panel, THE panel SHALL show the avatar, the handle, the provider line and the points balance. The provider line reads "Signed in with Google".
 4. THE linked Account_Panel SHALL offer a "Profile" link to `/profile` and a "Sign out" button.
 5. WHEN a Linked_Player activates "Sign out", THE client SHALL sign out, start a new Guest session and refetch every query. It SHALL show the toast "Signed out. You are playing as a new guest."
 6. THE Account_Button SHALL have the accessible name "Account, <handle>" for a Linked_Player and "Sign in" for a Guest.
@@ -101,7 +101,7 @@ Related specs, by topic:
 2. THE shop's Redeem prompt and the Request prompts SHALL stay, because they explain why that action needs a linked account (decision A4).
 3. THE Profile page SHALL NOT show its own "Save your bones" card.
 4. WHILE the player is a Guest, THE Profile page SHALL show "You are playing as a guest. Sign in at the top right to keep your points, cosmetics and streak."
-5. EVERY sign-in prompt SHALL offer both Google and Discord, and none SHALL hard-code one provider.
+5. EVERY sign-in prompt SHALL offer Google, and none SHALL hard-code one provider.
 
 ### Requirement 5: Feedback on every page
 

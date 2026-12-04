@@ -8,7 +8,7 @@ No detection library, bait element or third-party script is used.
 
 Every Billboard_Slot renders through the shared `AdSlot` of [app-shell-and-comfort](../app-shell-and-comfort/requirements.md) (Requirement 7), which owns the slot names, the fixed sizes and the Board_Card. This spec owns the impression, house card and no-gating rules that `AdSlot` follows.
 
-Related specs: [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) (sponsor page and cosmetics), [feature-flags](../feature-flags/requirements.md) (`sponsor_page`), [ad-bounties](../ad-bounties/requirements.md) (Doodle Requests and the billboard; the spec folder keeps its id).
+Related specs: [sponsor-and-cosmetics](../sponsor/requirements.md) (sponsor page and cosmetics), [feature-flags](../feature-flags/requirements.md) (`sponsor_page`), [ad-bounties](../ad-bounties/requirements.md) (Doodle Requests and the billboard; the spec folder keeps its id).
 
 ## Glossary
 

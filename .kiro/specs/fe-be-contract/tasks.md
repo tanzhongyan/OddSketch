@@ -206,7 +206,7 @@
   - _Requirements: 1.6, 1.7_
 
 - [x] 16. (BE) Backend handoff checklist
-  - Files: `.kiro/specs/fe-be-contract/tasks-backend.md` (authoritative ordered list for Weishen), `.kiro/specs/sponsor-and-cosmetics/tasks-backend.md`, `.kiro/specs/ad-bounties/tasks-backend.md`, `.kiro/specs/platform/tasks-backend.md`
+  - Files: `.kiro/specs/fe-be-contract/tasks-backend.md` (authoritative ordered list for Weishen), `.kiro/specs/sponsor/tasks-backend.md`, `.kiro/specs/ad-bounties/tasks-backend.md`, `.kiro/specs/platform/tasks-backend.md`
   - Produces: every server, Worker and database item the frontend now depends on, with files and proof commands
   - Owner step: Weishen reads the file at C1 and confirms or amends K1 to K3 and K11 to K14
   - Done in the contract handoff commit; the owner confirms.
@@ -317,8 +317,8 @@
   - _Requirements: 7.4, 9.4_
 
 - [x] 27. (BE) Local Supabase auth
-  - Files: modify `supabase/config.toml`, `.env.example` (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `_SECRET`, and the Discord pair); create `scripts/supabase-config.test.ts`
-  - Produces: the settings of design "Local development": anonymous sign-in, manual linking, Google and Discord through `env()`, TOTP enrol and verify, `[realtime] enabled = false`
+  - Files: modify `supabase/config.toml`, `.env.example` (`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `_SECRET`); create `scripts/supabase-config.test.ts`
+  - Produces: the settings of design "Local development": anonymous sign-in, manual linking, Google through `env()`, TOTP enrol and verify, `[realtime] enabled = false`
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
   - _Requirements: 10.1, 10.2_
 

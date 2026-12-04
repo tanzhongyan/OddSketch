@@ -4,7 +4,7 @@
 
 This spec covers two player screens: the shop at `/shop` and the profile at `/profile`. In the shop, players redeem points for cosmetics and power-ups; the profile shows progress and owned items. This spec also builds the shared `RedeemDialog` that every points spend uses (S68). The home page belongs to [app-shell-and-comfort](../app-shell-and-comfort/requirements.md).
 
-Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `DESIGN.md`. Item data is in [the catalogue seed](../sponsor-and-cosmetics/catalogue.md).
+Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `DESIGN.md`. Item data is in [the catalogue seed](../sponsor/catalogue.md).
 
 Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: Weishen (`@weishenl`).
 
@@ -17,7 +17,7 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 - **Try_It_On**: the preview panel that shows the player's look with a picked cosmetic.
 - **Kind_Filter**: All, Tools, Characters, Pens, Frames or Power-ups.
 - **Rarity_Filter**: any mix of Common, Rare, Epic, Limited and Unobtainable; none picked means all.
-- **Guest**: an anonymous Supabase user. **Linked**: a user with a Google or Discord identity on the same id.
+- **Guest**: an anonymous Supabase user. **Linked**: a user with a Google identity on the same id.
 - **Redeem**: to spend points on a reward. Player copy says "Redeem" for every points spend, never "Buy" (S68).
 - **RedeemDialog**: the shared modal that confirms a points spend, in `src/shared/components/crayon/redeem-dialog.tsx`.
 - **Cost**: what a redeem takes: a price in points, today's free grant or one held unit.
@@ -100,7 +100,7 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 5. THE page SHALL show days played, best depth, room wins and room matches.
 6. THE page SHALL list every owned cosmetic grouped by kind, each with Equip, Equipped, Refunded or On hold, and a link to the shop.
 7. THE page SHALL list held power-ups with their counts and today's free uses.
-8. WHILE the player is a Guest, THE page SHALL show the link card with Google and Discord buttons and a line that room wins are not stored for guests.
+8. WHILE the player is a Guest, THE page SHALL show the link card with a Google button and a line that room wins are not stored for guests.
 9. THE page SHALL show no other player's data.
 
 ### Requirement 7: States and data
@@ -159,3 +159,58 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 | P1  | Is the streak read from `daily.summary` or a field on `profile.me`? | `daily.summary` of the latest played date when it is today or yesterday (UTC), else 0; the port hides the change. |
 | P2  | Does a guest keep points when linking?                              | Yes, the same user id (spike S3). The page refetches after linking.                                               |
 | P3  | Do ended limited items stay visible in the shop?                    | Yes, as "Ended", until staff retire them.                                                                         |
+
+## From profile-cosmetics
+
+Owner: WeiShen. Status: draft for approval.
+Owner's sketch: /Users/sklo/.kiro/crew/uploads/dcb8c438df5c4e138c544593f63ed484_pasted-image-20261203-170546976.png
+
+### Glossary
+
+- Slot: one card in "Your cosmetics" showing the equipped item of one kind.
+- Picker: the one popup used to change the item of any kind.
+- Locked item: a catalogue item of that kind the player does not own and can still get.
+
+### R1 One row of slots
+
+1. "Your cosmetics" SHALL show exactly 4 slots in this order: Tools, Characters, Pens, Frames, each with its kind label above it.
+2. Each slot SHALL show the equipped item's card as today: art, name, rarity or Starter pill, description.
+3. Each slot's button SHALL read "Change tool", "Change character", "Change pen" or "Change frame".
+4. At 700px and wider the 4 slots SHALL sit in one row. Below 700px they SHALL sit as 2 x 2.
+5. A kind with nothing equipped SHALL show its starter item (as `lookOf` does today).
+6. The "Open shop" link stays at the top right. No other header button.
+7. The old full list of owned items under each kind SHALL be removed (it moves into the picker).
+
+### R2 Opening and closing the picker
+
+1. Tapping the slot's button or anywhere on the slot card SHALL open the picker for that kind.
+2. The picker SHALL reuse the shared dialog in src/shared/components/ui/dialog.tsx, with its built-in close button (top right).
+3. The picker SHALL close on the close button, the Escape key, or a tap outside it.
+4. Focus SHALL move into the picker on open and return to the slot that opened it on close.
+
+### R3 Picker content
+
+1. Title: "Change tool" (or character, pen, frame). Line under it: "Tap one to equip it".
+2. Section "Yours": every owned item of that kind, in the shop's sort order.
+3. Section "In the shop": locked items of that kind that are on sale today, greyed (50% opacity) with a lock mark and their price ("1,100 pts") or "Sponsor".
+4. Ended, sold-out, retired and request/event-only items SHALL not show in "In the shop".
+5. WHEN no locked item exists for that kind, THE "In the shop" section SHALL not render.
+6. Each tile: small art, name, a 3px rarity edge in the shop's rarity colours; the equipped tile gets a purple ring and the word "Equipped".
+
+### R4 Picking
+
+1. Tapping an owned tile SHALL equip it (same `equip` mutation as today) and keep the picker open; the ring moves to it.
+2. While the equip is in flight, that tile SHALL show "Equipping..." and other tiles stay tappable only after it settles.
+3. Tapping the already equipped tile SHALL do nothing.
+4. Tapping a locked tile SHALL go to /shop?kind=<kind>.
+5. Equip errors use today's status region announce.
+
+### R5 Phones and access
+
+1. At 320px: no sideways scroll; the picker is the full width minus 16px each side, 3 tiles per row, scrolls inside if tall.
+2. At 700px and wider: picker max width 560px, 4 tiles per row.
+3. Tiles are buttons (owned) or links (locked), each at least 44px tall, with an accessible name like "Equip Pointy Pete" or "Get Twirly Drill in the shop".
+
+### Out of scope
+
+- No server, database or shop-page change. No change to the shop's own cards.

@@ -6,7 +6,7 @@ This spec defines how OddSketch reads a doodle, which prompts the game draws and
 
 There is no custom model training. Spike S1 chooses between pretrained models (decisions S26, Q4).
 
-Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate constants, message billing and the guess message), [room-settings-and-rules](../room-settings-and-rules/requirements.md) (fuse and match rules), [daily-dig](../daily-dig/requirements.md) (daily prompt, rotation and scoring), [canvas-engine](../canvas-engine/requirements.md) (stroke format), [admin-console](../admin-console/requirements.md) (theme fail rates view), [fe-be-contract](../fe-be-contract/requirements.md) (contract).
+Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (rate constants, message billing and the guess message), [room-settings-and-rules](../room-settings-and-rules/requirements.md) (fuse and match rules), [daily-dig](../daily-dig/requirements.md) (daily prompt, rotation and scoring), [canvas-engine](../canvas-engine/requirements.md) (stroke format), [admin-console](../admin/requirements.md) (theme fail rates view), [fe-be-contract](../fe-be-contract/requirements.md) (contract).
 
 ## Glossary
 
