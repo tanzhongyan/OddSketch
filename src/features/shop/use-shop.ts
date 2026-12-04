@@ -112,7 +112,7 @@ export function useBalance() {
   const port = useShopPort();
   return useQuery({
     queryKey: BALANCE_KEY,
-    queryFn: async () => (await port.list()).balance,
+    queryFn: async () => await port.balance(),
     retry: 1,
   });
 }

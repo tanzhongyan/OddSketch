@@ -29,6 +29,7 @@ export interface ShopClient {
     list: Query<"powerups.list">;
     buy: Purchase<typeof powerUpsBuyInputSchema, typeof powerUpsBuyOutputSchema>;
   };
+  points: { balance: Query<"points.balance"> };
   profile: { me: Query<"profile.me"> };
   daily: { history: Query<"daily.history">; summary: Query<"daily.summary"> };
 }
@@ -42,6 +43,7 @@ export function createTrpcPorts(client: ShopClient, now: () => Date = () => new 
   return {
     shop: {
       list: () => client.cosmetics.list.query(undefined),
+      balance: async () => (await client.points.balance.query(undefined)).balance,
       buy: (input) => client.cosmetics.buy.mutate(input),
       equip: (cosmeticId) => client.cosmetics.equip.mutate({ cosmeticId }),
       powerUps: () => client.powerups.list.query(undefined),

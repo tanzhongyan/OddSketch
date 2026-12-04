@@ -16,14 +16,8 @@ export const profileRouter = createTRPCRouter({
     .use(limits.read)
     .output(contract.output)
     .query(async ({ ctx }) => {
-      const [player] = await ctx.db
-        .select({ handle: players.handle })
-        .from(players)
-        .where(eq(players.id, ctx.ownerId));
-      if (!player) throw new TRPCError({ code: "NOT_FOUND", message: "No player" });
-      let wins = 0;
-      let matches = 0;
-      if (ctx.session.linked) {
+      const record = async () => {
+        if (!ctx.session.linked) return { wins: 0, matches: 0 };
         const [row] = await ctx.db
           .select({
             wins: sql<number>`count(*) filter (where ${matchResults.winnerId} = ${ctx.ownerId})::int`,
@@ -33,15 +27,20 @@ export const profileRouter = createTRPCRouter({
           .where(
             sql`${matchResults.standings} @> ${JSON.stringify([{ playerId: ctx.ownerId }])}::jsonb`,
           );
-        wins = row?.wins ?? 0;
-        matches = row?.matches ?? 0;
-      }
+        return { wins: row?.wins ?? 0, matches: row?.matches ?? 0 };
+      };
+      const [[player], equipped, { wins, matches }] = await Promise.all([
+        ctx.db.select({ handle: players.handle }).from(players).where(eq(players.id, ctx.ownerId)),
+        equippedOf(ctx.db, ctx.ownerId),
+        record(),
+      ]);
+      if (!player) throw new TRPCError({ code: "NOT_FOUND", message: "No player" });
       return {
         id: ctx.ownerId,
         handle: player.handle,
         linked: ctx.session.linked,
         provider: providerOf(ctx.session.provider),
-        equipped: await equippedOf(ctx.db, ctx.ownerId),
+        equipped,
         wins,
         matches,
       };

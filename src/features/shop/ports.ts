@@ -55,6 +55,8 @@ export interface PowerUpBuyInput {
 /** cosmetics.list, cosmetics.buy, cosmetics.equip, powerups.list and powerups.buy. */
 export interface ShopPort {
   list(): Promise<CosmeticsListOutput>;
+  /** points.balance: the viewer's points, without the catalogue. */
+  balance(): Promise<number>;
   buy(input: BuyInput): Promise<{ balance: number; item: InventoryItem }>;
   equip(cosmeticId: string): Promise<{ equipped: Equipped }>;
   powerUps(): Promise<PowerUpsListOutput>;

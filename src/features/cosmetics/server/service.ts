@@ -58,22 +58,29 @@ export async function equippedOf(db: Tx | Db, playerId: string): Promise<Equippe
 
 /** The catalogue a player sees (live items plus retired ones they own), their items and balance. */
 export async function listFor(db: Db, playerId: string) {
-  const owned = await db.select().from(inventory).where(eq(inventory.playerId, playerId));
-  const ownedIds = owned.map((row) => row.cosmeticId);
-  const catalogue = await db
-    .select()
-    .from(cosmetics)
-    .where(
-      ownedIds.length > 0
-        ? or(isNull(cosmetics.retiredAt), inArray(cosmetics.id, ownedIds))
-        : isNull(cosmetics.retiredAt),
-    )
-    .orderBy(cosmetics.kind, sql`coalesce(${cosmetics.pricePoints}, 0)`, cosmetics.id);
-  const equipped = await equippedOf(db, playerId);
+  const items = async () => {
+    const owned = await db.select().from(inventory).where(eq(inventory.playerId, playerId));
+    const ownedIds = owned.map((row) => row.cosmeticId);
+    const catalogue = await db
+      .select()
+      .from(cosmetics)
+      .where(
+        ownedIds.length > 0
+          ? or(isNull(cosmetics.retiredAt), inArray(cosmetics.id, ownedIds))
+          : isNull(cosmetics.retiredAt),
+      )
+      .orderBy(cosmetics.kind, sql`coalesce(${cosmetics.pricePoints}, 0)`, cosmetics.id);
+    return { owned, catalogue };
+  };
+  const [{ owned, catalogue }, equipped, balance] = await Promise.all([
+    items(),
+    equippedOf(db, playerId),
+    balanceOf(db, playerId),
+  ]);
   return {
     catalogue: catalogue.map(cosmeticOut),
     inventory: owned.map((row) => inventoryOut(row, equipped)),
-    balance: await balanceOf(db, playerId),
+    balance,
   };
 }
 

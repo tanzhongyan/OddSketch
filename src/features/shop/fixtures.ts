@@ -233,6 +233,10 @@ export function createFixturePorts(options: FixtureOptions = {}): Ports {
           balance: world.balance,
         };
       },
+      async balance() {
+        await guard();
+        return read().balance;
+      },
       async buy({ cosmeticId }: BuyInput) {
         await guard();
         scenarioError("cosmetic");

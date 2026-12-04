@@ -25,6 +25,7 @@ function fakeClient() {
       list: procedure(routeFixtures["powerups.list"]),
       buy: procedure(routeFixtures["powerups.buy"]),
     },
+    points: { balance: procedure(routeFixtures["points.balance"]) },
     profile: { me: procedure(routeFixtures["profile.me"]) },
     daily: {
       history: procedure(routeFixtures["daily.history"]),
@@ -55,6 +56,13 @@ describe("createTrpcPorts shop", () => {
     expect(await shop.buyPowerUp({ powerUpId: "peek", idempotencyKey: key })).toEqual(
       routeFixtures["powerups.buy"],
     );
+  });
+
+  it("reads the balance from points.balance, not the catalogue", async () => {
+    const client = fakeClient();
+    const { shop } = createTrpcPorts(asClient(client));
+    expect(await shop.balance()).toBe(routeFixtures["points.balance"].balance);
+    expect(client.cosmetics.list.query).not.toHaveBeenCalled();
   });
 
   it("equips by cosmetic id", async () => {

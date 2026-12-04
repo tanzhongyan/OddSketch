@@ -706,24 +706,25 @@ export async function getSummary(
     });
   }
 
-  const powerUps = await powerUpsByRound(db, playerId, date);
-  const assisted = powerUps.size > 0;
   const totalMetres = totalDepth(rows.map((r) => r.depth));
   const layer = layerOf(totalMetres);
-  const streak = await streakAsOf(db, playerId, date);
-
-  const [peerStats] = await db.execute<{ others: number; lower: number }>(sql`
-    select
-      count(*)::int as others,
-      count(*) filter (where total < ${totalMetres})::int as lower
-    from (
-      select player_id, sum(depth)::int as total
-      from daily_submissions
-      where date = ${date} and player_id <> ${playerId}
-      group by player_id
-      having count(*) = ${ROUNDS_PER_RUN}
-    ) peers
-  `);
+  const [powerUps, streak, [peerStats]] = await Promise.all([
+    powerUpsByRound(db, playerId, date),
+    streakAsOf(db, playerId, date),
+    db.execute<{ others: number; lower: number }>(sql`
+      select
+        count(*)::int as others,
+        count(*) filter (where total < ${totalMetres})::int as lower
+      from (
+        select player_id, sum(depth)::int as total
+        from daily_submissions
+        where date = ${date} and player_id <> ${playerId}
+        group by player_id
+        having count(*) = ${ROUNDS_PER_RUN}
+      ) peers
+    `),
+  ]);
+  const assisted = powerUps.size > 0;
   const others = peerStats?.others ?? 0;
   const lower = peerStats?.lower ?? 0;
   const beatPercent = others === 0 ? null : Math.floor((100 * lower) / others);
