@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { BURST } from "../lib/pumpkin-motion";
+import { BURST, BURST_AT_MS, BURST_END_MS } from "../lib/pumpkin-motion";
 import type { RoomSound } from "../lib/room-sound";
 
 export interface PumpkinBurstProps {
   /** Turn sequence number; the burst plays once per value and its random spread follows it. */
   seq: number;
+  /** Size the pumpkin had when the fuse ran out, so the burst starts where the balloon was. */
+  startScale?: number;
   /** Reduced motion shows the static "POP!" and plays nothing. */
   reducedMotion?: boolean;
   sound: RoomSound;
@@ -16,13 +18,13 @@ export interface PumpkinBurstProps {
 
 export interface BurstPiece {
   kind: "rind" | "seed";
-  /** Where the piece flies to at its highest point, relative to the pumpkin centre, in viewBox units. */
+  /** Where the piece is halfway through its flight, relative to the pumpkin centre, in viewBox units. */
   apex: readonly [number, number];
-  /** Where it lands, relative to the pumpkin centre. */
+  /** Where it ends, relative to the pumpkin centre. */
   land: readonly [number, number];
   /** Spin in degrees over the flight. */
   spin: number;
-  /** Time the piece lands, in ms from the burst start. */
+  /** Time the piece has faded out, in ms from the burst start. */
   landAt: number;
 }
 
@@ -38,39 +40,47 @@ function mulberry32(seed: number) {
   };
 }
 
-const BURST_AT = BURST.windUpMs + BURST.freezeMs;
-
-/** The spread of the pieces for one turn. Pure, so the timing can be checked without a browser. */
+/** The spread of the pieces for one turn: chunks fly out all round, pulled down a little. Pure. */
 export function burstPlan(seq: number): BurstPiece[] {
   const rnd = mulberry32(seq);
   const range = (lo: number, hi: number) => lo + rnd() * (hi - lo);
   const pieces: BurstPiece[] = [];
-  const add = (kind: BurstPiece["kind"], count: number) => {
+  const add = (kind: BurstPiece["kind"], count: number, reach: [number, number]) => {
     for (let i = 0; i < count; i++) {
-      const apex = [range(-40, 40), range(-55, -30)] as const;
-      const land = [apex[0] * 1.3 + range(-8, 8), range(28, 34)] as const;
+      const angle = ((i + range(0.15, 0.85)) / count) * Math.PI * 2;
+      const distance = range(reach[0], reach[1]);
+      const dx = Math.cos(angle) * distance;
+      const dy = Math.sin(angle) * distance;
+      const land = [dx, Math.min(40, dy + 10)] as const;
       pieces.push({
         kind,
-        apex,
+        apex: [dx * 0.7, dy * 0.7 - 6],
         land,
-        spin: range(-200, 200),
-        landAt: BURST_AT + BURST.flyMs + BURST.fallMs,
+        spin: range(-260, 260),
+        landAt: BURST_AT_MS + BURST.flyMs,
       });
     }
   };
-  add("rind", BURST.pieceCount);
-  add("seed", BURST.seedCount);
+  add("rind", BURST.pieceCount, [34, 48]);
+  add("seed", BURST.seedCount, [22, 40]);
   return pieces;
 }
 
-const RIND = "M-6 0Q0 -9 6 0Q0 3 -6 0Z";
+/** A pumpkin wedge: rounded outer rind, ribbed inside. */
+const CHUNK = "M-9 -4Q0 -12 9 -4L5 6Q0 3 -5 6Z";
 
 /**
- * The pumpkin's explosion: wind-up, a white freeze, then the pumpkin hides and rind and seeds
- * fly out and land. Runs once and calls onDone; nothing keeps running after it. The layer is
- * pointer-events none, so it never blocks a tap.
+ * The pumpkin's explosion: a quick swell, then a warm flash and a ring, and rind chunks and seeds
+ * fly out and fade. Runs once in under 900 ms and calls onDone; nothing keeps running after it.
+ * The layer is pointer-events none, so it never blocks a tap.
  */
-export function PumpkinBurst({ seq, reducedMotion = false, sound, onDone }: PumpkinBurstProps) {
+export function PumpkinBurst({
+  seq,
+  startScale = 1,
+  reducedMotion = false,
+  sound,
+  onDone,
+}: PumpkinBurstProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef(onDone);
   useEffect(() => {
@@ -89,77 +99,73 @@ export function PumpkinBurst({ seq, reducedMotion = false, sound, onDone }: Pump
     const plan = burstPlan(seq);
 
     sound.fizz();
-    // Wind-up: swell, lobes go red, stem sparks.
+    // Swell: the pumpkin puffs up and its lobes go hot.
     animate(
       q("[data-pumpkin]"),
-      [{ transform: "scale(1)" }, { transform: `scale(${BURST.swell})` }],
-      { duration: BURST.windUpMs, easing: "ease-in" },
+      [
+        { transform: "scale(1)", opacity: 1 },
+        { transform: `scale(${BURST.swell})`, opacity: 1, offset: 0.99 },
+        { transform: `scale(${BURST.swell})`, opacity: 0 },
+      ],
+      { duration: BURST.windUpMs, easing: "cubic-bezier(.5,0,.9,.5)" },
     );
     root.querySelectorAll("[data-lobe]").forEach((lobe) => {
       animate(lobe, [{ fill: "var(--pumpkin)" }, { fill: "var(--pumpkin-hot)" }], {
         duration: BURST.windUpMs,
         easing: "ease-in",
       });
-      // Freeze: pure white for 70 ms. "forwards" so it does not show during the wind-up.
-      animate(lobe, [{ fill: "white" }, { fill: "white" }], {
-        duration: BURST.freezeMs,
-        delay: BURST.windUpMs,
-        fill: "forwards",
-      });
-    });
-    root.querySelectorAll("[data-spark]").forEach((spark) => {
-      animate(spark, [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }], {
-        duration: BURST.windUpMs,
-      });
     });
 
-    // Burst: the pumpkin hides, the box shakes, a star flashes, the stem flips away.
-    animate(q("[data-pumpkin]"), [{ opacity: 1 }, { opacity: 0 }], {
-      duration: 1,
-      delay: BURST_AT,
-    });
+    // Burst: a warm flash and a ring, a short shake, the stem spins away.
+    animate(
+      q("[data-flash]"),
+      [
+        { opacity: 0.95, transform: "scale(0.5)" },
+        { opacity: 0, transform: "scale(1.35)" },
+      ],
+      { duration: BURST.flashMs, delay: BURST_AT_MS, easing: "ease-out" },
+    );
+    animate(
+      q("[data-ring]"),
+      [
+        { opacity: 1, transform: "scale(0.6)" },
+        { opacity: 0, transform: "scale(1.6)" },
+      ],
+      { duration: BURST.flashMs + 80, delay: BURST_AT_MS, easing: "ease-out" },
+    );
     animate(
       root,
       [
         { transform: "translate(0,0)" },
-        { transform: "translate(3px,0)" },
-        { transform: "translate(-3px,1px)" },
+        { transform: "translate(4px,-1px)" },
+        { transform: "translate(-3px,2px)" },
         { transform: "translate(2px,-1px)" },
         { transform: "translate(0,0)" },
       ],
-      { duration: BURST.boxShakeMs, delay: BURST_AT },
-    );
-    animate(
-      q("[data-star]"),
-      [
-        { opacity: 0, transform: "scale(0.3)" },
-        { opacity: 1, transform: "scale(1.1)", offset: 0.3 },
-        { opacity: 0, transform: "scale(1.4)" },
-      ],
-      { duration: BURST.starMs, delay: BURST_AT },
+      { duration: BURST.boxShakeMs, delay: BURST_AT_MS },
     );
     animate(
       q("[data-stem]"),
       [
-        { opacity: 1, transform: "rotate(0deg)" },
-        { opacity: 0, transform: "rotate(160deg)" },
+        { opacity: 1, transform: "translate(0,0) rotate(0deg)" },
+        { opacity: 0, transform: "translate(14px,-26px) rotate(220deg)" },
       ],
-      { duration: 300, delay: BURST_AT },
+      { duration: BURST.flyMs, delay: BURST_AT_MS, easing: "cubic-bezier(.2,.7,.4,1)" },
     );
     animate(
       q("[data-pop]"),
       [
         { opacity: 0, transform: "scale(0.4)" },
-        { opacity: 1, transform: "scale(1)", offset: 0.15 },
-        { opacity: 1 },
-        { opacity: 0 },
+        { opacity: 1, transform: "scale(1.12)", offset: 0.2 },
+        { opacity: 1, transform: "scale(1)", offset: 0.7 },
+        { opacity: 0, transform: "scale(1)" },
       ],
-      { duration: BURST.popLabelOutMs - BURST_AT, delay: BURST_AT },
+      { duration: BURST_END_MS - BURST_AT_MS, delay: BURST_AT_MS },
     );
-    timers.push(setTimeout(() => sound.boom(), BURST_AT));
-    timers.push(setTimeout(() => sound.pop(), BURST_AT));
+    timers.push(setTimeout(() => sound.boom(), BURST_AT_MS));
+    timers.push(setTimeout(() => sound.pop(), BURST_AT_MS));
 
-    // Pieces: fly up, fall, bounce once on landing, then fade out.
+    // Pieces: shoot out fast, slow down and drop a little, fading at the end.
     plan.forEach((piece, i) => {
       const el = q(`[data-piece="${i}"]`);
       // Pieces start at the pumpkin centre (50, 55); the offsets below are added to it.
@@ -169,33 +175,21 @@ export function PumpkinBurst({ seq, reducedMotion = false, sound, onDone }: Pump
       animate(
         el,
         [
-          { transform: `${at(0, 0)} rotate(0deg)` },
-          { transform: `${at(ax, ay)} rotate(${piece.spin / 2}deg)` },
+          { transform: `${at(0, 0)} rotate(0deg) scale(0.6)` },
+          { transform: `${at(ax, ay)} rotate(${piece.spin * 0.6}deg) scale(1)`, offset: 0.45 },
+          { transform: `${at(lx, ly)} rotate(${piece.spin}deg) scale(0.9)` },
         ],
-        { duration: BURST.flyMs, delay: BURST_AT, easing: "ease-out" },
+        { duration: BURST.flyMs, delay: BURST_AT_MS, easing: "cubic-bezier(.15,.8,.35,1)" },
       );
       animate(
         el,
-        [
-          { transform: `${at(ax, ay)} rotate(${piece.spin / 2}deg)` },
-          { transform: `${at(lx, ly)} rotate(${piece.spin}deg)` },
-        ],
-        { duration: BURST.fallMs, delay: BURST_AT + BURST.flyMs, easing: "ease-in" },
+        [{ opacity: 1 }, { opacity: 1, offset: 1 - BURST.fadeMs / BURST.flyMs }, { opacity: 0 }],
+        { duration: BURST.flyMs, delay: BURST_AT_MS, fill: "forwards" },
       );
-      animate(
-        el,
-        [{ transform: at(lx, ly) }, { transform: at(lx, ly - 4) }, { transform: at(lx, ly) }],
-        { duration: 160, delay: piece.landAt },
-      );
-      animate(el, [{ opacity: 1 }, { opacity: 0 }], {
-        duration: BURST.fadeAfterLandMs,
-        delay: piece.landAt,
-      });
-      if (i % 3 === 2) timers.push(setTimeout(() => sound.patter(), piece.landAt));
+      if (i % 4 === 3) timers.push(setTimeout(() => sound.patter(), piece.landAt - 120));
     });
 
-    const endMs = BURST_AT + BURST.flyMs + BURST.fallMs + BURST.fadeAfterLandMs;
-    timers.push(setTimeout(() => doneRef.current?.(), endMs));
+    timers.push(setTimeout(() => doneRef.current?.(), BURST_END_MS));
 
     return () => {
       for (const t of timers) clearTimeout(t);
@@ -213,43 +207,32 @@ export function PumpkinBurst({ seq, reducedMotion = false, sound, onDone }: Pump
       <svg
         viewBox="0 0 100 100"
         className="size-full overflow-visible text-border"
+        style={startScale === 1 ? undefined : { scale: startScale }}
         aria-hidden="true"
       >
-        {reducedMotion
-          ? null
-          : pieces.map((piece, i) => (
-              <g key={piece.apex.join(",")} data-piece={i}>
-                {piece.kind === "rind" ? (
-                  <path
-                    d={RIND}
-                    style={{ fill: "var(--pumpkin)" }}
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  />
-                ) : (
-                  <ellipse
-                    rx="1.6"
-                    ry="2.6"
-                    className="fill-card"
-                    stroke="currentColor"
-                    strokeWidth="1"
-                  />
-                )}
-              </g>
-            ))}
+        {reducedMotion ? null : (
+          <>
+            <circle
+              data-flash
+              cx="50"
+              cy="55"
+              r="44"
+              className="fill-house-lemon"
+              style={{ opacity: 0, transformOrigin: "50px 55px", transformBox: "view-box" }}
+            />
+            <circle
+              data-ring
+              cx="50"
+              cy="55"
+              r="34"
+              fill="none"
+              className="stroke-pumpkin-hot"
+              strokeWidth="3"
+              style={{ opacity: 0, transformOrigin: "50px 55px", transformBox: "view-box" }}
+            />
+          </>
+        )}
         <g data-pumpkin style={{ transformOrigin: "50px 55px", transformBox: "view-box" }}>
-          <path
-            data-stem
-            d="M50 24q-2-9 5-13"
-            fill="none"
-            className="stroke-house-green"
-            strokeWidth="5"
-            strokeLinecap="round"
-            style={{ transformOrigin: "50px 24px", transformBox: "view-box" }}
-          />
-          <g data-spark fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M46 10l-4-4M55 9l3-4M50 6v-4" />
-          </g>
           <ellipse
             data-lobe
             cx="30"
@@ -281,20 +264,42 @@ export function PumpkinBurst({ seq, reducedMotion = false, sound, onDone }: Pump
             style={{ fill: "var(--pumpkin)" }}
           />
         </g>
-        {reducedMotion ? null : (
-          <path
-            data-star
-            d="M50 30l5 12 12 2-9 8 3 12-11-6-11 6 3-12-9-8 12-2z"
-            className="fill-house-lemon"
-            stroke="currentColor"
-            strokeWidth="2"
-            style={{ opacity: 0, transformOrigin: "50px 40px", transformBox: "view-box" }}
-          />
-        )}
+        <path
+          data-stem
+          d="M50 24q-2-9 5-13"
+          fill="none"
+          className="stroke-house-green"
+          strokeWidth="5"
+          strokeLinecap="round"
+          style={{ transformOrigin: "50px 24px", transformBox: "view-box" }}
+        />
+        {reducedMotion
+          ? null
+          : pieces.map((piece, i) => (
+              <g key={piece.apex.join(",")} data-piece={i} style={{ opacity: 0 }}>
+                {piece.kind === "rind" ? (
+                  <path
+                    d={CHUNK}
+                    style={{ fill: "var(--pumpkin)" }}
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <ellipse
+                    rx="1.8"
+                    ry="2.8"
+                    className="fill-card"
+                    stroke="currentColor"
+                    strokeWidth="1"
+                  />
+                )}
+              </g>
+            ))}
       </svg>
       <span
         data-pop
-        className="absolute -top-2 left-1/2 -translate-x-1/2 font-heading text-4xl text-pumpkin-ink"
+        className="absolute top-2 left-1/2 -translate-x-1/2 font-heading text-6xl text-pumpkin-ink"
         style={reducedMotion ? undefined : { opacity: 0 }}
       >
         POP!

@@ -25,6 +25,7 @@
   --animate-balloon-pop: balloon-pop 0.45s ease-out both;
   --animate-balloon-deflate: balloon-deflate 0.3s ease-out both;
   --animate-sweat-drop: sweat-drop 0.7s ease-in infinite;
+  --animate-fuse-spark: fuse-spark 0.24s steps(2, end) infinite;
   --animate-button-shake: button-shake 0.3s linear 1;
   --animate-wisp-bob: wisp-bob 6s ease-in-out infinite;
   --animate-smoke-rise: smoke-rise 4s ease-out infinite;
@@ -124,6 +125,16 @@
     }
     100% {
       scale: 1;
+    }
+  }
+  @keyframes fuse-spark {
+    0% {
+      scale: 0.8;
+      rotate: 0deg;
+    }
+    100% {
+      scale: 1.15;
+      rotate: 25deg;
     }
   }
   @keyframes sweat-drop {

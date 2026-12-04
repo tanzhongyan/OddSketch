@@ -39,6 +39,21 @@ describe("FuseBalloon pumpkin", () => {
     expect(count(html({ share: 0.75 }), "animate-sweat-drop")).toBe(0);
   });
 
+  it("shows a fuse cord whose spark moves toward the stem as the fuse burns", () => {
+    const spark = (share: number) =>
+      Number(html({ share }).match(/data-fuse-spark="([\d.]+),/)?.[1] ?? Number.NaN);
+    expect(spark(0.1)).toBeGreaterThan(spark(0.6));
+    expect(html({ share: 0.5, outcome: "popped" })).not.toContain("data-fuse-cord");
+    expect(html({ share: 0.5, outcome: "passed" })).not.toContain("data-fuse-cord");
+  });
+
+  it("keeps the spark still and shows whole seconds under reduced motion", () => {
+    expect(html({ share: 0.5 })).toContain("animate-fuse-spark");
+    const reduced = html({ share: 0.5, reducedMotion: true });
+    expect(reduced).not.toContain("animate-fuse-spark");
+    expect(reduced).toContain(">15<");
+  });
+
   it("shows the popped face once popped", () => {
     expect(html({ share: 1, outcome: "popped" })).toContain('data-face="popped"');
   });

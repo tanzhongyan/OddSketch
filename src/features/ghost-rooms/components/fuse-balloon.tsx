@@ -1,6 +1,13 @@
 import { TimerBar } from "~/shared/components/crayon/timer-bar";
 import { cn } from "~/shared/lib/utils";
-import { type BalloonStage, balloonScale, balloonStage, secondsLeft } from "../lib/balloon";
+import {
+  type BalloonStage,
+  balloonScale,
+  balloonStage,
+  FUSE_FULL_PATH,
+  fuseCord,
+  secondsLeft,
+} from "../lib/balloon";
 import { CRACK_DRAW_MS, CRACK_PATHS, CRACKS_BY_STAGE } from "../lib/pumpkin-motion";
 
 export type BalloonOutcome = "running" | "popped" | "passed";
@@ -31,6 +38,50 @@ const stageMotion: Record<BalloonStage, string> = {
   worried: "animate-balloon-shake",
   panicked: "animate-balloon-shake",
 };
+
+/** The fuse cord from the stem with its spark; it shortens as the fuse burns. */
+function FuseCord({ share, reducedMotion }: { share: number; reducedMotion: boolean }) {
+  const cord = fuseCord(share);
+  const [x, y] = cord.spark;
+  return (
+    <g data-fuse-cord>
+      <path
+        d={FUSE_FULL_PATH}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray="1.5 3"
+        strokeLinecap="round"
+        opacity="0.35"
+      />
+      <path d={cord.d} fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" />
+      <path d={cord.d} fill="none" className="stroke-wood" strokeWidth="3" strokeLinecap="round" />
+      <path
+        d={cord.d}
+        fill="none"
+        className="stroke-wood-ink"
+        strokeWidth="3"
+        strokeDasharray="1.2 2.6"
+        opacity="0.6"
+      />
+      <g data-fuse-spark={`${x},${y}`} transform={`translate(${x} ${y})`}>
+        <g
+          className={cn(!reducedMotion && "animate-fuse-spark")}
+          style={{ transformBox: "fill-box", transformOrigin: "center" }}
+        >
+          <path
+            d="M0 -11L2.6 -3.4L10 -4.6L4.4 1L8.4 8L0 4.2L-8.4 8L-4.4 1L-10 -4.6L-2.6 -3.4Z"
+            className="fill-house-lemon"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <circle r="2.6" className="fill-pumpkin-hot" />
+        </g>
+      </g>
+    </g>
+  );
+}
 
 function Face({ stage, popped }: { stage: BalloonStage; popped: boolean }) {
   const stroke = { stroke: "currentColor", strokeWidth: 3, strokeLinecap: "round" as const };
@@ -81,6 +132,8 @@ export function FuseBalloon({
   const hot = stage === "worried" || stage === "panicked";
   const left = secondsLeft(fuseMs, share);
   const cracks = outcome === "running" ? CRACKS_BY_STAGE[stage] : 0;
+  // Under reduced motion the cord steps once a second instead of burning smoothly.
+  const cordShare = reducedMotion ? 1 - (left * 1000) / Math.max(1, fuseMs) : share;
   const label = popped
     ? "The pumpkin popped"
     : outcome === "passed"
@@ -100,7 +153,7 @@ export function FuseBalloon({
       <div
         role="img"
         aria-label={label}
-        className="relative flex size-24 items-center justify-center min-[900px]:size-28"
+        className="relative flex size-[150px] items-center justify-center min-[900px]:size-[210px]"
       >
         <div
           key={seq}
@@ -133,6 +186,9 @@ export function FuseBalloon({
                 stroke="currentColor"
                 strokeWidth="2.5"
               />
+              {outcome === "running" ? (
+                <FuseCord share={cordShare} reducedMotion={reducedMotion} />
+              ) : null}
               <g
                 className={lobeFill}
                 stroke="currentColor"
@@ -203,7 +259,7 @@ export function FuseBalloon({
         </div>
         {popped ? (
           <span
-            className="absolute -top-2 font-heading text-4xl text-pumpkin-ink"
+            className="absolute top-2 font-heading text-6xl text-pumpkin-ink"
             aria-hidden="true"
           >
             POP!

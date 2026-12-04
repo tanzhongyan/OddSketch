@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { BURST } from "../lib/pumpkin-motion";
+import { BURST, BURST_END_MS } from "../lib/pumpkin-motion";
 import type { RoomSound } from "../lib/room-sound";
 import { burstPlan, PumpkinBurst } from "./pumpkin-burst";
 
@@ -16,7 +16,7 @@ const silent: RoomSound = {
 };
 
 describe("burstPlan", () => {
-  it("throws twelve rind pieces and eight seeds", () => {
+  it("throws the rind chunks and the seeds", () => {
     const plan = burstPlan(7);
     expect(plan.filter((p) => p.kind === "rind")).toHaveLength(BURST.pieceCount);
     expect(plan.filter((p) => p.kind === "seed")).toHaveLength(BURST.seedCount);
@@ -37,9 +37,9 @@ describe("burstPlan", () => {
     }
   });
 
-  it("finishes the whole explosion inside 2.5 s", () => {
-    const landAt = BURST.windUpMs + BURST.freezeMs + BURST.flyMs + BURST.fallMs;
-    expect(landAt + BURST.fadeAfterLandMs).toBeLessThan(2500);
+  it("finishes the whole explosion in under 900 ms, after every piece has gone", () => {
+    expect(BURST_END_MS).toBeLessThan(900);
+    for (const p of burstPlan(5)) expect(p.landAt).toBeLessThanOrEqual(BURST_END_MS);
   });
 });
 

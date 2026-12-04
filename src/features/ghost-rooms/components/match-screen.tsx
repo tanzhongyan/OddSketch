@@ -5,7 +5,7 @@ import { ThingsThatCount, useSoundSetting } from "~/features/daily-dig";
 import { GuessBubble } from "~/shared/components/crayon/guess-bubble";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
-import { type BalloonStage, balloonStage, secondsLeft } from "../lib/balloon";
+import { type BalloonStage, balloonScale, balloonStage } from "../lib/balloon";
 import { clampHandle } from "../lib/handle";
 import { TICK_GAP_MS } from "../lib/pumpkin-motion";
 import type { RoomSound } from "../lib/room-sound";
@@ -141,7 +141,7 @@ export function MatchScreen({
         className,
       )}
     >
-      <aside className="order-2 flex min-w-0 flex-col gap-3.5 min-[700px]:order-none">
+      <aside className="relative z-10 order-2 flex min-w-0 flex-col gap-3.5 min-[700px]:order-none">
         <StickerCard role="region" aria-label="Players" className="gap-2.5 px-3.5 py-3.5">
           <h2 className="m-0 font-heading text-2xl leading-tight">Room {code}</h2>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -172,7 +172,7 @@ export function MatchScreen({
             {hostNotice} is the new host.
           </p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-2">
           {role.isHolder ? (
             <p className="m-0 -rotate-3 rounded-[14px_22px_12px_20px] border-4 border-border bg-mode-daily px-5 pt-1 pb-2 font-heading text-5xl leading-none text-mode-daily-ink shadow-[4px_5px_0_var(--color-shadow)] min-[700px]:text-6xl">
               Your turn!
@@ -232,39 +232,34 @@ export function MatchScreen({
         {banner ? <TurnResult result={banner} /> : null}
 
         <div className="flex flex-col gap-3 min-[900px]:flex-row min-[900px]:items-start min-[900px]:gap-4">
-          <div className="flex shrink-0 flex-col items-center gap-3 min-[900px]:w-44 min-[900px]:pt-2">
-            <div className="flex items-center justify-center gap-4 min-[900px]:flex-col">
-              {outcome === "running" ? (
-                <span
-                  aria-hidden="true"
-                  className="flex min-w-14 items-center justify-center rounded-[8px_12px_8px_12px] border-3 border-border bg-card px-2 py-1.5 font-pixel text-3xl leading-none tabular-nums"
-                >
-                  {secondsLeft(turn.fuseMs, share)}
-                </span>
-              ) : null}
-              <div className="relative flex size-28 items-center justify-center min-[900px]:size-44">
-                {outcome === "popped" && !reducedMotion ? (
-                  bursting ? (
+          <div className="flex shrink-0 flex-col items-center gap-3 min-[900px]:w-[280px]">
+            <div
+              data-pumpkin-stage
+              className="pointer-events-none relative z-0 flex h-[200px] w-full items-center justify-center min-[900px]:h-[340px]"
+            >
+              {outcome === "popped" && !reducedMotion ? (
+                bursting ? (
+                  <div className="absolute top-1/2 left-1/2 size-[150px] -translate-1/2 min-[900px]:size-[210px]">
                     <PumpkinBurst
                       key={turn.seq}
                       seq={turn.seq}
+                      startScale={balloonScale(1, false)}
                       sound={roomSound}
                       onDone={() => setBurstDoneSeq(turn.seq)}
                     />
-                  ) : null
-                ) : (
-                  <FuseBalloon
-                    share={share}
-                    fuseMs={turn.fuseMs}
-                    seq={turn.seq}
-                    outcome={outcome}
-                    reducedMotion={reducedMotion}
-                    showSeconds={false}
-                  />
-                )}
-              </div>
+                  </div>
+                ) : null
+              ) : (
+                <FuseBalloon
+                  share={share}
+                  fuseMs={turn.fuseMs}
+                  seq={turn.seq}
+                  outcome={outcome}
+                  reducedMotion={reducedMotion}
+                />
+              )}
             </div>
-            <div className="min-[1180px]:hidden">
+            <div className="relative z-10 min-[1180px]:hidden">
               <ThingsThatCount
                 classes={turn.classes}
                 guessLabel={state.guess?.label ?? null}
@@ -274,7 +269,7 @@ export function MatchScreen({
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-3">
             {role.isHolder ? (
               holderBoard
             ) : (
@@ -299,7 +294,7 @@ export function MatchScreen({
           lines={state.chat}
           selfId={state.selfId}
           onSend={onChat}
-          className="order-3 min-[700px]:col-span-2 min-[1180px]:col-span-1 min-[1180px]:h-[calc(100dvh-152px)] min-[1180px]:min-h-[520px]"
+          className="relative z-10 order-3 min-[700px]:col-span-2 min-[1180px]:col-span-1 min-[1180px]:h-[calc(100dvh-152px)] min-[1180px]:min-h-[520px]"
         />
       ) : null}
     </div>

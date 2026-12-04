@@ -27,17 +27,19 @@ export const CRACK_PATHS = [
 /** How long one crack takes to draw in. */
 export const CRACK_DRAW_MS = 400;
 
-/** The explosion timeline. Total stays under 2.5 s. */
+/** The explosion timeline: a short swell, then a flash and chunks flying out. Under 900 ms in all. */
 export const BURST = {
-  windUpMs: 600,
-  freezeMs: 70,
-  swell: 1.28,
-  boxShakeMs: 320,
-  starMs: 420,
-  pieceCount: 12,
-  seedCount: 8,
-  flyMs: 500,
-  fallMs: 400,
-  fadeAfterLandMs: 900,
-  popLabelOutMs: 1400,
+  windUpMs: 140,
+  swell: 1.12,
+  flashMs: 280,
+  boxShakeMs: 200,
+  pieceCount: 8,
+  seedCount: 6,
+  flyMs: 560,
+  fadeMs: 180,
 } as const;
+
+/** When the pumpkin bursts, after the swell. */
+export const BURST_AT_MS = BURST.windUpMs;
+/** The pieces fade over the last `fadeMs` of their flight; the POP label goes a beat later. */
+export const BURST_END_MS = BURST_AT_MS + BURST.flyMs + 80;
