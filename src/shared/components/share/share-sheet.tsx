@@ -220,6 +220,11 @@ function noticeFor(outcome: ShareOutcome): ShareNotice | null {
   return null;
 }
 
+/** A finished Copy link counts toward the admin share rate. */
+export function trackOutcome(outcome: ShareOutcome, send: typeof track = track): void {
+  if (outcome.kind === "copied") void send({ event: "share_copied" });
+}
+
 export interface ShareSheetProps {
   payload: SharePayload;
   open: boolean;
@@ -250,6 +255,7 @@ export function ShareSheet({ payload, open, onOpenChange }: ShareSheetProps) {
     void track({ event: "share_target", properties: { campaign, target: target.id } });
     if (target.kind === "link") return;
     const outcome = await runShareAction(target.id, payload, browserEnv(), { file, load });
+    trackOutcome(outcome);
     const next = noticeFor(outcome);
     setNotice(next);
     if (next && !next.visible) toast.success(next.text);

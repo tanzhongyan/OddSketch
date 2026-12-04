@@ -38,6 +38,13 @@ describe("shareUrl", () => {
     expect(url.pathname).toBe("/daily");
     expect(url.searchParams.get("utm_source")).toBe("copy");
   });
+
+  it.each(["https://evil.example/daily", "//evil.example/daily", "javascript:alert(1)"])(
+    "refuses a URL that leaves the site origin: %s",
+    (url) => {
+      expect(() => shareUrl({ ...payload, url }, "copy")).toThrow(/origin/);
+    },
+  );
 });
 
 describe("shareMessage", () => {

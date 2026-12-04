@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shareUrl } from "~/shared/components/share/payload";
 import { fixtureStandings, standingAda, standingBix } from "../testing/room-fixtures";
 import { invitePayload, resultPayload } from "./share";
 
@@ -12,6 +13,12 @@ describe("invitePayload", () => {
     expect(payload.url).toBe("/rooms/ABCD");
     expect(payload.image).toBeUndefined();
     expect(payload.utm).toEqual({ campaign: "room_invite" });
+  });
+
+  it("encodes the code so it cannot change the path or reach another origin", () => {
+    expect(invitePayload("AB/../x?y#z").url).toBe("/rooms/AB%2F..%2Fx%3Fy%23z");
+    const sneaky = shareUrl(invitePayload("//evil.example"), "copy");
+    expect(new URL(sneaky).pathname).toBe("/rooms/%2F%2Fevil.example");
   });
 });
 

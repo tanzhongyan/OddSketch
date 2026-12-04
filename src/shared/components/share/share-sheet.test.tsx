@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "~/shared/components/ui/dialog";
 import { runShareAction, type ShareEnv } from "./actions";
 import { type SharePayload, shareMessage, shareTargets } from "./payload";
-import { ShareSheetBody, type ShareSheetBodyProps } from "./share-sheet";
+import { ShareSheetBody, type ShareSheetBodyProps, trackOutcome } from "./share-sheet";
 
 const payload: SharePayload = {
   title: "Share your dig",
@@ -87,6 +87,19 @@ describe("ShareSheetBody", () => {
     expect(quiet).toMatch(/role="status" class="[^"]*sr-only[^"]*">Link copied\.</);
     const shown = body({ notice: { text: "Paste it.", visible: true } });
     expect(shown).toMatch(/role="status" class="(?![^"]*sr-only)[^"]*">Paste it\.</);
+  });
+});
+
+describe("trackOutcome", () => {
+  it("sends share_copied for a finished Copy link and nothing for other outcomes", () => {
+    const send = vi.fn(async () => ({ tracked: true }));
+    trackOutcome({ kind: "copied" }, send);
+    expect(send).toHaveBeenCalledWith({ event: "share_copied" });
+    send.mockClear();
+    trackOutcome({ kind: "copy_failed", text: "x" }, send);
+    trackOutcome({ kind: "shared" }, send);
+    trackOutcome({ kind: "instagram", copied: true, text: "x" }, send);
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

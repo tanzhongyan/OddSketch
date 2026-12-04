@@ -29,9 +29,13 @@ export function withUtm(url: string, target: ShareTargetId, campaign: string): s
   return out.href;
 }
 
-/** The absolute, tagged link for one target. */
+/** The absolute, tagged link for one target. Throws when `payload.url` leaves the site's origin. */
 export function shareUrl(payload: SharePayload, target: ShareTargetId): string {
-  return withUtm(new URL(payload.url, site.url).href, target, payload.utm.campaign);
+  const resolved = new URL(payload.url, site.url);
+  if (resolved.origin !== new URL(site.url).origin) {
+    throw new Error("A share link must stay on the site's own origin");
+  }
+  return withUtm(resolved.href, target, payload.utm.campaign);
 }
 
 /** The text and the tagged link on one line, for targets that take a single message. */

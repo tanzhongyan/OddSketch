@@ -6,7 +6,7 @@ export function invitePayload(code: string): SharePayload {
   return {
     title: "Invite friends",
     text: `Join my OddSketch room ${code}`,
-    url: `/rooms/${code}`,
+    url: `/rooms/${encodeURIComponent(code)}`,
     utm: { campaign: "room_invite" },
   };
 }
