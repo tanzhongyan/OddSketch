@@ -148,6 +148,9 @@ const lobby = {
     if (name) names.set(code, name);
     return name;
   },
+  hide(code: string) {
+    if (cards.delete(code)) toViewers({ type: "lobby_remove", code });
+  },
   update(code: string, card: LobbyCard | null) {
     if (card) {
       cards.set(code, card);

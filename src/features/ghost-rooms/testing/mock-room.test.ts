@@ -22,7 +22,11 @@ async function setup(over = makeSettings({ startingLives: 1, fuseSeconds: 8 })) 
     settings: over,
     hostId: ids.u1,
     name: null,
-    lobby: { reserve: () => "Creaky Attic", update: (_code, card) => cards.push(card) },
+    lobby: {
+      reserve: () => "Creaky Attic",
+      update: (_code, card) => cards.push(card),
+      hide: () => cards.push(null),
+    },
     proofKey: await createProofKey(purchaseProofFixture.secret),
     random: () => 0,
   });

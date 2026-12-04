@@ -83,6 +83,22 @@ describe("POST /rooms/<CODE>/init", () => {
     await tick();
     expect((await lobby.cards()).some((c) => c.code === "LAST")).toBe(false);
   });
+
+  it("hides the card when the last socket drops and relists it under the same name on rejoin", async () => {
+    await initRoom("HOLD", USERS.a, roomSettings({ visibility: "public" }));
+    const a = await connect("HOLD", USERS.a, "Ada");
+    await a.waitFor("hello");
+    const lobby = env.LOBBY.getByName("lobby");
+    const listed = (await lobby.cards()).find((c) => c.code === "HOLD");
+    expect(listed).toBeDefined();
+    a.ws.close(1000);
+    await tick();
+    expect((await lobby.cards()).some((c) => c.code === "HOLD")).toBe(false);
+    const again = await connect("HOLD", USERS.a, "Ada");
+    await again.waitFor("hello");
+    const back = (await lobby.cards()).find((c) => c.code === "HOLD");
+    expect(back).toMatchObject({ name: listed?.name, playerCount: 1 });
+  });
 });
 
 describe("a match on the Room object", () => {

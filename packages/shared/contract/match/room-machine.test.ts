@@ -758,6 +758,54 @@ describe("empty rooms", () => {
     expect(h.of("lobby").at(-1)).toEqual({ kind: "lobby", card: null });
   });
 
+  it("hides the card at once when the last socket drops, keeping the name held", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.reset();
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    expect(h.of("lobby")).toEqual([{ kind: "lobby", card: null, hold: true }]);
+    expect(h.state.name).toBe("Creaky Attic");
+    expect(h.state.settings.visibility).toBe("public");
+  });
+
+  it("relists under the same name when the host rejoins inside 30 s", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.advance(EMPTY_ROOM_CARD_MS - 1);
+    h.reset();
+    h.join("a2", A, "Ada");
+    expect(h.of("lobby")).toEqual([
+      { kind: "lobby", card: expect.objectContaining({ name: "Creaky Attic", playerCount: 1 }) },
+    ]);
+    h.advance(EMPTY_ROOM_CARD_MS);
+    expect(h.state.name).toBe("Creaky Attic");
+  });
+
+  it("does not let a throttled update re-add the card after the hide", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.join("b", B, "Bo");
+    h.step({ kind: "leave", conn: "b", now: h.now });
+    h.reset();
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.advance(10_000);
+    const cards = h.of("lobby").filter((e) => e.card !== null);
+    expect(cards).toEqual([]);
+  });
+
+  it("hides the card when a grace expires mid-match with nobody left", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A);
+    h.join("b", B);
+    h.startMatch("b");
+    h.step({ kind: "leave", conn: "b", now: h.now });
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.reset();
+    h.advance(RECONNECT_GRACE_MS);
+    expect(h.of("lobby").at(-1)).toEqual({ kind: "lobby", card: null, hold: true });
+  });
+
   it("closes the card after 30 s with no connected player, not before", () => {
     const h = harness({ visibility: "public" }, "Creaky Attic");
     h.join("a", A);

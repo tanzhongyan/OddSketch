@@ -37,6 +37,8 @@ export interface MockLobby {
   /** The Room_Name for a public room, or null when the public rooms are full. */
   reserve(code: string): string | null;
   update(code: string, card: LobbyCard | null): void;
+  /** Hides a card but keeps the code's name reserved. */
+  hide(code: string): void;
 }
 
 export interface MockRoom {
@@ -146,7 +148,7 @@ export function createMockRoom(options: {
         return;
       }
       case "lobby":
-        return lobby.update(code, effect.card);
+        return effect.hold ? lobby.hide(code) : lobby.update(code, effect.card);
       case "reserve": {
         const name = lobby.reserve(code);
         return step({

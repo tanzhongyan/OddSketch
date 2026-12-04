@@ -94,6 +94,21 @@ export class LobbyDO extends DurableObject<Env> {
     return true;
   }
 
+  /** Hides a room's card from viewers but holds its slot and name for `RESERVATION_MS`. */
+  async hide(code: string): Promise<void> {
+    const sql = this.ctx.storage.sql;
+    const held = sql
+      .exec<{ card: string | null }>("SELECT card FROM slots WHERE code = ?", code)
+      .toArray()[0];
+    if (!held) return;
+    sql.exec(
+      "UPDATE slots SET card = NULL, expires = ? WHERE code = ?",
+      Date.now() + RESERVATION_MS,
+      code,
+    );
+    if (held.card) this.toViewers({ type: "lobby_remove", code });
+  }
+
   /** Removes a room's card or reservation and frees its slot and name. */
   async remove(code: string): Promise<void> {
     const listed = this.ctx.storage.sql

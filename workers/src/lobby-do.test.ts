@@ -64,6 +64,29 @@ describe("LobbyDO", () => {
     ws.close();
   });
 
+  it("hides a card from viewers at once but holds its name until the room relists", async () => {
+    const stub = lobby("hide");
+    const name = await stub.reserve("HIDE");
+    await stub.upsert(card("HIDE"));
+    const ws = (await stub.fetch("http://lobby/", { headers: { upgrade: "websocket" } })).webSocket;
+    if (!ws) throw new Error("no socket");
+    const got: LobbyMessage[] = [];
+    ws.addEventListener("message", (event) => got.push(JSON.parse(String(event.data))));
+    ws.accept();
+    await stub.hide("HIDE");
+    await stub.hide("HIDE");
+    expect(await stub.cards()).toEqual([]);
+    expect(await stub.reserve("HIDE")).toBe(name);
+    for (const code of codes.slice(0, PUBLIC_ROOMS_MAX - 1)) await stub.reserve(code);
+    expect(await stub.reserve("OTHR")).toBe(false);
+    expect(await stub.upsert(card("HIDE"))).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(got.map((m) => m.type)).toEqual(["hello", "lobby_cards", "lobby_remove", "lobby_card"]);
+    expect((await stub.cards()).map((c) => c.name)).toEqual([name]);
+    await stub.hide("NONE");
+    ws.close();
+  });
+
   it("closes a viewer past LOBBY_VIEWERS_MAX and keeps the others", async () => {
     const stub = lobby("viewers");
     const open = async () => {

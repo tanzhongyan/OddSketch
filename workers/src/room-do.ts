@@ -252,6 +252,7 @@ export class RoomDO extends DurableObject<Env> {
       case "lobby":
         if (!this.state) return;
         if (effect.card) await this.lobby().upsert(effect.card);
+        else if (effect.hold) await this.lobby().hide(this.state.code);
         else await this.lobby().remove(this.state.code);
         return;
       case "reserve": {

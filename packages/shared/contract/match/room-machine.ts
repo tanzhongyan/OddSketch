@@ -145,7 +145,8 @@ export type RoomEffect =
   | { kind: "broadcast"; message: ServerMessage; except?: ConnId }
   | { kind: "close"; conn: ConnId; code: number }
   | { kind: "timer"; timer: TimerKind; at: number | null }
-  | { kind: "lobby"; card: LobbyCard | null }
+  /** `card: null` frees the slot; with `hold` it only hides the card and keeps the name. */
+  | { kind: "lobby"; card: LobbyCard | null; hold?: true }
   | { kind: "reserve"; conn: ConnId | null; settings: RoomSettings }
   | { kind: "result"; body: MatchResultBody }
   | { kind: "void"; body: PowerUpVoidBody }
@@ -351,7 +352,7 @@ class Run {
   /** Sends the lobby card now, or once `LOBBY_UPDATE_MS` has passed since the last one. */
   lobby(now: number) {
     const card = lobbyCardOf(this.s);
-    if (!card) return;
+    if (!card) return this.hide();
     if (now - this.s.lobbyAt >= LOBBY_UPDATE_MS) {
       this.s = { ...this.s, lobbyAt: now, lobbyDirty: false };
       this.fx.push({ kind: "lobby", card });
@@ -360,6 +361,13 @@ class Run {
       this.s = { ...this.s, lobbyDirty: true };
       this.timer("lobby", this.s.lobbyAt + LOBBY_UPDATE_MS);
     }
+  }
+  /** Pulls a listed room's card now but keeps its name, so a rejoin inside the hold relists it. */
+  hide() {
+    if (this.s.settings.visibility !== "public" || this.s.name === null) return;
+    this.fx.push({ kind: "lobby", card: null, hold: true });
+    if (this.s.timers.lobby !== undefined) this.timer("lobby", null);
+    this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY, lobbyDirty: false };
   }
   unlist() {
     this.fx.push({ kind: "lobby", card: null });
@@ -492,7 +500,7 @@ class Run {
     }
     this.presence();
     this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY };
-    this.lobby(now);
+    if (present(this.s).length > 0) this.lobby(now);
     if (!this.passTurnOf(userId, now)) this.checkEnd(now, false);
     if (present(this.s).length === 0 && this.s.name !== null) this.unlistEmpty();
     this.persist();
@@ -933,6 +941,7 @@ class Run {
       this.updatePlayer(userId, (p) => ({ ...p, out: true }));
       if (userId === this.s.hostId) this.handOverHost();
       this.presence();
+      this.lobby(now);
       if (!this.passTurnOf(userId, now) && !this.checkEnd(now, false)) this.persist();
     }
   }
