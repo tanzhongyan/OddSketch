@@ -1,4 +1,5 @@
 import { useTheme } from "next-themes";
+import { flushSync } from "react-dom";
 
 /** Local storage key that keeps the player's theme on this device. */
 export const THEME_STORAGE_KEY = "oddsketch-theme";
@@ -19,6 +20,24 @@ export function fromNextTheme(value: string | undefined): ThemeChoice {
   return value === "light" || value === "dark" ? value : "auto";
 }
 
+/**
+ * Runs a theme change inside a 200 ms cross-fade. flushSync commits the change
+ * before the callback returns, so the new class is on <html> when the browser
+ * takes its snapshot. Skipped under reduced motion or without the API.
+ */
+export function changeThemeWithFade(change: () => void): void {
+  if (
+    !document.startViewTransition ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    change();
+    return;
+  }
+  document.startViewTransition(() => {
+    flushSync(change);
+  });
+}
+
 export function useThemeChoice(): {
   choice: ThemeChoice;
   setChoice: (choice: ThemeChoice) => void;
@@ -26,6 +45,6 @@ export function useThemeChoice(): {
   const { theme, setTheme } = useTheme();
   return {
     choice: fromNextTheme(theme),
-    setChoice: (choice) => setTheme(toNextTheme(choice)),
+    setChoice: (choice) => changeThemeWithFade(() => setTheme(toNextTheme(choice))),
   };
 }
