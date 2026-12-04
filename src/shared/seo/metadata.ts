@@ -83,9 +83,6 @@ export function rootMetadata(): Metadata {
       locale: site.locale,
     },
     twitter: { card: "summary_large_image", title: site.name, description: site.description },
-    ...(env.GOOGLE_SITE_VERIFICATION
-      ? { verification: { google: env.GOOGLE_SITE_VERIFICATION } }
-      : {}),
     ...(indexingAllowed() ? {} : { robots: NOINDEX }),
   };
 }

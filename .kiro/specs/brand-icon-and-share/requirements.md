@@ -16,7 +16,7 @@ Repro on 2026-12-04: `/icon` is a 64 px "O" on a dark square; `/favicon.ico` and
 
 1. JSON-LD SHALL add a `WebSite` entry with `name` "OddSketch" and an `alternateName`, so Google can show the site name.
 2. `Organization.logo` SHALL point at a stable square 512 px PNG, not a hashed route.
-3. An optional `GOOGLE_SITE_VERIFICATION` setting SHALL emit the Search Console verification tag when set, read through the env module.
+3. Search Console verification is by DNS TXT on a Domain property (owner step in OPERATIONS.md); no app setting.
 4. Every canonical, sitemap and robots URL SHALL stay on `https://oddsketch.io`.
 
 ## BI3 Share previews
@@ -29,5 +29,5 @@ Repro on 2026-12-04: `/icon` is a 64 px "O" on a dark square; `/favicon.ico` and
 
 ## BI4 Proof
 
-1. Tests: the manifest, icon routes and sizes, JSON-LD `WebSite`, the verification tag, card sizes under 300 KB, and the room and result card fallbacks.
+1. Tests: the manifest, icon routes and sizes, JSON-LD `WebSite`, card sizes under 300 KB, and the room and result card fallbacks.
 2. Shots of the three icon directions, the chosen icon in a light and a dark browser tab, and every share card.

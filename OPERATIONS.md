@@ -115,12 +115,13 @@ Every variable named here is in the matrix in [DEVELOPMENT.md](DEVELOPMENT.md), 
 
 - **What it does:** shows how Google indexes the site and lets the owner ask for a recrawl. The site name and favicon in search results come from the home page's `WebSite` JSON-LD and the crayon icon (`src/app/icon.svg`, `src/app/favicon.ico`).
 - **Required:** no.
-- **Env keys:** `GOOGLE_SITE_VERIFICATION`.
-- **Setup:**
-  1. Owner step: add `https://oddsketch.io` as a URL-prefix property in Search Console and choose the HTML tag method. Copy only the `content` value into `GOOGLE_SITE_VERIFICATION` for production, redeploy, then press Verify. A Domain property verified by DNS needs no variable.
-  2. Submit `https://oddsketch.io/sitemap.xml` under Sitemaps.
-  3. Use URL Inspection on the home page and press Request indexing. Google refreshes the favicon and site name on its own crawl schedule, which can take a few weeks.
-  4. Check share previews with the platform debuggers: [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) (also refreshes WhatsApp), [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/), and Telegram's `@WebpageBot`.
+- **Env keys:** none. Verification is a DNS record, not an app setting.
+- **Setup (owner steps):**
+  1. Add a Domain property for `oddsketch.io` in Search Console.
+  2. Add the TXT record it gives at the DNS provider, then press Verify.
+  3. Submit `https://oddsketch.io/sitemap.xml` under Sitemaps.
+  4. Use URL Inspection on `/` and press Request indexing. Google refreshes the favicon and site name on its own crawl schedule, which can take a few weeks.
+  5. Optional: re-scrape share previews in the [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/) (also refreshes WhatsApp), the [LinkedIn Post Inspector](https://www.linkedin.com/post-inspector/) and X (post the link in a draft to refresh its card).
 
 ### AI moderation key
 
