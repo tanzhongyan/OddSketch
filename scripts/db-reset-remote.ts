@@ -28,13 +28,16 @@ export function knownRefs(env: Env): string[] {
     .sort();
 }
 
-/** The project ref a Supabase connection URL points at, or null when it names none. */
+/** The project ref a Supabase connection URL points at, or null when it names none or a query parameter could redirect it. */
 export function refOfUrl(connectionUrl: string): string | null {
   let url: URL;
   try {
     url = new URL(connectionUrl);
   } catch {
     return null;
+  }
+  for (const name of ["host", "hostaddr", "port", "options", "service"]) {
+    if (url.searchParams.has(name)) return null;
   }
   const host = url.hostname.toLowerCase();
   const direct = /^db\.([a-z0-9]+)\.supabase\.co$/.exec(host);

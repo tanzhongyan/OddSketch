@@ -46,6 +46,12 @@ describe("db reset guards", () => {
     expect(() =>
       assertResetTarget({ ref: PROD, confirmation: `RESET ${PROD}`, env: local }),
     ).toThrow(/names no Supabase project/);
+    const redirected = {
+      [key(PROD)]: `postgresql://postgres:pw@db.${PROD}.supabase.co:5432/postgres?host=127.0.0.1`,
+    };
+    expect(() =>
+      assertResetTarget({ ref: PROD, confirmation: `RESET ${PROD}`, env: redirected }),
+    ).toThrow(/names no Supabase project/);
   });
 
   it("reads refs from the environment and ignores empty values", () => {
