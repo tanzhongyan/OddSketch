@@ -143,7 +143,7 @@ Votes are capped at 15 per voter per Request (5.12) and only on pairs the server
 | Place points   | `campaign_places.points`, nullable, 1 to 500         | Close, with the place cosmetic             | `ad_place`, ref key ad id                        |
 | Vote points    | `VOTE_POINTS` (2) per counted vote, in code          | Close, to each voter with counted votes    | `ad_vote`, ref key campaign id; at most 40 a day |
 
-The wire shape is `prizes: { entryPoints: number; places: { place: number; cosmeticId: string; points: number | null }[] }`. The seeded fictional Requests use the Request rewards of `docs/design/cosmetics.md`. Grave Grounds Coffee gives Espresso Auger, Bonebreak Bikes gives Spoke Pick and Mothball Laundromat gives Suds Scoop. Each gives its reward to places 1 to 3. `formatPrizes(prizes, catalogue)` turns the list into the lines the screens show, such as "50 points for every approved drawing" and "1st: Espresso Auger + 300 points".
+The wire shape is `prizes: { entryPoints: number; places: { place: number; cosmeticId: string; points: number | null }[] }`. The seeded fictional Requests use the Request rewards of `DESIGN.md`. Grave Grounds Coffee gives Espresso Auger, Bonebreak Bikes gives Spoke Pick and Mothball Laundromat gives Suds Scoop. Each gives its reward to places 1 to 3. `formatPrizes(prizes, catalogue)` turns the list into the lines the screens show, such as "50 points for every approved drawing" and "1st: Espresso Auger + 300 points".
 
 ## Description and reference picture
 

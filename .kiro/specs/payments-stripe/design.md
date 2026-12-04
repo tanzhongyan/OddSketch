@@ -4,15 +4,15 @@ Requirements: `.kiro/specs/payments-stripe/requirements.md`. The client, error m
 
 ## Files
 
-| File                                                                  | Change                                                                                                                                                                             |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/server/payments/types.ts`                                        | `CheckoutParams` gains `mode?: "payment" \| "subscription"`, `productName?: string`, `idempotencyKey?: string`; `NormalizedPaymentEvent` gains `clientReferenceId: string \| null` |
-| `src/server/payments/errors.ts` (new)                                 | `PaymentProviderError`                                                                                                                                                             |
-| `src/server/payments/providers/stripe-params.ts` (new)                | parameter validation and mapping to the library's types                                                                                                                            |
-| `src/server/payments/providers/stripe.ts`                             | `createCheckout`, `createBillingPortal` call the client; `normalizeStripeEvent` reads `client_reference_id`                                                                        |
-| `src/shared/config/env.js`                                            | `STRIPE_SECRET_KEY`                                                                                                                                                                |
-| `.env.example`, `README.md`, `RUNBOOK.md`, `docs/recipes/payments.md` | document the key                                                                                                                                                                   |
-| tests                                                                 | `errors.test.ts`, `stripe-params.test.ts`, additions to `stripe.test.ts`                                                                                                           |
+| File                                                       | Change                                                                                                                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server/payments/types.ts`                             | `CheckoutParams` gains `mode?: "payment" \| "subscription"`, `productName?: string`, `idempotencyKey?: string`; `NormalizedPaymentEvent` gains `clientReferenceId: string \| null` |
+| `src/server/payments/errors.ts` (new)                      | `PaymentProviderError`                                                                                                                                                             |
+| `src/server/payments/providers/stripe-params.ts` (new)     | parameter validation and mapping to the library's types                                                                                                                            |
+| `src/server/payments/providers/stripe.ts`                  | `createCheckout`, `createBillingPortal` call the client; `normalizeStripeEvent` reads `client_reference_id`                                                                        |
+| `src/shared/config/env.js`                                 | `STRIPE_SECRET_KEY`                                                                                                                                                                |
+| `.env.example`, `README.md`, `RUNBOOK.md`, `OPERATIONS.md` | document the key                                                                                                                                                                   |
+| tests                                                      | `errors.test.ts`, `stripe-params.test.ts`, additions to `stripe.test.ts`                                                                                                           |
 
 ## Error type
 

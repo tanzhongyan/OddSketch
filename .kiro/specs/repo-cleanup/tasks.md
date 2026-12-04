@@ -17,12 +17,12 @@
   - _Requirements: 2.1 to 2.6_
 
 - [x] 2. Remove Discord login
-  - Files: auth, account and profile features, `src/shared/components/crayon/link-cta*`, `src/shared/config/site.ts`, `packages/shared/contract/api/profile.ts`, `supabase/config.toml`, `.env.example`, their tests and stories, `e2e/shell.spec.ts`, `docs/product/*`, `docs/recipes/auth-providers.md`, `.kiro/steering/recipes.md`
+  - Files: auth, account and profile features, `src/shared/components/crayon/link-cta*`, `src/shared/config/site.ts`, `packages/shared/contract/api/profile.ts`, `supabase/config.toml`, `.env.example`, their tests and stories, `e2e/shell.spec.ts`, `GAME_DESIGN.md*`, `OPERATIONS.md`, `.kiro/steering/recipes.md`
   - Steps: change the tests first and run `make test-unit` (expected FAIL); change the code; run `make test-unit` (expected PASS)
   - _Requirements: 3.1 to 3.9_
 
 - [x] 3. Remove unused files and tidy root docs
-  - Files: the Requirement 1 deletions, `Makefile`, `scripts/repo-policy.json`, `scripts/visual-capture.mjs`, `CODE_OF_CONDUCT.md`, `RUNBOOK.md`, `scripts/runbook.test.ts`, `README.md`, `DEVELOPMENT.md`, `.github/CONTRIBUTING.md`, `docs/README.md`, `NOTICE`
+  - Files: the Requirement 1 deletions, `Makefile`, `scripts/repo-policy.json`, `scripts/visual-capture.mjs`, `CODE_OF_CONDUCT.md`, `RUNBOOK.md`, `scripts/runbook.test.ts`, `README.md`, `DEVELOPMENT.md`, `.github/CONTRIBUTING.md`, `CONTRIBUTING.md`, `NOTICE`
   - Steps: delete and move; fix links; `make licenses`; run `make test-unit`, `make lint`, `make policy`; expected PASS
   - _Requirements: 1.1 to 1.5, 3.7, 4.1 to 4.6_
 

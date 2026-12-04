@@ -54,7 +54,7 @@
   - Step 2: run `bun x tsc --noEmit -p .` filtered to `src/app/admin`; expected no errors.
   - _Requirements: 3.1, 3.2, 3.3, 4.1_
 
-- [ ] 4. Verify
+- [ ] 4. Verify (open: owner step; needs Supabase keys and a local run)
   - Step 1: run `PREVIEW_URL= bun x playwright test e2e/admin e2e/admin-gate.spec.ts`; expected all pass, including `owner.spec.ts` (staff get status 404 on all four Owner_Routes) unchanged.
   - Step 2: run `make check` on a migrated local database; expected exit 0.
   - Step 3: run `make e2e`; expected exit 0.

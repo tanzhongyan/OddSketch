@@ -2,19 +2,19 @@
 
 ## Introduction
 
-This spec fixes the order of frontend visual work. The frontend owner (`@tanzhongyan`) compared three HTML prototype directions. The owner chose **Crayon World** (`docs/design/prototypes/dir-2.html`), a kid's crayon on lined notebook paper, and the choice is the baseline in the design document `docs/design/DESIGN.md`. The app has three themes: Light, Dark and Auto. Game assets (cosmetics, animations, SFX) follow the chosen direction. The spec adds no runtime code.
+This spec fixes the order of frontend visual work. The frontend owner (`@tanzhongyan`) compared three HTML prototype directions. The owner chose **Crayon World** (`DESIGN.md`), a kid's crayon on lined notebook paper, and the choice is the baseline in the design document `DESIGN.md`. The app has three themes: Light, Dark and Auto. Game assets (cosmetics, animations, SFX) follow the chosen direction. The spec adds no runtime code.
 
-Source documents for assets and motion: `docs/design/cosmetics.md` (cosmetic names, looks, prices and sprite sizes) and `docs/design/motion-and-strata.md` (strata, tiers, dig, fail, fuse and sound words). This spec links them and does not copy them.
+Source documents for assets and motion: `DESIGN.md` (cosmetic names, looks, prices and sprite sizes) and `DESIGN.md` (strata, tiers, dig, fail, fuse and sound words). This spec links them and does not copy them.
 
 Related specs: [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md) (cosmetic catalogue), [fe-be-contract](../fe-be-contract/requirements.md) (ownership), [canvas-engine](../canvas-engine/requirements.md) (palette).
 
 ## Glossary
 
 - **Direction**: One visual style, shown as a single self-contained HTML prototype.
-- **Prototype_Folder**: The folder `docs/design/prototypes/`.
-- **Chosen_Direction**: Crayon World, the file `docs/design/prototypes/dir-2.html`.
+- **Prototype_Folder**: The folder `DESIGN.md`.
+- **Chosen_Direction**: Crayon World, the file `DESIGN.md`.
 - **Theme**: One of Light, Dark or Auto. Auto follows the system setting and is the default.
-- **Design_Doc**: The file `docs/design/DESIGN.md`.
+- **Design_Doc**: The file `DESIGN.md`.
 - **Frontend_Owner**: The person who owns the screens and assets, `@tanzhongyan`.
 - **Asset_Work**: Drawing or building cosmetics, animations or sound effects for the game.
 
@@ -38,8 +38,8 @@ Related specs: [sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)
 
 #### Acceptance Criteria
 
-1. THE Design_Doc SHALL name the Chosen_Direction and link its prototype file, and `docs/design/prototypes/direction-approved.md` SHALL record the choice.
-2. THE Design_Doc SHALL state the palette, type, spacing, motion rules and sound mood of the Chosen_Direction, and SHALL link `docs/design/motion-and-strata.md` for motion and sound words and `docs/design/cosmetics.md` for cosmetic art.
+1. THE Design_Doc SHALL name the Chosen_Direction and link its prototype file, and `DESIGN.md` SHALL record the choice.
+2. THE Design_Doc SHALL state the palette, type, spacing, motion rules and sound mood of the Chosen_Direction, and SHALL link `DESIGN.md` for motion and sound words and `DESIGN.md` for cosmetic art.
 3. THE Design_Doc SHALL map each palette colour to a token in `packages/shared/tokens.ts`.
 4. THE Design_Doc SHALL state that text meets WCAG 2.2 AA contrast and that animation respects `prefers-reduced-motion`.
 5. WHEN the Design_Doc exists, THE team SHALL treat it as the baseline for all screen and asset work.

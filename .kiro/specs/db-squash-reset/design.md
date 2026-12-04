@@ -13,8 +13,8 @@
 - Inputs: `--ref <project ref>`, the env `DATABASE_DIRECT_URL_<REF>` (or one URL passed via stdin), and an interactive confirmation.
 - Steps in one transaction: `drop schema public cascade; create schema public; grant usage on schema public to anon, authenticated, service_role; grant all on schema public to postgres, service_role; drop schema if exists drizzle cascade; delete from auth.users;`. Reapply Supabase's default privileges on public.
 - Then `bun run db:migrate` with the same URL, then run the seeders.
-- Run order: preview first, check the preview app, then production. Then push the squash to `main` (owner-authored HEAD, see the deploy note in `docs/runbook.md`).
+- Run order: preview first, check the preview app, then production. Then push the squash to `main` (owner-authored HEAD, see the deploy note in `OPERATIONS.md`).
 
 ## Runbook
 
-Add "Reset a remote database" to `docs/runbook.md`: when to use it (pre-launch only), the commands, and how to clear Durable Object storage (`wrangler` delete of DO namespaces, or a bump of the DO class name through a migration tag).
+Add "Reset a remote database" to `OPERATIONS.md`: when to use it (pre-launch only), the commands, and how to clear Durable Object storage (`wrangler` delete of DO namespaces, or a bump of the DO class name through a migration tag).

@@ -23,7 +23,7 @@
 
 ## Tasks
 
-- [ ] 1. Picture sign and real Quick join
+- [x] 1. Picture sign and real Quick join
   - Files: create `src/features/home-hill/quick-join.ts`, `quick-join.test.ts`; modify `components/room-actions.tsx`, `components/village.tsx`, `components/home-modes.tsx`, `copy.ts`, the tests and stories that cover them; create `.kiro/specs/room-buttons/{requirements,design,tasks}.md` from the conductor's text.
   - Produces: `quickJoinHref(rooms, fallback): string`; `RoomActions({ rooms })`; `EmptyVillagePlot()` with no props.
   - Step 1: failing tests: no rooms gives the fallback; only full or mid-match rooms give the fallback; two open rooms give the one with more players (`/rooms/<code>`); the empty plot renders no `<a>` and is `aria-hidden`.

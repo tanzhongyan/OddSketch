@@ -107,7 +107,7 @@ Related specs, one line each:
 2. THE Room_DO SHALL relay a stroke batch to the other connections at the `STROKE_BATCH_MS` interval at most.
 3. THE client SHALL send at most one `guess` message per `GUESS_BROADCAST_MS`, carrying the Holder's top-1 guess as `{ label, confidence }` and not a list.
 4. THE client SHALL send no stroke message while the Holder is not drawing.
-5. WHEN the spike S2 run (Requirement 7) shows a median stroke latency above 150 ms, THE team SHALL lower `STROKE_BATCH_MS` toward its floor of 50 ms and record the cost change in `docs/product/tech-stack.md`.
+5. WHEN the spike S2 run (Requirement 7) shows a median stroke latency above 150 ms, THE team SHALL lower `STROKE_BATCH_MS` toward its floor of 50 ms and record the cost change in `ARCHITECTURE.md`.
 
 | Constant                | Default        | Reason                                                     |
 | ----------------------- | -------------- | ---------------------------------------------------------- |
@@ -154,7 +154,7 @@ Related specs, one line each:
 2. THE `workers/` folder SHALL be a Bun workspace package with its own `package.json`, `tsconfig.json` and `wrangler.jsonc`, and SHALL run locally with `wrangler dev` and no Docker.
 3. THE local Realtime_Worker SHALL verify tokens from local Supabase and post results to the local app, with its bindings read from `workers/.dev.vars`, which git ignores.
 4. THE S2 spike SHALL run 8 clients for 5 minutes against `wrangler dev` and a preview deployment and SHALL pass at a median stroke latency under 150 ms.
-5. THE spike result SHALL be recorded in `docs/product/tech-stack.md`, with request and duration numbers compared with its cost table.
+5. THE spike result SHALL be recorded in `ARCHITECTURE.md`, with request and duration numbers compared with its cost table.
 6. THE `make verify` gate SHALL typecheck and unit-test `workers/`, including token checks, message validation, the Fuse, hearts, host handover, the grace window, the Lobby cap and Purchase_Proof checks.
 7. THE Cloudflare account SHALL run on the Workers Paid plan (S66) and SHALL have Durable Objects and Workers spending limits with email alerts at 50% and 80% before judging (platform Requirement 14).
 

@@ -25,7 +25,7 @@
 
 ## Tasks
 
-- [ ] 1. Slots, sky frame and placement
+- [ ] 1. Slots, sky frame and placement (superseded: the sky boards were removed in 118f6d4 and replaced by home-hill-billboards)
   - Files: modify `src/shared/components/ad-slot-rules.ts`, `ad-slot-rules.test.ts`, `ad-slot.test.tsx`, `ad-slot.tsx` only if a shape switch needs it; create `src/features/home-hill/components/sky-billboard.tsx`, `sky-billboard.test.tsx`; modify `home-modes.tsx`, `home-live.tsx`, the home-modes stories file; create `.kiro/specs/home-billboards/{requirements,design,tasks}.md` from the conductor's text.
   - Produces: slots `home-sky-a` (`sky-wide`) and `home-sky-b` (`sky-small`); `home-billboard` unchanged; `SkyBillboard`; `useWideSky(): boolean`; `HomeModes` props `skyA?` and `skyB?`.
   - Step 1: failing tests: `AD_SLOTS` includes the two new slots with their shapes; `SLOT_SHAPE_CLASSES["sky-wide"]` is `"h-[160px] w-[320px]"` and `["sky-small"]` is `"h-[140px] w-[180px]"`; every existing slot keeps its shape; `SLOT_LABELS` are "Billboard, sky left" and "Billboard, sky right" and all labels stay unique; `useWideSky` is false on the server and when `matchMedia` says narrow, true when wide; `HomeModes` renders no sky board when `useWideSky` is false.

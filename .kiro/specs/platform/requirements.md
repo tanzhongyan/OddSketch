@@ -4,7 +4,7 @@
 
 Every pillar (daily-dig, ghost-rooms, ad-bounties, which builds Doodle Requests) needs the same backend floor: who the caller is, which tRPC routes exist and who may call them, how often, which tables hold the data and how long, how points are kept honest, how a developer runs and tests all of it locally, and how it reaches Vercel, hosted Supabase and Cloudflare. This spec builds that floor once so the pillar specs only write route bodies and game rules.
 
-Source rows: T3, T3b, T3c, T4, T5, T6, T10, T11 in `.kiro/specs/TRACKER.md`. Product sources: `docs/product/decisions.md` (S16, S17, S27, S33, A3, A4, A12), `docs/product/experience.md` (data map), `docs/product/tech-stack.md`.
+Source rows: T3, T3b, T3c, T4, T5, T6, T10, T11 in `.kiro/specs/TRACKER.md`. Product sources: `GAME_DESIGN.md` (S16, S17, S27, S33, A3, A4, A12), `GAME_DESIGN.md` (data map), `ARCHITECTURE.md`.
 
 ## Goals
 

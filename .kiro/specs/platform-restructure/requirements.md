@@ -24,7 +24,7 @@ Owner key: BE is Weishen (`@weishenl`; backend, schema, routers, payments). FE i
 | [power-ups](../power-ups/requirements.md)                                 | BE            | FE: power-up buttons and Peek panel | Power-up list, prices, held stock, daily limit, room proof, Dug with help mark                       |
 | [app-shell-and-comfort](../app-shell-and-comfort/requirements.md)         | FE            | BE: guest merge                     | Header sign-in, feedback and rating ask, shared AdSlot, home page and village                        |
 
-Decisions are recorded as S rows in `docs/product/decisions.md`. Unresolved items live in the "Open questions" list of the spec they affect. The technical architecture is in `docs/product/tech-stack.md`. The build order is in `.kiro/specs/TRACKER.md`.
+Decisions are recorded as S rows in `GAME_DESIGN.md`. Unresolved items live in the "Open questions" list of the spec they affect. The technical architecture is in `ARCHITECTURE.md`. The build order is in `.kiro/specs/TRACKER.md`.
 
 ## Glossary
 

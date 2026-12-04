@@ -31,7 +31,7 @@ This is generic plumbing. OddSketch sells nothing yet, so no route, table or scr
 ### 1. Configuration
 
 1.1 THE SYSTEM SHALL accept an optional server environment variable `STRIPE_SECRET_KEY`, validated to start with `sk_` or `rk_` (restricted keys).
-1.2 `STRIPE_SECRET_KEY` SHALL be documented in `.env.example`, the `README.md` environment table, the secret rotation list in `RUNBOOK.md` and `docs/recipes/payments.md`.
+1.2 `STRIPE_SECRET_KEY` SHALL be documented in `.env.example`, the `README.md` environment table, the secret rotation list in `RUNBOOK.md` and `OPERATIONS.md`.
 1.3 WHILE `STRIPE_SECRET_KEY` is unset, `createCheckout` and `createBillingPortal` SHALL fail with a typed `not_configured` error and make no network request.
 1.4 `isConfigured()` SHALL keep its current meaning (webhook secret set), because the webhook route uses it to answer 503.
 

@@ -575,7 +575,7 @@ Dark contrast with the new values, computed from the hex values:
 | Warning text on paper          | 9.67  | 4.5  |
 | Outline on card                | 6.86  | 3    |
 
-`docs/design/DESIGN.md` changes with the tokens:
+`DESIGN.md` changes with the tokens:
 
 - The section 1 Dark row becomes "Crayon night: warm charcoal paper, cream ink, pumpkin orange; Kiro purple for accents only".
 - The section 2 Dark columns and the Dark contrast column take the values above.

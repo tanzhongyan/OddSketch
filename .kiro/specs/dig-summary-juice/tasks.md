@@ -25,7 +25,7 @@
 
 ## Tasks
 
-- [ ] 1. Bigger page, slam, shake, confetti and card pop
+- [x] 1. Bigger page, slam, shake, confetti and card pop
   - Files: create `src/features/daily-dig/components/summary-motion.ts`, `summary-motion.test.ts`, `confetti.ts`, `confetti.test.ts`, `confetti-burst.tsx`; modify `daily-summary.tsx`, `daily-summary.stories.tsx`; create `.kiro/specs/dig-summary-juice/{requirements,design,tasks}.md` from the conductor's text.
   - Produces: the constants in design.md; `confettiCount(summary: RunSummary): number`; `slamScale(msSinceSlam: number): number`; `cardPopScale(msSinceShown: number): number`; `confettiFor(seed: string, count: number): Bit[]`.
   - Step 1: failing tests: `confettiCount` is 0 when `totalMetres` is 0, 40 to 60 for a normal day, and twice that for a day with a moonstone round or `beatPercent >= 90`; `slamScale(0)` is 1.6, `slamScale(250)` and later is 1; `cardPopScale` goes 0, peaks at 1.25, and ends at 1 by 300ms; `confettiFor` gives `count` bits with `delayMs` under 200 and the same seed gives the same bits (fast-check property over seeds and counts 0..120).

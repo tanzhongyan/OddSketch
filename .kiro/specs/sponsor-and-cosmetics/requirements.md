@@ -16,7 +16,7 @@ Related specs:
 - [ad-bounties](../ad-bounties/requirements.md): Request prizes (A32).
 - [platform](../platform/requirements.md): the points ledger and its `LEDGER_REASONS`.
 
-The seed items are listed in [catalogue.md](catalogue.md). Animation briefs and sprite sizes are in `docs/design/cosmetics.md`.
+The seed items are listed in [catalogue.md](catalogue.md). Animation briefs and sprite sizes are in `DESIGN.md`.
 
 Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan builds the sponsor page.
 

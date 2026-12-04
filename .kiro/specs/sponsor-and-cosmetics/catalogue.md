@@ -1,6 +1,6 @@
 # Catalogue seed
 
-The seed data of the `cosmetics` table: 46 items. The seed script inserts any missing id and never overwrites a row, so staff edits in the admin console survive a reseed. After the seed, the admin console is where the catalogue changes. Animation briefs, sprite sizes and the naming voice are in `docs/design/cosmetics.md`. Art lives in `public/cosmetics/<id>.svg`.
+The seed data of the `cosmetics` table: 46 items. The seed script inserts any missing id and never overwrites a row, so staff edits in the admin console survive a reseed. After the seed, the admin console is where the catalogue changes. Animation briefs, sprite sizes and the naming voice are in `DESIGN.md`. Art lives in `public/cosmetics/<id>.svg`.
 
 Columns: **Obtain** is how a player gets the item. **Stock** is the starting count for limited items. **Ends** is the last UTC day of sale. **Grants** is the free power-up each day (power-ups spec, Requirement 3).
 

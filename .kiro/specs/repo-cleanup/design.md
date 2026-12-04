@@ -23,12 +23,12 @@
 
 ## Requirement 4
 
-- `git mv CODE_OF_CONDUCT.md .github/CODE_OF_CONDUCT.md`; `git mv RUNBOOK.md docs/runbook.md`; fix relative links inside the moved files.
-- `docs/README.md` links to the runbook.
+- `git mv CODE_OF_CONDUCT.md .github/CODE_OF_CONDUCT.md`; `git mv RUNBOOK.md OPERATIONS.md`; fix relative links inside the moved files.
+- `CONTRIBUTING.md` links to the runbook.
 
 ## Ownership
 
-Only the docs task edits `README.md`, `DEVELOPMENT.md`, `docs/runbook.md`, `Makefile` and `NOTICE`; it writes the Discord and Drizzle doc lines from this spec.
+Only the docs task edits `README.md`, `DEVELOPMENT.md`, `OPERATIONS.md`, `Makefile` and `NOTICE`; it writes the Discord and Drizzle doc lines from this spec.
 
 ## After the batch
 

@@ -13,10 +13,10 @@
 ## Global Constraints
 
 - Gates: `make verify` while working, `make check` before merging.
-- Open `docs/design/prototypes/dir-2.html` and `docs/design/DESIGN.md` first. Take colours only from token names; never write a raw hex in product code.
+- Open `DESIGN.md` and `DESIGN.md` first. Take colours only from token names; never write a raw hex in product code.
 - Every UI ticket passes its click-through check at 375 by 812 and 1440 by 900, in Light and in Dark. It also passes the axe check on every screen and state it touches. Screenshots alone never count.
 - A `(FE, non-UI)` ticket changes no screen, so it has no click-through check.
-- Every animation has a reduced-motion version; timings come from `docs/design/motion-and-strata.md` or the design.
+- Every animation has a reduced-motion version; timings come from `DESIGN.md` or the design.
 - `src/shared/` never imports a feature. Features import each other only through `~/features/<name>`.
 - Tests target public contracts only. Existing tests change only for the contract changes named in a ticket.
 - Home and Draw copy never uses the words ad, ads, advert, sponsor, brand or bounty (decision S58).
@@ -72,7 +72,7 @@
   - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9_
 
 - [x] 3. (FE, Opus 5.5) Dark palette and scribble tokens
-  - Files: modify `packages/shared/tokens.ts`, `packages/shared/tokens.test.ts`, `docs/design/DESIGN.md` (section 1 Dark row, section 2 Dark columns, the Dark contrast column, the Home world row's Dark values, a new "Scribble crayons" table, the section 4 phone row); regenerate `src/styles/generated/tokens.css` with `make tokens`
+  - Files: modify `packages/shared/tokens.ts`, `packages/shared/tokens.test.ts`, `DESIGN.md` (section 1 Dark row, section 2 Dark columns, the Dark contrast column, the Home world row's Dark values, a new "Scribble crayons" table, the section 4 phone row); regenerate `src/styles/generated/tokens.css` with `make tokens`
   - Produces: the Dark values of the design table; tokens `scribble-1` to `scribble-5`; the tokens test checks the Dark surface chroma ceiling of 0.03 and the 12:1 to 16:1 band for Dark body text on paper, and still checks DESIGN.md against `tokens.ts`
   - Proof: `make verify`
   - Check: in Dark at 375 and 1440, scribble on the home sky; play one Daily round to its dig; open the shop, pick an item and equip it; join a room from `/rooms`; open the Account_Panel. Repeat the same path in Light and confirm nothing changed there. Use the Dark path for five minutes at 1440 and record in the pull request whether any purple surface is larger than a button or anything glares. Run axe on each screen
@@ -144,7 +144,7 @@
   - _Requirements: 8.7, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13, 15.3_
 
 - [x] 13. (FE, Opus 5.5) Village for every public room
-  - Files: rewrite `src/features/home-hill/components/village.tsx`; create the planned `village-layout.ts` and `village-layout.test.ts` in `src/features/home-hill/`; modify `src/features/home-hill/components/home-modes.tsx`, `src/features/home-hill/components/home-modes.stories.tsx` (0, 1, 6, 7, 12, 15 and 20 rooms), `src/features/home-hill/copy.ts` (the Room_Card type from ghost-rooms replaces `HomeRoom`), `docs/design/DESIGN.md` (the Home world row's village text)
+  - Files: rewrite `src/features/home-hill/components/village.tsx`; create the planned `village-layout.ts` and `village-layout.test.ts` in `src/features/home-hill/`; modify `src/features/home-hill/components/home-modes.tsx`, `src/features/home-hill/components/home-modes.stories.tsx` (0, 1, 6, 7, 12, 15 and 20 rooms), `src/features/home-hill/copy.ts` (the Room_Card type from ghost-rooms replaces `HomeRoom`), `DESIGN.md` (the Home world row's village text)
   - Produces: `layoutVillage`, `villageColumns`; the string-tag and plank layouts; `StackedVillage` lists every room; the accessible names of the design; properties P1 and P2; `MAX_HOUSES` and the tag caps gone
   - Proof: `bun run test:unit src/features/home-hill/village-layout.test.ts`
   - Check: at 375 and 1440, in Light and Dark, open the village stories at 0, 1, 6, 7, 12, 15 and 20 rooms and read every name; tab through every house; join an open room; open a mid-match room and arrive as a spectator; see a full room skipped by Tab and read as "full"; at 1440 by 900 see no vertical scroll with 15 rooms and at most 80 px with 20; run axe on each story

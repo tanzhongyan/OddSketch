@@ -16,7 +16,7 @@ The fixed prompt data, tiers and theme selection are in [recognition-and-confirm
 - **Fuse**: The countdown on a turn. When it ends with no accepted submit, the holder loses a Heart. There is no extra time after it.
 - **Holder**: The player whose turn it is.
 - **Category_Pool**: The list of category ids the match draws prompts from. Each id is a theme of the fixed prompt data module in the Contract_Package (a named group of QuickDraw classes with fixed tiers).
-- **Fuse_Balloon**: The crayon pumpkin balloon at the centre of the room screen that shows the Fuse by inflating (see `docs/design/motion-and-strata.md` section 6).
+- **Fuse_Balloon**: The crayon pumpkin balloon at the centre of the room screen that shows the Fuse by inflating (see `DESIGN.md` section 6).
 - **Lap**: One full pass of the turn order over living players.
 - **Linked_Player**: A player with a linked Google or Discord account.
 - **Guest**: A Supabase anonymous user.

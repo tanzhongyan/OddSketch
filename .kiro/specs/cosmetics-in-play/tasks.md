@@ -4,21 +4,21 @@ Two workers, no shared files. Runs after completion-page, home-billboards (+room
 
 ## Worker B: frames, character, the migration (run first)
 
-- [ ] B1. Copy requirements.md and design.md into `.kiro/specs/cosmetics-in-play/`.
-- [ ] B2. Migration (under the lock): nullable `frame varchar(64)` on daily submissions and Request entries; nullable `pen varchar(64)` on daily submissions and room turns (if room turns are stored). Update `src/server/db/schema.ts`. DB tests for the new columns. Commit B2 alone, then tell the conductor, because Worker A needs it.
-- [ ] B3. Save the artist's equipped frame when a Daily Dig drawing or Request entry is submitted.
-- [ ] B4. `src/features/cosmetics/components/framed-drawing.tsx` (frame SVG outside the drawing box; Doodle Box = today's border; unknown id = Doodle Box) with stories for every frame.
-- [ ] B5. Use it in `billboard-slot.tsx`, `pinned-drawing-slot.tsx`, the Request entry views and `daily-summary.tsx`.
-- [ ] B6. Ghost Rooms `player-roster.tsx` and `player-slot.tsx`: real character picture, Blobby fallback; stories with every character.
+- [x] B1. Copy requirements.md and design.md into `.kiro/specs/cosmetics-in-play/`.
+- [x] B2. Migration (under the lock): nullable `frame varchar(64)` on daily submissions and Request entries; nullable `pen varchar(64)` on daily submissions and room turns (if room turns are stored). Update `src/server/db/schema.ts`. DB tests for the new columns. Commit B2 alone, then tell the conductor, because Worker A needs it.
+- [x] B3. Save the artist's equipped frame when a Daily Dig drawing or Request entry is submitted.
+- [x] B4. `src/features/cosmetics/components/framed-drawing.tsx` (frame SVG outside the drawing box; Doodle Box = today's border; unknown id = Doodle Box) with stories for every frame.
+- [x] B5. Use it in `billboard-slot.tsx`, `pinned-drawing-slot.tsx`, the Request entry views and `daily-summary.tsx`.
+- [x] B6. Ghost Rooms `player-roster.tsx` and `player-slot.tsx`: real character picture, Blobby fallback; stories with every character.
 - Files: the above plus their tests and stories. Nothing in canvas-engine.
 
 ## Worker A: pens (starts after B2 is committed)
 
-- [ ] A1. `src/features/canvas-engine/pen-effects/`: one pure painter per pen (crumbs, rainbow-smear, wobble-worm, hourglass-pencil, confetti-pop, comet-crayon, glow-snail, moonbeam-chalk, gold-leaf-crayon, bat-trail; plain-crayon none; unknown id none). Unit tests: same strokes + seed give the same output; particle cap 40 per stroke; reduced motion gives a still frame.
-- [ ] A2. Effect layer in `canvas-frame.tsx` / `drawing-canvas.tsx` / `static-canvas.tsx` (replay inherits): second layer on top, pointer-events none. Test that pointer events still reach the base canvas and that `rasterizeStrokes` output is unchanged with any pen.
-- [ ] A3. `tool-dock.tsx`: "Your pens" group, only with a non-starter pen owned; rarity border + glow; Plain always present; 44px targets; picking calls `cosmetics.equip`.
-- [ ] A4. Wire it: Daily Dig drawing screen saves `pen` with the submission; Ghost Rooms drawer canvas and viewer canvas paint the drawer's `pen` from `playerSchema`. Replays use the stored pen.
-- [ ] A5. Stories: toolbar with 0, 1 and many pens; each pen effect on a sample drawing; reduced motion.
+- [x] A1. `src/features/canvas-engine/pen-effects/`: one pure painter per pen (crumbs, rainbow-smear, wobble-worm, hourglass-pencil, confetti-pop, comet-crayon, glow-snail, moonbeam-chalk, gold-leaf-crayon, bat-trail; plain-crayon none; unknown id none). Unit tests: same strokes + seed give the same output; particle cap 40 per stroke; reduced motion gives a still frame.
+- [x] A2. Effect layer in `canvas-frame.tsx` / `drawing-canvas.tsx` / `static-canvas.tsx` (replay inherits): second layer on top, pointer-events none. Test that pointer events still reach the base canvas and that `rasterizeStrokes` output is unchanged with any pen.
+- [x] A3. `tool-dock.tsx`: "Your pens" group, only with a non-starter pen owned; rarity border + glow; Plain always present; 44px targets; picking calls `cosmetics.equip`.
+- [x] A4. Wire it: Daily Dig drawing screen saves `pen` with the submission; Ghost Rooms drawer canvas and viewer canvas paint the drawer's `pen` from `playerSchema`. Replays use the stored pen.
+- [x] A5. Stories: toolbar with 0, 1 and many pens; each pen effect on a sample drawing; reduced motion.
 - Files: canvas-engine files above, `pen-effects/`, the Daily Dig and Ghost Rooms canvas wiring files, their tests and stories. Not the roster files (Worker B).
 
 ## Conductor

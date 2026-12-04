@@ -58,7 +58,7 @@ OddSketch sells only sponsor tiers (S32), so the scope stays generic plumbing, a
 
 ### 5. Documentation
 
-5.1 `docs/recipes/payments.md` SHALL say the provider uses the library with its default API version, and SHALL tell the reader to create the Stripe webhook endpoint with the same API version the client uses.
+5.1 `OPERATIONS.md` SHALL say the provider uses the library with its default API version, and SHALL tell the reader to create the Stripe webhook endpoint with the same API version the client uses.
 
 ### 6. Testing
 

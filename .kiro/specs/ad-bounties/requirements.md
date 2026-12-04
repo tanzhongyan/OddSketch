@@ -8,7 +8,7 @@ A Request is created by a brand or by the team. It may carry a fictional request
 
 This spec owns the `ads`, `votes` and Request-related `admin` route bodies, the Request lifecycle, the voting rules and the Draw tab screens. It does not own the stroke format, the schema file, auth, the points ledger, the cosmetics catalogue or the admin screens.
 
-Product sources: `docs/product/game-design.md` (Pillar 3), `docs/product/experience.md` (F3, F4), `docs/product/ui-brief.md` (screens 10 to 13) and `docs/product/tech-stack.md` (moderation pipeline). Decision rows: S16, S17, S18, S27, S52, S55, S58, S62, A4, A5, A7 and A32.
+Product sources: `GAME_DESIGN.md` (Pillar 3), `GAME_DESIGN.md` (F3, F4), `GAME_DESIGN.md` (screens 10 to 13) and `ARCHITECTURE.md` (moderation pipeline). Decision rows: S16, S17, S18, S27, S52, S55, S58, S62, A4, A5, A7 and A32.
 
 ## Goals
 

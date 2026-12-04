@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Gates: `make verify` while working, `make check` before merging.
-- Copy comes from `docs/design/cosmetics.md` section 4 plus "Bonus points buy the same things as points you earn."
+- Copy comes from `DESIGN.md` section 4 plus "Bonus points buy the same things as points you earn."
 - Gold is for sponsor items only. Every state is text, never colour alone.
 - Click-through checks run at 375 px and 1440 px, in Light and Dark, with the axe check passing.
 

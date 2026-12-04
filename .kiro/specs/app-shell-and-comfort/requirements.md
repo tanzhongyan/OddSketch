@@ -4,7 +4,7 @@
 
 This spec covers the parts of OddSketch that every page shares, plus the home page. It adds sign-in and an account menu to the header, and moves a guest's points and items to an existing player on sign-in (A37). It adds a feedback button on every page and a short rating ask after a session. It adds one shared `AdSlot` for billboard space. It rebuilds the home page with a scribble layer, a village that names every public room, the Doodle Request board and the home billboard slot. It replaces the Dark palette, takes the site URL from env only and rewrites the legal copy with the minimum age (S67).
 
-The look is Crayon World (decision S47): `docs/design/DESIGN.md` and the prototype `docs/design/prototypes/dir-2.html`.
+The look is Crayon World (decision S47): `DESIGN.md` and the prototype `DESIGN.md`.
 
 Related specs, by topic:
 
@@ -230,7 +230,7 @@ Related specs, by topic:
 
 #### Acceptance Criteria
 
-1. THE Dark values in `packages/shared/tokens.ts` and `docs/design/DESIGN.md` section 2 SHALL match the design's Dark palette table. The tokens test SHALL fail when the two disagree.
+1. THE Dark values in `packages/shared/tokens.ts` and `DESIGN.md` section 2 SHALL match the design's Dark palette table. The tokens test SHALL fail when the two disagree.
 2. THE Dark page background SHALL be warm charcoal `#1E1B22`, and the Dark body text cream `#F3EDE4`.
 3. THE tokens test SHALL fail when a Dark surface token has an OKLCH chroma above 0.03.
 4. THE Dark surface tokens SHALL be `background`, `card`, `popover`, `secondary`, `muted`, `accent`, `sidebar`, `sidebar-accent`, `paper-line`, `sky-scene`, `shadow` and `hole`.

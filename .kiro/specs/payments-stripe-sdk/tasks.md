@@ -38,9 +38,9 @@
 
 **Files:**
 
-- Modify: `docs/recipes/payments.md`
+- Modify: `OPERATIONS.md`
 
-- [x] 2.1 `docs/recipes/payments.md`: say the Stripe provider uses the official `stripe` package with its default API version (`Stripe.API_VERSION`, `2026-11-18.endive` at the time of writing); tell the reader to create the Stripe webhook endpoint with that same API version and to check it again when a dependency update moves the package to a new major version.
+- [x] 2.1 `OPERATIONS.md`: say the Stripe provider uses the official `stripe` package with its default API version (`Stripe.API_VERSION`, `2026-11-18.endive` at the time of writing); tell the reader to create the Stripe webhook endpoint with that same API version and to check it again when a dependency update moves the package to a new major version.
 - [x] 2.2 Run: `make lint`, `make policy`.
 
 ### Final gate

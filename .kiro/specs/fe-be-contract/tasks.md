@@ -157,7 +157,7 @@
   - Proof: `make anti-slop`
   - _Requirements: 1.10_
 
-- [ ] 13. (Both) Integration checkpoints
+- [ ] 13. (Both) Integration checkpoints (open: parent of the owner steps below)
   - Each sub-task runs once per spec. Its owner records the result in `.kiro/log.md` and the status in `.kiro/specs/TRACKER.md`. A failing checkpoint blocks new tickets in that spec until its owner fixes it.
   - _Requirements: 5.3, 5.4, 5.5, 6.1, 6.2_
 
@@ -179,12 +179,12 @@
   - Proof: `make verify`
   - _Requirements: 5.5, 6.1, 6.2_
 
-- [ ] 13.4 (Both) C4 local end to end, owner step
+- [ ] 13.4 (Both) C4 local end to end, owner step (open: owner step; needs a two-browser `make dev-all` run)
   - Files: `.kiro/log.md`, `.kiro/specs/TRACKER.md`
   - Owner step, no Proof: both owners run `make dev-all`, play one room match in two browsers, one daily run and one Request vote, then record the result
   - _Requirements: 5.3, 6.1, 6.2_
 
-- [ ] 13.5 (Both) C5 preview, owner step
+- [ ] 13.5 (Both) C5 preview, owner step (open: owner step; needs the preview-checks run)
   - Files: `.kiro/log.md`, `.kiro/specs/TRACKER.md`
   - Owner step, no Proof: both owners read the `preview-checks.yml` run on the pull request against the Vercel and Worker previews, then record the result
   - _Requirements: 6.1, 6.2_

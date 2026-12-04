@@ -194,4 +194,4 @@ The ledger's unique `(player, reason, ref_key)` makes a repeated event a no-op.
 
 ## Frontend
 
-The shop and profile are in shop-and-profile. The sponsor page is in [tasks-frontend.md](tasks-frontend.md). Page copy comes from `docs/design/cosmetics.md` section 4, with one added line: "Bonus points buy the same things as points you earn."
+The shop and profile are in shop-and-profile. The sponsor page is in [tasks-frontend.md](tasks-frontend.md). Page copy comes from `DESIGN.md` section 4, with one added line: "Bonus points buy the same things as points you earn."

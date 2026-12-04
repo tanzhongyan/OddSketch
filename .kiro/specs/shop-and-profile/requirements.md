@@ -4,7 +4,7 @@
 
 This spec covers two player screens: the shop at `/shop` and the profile at `/profile`. In the shop, players redeem points for cosmetics and power-ups; the profile shows progress and owned items. This spec also builds the shared `RedeemDialog` that every points spend uses (S68). The home page belongs to [app-shell-and-comfort](../app-shell-and-comfort/requirements.md).
 
-Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `docs/design/DESIGN.md`. Item data is in [the catalogue seed](../sponsor-and-cosmetics/catalogue.md).
+Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor-and-cosmetics/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `DESIGN.md`. Item data is in [the catalogue seed](../sponsor-and-cosmetics/catalogue.md).
 
 Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: Weishen (`@weishenl`).
 

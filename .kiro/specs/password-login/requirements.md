@@ -40,7 +40,7 @@ Players start as Supabase anonymous guests and can link Google. This adds email 
 ### P6. Supabase settings
 
 1. Local `supabase/config.toml`: `[auth.email] enable_confirmations = true`; `minimum_password_length` stays 6.
-2. Cloud: Email provider on, "Confirm email" on, minimum length 6, and the site URL and redirect URLs set. A custom SMTP sender is needed before real players use it (Supabase's built-in mailer sends only a few emails an hour). These are dashboard steps for WeiShen, listed in `docs/runbook.md`.
+2. Cloud: Email provider on, "Confirm email" on, minimum length 6, and the site URL and redirect URLs set. A custom SMTP sender is needed before real players use it (Supabase's built-in mailer sends only a few emails an hour). These are dashboard steps for WeiShen, listed in `OPERATIONS.md`.
 
 ### P7. Limits
 

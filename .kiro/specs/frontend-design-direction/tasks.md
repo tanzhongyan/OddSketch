@@ -1,6 +1,6 @@
 # Implementation Plan: frontend-design-direction
 
-**Goal:** Turn `docs/design/DESIGN.md` into code: Crayon World tokens, the Light, Dark and Auto theme switch, the three fonts and the first shared crayon components with stories.
+**Goal:** Turn `DESIGN.md` into code: Crayon World tokens, the Light, Dark and Auto theme switch, the three fonts and the first shared crayon components with stories.
 
 **Architecture:** `packages/shared/tokens.ts` stays the one colour source. `make tokens` writes the CSS variables and the Tailwind colour map. Crayon components wrap the primitives in `src/shared/components/ui/` and use tokens through Tailwind classes only.
 
@@ -13,10 +13,10 @@
 ## Global Constraints
 
 - Gates: `make verify` while working, `make check` before merging.
-- Open `docs/design/prototypes/dir-2.html` first and match it. Take colours only from token names; never write a raw hex in product code.
+- Open `DESIGN.md` first and match it. Take colours only from token names; never write a raw hex in product code.
 - Brush font at 22 px or larger only; body text 16 px.
 - The submit verb is `Bury it` in the Daily and `Pass it` in rooms (decision S59).
-- Every animation has a reduced-motion version (`motion-reduce:`); timings come from `docs/design/motion-and-strata.md`.
+- Every animation has a reduced-motion version (`motion-reduce:`); timings come from `DESIGN.md`.
 - No new dependency. The radio group uses the existing `@base-ui/react`.
 - Check 375 by 812, 1440 by 900 and 1920 by 1080 in both themes for anything that renders.
 - Commits: Conventional Commits, explicit paths, never `git add -A`.
@@ -93,12 +93,12 @@
 
 - [x] 8. (FE) Live check and log
   - Files: modify `.kiro/log.md` (one line with the result)
-  - Produces: every story from tasks 4 to 7 checked in Storybook at 375 px and 1440 px, in Light and Dark and with reduced motion, against `docs/design/prototypes/dir-2.html`; fixes go back into the task that owns the file. The visual review is manual
+  - Produces: every story from tasks 4 to 7 checked in Storybook at 375 px and 1440 px, in Light and Dark and with reduced motion, against `DESIGN.md`; fixes go back into the task that owns the file. The visual review is manual
   - Proof: `make stories-build`
   - _Requirements: 2.4, 2.5, 4.3_
 
 - [x] 9. (FE) Asset pull request checklist
   - Files: modify `.github/pull_request_template.md` (one checklist line)
-  - Produces: the line "- [ ] Cosmetics, animations or sound effects: the description links the `docs/design/DESIGN.md` section they follow."
+  - Produces: the line "- [ ] Cosmetics, animations or sound effects: the description links the `DESIGN.md` section they follow."
   - Proof: `grep -F "DESIGN.md" .github/pull_request_template.md`
   - _Requirements: 3.2_

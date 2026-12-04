@@ -25,15 +25,15 @@
 
 ## Tasks
 
-- [ ] 1. Flag, provider and Supabase wrappers
+- [x] 1. Flag, provider and Supabase wrappers
   - Files: modify `packages/shared/contract/api/flags.ts`, `packages/shared/contract/api/profile.ts`, `packages/shared/contract/fixtures/routes.ts`, the flag-listing tests, `src/features/profile/server/router.ts`, `supabase/config.toml`; create `src/features/auth/email.ts`, `email.test.ts`; create `.kiro/specs/password-login/{requirements,design,tasks}.md` from the conductor's text.
   - Produces: flag `password_login`; provider `"email"`; the five functions and the result type in design.md.
   - Step 1: failing tests with a fake Supabase client: `startEmailSignUp` calls `updateUser({ email })` with `emailRedirectTo` ending `/account/password`; error `email_exists` gives `email_taken`; `logInWithPassword` maps `invalid_credentials` to `bad_login` and `email_not_confirmed` to `not_confirmed`, and stores the guest-merge key before signing in; `setPassword("12345")` gives `weak_password` without calling Supabase, and a good one calls `updateUser` then `refreshSession`; the flag registry has `password_login` with safe default false; `providerOf("email")` is `"email"`.
   - Step 2: `make test-unit` FAIL. Step 3: implement. Step 4: `make test-unit` PASS. Commit.
   - _Requirements: P1.1, P3.1-P3.5, P4.1-P4.3, P5.1, P6.1, P7.2_
 
-- [ ] 2. Form, slot, password page and runbook
-  - Files: create `src/features/auth/components/email-sign-in.tsx`, `email-sign-in.test.tsx`, its stories, `src/app/account/password/page.tsx`; modify `src/features/auth/use-sign-in.ts`, `src/shared/components/crayon/link-cta.tsx`, `src/features/account/components/account-panel.tsx`, `docs/runbook.md`.
+- [ ] 2. Form, slot, password page and runbook (open: local Mailpit check and the Supabase dashboard steps are owner-only; the code is done)
+  - Files: create `src/features/auth/components/email-sign-in.tsx`, `email-sign-in.test.tsx`, its stories, `src/app/account/password/page.tsx`; modify `src/features/auth/use-sign-in.ts`, `src/shared/components/crayon/link-cta.tsx`, `src/features/account/components/account-panel.tsx`, `OPERATIONS.md`.
   - Consumes: task 1's functions and flag.
   - Step 1: failing tests: flag off renders no "or use email"; flag on shows it under the Google button; each error code shows the spec's exact copy; the password page rejects 5 characters and mismatched fields; the account panel shows "Signed in with email".
   - Step 2: `make test-unit` FAIL. Step 3: implement. Step 4: `make test-unit` PASS.

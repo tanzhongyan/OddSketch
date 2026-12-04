@@ -1,6 +1,6 @@
 # Design: Shop and Profile (frontend)
 
-Requirements: `.kiro/specs/shop-and-profile/requirements.md`. Style: Crayon World, `docs/design/DESIGN.md`.
+Requirements: `.kiro/specs/shop-and-profile/requirements.md`. Style: Crayon World, `DESIGN.md`.
 
 ## Layout of code
 

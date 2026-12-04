@@ -85,7 +85,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - _Validates: 1.2, 1.3_
 
 - [x] 3. Environment: boot guard for Supabase variables, remove `TRUST_IDENTITY_HEADER`
-  - Files: modify `src/shared/config/env.js`, `vitest.config.ts`, `src/server/api/rate-limit.test.ts` (drop its `TRUST_IDENTITY_HEADER` stub, line 103), `.env.example`, `README.md` (env table row and the note on line 32), `RUNBOOK.md`, `ARCHITECTURE.md`, `docs/decisions/0002-fullstack-t3-stack.md`, `docs/recipes/auth-providers.md`, `.github/workflows/dast.yml`; create `src/shared/config/env.test.ts` (planned)
+  - Files: modify `src/shared/config/env.js`, `vitest.config.ts`, `src/server/api/rate-limit.test.ts` (drop its `TRUST_IDENTITY_HEADER` stub, line 103), `.env.example`, `README.md` (env table row and the note on line 32), `RUNBOOK.md`, `ARCHITECTURE.md`, `ARCHITECTURE.md`, `OPERATIONS.md`, `.github/workflows/dast.yml`; create `src/shared/config/env.test.ts` (planned)
   - Consumes: the `SessionUser` change from task 2
   - Produces: no `TRUST_IDENTITY_HEADER` anywhere (`git grep -n TRUST_IDENTITY_HEADER` returns nothing outside `.kiro/specs/`); a boot guard in the server-only block at the bottom of `env.js`: when (`NODE_ENV === "production"` and `process.env.NEXT_BUILDING !== "1"`) or `VERCEL_ENV` is `production` or `preview`, a missing `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` throws an `Error` whose message names the variable
   - Step 1: write failing tests in `env.test.ts`, each with `vi.resetModules()` and `vi.stubEnv`: `it("throws naming NEXT_PUBLIC_SUPABASE_URL in production when unset")`, same for the anon key and for `VERCEL_ENV=preview`, `it("does not throw in development or test when both are unset")`, `it("does not throw during next build")` (`NEXT_BUILDING=1`), `it("never lists SUPABASE_SERVICE_ROLE_KEY under client")` reading `env.js` as text and asserting the `client:` block does not contain it, and `it("env.js no longer mentions TRUST_IDENTITY_HEADER")`
@@ -377,7 +377,7 @@ Input classes the spec implies and the owning task's tests pin, most likely firs
   - Proof: `bun run test:unit scripts/supabase-config.test.ts`
   - _Requirements: 14.5, 14.6_
 
-- [ ] 30. Cloudflare spending limits and alerts
+- [ ] 30. Cloudflare spending limits and alerts (open: owner step; create the Cloudflare spend policies and check them with `cf billing spend-policies list`)
   - Files: modify `RUNBOOK.md` ("Spend & Load" rows for Workers and Durable Objects with the two `cf billing spend-policies create` commands and the Q12 amounts)
   - Produces: one `usage_block` limit and one `notification` alert each for `workers` and `durable_objects` on the team account
   - Proof: `cf billing spend-policies list` shows four enabled policies, two per product
