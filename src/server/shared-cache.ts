@@ -1,7 +1,7 @@
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 
 /** How long shared, user-independent reads may be served from the cache. */
-export const SHARED_CACHE_SECONDS = 60;
+const SHARED_CACHE_SECONDS = 60;
 
 /**
  * Serves a shared read from Next's data cache for up to a minute. `read` must not depend on the

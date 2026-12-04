@@ -101,7 +101,7 @@ export interface RoomState {
 }
 
 /** Room error codes that answer a `rename`. They never go in `error`, so no banner shows them. */
-export const RENAME_REFUSAL_CODES = [
+const RENAME_REFUSAL_CODES = [
   "invalid_name",
   "name_taken",
   "rename_too_soon",
