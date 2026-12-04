@@ -9,14 +9,15 @@ import {
   type PowerUpsListOutput,
   type Profile,
 } from "./ports";
-import { useProfilePort, useShopPort } from "./ports-provider";
+import { scopedKey, usePortsScope, useProfilePort, useShopPort } from "./ports-provider";
 import { withEquipped, withPowerUpPurchase, withPurchase } from "./view-model";
 
-const SHOP_KEY = ["shop", "list"] as const;
-const POWER_UPS_KEY = ["shop", "power-ups"] as const;
+const LIST = ["shop", "list"] as const;
+const POWER_UPS = ["shop", "power-ups"] as const;
+/** The live profile's cache key. Fake ports keep their profile under a scoped key. */
 export const PROFILE_KEY = ["profile", "me"] as const;
 /** The balance in the top bar points pill, kept apart from the catalogue so a scenario never leaks. */
-const BALANCE_KEY = ["shop", "balance"] as const;
+const BALANCE = ["shop", "balance"] as const;
 
 const REDEEM_MESSAGES: Record<string, string> = {
   insufficient_points: "Not enough points",
@@ -35,7 +36,8 @@ export function redeemErrorMessage(error: unknown): string {
 /** The viewer's profile, shared by the shop and the profile page. */
 export function useMe() {
   const port = useProfilePort();
-  return useQuery({ queryKey: PROFILE_KEY, queryFn: () => port.me(), retry: 1 });
+  const scope = usePortsScope();
+  return useQuery({ queryKey: scopedKey(PROFILE_KEY, scope), queryFn: () => port.me(), retry: 1 });
 }
 
 const RENAME_MESSAGES: Record<string, string> = {
@@ -53,11 +55,12 @@ export function renameErrorMessage(error: unknown): string {
 export function useRename() {
   const port = useProfilePort();
   const client = useQueryClient();
+  const profileKey = scopedKey(PROFILE_KEY, usePortsScope());
   return useMutation({
     mutationFn: (name: string) => port.rename(name),
     onSuccess: ({ handle }) => {
-      client.setQueryData<Profile>(PROFILE_KEY, (old) => (old ? { ...old, handle } : old));
-      void client.invalidateQueries({ queryKey: PROFILE_KEY });
+      client.setQueryData<Profile>(profileKey, (old) => (old ? { ...old, handle } : old));
+      void client.invalidateQueries({ queryKey: profileKey });
     },
   });
 }
@@ -66,9 +69,14 @@ export function useRename() {
 export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } = {}) {
   const port = useShopPort();
   const client = useQueryClient();
-  const list = useQuery({ queryKey: SHOP_KEY, queryFn: () => port.list(), retry: 1 });
+  const scope = usePortsScope();
+  const shopKey = scopedKey(LIST, scope);
+  const powerUpsKey = scopedKey(POWER_UPS, scope);
+  const balanceKey = scopedKey(BALANCE, scope);
+  const profileKey = scopedKey(PROFILE_KEY, scope);
+  const list = useQuery({ queryKey: shopKey, queryFn: () => port.list(), retry: 1 });
   const powerUps = useQuery({
-    queryKey: POWER_UPS_KEY,
+    queryKey: powerUpsKey,
     queryFn: () => port.powerUps(),
     retry: 1,
   });
@@ -77,15 +85,15 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
     mutationFn: (input: { cosmeticId: string; idempotencyKey: string; name: string }) =>
       port.buy({ cosmeticId: input.cosmeticId, idempotencyKey: input.idempotencyKey }),
     onSuccess: (result, input) => {
-      client.setQueryData<CosmeticsListOutput>(SHOP_KEY, (data) =>
+      client.setQueryData<CosmeticsListOutput>(shopKey, (data) =>
         data ? { ...data, ...withPurchase(data, result) } : data,
       );
-      client.setQueryData(BALANCE_KEY, result.balance);
-      void client.invalidateQueries({ queryKey: POWER_UPS_KEY });
+      client.setQueryData(balanceKey, result.balance);
+      void client.invalidateQueries({ queryKey: powerUpsKey });
       onAnnounce?.(`Redeemed ${input.name}`);
     },
     onError: (error) => {
-      if (appCodeOf(error) !== null) void client.invalidateQueries({ queryKey: SHOP_KEY });
+      if (appCodeOf(error) !== null) void client.invalidateQueries({ queryKey: shopKey });
     },
   });
 
@@ -93,19 +101,19 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
     mutationFn: (input: { powerUpId: PowerUpId; idempotencyKey: string; name: string }) =>
       port.buyPowerUp({ powerUpId: input.powerUpId, idempotencyKey: input.idempotencyKey }),
     onSuccess: (result, input) => {
-      client.setQueryData<PowerUpsListOutput>(POWER_UPS_KEY, (data) =>
+      client.setQueryData<PowerUpsListOutput>(powerUpsKey, (data) =>
         data ? withPowerUpPurchase(data, input.powerUpId, result) : data,
       );
-      client.setQueryData<CosmeticsListOutput>(SHOP_KEY, (data) =>
+      client.setQueryData<CosmeticsListOutput>(shopKey, (data) =>
         data ? { ...data, balance: result.balance } : data,
       );
-      client.setQueryData(BALANCE_KEY, result.balance);
+      client.setQueryData(balanceKey, result.balance);
       onAnnounce?.(`Redeemed ${input.name}`);
     },
     onError: (error) => {
       if (appCodeOf(error) !== null) {
-        void client.invalidateQueries({ queryKey: POWER_UPS_KEY });
-        void client.invalidateQueries({ queryKey: SHOP_KEY });
+        void client.invalidateQueries({ queryKey: powerUpsKey });
+        void client.invalidateQueries({ queryKey: shopKey });
       }
     },
   });
@@ -113,10 +121,10 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
   const equip = useMutation({
     mutationFn: (input: { cosmeticId: string; name: string }) => port.equip(input.cosmeticId),
     onMutate: async (input) => {
-      await client.cancelQueries({ queryKey: SHOP_KEY });
-      const previous = client.getQueryData<CosmeticsListOutput>(SHOP_KEY);
+      await client.cancelQueries({ queryKey: shopKey });
+      const previous = client.getQueryData<CosmeticsListOutput>(shopKey);
       if (previous) {
-        client.setQueryData<CosmeticsListOutput>(SHOP_KEY, {
+        client.setQueryData<CosmeticsListOutput>(shopKey, {
           ...previous,
           inventory: withEquipped(previous.inventory, previous.catalogue, input.cosmeticId),
         });
@@ -124,12 +132,12 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
       return { previous };
     },
     onError: (_error, _input, context) => {
-      if (context?.previous) client.setQueryData(SHOP_KEY, context.previous);
+      if (context?.previous) client.setQueryData(shopKey, context.previous);
       toast.error("Could not equip, try again");
     },
     onSuccess: (_result, input) => {
       onAnnounce?.(`Equipped ${input.name}`);
-      void client.invalidateQueries({ queryKey: PROFILE_KEY });
+      void client.invalidateQueries({ queryKey: profileKey });
     },
   });
 
@@ -139,8 +147,9 @@ export function useShop({ onAnnounce }: { onAnnounce?: (text: string) => void } 
 /** The viewer's points for the top bar pill; undefined until it loads. */
 export function useBalance() {
   const port = useShopPort();
+  const scope = usePortsScope();
   return useQuery({
-    queryKey: BALANCE_KEY,
+    queryKey: scopedKey(BALANCE, scope),
     queryFn: async () => await port.balance(),
     retry: 1,
   });
@@ -149,8 +158,9 @@ export function useBalance() {
 /** The art of an equipped character from the catalogue, or null until it loads. */
 export function useCharacterArt(characterId: string | null): string | null {
   const port = useShopPort();
+  const scope = usePortsScope();
   const list = useQuery({
-    queryKey: SHOP_KEY,
+    queryKey: scopedKey(LIST, scope),
     queryFn: () => port.list(),
     retry: 1,
     enabled: characterId !== null,
