@@ -55,3 +55,7 @@ yarn-error.log*
 /workers/.dev.vars
 /workers/.wrangler/
 /workers/node_modules/
+
+# Local agent harness state (Kiro is the only committed harness)
+.claude/
+.gemini/
