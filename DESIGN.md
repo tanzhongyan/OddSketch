@@ -159,6 +159,19 @@ The home scribble layer gives each new stroke the next of these five crayons, in
 | Crayon 4 | `scribble-4` (new) | `#4A9A1C` | `#9CCC65` |
 | Crayon 5 | `scribble-5` (new) | `#E0701A` | `#CDB0FF` |
 
+### Share targets
+
+The share sheet draws each app's mark in white on its brand fill. WhatsApp uses a deeper green than its logo so the white mark keeps 3:1 (3.10). Telegram is 3.02, Facebook 4.82, Instagram 4.73.
+
+| Role                     | Token                     | Light     | Dark |
+| ------------------------ | ------------------------- | --------- | ---- |
+| WhatsApp tile            | `share-whatsapp` (new)    | `#1DA851` | same |
+| Telegram tile            | `share-telegram` (new)    | `#229ED9` | same |
+| Facebook tile            | `share-facebook` (new)    | `#0866FF` | same |
+| X tile                   | `share-x` (new)           | `#000000` | same |
+| Instagram tile           | `share-instagram` (new)   | `#D62976` | same |
+| Mark on a share tile     | `share-ink` (new)         | `#FFFFFF` | same |
+
 ### Contrast, computed from the hex values above
 
 | Pair                                         | Light | Dark  | Need |

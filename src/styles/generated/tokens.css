@@ -123,6 +123,12 @@
   --scribble-3: oklch(0.6216 0.1357 240.95);
   --scribble-4: oklch(0.6118 0.1735 137.16);
   --scribble-5: oklch(0.6649 0.1645 51.02);
+  --share-whatsapp: oklch(0.6426 0.1686 149.91);
+  --share-telegram: oklch(0.6623 0.1334 235.92);
+  --share-facebook: oklch(0.5641 0.2402 261.15);
+  --share-x: oklch(0 0 0);
+  --share-instagram: oklch(0.584 0.2124 0.12);
+  --share-ink: oklch(1 0 0);
 }
 
 .dark {
@@ -248,6 +254,12 @@
   --scribble-3: oklch(0.7726 0.1268 231.11);
   --scribble-4: oklch(0.7887 0.1425 129.77);
   --scribble-5: oklch(0.8103 0.1131 300.76);
+  --share-whatsapp: oklch(0.6426 0.1686 149.91);
+  --share-telegram: oklch(0.6623 0.1334 235.92);
+  --share-facebook: oklch(0.5641 0.2402 261.15);
+  --share-x: oklch(0 0 0);
+  --share-instagram: oklch(0.584 0.2124 0.12);
+  --share-ink: oklch(1 0 0);
 }
 
 @theme inline {
@@ -372,4 +384,10 @@
   --color-scribble-3: var(--scribble-3);
   --color-scribble-4: var(--scribble-4);
   --color-scribble-5: var(--scribble-5);
+  --color-share-whatsapp: var(--share-whatsapp);
+  --color-share-telegram: var(--share-telegram);
+  --color-share-facebook: var(--share-facebook);
+  --color-share-x: var(--share-x);
+  --color-share-instagram: var(--share-instagram);
+  --color-share-ink: var(--share-ink);
 }

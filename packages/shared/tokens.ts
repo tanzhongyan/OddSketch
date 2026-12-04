@@ -160,6 +160,12 @@ export const tokens = {
   "scribble-3": { light: "oklch(0.6216 0.1357 240.95)", dark: "oklch(0.7726 0.1268 231.11)" },
   "scribble-4": { light: "oklch(0.6118 0.1735 137.16)", dark: "oklch(0.7887 0.1425 129.77)" },
   "scribble-5": { light: "oklch(0.6649 0.1645 51.02)", dark: "oklch(0.8103 0.1131 300.76)" },
+  "share-whatsapp": { light: "oklch(0.6426 0.1686 149.91)", dark: "oklch(0.6426 0.1686 149.91)" },
+  "share-telegram": { light: "oklch(0.6623 0.1334 235.92)", dark: "oklch(0.6623 0.1334 235.92)" },
+  "share-facebook": { light: "oklch(0.5641 0.2402 261.15)", dark: "oklch(0.5641 0.2402 261.15)" },
+  "share-x": { light: "oklch(0 0 0)", dark: "oklch(0 0 0)" },
+  "share-instagram": { light: "oklch(0.584 0.2124 0.12)", dark: "oklch(0.584 0.2124 0.12)" },
+  "share-ink": { light: "oklch(1 0 0)", dark: "oklch(1 0 0)" },
 } as const satisfies Record<string, ThemeValues>;
 
 export type TokenName = keyof typeof tokens;
@@ -220,6 +226,11 @@ const contrastPairs: ContrastPair[] = [
   { foreground: "rarity-unobtainable-edge", background: "background", minimum: 3.0 },
   { foreground: "rarity-ink", background: "sponsor-gold", minimum: 4.5 },
   { foreground: "ring", background: "card", minimum: 3.0 },
+  { foreground: "share-ink", background: "share-whatsapp", minimum: 3.0 },
+  { foreground: "share-ink", background: "share-telegram", minimum: 3.0 },
+  { foreground: "share-ink", background: "share-facebook", minimum: 3.0 },
+  { foreground: "share-ink", background: "share-x", minimum: 3.0 },
+  { foreground: "share-ink", background: "share-instagram", minimum: 3.0 },
 ];
 
 const oklchPattern = /^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/;

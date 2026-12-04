@@ -11,6 +11,8 @@ import { z } from "zod";
 export const clientAnalyticsEvents = z.enum([
   "activated",
   "share_copied",
+  "share_opened",
+  "share_target",
   "impression",
   "house_card_shown",
   "feature_used",
