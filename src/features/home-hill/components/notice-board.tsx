@@ -5,6 +5,9 @@ import { HOME_COPY, type HomeRequest } from "../copy";
 import { formatNoticePrizeLine, formatPhaseClosesIn } from "../featured-request";
 import { CupIcon } from "./landmarks";
 
+/** Longer cork legs, shared by the Doodle Requests board and the two hill billboards. */
+export const NOTICE_BOARD_LEGS = "pb-[70px] before:h-[78px] after:h-[78px]";
+
 const pinClass =
   "before:absolute before:top-[-6px] before:left-1/2 before:z-[1] before:-ml-[5px] before:size-[11px] before:rounded-full before:border-2 before:border-shadow before:bg-house-red before:content-['']";
 
@@ -23,7 +26,7 @@ export function NoticeBoard({ request, now = new Date() }: NoticeBoardProps) {
   return (
     <CorkBoard
       data-no-scribble=""
-      className="max-w-[520px] self-stretch pb-7 before:h-9 after:h-9"
+      className={cn("max-w-[520px] self-stretch", NOTICE_BOARD_LEGS)}
       panelClassName={cn(
         "grid gap-2 p-2 min-[700px]:gap-2.5 min-[700px]:p-2.5",
         request?.referenceImage

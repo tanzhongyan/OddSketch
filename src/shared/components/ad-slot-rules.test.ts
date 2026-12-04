@@ -5,6 +5,7 @@ import {
   HOUSE_CARD_HIDE_MS,
   isHouseCardDismissed,
   nextSlotView,
+  SLOT_LABELS,
   type SlotEvent,
   type SlotView,
 } from "./ad-slot-rules";
@@ -26,11 +27,21 @@ describe("ad-slot-rules", () => {
   it("registers all required slot names with fixed shapes", () => {
     expect(AD_SLOTS).toEqual({
       "home-billboard": { shape: "wide" },
+      "home-hill-2": { shape: "wide" },
+      "home-hill-3": { shape: "wide" },
       "daily-side": { shape: "tall" },
       "daily-bottom": { shape: "wide" },
       "daily-summary": { shape: "wide" },
       "board-wall": { shape: "wide" },
     });
+  });
+
+  it("registers the two hill billboard slots as wide with their own labels", () => {
+    expect(AD_SLOTS["home-hill-2"]).toEqual({ shape: "wide" });
+    expect(AD_SLOTS["home-hill-3"]).toEqual({ shape: "wide" });
+    expect(SLOT_LABELS["home-hill-2"]).toBe("Billboard, hill 2");
+    expect(SLOT_LABELS["home-hill-3"]).toBe("Billboard, hill 3");
+    expect(SLOT_LABELS["home-billboard"]).toBe("Billboard, home");
   });
 
   it("checks the 7-day dismissal deadline", () => {

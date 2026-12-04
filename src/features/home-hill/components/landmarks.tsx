@@ -17,9 +17,9 @@ export function WobbleFilter() {
           id="home-wob-land"
           filterUnits="userSpaceOnUse"
           x="-80"
-          y="-60"
+          y="-320"
           width="1600"
-          height="760"
+          height="1020"
         >
           <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="5" />
           <feDisplacementMap in="SourceGraphic" scale="4" />

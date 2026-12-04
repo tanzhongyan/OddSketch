@@ -35,7 +35,6 @@ export function LiveHomeModes({ supportHref }: { supportHref?: string | null }) 
     () => (billboard.data ? toHomeRequest(billboard.data.requests, new Date()) : null),
     [billboard.data],
   );
-  const pinnedDrawing = billboard.data?.pinned[0] ?? null;
 
   return (
     <HomeModes
@@ -45,14 +44,14 @@ export function LiveHomeModes({ supportHref }: { supportHref?: string | null }) 
       supportHref={resolvedSupportHref}
       roomsError={roomsError}
       onRetryRooms={roomList.retry}
-      billboardSlot={
+      renderBillboard={(slot, pinnedIndex) => (
         <PinnedDrawingSlot
-          slot="home-billboard"
-          drawing={pinnedDrawing}
+          slot={slot}
+          drawing={billboard.data?.pinned[pinnedIndex] ?? null}
           loading={billboard.isLoading}
           supportHref={resolvedSupportHref}
         />
-      }
+      )}
     />
   );
 }

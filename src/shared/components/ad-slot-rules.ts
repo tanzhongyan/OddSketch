@@ -1,6 +1,8 @@
 /** Named billboard placements and their fixed box shapes. */
 export const AD_SLOTS = {
   "home-billboard": { shape: "wide" },
+  "home-hill-2": { shape: "wide" },
+  "home-hill-3": { shape: "wide" },
   "daily-side": { shape: "tall" },
   "daily-bottom": { shape: "wide" },
   "daily-summary": { shape: "wide" },
@@ -31,6 +33,8 @@ export const HOUSE_CARD_HIDE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Unique landmark label per slot so pages with two slots stay axe-clean (`landmark-unique`). */
 export const SLOT_LABELS: Record<SlotName, string> = {
   "home-billboard": "Billboard, home",
+  "home-hill-2": "Billboard, hill 2",
+  "home-hill-3": "Billboard, hill 3",
   "daily-side": "Billboard, side",
   "daily-bottom": "Billboard, bottom",
   "daily-summary": "Billboard, summary",

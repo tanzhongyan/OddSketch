@@ -47,3 +47,24 @@ describe("home signs", () => {
     for (const fact of HOME_COPY.draw.facts) expect(html).toContain(fact);
   });
 });
+
+describe("home billboards on the server", () => {
+  it("mounts only the bottom billboard, once, before the width is known", () => {
+    const renderBillboard = vi.fn(
+      (slot: "home-billboard" | "home-hill-2" | "home-hill-3", pinned: 0 | 1 | 2) =>
+        createElement("i", { "data-probe": `${slot}-${pinned}` }),
+    );
+    const html = renderToStaticMarkup(
+      createElement(HomeModes, {
+        daily: DEMO_DAILY,
+        rooms: makeDemoRooms(2),
+        request: DEMO_REQUEST,
+        renderBillboard,
+      }),
+    );
+    expect(renderBillboard.mock.calls).toEqual([["home-billboard", 0]]);
+    expect(html).toContain('data-probe="home-billboard-0"');
+    expect(html).not.toContain('data-probe="home-hill-2');
+    expect(html).not.toContain('data-probe="home-hill-3');
+  });
+});

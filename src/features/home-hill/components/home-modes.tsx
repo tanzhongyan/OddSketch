@@ -1,3 +1,5 @@
+"use client";
+
 import type { LobbyCard } from "@repo/shared/contract";
 import { CalendarDays, Clock, type LucideIcon, Pencil, Shovel, User, Users } from "lucide-react";
 import Link from "next/link";
@@ -12,6 +14,13 @@ import { site } from "~/shared/config/site";
 import { cn } from "~/shared/lib/utils";
 import { dailyCopy, HOME_COPY, type HomeDaily, type HomeRequest, roomsLine } from "../copy";
 import { ResetCountdown } from "./countdown";
+import {
+  BottomBillboard,
+  HILL_ROW_HEIGHT,
+  HillRow,
+  type RenderBillboard,
+  useWide,
+} from "./hill-billboards";
 import { DesktopLand, StackedGround } from "./land";
 import { Cloud, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
 import { NoticeBoard } from "./notice-board";
@@ -25,8 +34,8 @@ export interface HomeModesProps {
   request: HomeRequest | null;
   /** `/sponsor` while sponsor_page is on, else null. */
   supportHref?: string | null;
-  /** Optional custom billboard node (used by live home to pass `PinnedDrawingSlot`). */
-  billboardSlot?: React.ReactNode;
+  /** Renders one billboard slot; live home passes `PinnedDrawingSlot`. Defaults to an empty AdSlot. */
+  renderBillboard?: RenderBillboard;
   /** True when the live room directory failed to load. */
   roomsError?: boolean;
   /** Retry callback for a failed room directory connection. */
@@ -218,10 +227,13 @@ export function HomeModes({
   rooms,
   request,
   supportHref = null,
-  billboardSlot,
+  renderBillboard,
   roomsError = false,
   onRetryRooms,
 }: HomeModesProps) {
+  const wide = useWide();
+  const renderSlot: RenderBillboard =
+    renderBillboard ?? ((slot) => <AdSlot slot={slot} drawing={null} supportHref={supportHref} />);
   const dCopy = dailyCopy(daily);
   const live = roomsLine(rooms);
   const sky = cn("relative z-[2] flex min-w-0 flex-col justify-end gap-4", "min-[1180px]:pt-3");
@@ -240,6 +252,7 @@ export function HomeModes({
       <ScribbleLayer />
       <WobbleFilter />
       <DesktopLand
+        raise={HILL_ROW_HEIGHT}
         className={cn("absolute inset-x-0 bottom-0 -z-10 hidden", "min-[1180px]:block")}
       />
       <SunMoon className="pointer-events-none absolute top-1.5 right-2 size-[76px] min-[700px]:top-2.5 min-[700px]:right-[3%] min-[700px]:size-[clamp(88px,8vw,140px)]" />
@@ -256,6 +269,8 @@ export function HomeModes({
         </h1>
         <p className="m-0 max-w-[60ch] text-muted-foreground">{HOME_COPY.intro}</p>
       </div>
+
+      <HillRow wide={wide} renderBillboard={renderSlot} />
 
       <div
         className={cn(
@@ -385,11 +400,7 @@ export function HomeModes({
                 {HOME_COPY.draw.seeAll}
               </Link>
             </div>
-            <div data-no-scribble="" className="w-full">
-              {billboardSlot ?? (
-                <AdSlot slot="home-billboard" drawing={null} supportHref={supportHref} />
-              )}
-            </div>
+            <BottomBillboard wide={wide}>{renderSlot("home-billboard", 0)}</BottomBillboard>
           </div>
         </section>
       </div>

@@ -153,18 +153,21 @@ const FRONT: Point[] = [
  * The hill under the three places at 1180 px and up: a far hill, a darker back hill, a river,
  * then the light front hill with a dirt road down from the village. Decorative only.
  */
-export function DesktopLand({ className }: { className?: string }) {
+export function DesktopLand({ className, raise = 0 }: { className?: string; raise?: number }) {
+  // Only the far band moves up by `raise`. The SVG grows upward by the same amount, so the other
+  // bands keep their place on the bottom-anchored page.
+  const far = FAR.map(([x, y]): Point => [x, y - raise]);
   return (
     <svg
-      viewBox={`0 0 ${W} ${H}`}
+      viewBox={`0 ${-raise} ${W} ${H + raise}`}
       preserveAspectRatio="none"
       aria-hidden="true"
       focusable="false"
       className={cn("pointer-events-none block w-full overflow-visible", className)}
-      style={{ height: H }}
+      style={{ height: H + raise }}
     >
       <SpeckleDefs prefix="dl" />
-      <Band points={FAR} w={W} h={H} fill="fill-hill-far" dots="dl-far" />
+      <Band points={far} w={W} h={H} fill="fill-hill-far" dots="dl-far" />
       <Band points={BACK} w={W} h={H} fill="fill-hill-back" dots="dl-back" />
       <River points={RIVER} />
       <Band points={FRONT} w={W} h={H} fill="fill-hill-front" dots="dl-front" />
