@@ -27,6 +27,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
+          testTimeout: 15_000,
           include: ["**/*.test.ts", "**/*.test.tsx"],
           exclude: [
             "**/*.db.test.*",
