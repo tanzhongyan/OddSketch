@@ -183,3 +183,50 @@ describe("Village and StackedVillage markup", () => {
     expect(stackedHtml.match(/data-room-state=/g)).toHaveLength(8);
   });
 });
+
+describe("layoutVillage edge cases", () => {
+  it("centres a single room's tag across the village", () => {
+    const layout = layoutVillage(1, 5, 505);
+    expect(layout.plots).toHaveLength(1);
+    expect(layout.plots[0]?.label).toEqual({ left: 185, top: 0, width: 136, height: 48 });
+    expect(layout.rowLedges).toHaveLength(1);
+    expect(layout.height).toBeGreaterThan(layout.plots[0]?.y ?? 0);
+  });
+
+  it("puts neighbouring string tags on two different levels", () => {
+    const layout = layoutVillage(2, 5, 505);
+    expect(layout.plots[0]?.label.top).toBe(58);
+    expect(layout.plots[1]?.label.top).toBe(0);
+  });
+
+  it("switches from string tags to planks between 6 and 7 rooms", () => {
+    expect(layoutVillage(6, 5, 505).plots.map((p) => p.style)).not.toContain("plank");
+    const seven = layoutVillage(7, 5, 505);
+    expect(seven.plots.map((p) => p.style)).not.toContain("string-tag");
+    expect(seven.rowLedges).toHaveLength(2);
+    expect(seven.plots.filter((p) => p.row === 0)).toHaveLength(5);
+    expect(seven.plots.filter((p) => p.row === 1)).toHaveLength(2);
+  });
+
+  it("caps the room count at 20 and floors a fractional count", () => {
+    expect(layoutVillage(25, 5, 505).plots).toHaveLength(20);
+    expect(layoutVillage(3.7, 5, 505).plots).toHaveLength(3);
+    expect(layoutVillage(-4, 5, 505)).toEqual({ height: 0, plots: [], rowLedges: [] });
+  });
+
+  it("clamps the column count to 4..7", () => {
+    const narrow = layoutVillage(7, 2, 505);
+    expect(narrow.plots.filter((p) => p.row === 0)).toHaveLength(4);
+    const wide = layoutVillage(7, 99, 505);
+    expect(wide.rowLedges).toHaveLength(1);
+    expect(wide.plots.every((p) => p.row === 0)).toBe(true);
+  });
+
+  it("never lays out narrower than cols * 60 px, so labels stay on the village", () => {
+    const layout = layoutVillage(7, 6, 100);
+    for (const plot of layout.plots) {
+      expect(plot.label.left).toBeGreaterThanOrEqual(0);
+      expect(plot.label.left + plot.label.width).toBeLessThanOrEqual(360 + 0.1);
+    }
+  });
+});

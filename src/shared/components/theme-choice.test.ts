@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { useTheme } from "next-themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   changeThemeWithFade,
@@ -6,7 +7,10 @@ import {
   type ThemeChoice,
   themeChoices,
   toNextTheme,
+  useThemeChoice,
 } from "./theme-choice";
+
+vi.mock("next-themes", () => ({ useTheme: vi.fn() }));
 
 function stubBrowser({
   hasViewTransition,
@@ -96,5 +100,35 @@ describe("theme choice", () => {
         },
       ),
     );
+  });
+});
+
+describe("useThemeChoice", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(useTheme).mockReset();
+  });
+
+  it("reads the stored theme as a choice, with unknown or system values as Auto", () => {
+    stubBrowser({ hasViewTransition: false, reduceMotion: false });
+    const setTheme = vi.fn();
+    vi.mocked(useTheme).mockReturnValue({ theme: "dark", setTheme } as never);
+    expect(useThemeChoice().choice).toBe("dark");
+
+    vi.mocked(useTheme).mockReturnValue({ theme: "system", setTheme } as never);
+    expect(useThemeChoice().choice).toBe("auto");
+  });
+
+  it("sets Auto as next-themes system, and a fixed theme as itself", () => {
+    stubBrowser({ hasViewTransition: false, reduceMotion: false });
+    const setTheme = vi.fn();
+    vi.mocked(useTheme).mockReturnValue({ theme: "light", setTheme } as never);
+    const { setChoice } = useThemeChoice();
+
+    setChoice("auto");
+    expect(setTheme).toHaveBeenLastCalledWith("system");
+    setChoice("dark");
+    expect(setTheme).toHaveBeenLastCalledWith("dark");
+    expect(setTheme).toHaveBeenCalledTimes(2);
   });
 });

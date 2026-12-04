@@ -128,3 +128,114 @@ describe("formatting helpers", () => {
     });
   });
 });
+
+describe("featuredRequest edge cases", () => {
+  it("treats a Request whose deadline is exactly now as closed", () => {
+    const atNow = makeRequest({ id: "at-now", status: "live", drawEndsAt: NOW.toISOString() });
+    const voting = makeRequest({
+      id: "vote",
+      status: "voting",
+      voteEndsAt: "2026-12-02T12:00:00.000Z",
+    });
+    expect(featuredRequest([atNow, voting], NOW)?.id).toBe("vote");
+  });
+
+  it("returns null when the only voting Request has already closed", () => {
+    const closed = makeRequest({
+      id: "closed",
+      status: "voting",
+      voteEndsAt: "2026-12-01T11:00:00.000Z",
+    });
+    expect(featuredRequest([closed], NOW)).toBeNull();
+  });
+});
+
+describe("formatPhaseClosesIn edge cases", () => {
+  it("shows minutes alone and hours with minutes below a day", () => {
+    expect(formatPhaseClosesIn("voting", "2026-12-01T12:30:00.000Z", NOW)).toBe(
+      "Voting closes in 30m",
+    );
+    expect(formatPhaseClosesIn("drawing", "2026-12-01T14:05:00.000Z", NOW)).toBe(
+      "Drawing closes in 2h 5m",
+    );
+  });
+
+  it("says under a minute at the 60 second boundary, when past, and for an invalid date", () => {
+    expect(formatPhaseClosesIn("drawing", "2026-12-01T12:01:00.000Z", NOW)).toBe(
+      "Drawing closes in under a minute",
+    );
+    expect(formatPhaseClosesIn("voting", "2026-12-01T11:00:00.000Z", NOW)).toBe(
+      "Voting closes in under a minute",
+    );
+    expect(formatPhaseClosesIn("voting", "not a date", NOW)).toBe(
+      "Voting closes in under a minute",
+    );
+  });
+});
+
+describe("formatNoticePrizeLine edge cases", () => {
+  it("lists each distinct non-blank cosmetic once", () => {
+    const line = formatNoticePrizeLine({
+      entryPoints: 20,
+      topThree: ["Espresso Auger", " ", "Espresso Auger", "Gold Frame"],
+    });
+    expect(line).toBe(
+      "Everyone who takes part earns 20 points. The top 3 win cosmetics including Espresso Auger, Gold Frame.",
+    );
+  });
+
+  it("falls back to the generic line when every name is blank", () => {
+    const line = formatNoticePrizeLine({ entryPoints: 5, topThree: ["  ", ""] });
+    expect(line).toBe("Everyone who takes part earns 5 points. The top 3 win cosmetics.");
+  });
+});
+
+describe("toHomeRequest edge cases", () => {
+  it("returns null when no Request is open", () => {
+    expect(toHomeRequest([makeRequest({ status: "pinned" })], NOW)).toBeNull();
+  });
+
+  it("shows the voting deadline and vote link for a voting-phase pick", () => {
+    const vote = makeRequest({
+      id: "v1",
+      status: "voting",
+      voteEndsAt: "2026-12-02T18:00:00.000Z",
+      referenceImage: { url: "https://example.com/ref.png", alt: "Reference" },
+    });
+    const home = toHomeRequest([vote], NOW);
+    expect(home).toMatchObject({
+      id: "v1",
+      phase: "voting",
+      endsAt: "2026-12-02T18:00:00.000Z",
+      requesterName: "Toaster Town",
+      moreOpen: 0,
+      referenceImage: { url: "https://example.com/ref.png", alt: "Reference" },
+      voteHref: "/board/v1/vote",
+    });
+  });
+
+  it("counts only open Requests in moreOpen and skips blank cosmetic ids", () => {
+    const pick = makeRequest({
+      id: "a",
+      status: "live",
+      drawEndsAt: "2026-12-02T12:00:00.000Z",
+      prizes: {
+        entryPoints: 10,
+        places: [
+          { place: 1, cosmeticId: "espresso-auger-bean", points: 1 },
+          { place: 3, cosmeticId: "espresso-auger-bean", points: 1 },
+        ],
+      },
+    });
+    const otherOpen = makeRequest({ id: "b", status: "voting" });
+    const expired = makeRequest({
+      id: "c",
+      status: "live",
+      drawEndsAt: "2026-12-01T00:00:00.000Z",
+    });
+    const home = toHomeRequest([pick, otherOpen, expired], NOW);
+    expect(home?.moreOpen).toBe(1);
+    expect(home?.prizes.topThree).toEqual(["Espresso Auger Bean"]);
+    expect(home?.referenceImage).toBeNull();
+  });
+});

@@ -75,3 +75,11 @@ describe("routeOf", () => {
     expect(routeOf("/shop").path).toBe("/shop");
   });
 });
+
+describe("routeOf refusal", () => {
+  it("throws for a path that is not in the registry", () => {
+    expect(() => routeOf("/not-a-route" as Parameters<typeof routeOf>[0])).toThrow(
+      "No SEO route for /not-a-route",
+    );
+  });
+});
