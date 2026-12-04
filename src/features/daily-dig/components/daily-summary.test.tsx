@@ -32,6 +32,54 @@ function render(tiers: Parameters<typeof sampleRun>[0]) {
   );
 }
 
+function renderSummary(
+  tiers: Parameters<typeof sampleRun>[0],
+  options: { beatPercent?: number | null; reduceMotion: boolean },
+) {
+  const { summary } = sampleRun(tiers);
+  return renderToStaticMarkup(
+    createElement(DailySummary, {
+      summary: {
+        ...summary,
+        ...(options.beatPercent === undefined ? {} : { beatPercent: options.beatPercent }),
+      },
+      status: "success",
+      nextPromptAt: new Date(`${SAMPLE_DATE}T23:59:00Z`),
+      onRetry: () => {},
+      onPractise: () => {},
+      drawHref: "/board",
+      reduceMotion: options.reduceMotion,
+    }),
+  );
+}
+
+describe("DailySummary total and percentile", () => {
+  it("hides 'Reached' while the counter is still rolling up from 0 m", () => {
+    const html = renderSummary(["relic", "moonstone"], { reduceMotion: false });
+    expect(html).toMatch(/>0 m</);
+    expect(html).toMatch(/<p class="[^"]*invisible[^"]*">Reached /);
+  });
+
+  it("shows 'Reached' once the counter has landed on the total", () => {
+    const html = renderSummary(["relic", "moonstone"], { reduceMotion: true });
+    expect(html).toMatch(/>115 m</);
+    expect(html).not.toMatch(/<p class="[^"]*invisible[^"]*">Reached /);
+    expect(html).toContain("Reached ");
+  });
+
+  it("never says 'Deeper than 0%', and hides the line until the percentile is known", () => {
+    expect(renderSummary(["crumb"], { beatPercent: 0, reduceMotion: true })).not.toContain(
+      "Deeper than",
+    );
+    expect(renderSummary(["crumb"], { beatPercent: null, reduceMotion: true })).not.toContain(
+      "Deeper than",
+    );
+    expect(renderSummary(["crumb"], { beatPercent: 42, reduceMotion: true })).toContain(
+      "Deeper than 42% of diggers",
+    );
+  });
+});
+
 describe("isBigDay (confetti cannons)", () => {
   it("is big when a round reached moonstone", () => {
     const { summary } = sampleRun(["crumb", "moonstone", null]);

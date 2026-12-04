@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { sampleResult } from "../run/fixtures";
 import { TIERS } from "../run/model";
 import {
   coverScaleFor,
@@ -10,7 +11,7 @@ import {
   powerFor,
   rocksFor,
 } from "./dig-fx";
-import type { DigPlan } from "./dig-plan";
+import { type DigPlan, planDig } from "./dig-plan";
 import { BLOCKS_BY_TIER } from "./motion";
 
 function digPlan(fromMetres: number, toMetres: number, blocks: number): DigPlan {
@@ -22,6 +23,9 @@ function digPlan(fromMetres: number, toMetres: number, blocks: number): DigPlan 
     crossings: [],
     breaksTool: false,
     durationMs: 3000,
+    strikeAt: Array.from({ length: blocks }, (_, i) => (i + 1) / blocks),
+    buildUpAt: null,
+    payoff: null,
   };
 }
 
@@ -53,10 +57,11 @@ describe("moveStyleOf", () => {
 });
 
 describe("hitAt", () => {
-  it("hit k lands at k over blocks, and the last hit lands at 1", () => {
-    const plan = digPlan(0, 100, 4);
-    expect(hitAt(plan, 1)).toBeCloseTo(0.25);
-    expect(hitAt(plan, plan.blocks)).toBe(1);
+  it("hit k lands on the plan's strike k, and the last hit lands before the reveal", () => {
+    const plan = planDig(sampleResult(1, "nugget"), 0);
+    expect(hitAt(plan, 1)).toBe(plan.strikeAt[0]);
+    expect(hitAt(plan, plan.blocks)).toBe(plan.strikeAt.at(-1));
+    expect(hitAt(plan, plan.blocks)).toBeLessThan(1);
   });
 });
 

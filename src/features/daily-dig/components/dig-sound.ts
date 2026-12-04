@@ -14,6 +14,10 @@ export type DigSound = {
   /** The tier gem pops: four rising notes, higher for a higher tier. */
   sparkle(tierIndex: number): void;
   bonk(): void;
+  /** The build-up before a rare final strike: a low rumble that swells for `seconds`. */
+  rumble(seconds: number): void;
+  /** The Moonstone reveal, "KA-BOOM, sparkle-sparkle": the loudest sound in the game. */
+  kaboom(): void;
 };
 
 type MakeContext = () => AudioContext | null;
@@ -35,6 +39,9 @@ const HIT: Record<
 const SPARKLE_BASE_HZ = 1568;
 const SPARKLE_NOTES = [1, 1.26, 1.5, 2];
 const SPARKLE_STEP_S = 0.08;
+
+const RUMBLE_HZ: [number, number] = [55, 95];
+const KABOOM_S = 1.1;
 
 function defaultContext(): AudioContext | null {
   return typeof AudioContext === "undefined" ? null : new AudioContext();
@@ -94,6 +101,29 @@ function crunch(
   src.stop(t + seconds);
 }
 
+/** A tone whose pitch and volume both swell up to the end, then stop. */
+function swell(ctx: AudioContext, from: number, to: number, seconds: number, gain: number) {
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const amp = ctx.createGain();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + seconds);
+  amp.gain.setValueAtTime(0.01, t);
+  amp.gain.exponentialRampToValueAtTime(gain, t + seconds);
+  osc.connect(amp);
+  amp.connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+
+function sparkleNotes(ctx: AudioContext, base: number, gain: number, delay: number) {
+  SPARKLE_NOTES.forEach((note, i) => {
+    const hz = base * note;
+    tone(ctx, "triangle", hz, hz, 0.2, gain, delay + i * SPARKLE_STEP_S);
+  });
+}
+
 /**
  * Sound for the Daily Dig. Off by default; the caller turns it on.
  * shortcut: the context is created once and kept; a browser that suspends it is resumed on each sound.
@@ -151,15 +181,26 @@ export function createDigSound(makeContext: MakeContext = defaultContext): DigSo
       // Tiers 0 to 5 start from 1568 Hz up to one octave higher.
       const step = Math.min(5, Math.max(0, Math.floor(tierIndex) || 0));
       const base = SPARKLE_BASE_HZ * 2 ** (step / 5);
-      play((c) => {
-        SPARKLE_NOTES.forEach((note, i) => {
-          const hz = base * note;
-          tone(c, "triangle", hz, hz, 0.2, 0.15, i * SPARKLE_STEP_S);
-        });
-      });
+      play((c) => sparkleNotes(c, base, 0.15, 0));
     },
     bonk() {
       play((c) => tone(c, "sine", 160, 80, 0.25, 0.3));
+    },
+    rumble(seconds) {
+      const s = Math.max(0.05, Number.isFinite(seconds) ? seconds : 0);
+      play((c) => {
+        swell(c, RUMBLE_HZ[0], RUMBLE_HZ[1], s, 0.18);
+        crunch(c, s, 0.12, "lowpass", 220);
+      });
+    },
+    kaboom() {
+      play((c) => {
+        tone(c, "sine", 120, 30, KABOOM_S, 0.7);
+        crunch(c, KABOOM_S * 0.8, 0.55, "lowpass", 500);
+        // "sparkle-sparkle": the top tier's notes twice, the second an octave up.
+        sparkleNotes(c, SPARKLE_BASE_HZ * 2, 0.2, 0.25);
+        sparkleNotes(c, SPARKLE_BASE_HZ * 4, 0.15, 0.6);
+      });
     },
   };
 }

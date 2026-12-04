@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { DrawingCanvas, ToolDock } from "~/features/canvas-engine";
 import { RecognitionControls } from "~/features/doodle-recognition";
 import { AdSlot } from "~/shared/components/ad-slot";
@@ -24,6 +24,16 @@ import { tierDot } from "./tier-badge";
 import type { DailyRoundView } from "./use-daily-round";
 import { useDesktopBoard } from "./use-desktop-board";
 import { useOwnedPens } from "./use-owned-pens";
+
+/** A new round starts at the top of the page, not where the last round was scrolled to. */
+function useTopOnNewRound(round: number) {
+  const seen = useRef(round);
+  useEffect(() => {
+    if (round === seen.current) return;
+    seen.current = round;
+    window.scrollTo({ top: 0 });
+  }, [round]);
+}
 
 export type DailyRoundScreenView = Omit<
   DailyRoundView,
@@ -251,6 +261,7 @@ export function DailyRound({
     (playing || phase === "loading" || phase === "ready" || phase === "countdown");
   const guessLabel = phase === "drawing" ? (view.guess?.label ?? null) : null;
   useDockHidden(playing);
+  useTopOnNewRound(round);
   const digging = phase === "dig" && last !== null;
   const shownRound = digging || phase === "others" ? (last?.round ?? round) : round;
   const shownLabel = practice ? roundLabel : `Round ${shownRound} of ${ROUNDS_PER_RUN}`;
@@ -336,9 +347,9 @@ export function DailyRound({
     </div>
   );
 
-  const shaftColumn = (body: ReactNode, phoneHidden: boolean) => (
+  const shaftColumn = (body: ReactNode, phoneHidden: boolean, metres = total) => (
     <ShaftColumn
-      metres={digging && last ? last.totalMetres : total}
+      metres={metres}
       headerSlot={<SoundToggle />}
       className={cn(
         "h-[min(58vh,460px)] min-[700px]:h-auto",
@@ -359,9 +370,9 @@ export function DailyRound({
         tool={tool}
         seed={today.date}
         onDone={view.digDone}
-        layout={({ shaft, panel }) =>
+        layout={({ shaft, panel, metres }) =>
           grid(
-            shaftColumn(shaft, false),
+            shaftColumn(shaft, false, metres),
             <StickerCard className="min-h-0 flex-1 justify-center">{panel}</StickerCard>,
           )
         }

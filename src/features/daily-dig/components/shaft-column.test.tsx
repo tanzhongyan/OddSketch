@@ -18,11 +18,10 @@ function topOf(html: string, marker: string): number {
   return Number(match[1]);
 }
 
-function render(metres: number, targetMetres = metres) {
+function render(metres: number) {
   return renderToStaticMarkup(
     createElement(ShaftView, {
       metres,
-      targetMetres,
       seed: "2026-12-04",
       tool: createElement("i", { "data-tool": "" }),
       overlay: createElement("i", { "data-overlay": "" }),
@@ -39,9 +38,20 @@ describe("ShaftView", () => {
     expect(topOf(html, "data-overlay")).toBe(face);
   });
 
-  it("puts the undug ground of a dig in progress right under the tool", () => {
-    const html = render(210, 280);
-    const face = skyPx(html) + 210 * SHAFT_PX_PER_METRE;
-    expect(html).toMatch(new RegExp(`top:${face}px;height:${70 * SHAFT_PX_PER_METRE + 2}px`));
+  it.each([70, 210, 280])("cuts the hole only down to the dig face at %i m, with no cover", (m) => {
+    const html = render(m);
+    expect(html).not.toMatch(/<rect[^>]*fill="var\(--color-hole\)"/);
+    const holes = [...html.matchAll(/<div[^>]*data-dig-hole=""[^>]*>/g)].map((r) => r[0]);
+    expect(holes).toHaveLength(1);
+    expect(holes[0]).toContain(`top:${skyPx(html)}px;height:${m * SHAFT_PX_PER_METRE}px`);
+    // Nothing in a layer's colour is drawn over the hole below the face.
+    expect(html).not.toMatch(/style="[^"]*background:var\(--color-stratum/);
+  });
+
+  it("keeps the hit flash inside the hole's width", () => {
+    const html = render(70);
+    expect(html).toMatch(
+      /class="pointer-events-none absolute h-3 bg-white opacity-0" style="left:30%;width:40%;/,
+    );
   });
 });

@@ -36,6 +36,20 @@ export const MOVES: Record<MoveStyle, Keyframe[]> = {
   ],
 };
 
+/**
+ * The build-up before a rare final strike: the tool lifts and leans back, then trembles at the
+ * top. Transform only. It runs for the whole build-up and holds its last frame.
+ */
+export const WIND_UP: Keyframe[] = [
+  { transform: "translateY(0) rotate(0deg)" },
+  { transform: "translateY(-22%) rotate(-38deg)", offset: 0.45, easing: "ease-out" },
+  { transform: "translateY(-24%) rotate(-42deg)", offset: 0.6 },
+  { transform: "translateY(-22%) rotate(-38deg)", offset: 0.7 },
+  { transform: "translateY(-25%) rotate(-44deg)", offset: 0.8 },
+  { transform: "translateY(-23%) rotate(-40deg)", offset: 0.9 },
+  { transform: "translateY(-26%) rotate(-46deg)" },
+];
+
 /** The index in `MOVES` of the frame where the tool touches the dig face. */
 export const STRIKE_FRAME: Record<MoveStyle, number> = {
   scoop: 1,

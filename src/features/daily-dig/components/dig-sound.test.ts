@@ -265,3 +265,38 @@ describe("createDigSound sounds and context handling", () => {
     }).not.toThrow();
   });
 });
+
+describe("rare-dig sounds", () => {
+  it("makes nothing for a rumble or a kaboom while sound is off", () => {
+    const ctx = fakeContext();
+    const sound = createDigSound(() => ctx);
+    sound.rumble(0.5);
+    sound.kaboom();
+    expect(ctx.created.nodes).toBe(0);
+  });
+
+  it("swells a rumble for the build-up it is given", () => {
+    const ctx = fakeContext();
+    const sound = createDigSound(() => ctx);
+    sound.setEnabled(true);
+    sound.rumble(0.48);
+    expect(ctx.sources.length).toBeGreaterThan(0);
+    for (const s of ctx.sources) expect(s.stop - s.start).toBeCloseTo(0.48, 5);
+    expect(() => sound.rumble(Number.NaN)).not.toThrow();
+  });
+
+  it("layers the kaboom: more sounds than a sparkle, higher notes and the longest tail", () => {
+    const sparkle = fakeContext();
+    const kaboom = fakeContext();
+    const a = createDigSound(() => sparkle);
+    const b = createDigSound(() => kaboom);
+    a.setEnabled(true);
+    b.setEnabled(true);
+    a.sparkle(5);
+    b.kaboom();
+    expect(kaboom.sources.length).toBeGreaterThan(sparkle.sources.length);
+    expect(Math.max(...kaboom.freqs)).toBeGreaterThan(Math.max(...sparkle.freqs));
+    const end = (list: Source[]) => Math.max(...list.map((s) => s.stop));
+    expect(end(kaboom.sources)).toBeGreaterThan(end(sparkle.sources));
+  });
+});

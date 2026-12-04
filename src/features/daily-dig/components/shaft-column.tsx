@@ -1,13 +1,22 @@
 "use client";
 
 import { Shovel } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { LabelTag } from "~/shared/components/crayon/label-tag";
 import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import { LAYERS, layerById, layerOf } from "../layers";
 import { coverScaleFor, rocksFor } from "./dig-fx";
 import {
+  CAMERA_STEP_MS,
   HIT_FLASH_MS,
   HIT_SHAKE_MS,
   HIT_SHAKE_PX,
@@ -15,11 +24,15 @@ import {
   LAYER_POP_MS,
   LAYER_SWIPE_MS,
   ROCK_MS,
+  RUMBLE_PX,
+  RUMBLE_STEP_MS,
   SHAFT_FLOOR_METRES,
   SHAFT_PX_PER_METRE,
   SHAFT_VIEW_WIDTH,
+  TOOL_PX,
+  TOOL_SHAFT_SHARE,
 } from "./motion";
-import { Shaft, type ShaftMarker, stratumFill } from "./shaft";
+import { HOLE_LEFT, HOLE_WIDTH, Shaft, type ShaftMarker, stratumFill } from "./shaft";
 
 /** Sky and lawn above the first layer, in shaft pixels. */
 const SKY_PX = 96;
@@ -40,10 +53,8 @@ function useHeight(): [(el: HTMLElement | null) => void, number] {
 }
 
 export interface ShaftViewProps {
-  /** How deep the hole is dug right now (animates during a dig). */
+  /** How deep the hole is dug right now. During a dig it steps once per strike. */
   metres: number;
-  /** The depth the hole reaches once the dig ends; ground between the two stays undug. */
-  targetMetres?: number;
   seed: string;
   markers?: readonly ShaftMarker[];
   /** What sits at the dig face; the shovel by default. */
@@ -52,20 +63,26 @@ export interface ShaftViewProps {
   hit?: number;
   /** Build-up of the hit that just landed (R5): scales the shake. 1 by default. */
   power?: number;
+  /** Peak shake of the hit that just landed, in px; overrides the build-up scaled default. */
+  shakePx?: number;
+  /** The held beat before a rare final strike: the shaft trembles until it turns off. */
+  rumble?: boolean;
+  /** No shake, flash, tremble or layer break; the camera glides gently. */
+  reduceMotion?: boolean;
   /** The dig just crossed into this layer: the layer name pops and a crack flashes at the border. */
   popLayer?: boolean;
   /** Drawn at the dig face, beside the tool: "+N m", dirt bits, the tier gem. */
   overlay?: ReactNode;
-  /** Smooth camera moves for reduced motion. */
+  /** How long the camera glides to a new dig face. */
   cameraTransitionMs?: number;
   className?: string;
 }
 
 /** The layer name tag. It mounts once per layer and pops bigger when `pop` is set. */
-function LayerName({ name, pop }: { name: string; pop: boolean }) {
+function LayerName({ name, pop, still }: { name: string; pop: boolean; still: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (pop) {
+    if (pop && !still) {
       ref.current?.animate(
         [{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }],
         {
@@ -73,12 +90,12 @@ function LayerName({ name, pop }: { name: string; pop: boolean }) {
         },
       );
     }
-  }, [pop]);
+  }, [pop, still]);
   return (
     <div
       ref={ref}
       aria-hidden="true"
-      className="absolute top-2 left-2 animate-in fade-in slide-in-from-left-4 motion-reduce:animate-none"
+      className="absolute top-2 right-2 animate-in fade-in slide-in-from-right-4 motion-reduce:animate-none"
       style={{ animationDuration: `${LAYER_SWIPE_MS}ms` }}
     >
       <LabelTag tilt="left" className="px-3 py-0.5 font-heading text-xl">
@@ -167,15 +184,17 @@ function LayerBreak({
 /** The cut-through of the ground with a sky on top, scrolled so the dig face stays in view. */
 export function ShaftView({
   metres,
-  targetMetres = metres,
   seed,
   markers = [],
   tool,
   hit,
   power = 1,
+  shakePx,
+  rumble = false,
+  reduceMotion = false,
   popLayer = false,
   overlay,
-  cameraTransitionMs,
+  cameraTransitionMs = CAMERA_STEP_MS,
   className,
 }: ShaftViewProps) {
   const [viewRef, viewHeight] = useHeight();
@@ -194,11 +213,32 @@ export function ShaftView({
   );
   const layer = layerById(layerOf(metres));
 
+  const toolPx = Math.max(TOOL_PX, Math.round((contentWidth || 0) * TOOL_SHAFT_SHARE));
+  // The camera glides only once the view is measured, so it never slides in from the top on mount.
+  const [glide, setGlide] = useState(false);
+  const measured = viewHeight > 0 && contentWidth > 0;
   useEffect(() => {
-    if (!hit) return;
+    if (!measured) return;
+    const frame = requestAnimationFrame(() => setGlide(true));
+    return () => cancelAnimationFrame(frame);
+  }, [measured]);
+
+  useEffect(() => {
+    if (!rumble || reduceMotion) return;
+    const cover = coverScaleFor(RUMBLE_PX, contentWidth || SHAFT_VIEW_WIDTH);
+    const at = (x: number) => ({ transform: `translateX(${x}px) scale(${cover})` });
+    const tremble = joltRef.current?.animate([at(0), at(-RUMBLE_PX), at(RUMBLE_PX), at(0)], {
+      duration: RUMBLE_STEP_MS,
+      iterations: Number.POSITIVE_INFINITY,
+    });
+    return () => tremble?.cancel();
+  }, [rumble, reduceMotion, contentWidth]);
+
+  useEffect(() => {
+    if (!hit || reduceMotion) return;
     // Hit-stop first (R1): the shake and flash start after the contact pose is held.
     // Scaled up just enough that the moving edges never uncover the view (R9).
-    const amp = HIT_SHAKE_PX * power;
+    const amp = shakePx ?? HIT_SHAKE_PX * power;
     const cover = coverScaleFor(amp, contentWidth || SHAFT_VIEW_WIDTH);
     joltRef.current?.animate(
       [
@@ -212,7 +252,7 @@ export function ShaftView({
       duration: HIT_FLASH_MS,
       delay: HIT_STOP_MS,
     });
-  }, [hit, power, contentWidth]);
+  }, [hit, power, shakePx, reduceMotion, contentWidth]);
 
   return (
     <div
@@ -225,26 +265,43 @@ export function ShaftView({
     >
       <div
         ref={contentRef}
-        className="absolute inset-x-0 top-0"
-        style={{
-          transform: `translateY(${-camera}px)`,
-          transition: cameraTransitionMs ? `transform ${cameraTransitionMs}ms ease-out` : undefined,
-        }}
+        className="absolute inset-x-0 top-0 will-change-transform"
+        style={
+          {
+            transform: `translateY(${-camera}px)`,
+            transition: glide ? `transform ${cameraTransitionMs}ms ease-out` : undefined,
+            "--dig-tool": `${toolPx}px`,
+          } as CSSProperties
+        }
       >
         <div ref={joltRef} className="relative">
           <div aria-hidden="true" className="relative bg-sky-scene" style={{ height: SKY_PX }}>
-            <span className="absolute top-5 right-8 size-12 rounded-full border-3 border-border bg-mode-daily" />
+            <span className="absolute top-5 left-8 size-12 rounded-full border-3 border-border bg-mode-daily" />
             <span className="absolute inset-x-0 bottom-0 h-4 border-t-3 border-border bg-hill-front" />
           </div>
           <Shaft
-            totalMetres={targetMetres}
+            totalMetres={metres}
             floorMetres={SHAFT_FLOOR_METRES}
             seed={seed}
             showScale
             markers={markers}
+            hole={false}
             className="max-w-none"
           />
-          {popLayer ? (
+          {/* The hole is its own box, so a strike never repaints the whole ground. */}
+          <div
+            aria-hidden="true"
+            data-dig-hole=""
+            className="absolute border-3 border-t-0 border-border"
+            style={{
+              left: HOLE_LEFT,
+              width: HOLE_WIDTH,
+              top: SKY_PX,
+              height: facePx - SKY_PX,
+              background: "var(--color-hole)",
+            }}
+          />
+          {popLayer && !reduceMotion ? (
             <LayerBreak
               key={layer.id}
               top={metresToPx(layer.fromMetres)}
@@ -253,24 +310,11 @@ export function ShaftView({
               colour={stratumFill(LAYERS.indexOf(layer) + 1)}
             />
           ) : null}
-          {targetMetres > metres ? (
-            <div
-              aria-hidden="true"
-              className="absolute"
-              style={{
-                left: "30%",
-                width: "40%",
-                top: facePx,
-                height: metresToPx(targetMetres) - facePx + 2,
-                background: stratumFill(LAYERS.indexOf(layer) + 1),
-              }}
-            />
-          ) : null}
           <div
             ref={flashRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-[20%] h-3 bg-white opacity-0"
-            style={{ top: facePx - 6 }}
+            className="pointer-events-none absolute h-3 bg-white opacity-0"
+            style={{ left: HOLE_LEFT, width: HOLE_WIDTH, top: facePx - 6 }}
           />
           <div
             aria-hidden="true"
@@ -284,7 +328,7 @@ export function ShaftView({
           </div>
         </div>
       </div>
-      <LayerName key={layer.id} name={layer.name} pop={popLayer} />
+      <LayerName key={layer.id} name={layer.name} pop={popLayer} still={reduceMotion} />
     </div>
   );
 }

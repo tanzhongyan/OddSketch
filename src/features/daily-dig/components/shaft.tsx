@@ -28,6 +28,8 @@ export interface ShaftProps {
   floorMetres?: number;
   /** Lets decorations sway. Off for static views; always off under reduced motion. */
   animate?: boolean;
+  /** Draws the dug hole down to `totalMetres`. Off when the caller draws a hole that moves. */
+  hole?: boolean;
   className?: string;
 }
 
@@ -67,6 +69,9 @@ function stratumHatch(index: number): string {
 
 const PATH_LEFT = 90;
 const PATH_RIGHT = 210;
+/** The dug hole's left edge and width, as CSS percentages of the shaft's width. */
+export const HOLE_LEFT = `${(PATH_LEFT / SHAFT_VIEW_WIDTH) * 100}%`;
+export const HOLE_WIDTH = `${((PATH_RIGHT - PATH_LEFT) / SHAFT_VIEW_WIDTH) * 100}%`;
 
 /** 3, 4 or 5 wall decorations per layer by layer group (layers 1 to 3, 4 to 6, 7 to 9). */
 function decorationCount(layerIndex: number): number {
@@ -123,6 +128,7 @@ export function Shaft({
   showScale = false,
   floorMetres,
   animate = false,
+  hole = true,
   className,
 }: ShaftProps) {
   const uid = useId();
@@ -165,13 +171,11 @@ export function Shaft({
     for (let m = SHAFT_SCALE_STEP_METRES; m <= depth; m += SHAFT_SCALE_STEP_METRES) ticks.push(m);
   }
 
-  return (
-    <div
-      role="img"
-      aria-label={shaftLabel(totalMetres)}
-      className={cn("relative w-full max-w-xs", className)}
-      style={{ aspectRatio: `${SHAFT_VIEW_WIDTH} / ${height}` }}
-    >
+  // The ground only changes with the day and the depth drawn, so a strike that moves only the
+  // label never rebuilds it.
+  const holeMetres = hole ? totalMetres : null;
+  const svg = useMemo(
+    () => (
       <svg
         viewBox={`0 0 ${SHAFT_VIEW_WIDTH} ${height}`}
         preserveAspectRatio="none"
@@ -234,16 +238,30 @@ export function Shaft({
         {depth > coreEnd ? (
           <HeartRock top={coreEnd * SHAFT_PX_PER_METRE} bottom={height} clipId={`${uid}-heart`} />
         ) : null}
-        <rect
-          x={PATH_LEFT}
-          y="0"
-          width={PATH_RIGHT - PATH_LEFT}
-          height={totalMetres * SHAFT_PX_PER_METRE}
-          fill="var(--color-hole)"
-          stroke="var(--color-border)"
-          strokeWidth="3"
-        />
+        {holeMetres !== null ? (
+          <rect
+            x={PATH_LEFT}
+            y="0"
+            width={PATH_RIGHT - PATH_LEFT}
+            height={(holeMetres ?? 0) * SHAFT_PX_PER_METRE}
+            fill="var(--color-hole)"
+            stroke="var(--color-border)"
+            strokeWidth="3"
+          />
+        ) : null}
       </svg>
+    ),
+    [art, uid, height, depth, coreEnd, holeMetres, animate],
+  );
+
+  return (
+    <div
+      role="img"
+      aria-label={shaftLabel(totalMetres)}
+      className={cn("relative w-full max-w-xs", className)}
+      style={{ aspectRatio: `${SHAFT_VIEW_WIDTH} / ${height}` }}
+    >
+      {svg}
       {ticks.map((m) => (
         <span
           key={m}

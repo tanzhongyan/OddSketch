@@ -1,5 +1,5 @@
 import { seededRandom } from "@repo/shared/contract";
-import type { DigPlan } from "./dig-plan";
+import { type DigPlan, strikeShares } from "./dig-plan";
 
 /** How a tool moves on each hit (the R5 table). */
 export type MoveStyle = "scoop" | "pick" | "drill" | "hammer" | "truck";
@@ -30,7 +30,7 @@ export function moveStyleOf(toolId: string): MoveStyle {
 
 /** Progress (0 to 1) at which hit `k` (1-based) lands. Matches `digAt`'s blocks broken. */
 export function hitAt(plan: DigPlan, k: number): number {
-  return k / plan.blocks;
+  return plan.strikeAt[k - 1] ?? 1;
 }
 
 /**
@@ -39,10 +39,7 @@ export function hitAt(plan: DigPlan, k: number): number {
  */
 export function metresPerHit(plan: DigPlan): number[] {
   if (plan.kind === "fail" || plan.blocks === 0) return [];
-  const total = plan.toMetres - plan.fromMetres;
-  const base = Math.floor(total / plan.blocks);
-  const remainder = total % plan.blocks;
-  return Array.from({ length: plan.blocks }, (_, i) => base + (i < remainder ? 1 : 0));
+  return strikeShares(plan.toMetres - plan.fromMetres, plan.blocks);
 }
 
 /**

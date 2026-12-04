@@ -468,11 +468,18 @@ function SummaryBody({
           {totalShown} m
         </p>
         {summary.assisted ? <HelpTag /> : null}
-        <p className="m-0 font-heading text-3xl min-[700px]:text-4xl">Reached {layer.name}</p>
+        <p
+          className={cn(
+            "m-0 font-heading text-3xl min-[700px]:text-4xl",
+            totalShown === summary.totalMetres ? "animate-in fade-in" : "invisible",
+          )}
+        >
+          Reached {layer.name}
+        </p>
         <p className="m-0 text-lg">
           {summary.streak > 0 ? `${summary.streak}-day streak` : "Streak starts tomorrow"}
         </p>
-        {summary.beatPercent !== null ? (
+        {summary.beatPercent !== null && summary.beatPercent > 0 ? (
           <div className="flex flex-wrap items-center gap-2 text-lg">
             <p className="m-0">Deeper than {summary.beatPercent}% of diggers</p>
             {summary.assisted ? <HelpTag /> : null}
@@ -491,7 +498,10 @@ function SummaryBody({
           </CrayonButton>
           <Link
             href={drawHref}
-            className={cn(buttonVariants({ variant: "link" }), "min-h-11 text-base")}
+            className={cn(
+              buttonVariants({ variant: "link" }),
+              "min-h-11 text-base font-bold text-brand-purple-ink underline decoration-wavy underline-offset-4",
+            )}
           >
             Answer a Doodle Request
           </Link>
