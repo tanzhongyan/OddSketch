@@ -51,7 +51,9 @@ export function createEdgeFlagCache({
     try {
       const response = await fetcher(target?.url ?? "", {
         headers: { authorization: `Bearer ${target?.token ?? ""}` },
-        cache: "no-store",
+        // A "no-store" fetch would make every page that reads flags dynamic; the data cache
+        // keeps static pages static and matches this module's own 60-second refresh.
+        next: { revalidate: CACHE_MS / 1000 },
         signal: controller.signal,
       });
       if (!response.ok) throw new Error(`edge config answered ${response.status}`);
