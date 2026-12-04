@@ -1,10 +1,11 @@
 "use client";
 
-import type { PartnerApplication, PartnerStatus } from "@repo/shared/contract";
+import type { PartnerStatus } from "@repo/shared/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTRPC } from "~/trpc/react";
 import { showAuditToast } from "../../components/audit-toast";
+import { useAccumulatedPages } from "../../hooks/use-accumulated-pages";
 import { extractErrorInfo } from "../../lib/format";
 import { buildPartnersListInput, PARTNER_STATUS_LABELS, PartnersView } from "./partners-view";
 
@@ -15,7 +16,6 @@ export function PartnersScreen() {
   const [statusFilter, setStatusFilter] = useState<PartnerStatus | "all">("all");
   const [search, setSearch] = useState("");
   const [cursor, setCursor] = useState<string | undefined>(undefined);
-  const [rows, setRows] = useState<PartnerApplication[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const listQuery = useQuery(
@@ -25,17 +25,7 @@ export function PartnersScreen() {
     ),
   );
 
-  useEffect(() => {
-    if (!listQuery.data) return;
-    if (!cursor) {
-      setRows(listQuery.data.items);
-    } else {
-      setRows((prev) => {
-        const seen = new Set(prev.map((r) => r.id));
-        return [...prev, ...listQuery.data.items.filter((r) => !seen.has(r.id))];
-      });
-    }
-  }, [listQuery.data, cursor]);
+  const [rows, setRows] = useAccumulatedPages(listQuery.data, cursor, (row) => row.id);
 
   const updateMutation = useMutation(
     trpc.admin.partners.update.mutationOptions({

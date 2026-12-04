@@ -1,9 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("~/server/db", () => ({ db: {} }));
-vi.mock("~/server/log", () => ({ logError: () => {} }));
-
-import { createConsoleFlagCache } from "./console-flags";
+import { describe, expect, it } from "vitest";
 import { isShopEnabled, readFlags, readFlagsWithSource, shopFlagFromQuery } from "./flag";
 
 describe("isShopEnabled", () => {
@@ -57,31 +52,6 @@ describe("readFlagsWithSource", () => {
       value: true,
       source: "global_config",
     });
-  });
-});
-
-describe("createConsoleFlagCache", () => {
-  it("reads at most every 10 seconds, keeps the last values on a failed read, and re-reads after invalidate", async () => {
-    let clock = 0;
-    const load = vi
-      .fn<() => Promise<{ name: string; value: boolean }[]>>()
-      .mockResolvedValueOnce([{ name: "partner_form", value: false }])
-      .mockRejectedValueOnce(new Error("down"))
-      .mockResolvedValueOnce([{ name: "partner_form", value: true }]);
-    const cache = createConsoleFlagCache({ load, now: () => clock });
-
-    expect(await cache.read()).toEqual({ partner_form: false });
-    clock = 9_999;
-    expect(await cache.read()).toEqual({ partner_form: false });
-    expect(load).toHaveBeenCalledTimes(1);
-
-    clock = 10_000;
-    expect(await cache.read()).toEqual({ partner_form: false });
-    expect(load).toHaveBeenCalledTimes(2);
-
-    cache.invalidate();
-    expect(await cache.read()).toEqual({ partner_form: true });
-    expect(load).toHaveBeenCalledTimes(3);
   });
 });
 

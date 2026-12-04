@@ -1,10 +1,10 @@
 "use client";
 
-import type { AdminFeedbackRow } from "@repo/shared/contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTRPC } from "~/trpc/react";
 import { showAuditToast } from "../../components/audit-toast";
+import { useAccumulatedPages } from "../../hooks/use-accumulated-pages";
 import { defaultDateRange, extractErrorInfo, utcToday, validateDateRange } from "../../lib/format";
 import {
   buildFeedbackListInput,
@@ -24,7 +24,6 @@ export function FeedbackScreen() {
   const [handledFilter, setHandledFilter] = useState<FeedbackHandledFilter>("all");
   const [search, setSearch] = useState("");
   const [cursor, setCursor] = useState<string | undefined>(undefined);
-  const [rows, setRows] = useState<AdminFeedbackRow[]>([]);
   const [markError, setMarkError] = useState<string | null>(null);
 
   const rangeValid = validateDateRange(range.from, range.to) === null;
@@ -45,17 +44,7 @@ export function FeedbackScreen() {
     trpc.admin.feedback.counts.queryOptions(range, { enabled: rangeValid, retry: false }),
   );
 
-  useEffect(() => {
-    if (!listQuery.data) return;
-    if (!cursor) {
-      setRows(listQuery.data.items);
-    } else {
-      setRows((prev) => {
-        const seen = new Set(prev.map((r) => r.id));
-        return [...prev, ...listQuery.data.items.filter((r) => !seen.has(r.id))];
-      });
-    }
-  }, [listQuery.data, cursor]);
+  const [rows, setRows] = useAccumulatedPages(listQuery.data, cursor, (row) => row.id);
 
   const markMutation = useMutation(
     trpc.admin.feedback.mark.mutationOptions({

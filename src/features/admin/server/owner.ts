@@ -349,7 +349,7 @@ export const flagRoutes = {
           requestId: ctx.requestId,
         });
       });
-      consoleFlags.invalidate();
+      await consoleFlags.reload();
       const after = (await currentFlagsWithSource()).find((row) => row.name === input.name);
       if (!after) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
       return after;
