@@ -1,4 +1,4 @@
-# Implementation Plan: admin-access (frontend)
+# Implementation Plan: admin (frontend)
 
 **Goal:** Build the TOTP step-up a listed user sees on the `/admin` 404 page: enrolment on first visit, the challenge after that, then straight into the console.
 
@@ -18,9 +18,9 @@
 
 ## Task Dependency Graph
 
-| Task | Side | Needs                    | Blocks                    |
-| ---- | ---- | ------------------------ | ------------------------- |
-| F1   | FE   | backend tasks 4, 5 and 7 | admin-console frontend F1 |
+| Task | Side | Needs                    | Blocks            |
+| ---- | ---- | ------------------------ | ----------------- |
+| F1   | FE   | backend tasks 4, 5 and 7 | admin frontend F1 |
 
 ## Tasks
 
@@ -39,7 +39,7 @@
 
 **Tech Stack:** React 19, Next.js 16 App Router, tRPC 11 client, TanStack Query, Tailwind 4 tokens, `src/shared/components/ui/` (Base UI), Storybook, Playwright with axe.
 
-**Spec:** [requirements.md](requirements.md) and [design.md](design.md). Backend: [tasks-backend.md](tasks-backend.md). Step-up and sign-in helper: [admin-access tasks](../admin/tasks-frontend.md).
+**Spec:** [requirements.md](requirements.md) and [design.md](design.md). Backend: [tasks-backend.md](tasks-backend.md). Step-up and sign-in helper: [admin tasks](../admin/tasks-frontend.md).
 
 **Owner:** Zhong Yan (`@tanzhongyan`). UI is built by Claude Opus 5.5 (S55).
 
@@ -61,24 +61,24 @@
 ### Global Constraints
 
 - Gates: `make verify` while working, `make check` before merging. Branches `fe/<topic>`.
-- Every e2e file signs in with `signInAsAdmin` from `e2e/helpers/admin-session.ts` (admin-access task 7) and runs at 375 px and 1440 px in Light and Dark, with axe on each screen state.
+- Every e2e file signs in with `signInAsAdmin` from `e2e/helpers/admin-session.ts` (admin task 7) and runs at 375 px and 1440 px in Light and Dark, with axe on each screen state.
 - A click-through check is done by hand in a browser on `make dev-all` and written up in the pull request. Screenshots alone never count.
 - Client code imports no `~/server/**` module. Super_Admin pages call `requireSuperAdmin()` on the server.
 - No new dependency. `table.tsx`, `select.tsx` and `checkbox.tsx` come from shadcn on Base UI.
 
 ### Task Dependency Graph
 
-| Task | Side | Needs                                         | Blocks   |
-| ---- | ---- | --------------------------------------------- | -------- |
-| F1   | FE   | admin-access F1 and task 5, backend B1 and B9 | F2 to F9 |
-| F2   | FE   | F1, B9                                        |          |
-| F3   | FE   | F1, B3                                        |          |
-| F4   | FE   | F1, B4                                        |          |
-| F5   | FE   | F1, B5                                        |          |
-| F6   | FE   | F1, B6                                        |          |
-| F7   | FE   | F1, B7                                        |          |
-| F8   | FE   | F1, B8                                        |          |
-| F9   | FE   | F1, B10, admin-access task 6                  |          |
+| Task | Side | Needs                                  | Blocks   |
+| ---- | ---- | -------------------------------------- | -------- |
+| F1   | FE   | admin F1 and task 5, backend B1 and B9 | F2 to F9 |
+| F2   | FE   | F1, B9                                 |          |
+| F3   | FE   | F1, B3                                 |          |
+| F4   | FE   | F1, B4                                 |          |
+| F5   | FE   | F1, B5                                 |          |
+| F6   | FE   | F1, B6                                 |          |
+| F7   | FE   | F1, B7                                 |          |
+| F8   | FE   | F1, B8                                 |          |
+| F9   | FE   | F1, B10, admin task 6                  |          |
 
 ### Tasks
 
@@ -87,7 +87,7 @@
   - Produces: the gated layout with `robots` meta `noindex, nofollow`; header with handle, role badge and "Leave console"; a navigation registry that each later ticket adds its screen to, shown as a grouped rail at 1440 px and a menu button under 768 px; `DataTable` with cursor paging, empty, loading and error states and stacked cards under 768 px; `DateRangeField` with the 90-day cap; `ConfirmDialog`, `ReasonField`, `AuditToast`; the Overview with per-day tables and token-coloured bars for diggers, first-time players, activation, share rate, matches finished and votes, top-20 labels for a date and round, ad slot impressions and house-card rate, "No data" cells and definition tooltips reachable by keyboard
   - Proof: `bunx playwright test e2e/admin/shell.spec.ts`
   - Click-through: at 375 px and 1440 px, in Light and Dark. Play a Daily run and copy the share card as a player. Sign in as a Staff with TOTP and open `/admin`. Set the range to the last 7 days and find today's digger and share counts. Tab to a definition tooltip and read it. Pick today and round 1 in top labels. On a phone, open and close the menu by keyboard. Press "Leave console" and land on the home page. Run axe on each state.
-  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 11.1, 11.5, 11.6, 11.9, 11.10; admin-access 5.7, 7.5_
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 11.1, 11.5, 11.6, 11.9, 11.10; admin 5.7, 7.5_
 
 - [x] F2. (FE, Opus 5.5) Revenue
   - Files: create `src/features/admin/screens/revenue/*.tsx` with stories; create `src/app/admin/revenue/page.tsx`; `src/features/admin/components/admin-nav.tsx`; `e2e/admin/revenue.spec.ts`

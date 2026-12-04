@@ -13,7 +13,9 @@ Deploy, environments, integrations and the runbook for OddSketch. Variables are 
 - [Rotate secrets](#rotate-secrets)
 - [Incident](#incident)
 - [Launch checklist](#launch-checklist)
+- [OAuth launch checklist (Google)](#oauth-launch-checklist-google)
 - [Spend & Load](#spend--load)
+- [Turning on email sign-in](#turning-on-email-sign-in)
 
 ## Deploy
 
@@ -75,7 +77,7 @@ Every variable named here is in the matrix in [DEVELOPMENT.md](DEVELOPMENT.md), 
 - **The "continue to `<ref>.supabase.co`" text:** Google's consent screen names the redirect host, so players see the Supabase project address instead of OddSketch. There are two fixes, and the owner picks one:
   - **Supabase custom auth domain.** A paid Supabase add-on. Auth then runs on a domain you own, such as `auth.oddsketch.io`, and the consent screen shows that domain.
   - **Google OAuth consent-screen branding.** Set the app name, logo, homepage and privacy links on the consent screen, then submit it for brand verification. A verified app shows its own name and logo. The text can still show the Supabase host until verification completes.
-- **Checklist:** the homepage and `/privacy` sit on the same verified domain, `/privacy` is linked from the footer and describes the data handling, and every redirect URI is authorised.
+- **Checklist:** work through "OAuth launch checklist (Google)" before launch.
 
 ### Stripe
 

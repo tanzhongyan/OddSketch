@@ -159,7 +159,7 @@ The wire shape is `prizes: { entryPoints: number; places: { place: number; cosme
 
 ## Screens
 
-Every screen uses the draw-mode header (`ModeHeader mode="draw"`) and the crayon primitives. Copy follows S58. The admin Requests screen and the request form belong to admin-console Requirement 4, and the moderation queue to Requirement 5. That spec replaces the `admin-ad-*` components and the `/admin` page in this feature.
+Every screen uses the draw-mode header (`ModeHeader mode="draw"`) and the crayon primitives. Copy follows S58. The admin Requests screen and the request form belong to admin Requirement 4, and the moderation queue to Requirement 5. That spec replaces the `admin-ad-*` components and the `/admin` page in this feature.
 
 ### `/board`
 

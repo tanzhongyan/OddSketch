@@ -1,4 +1,4 @@
-# Implementation Plan: sponsor-and-cosmetics (frontend)
+# Implementation Plan: sponsor (frontend)
 
 **Goal:** Build the `/sponsor` page and the art for the new catalogue items.
 

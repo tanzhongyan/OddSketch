@@ -81,7 +81,7 @@ Behaviour:
 
 - `getServerSession` reads `Authorization`, strips `Bearer `, calls `verifyAccessToken`, then `sessionFromClaims`. Every failure path returns null.
 - `verifyAccessToken` builds one server client with `createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } })` and calls `auth.getClaims(token)`. The server client uses the anon key, never the service role key. If either env var is missing it returns null.
-- `sessionFromClaims`: `linked = claims.is_anonymous === false`. The session carries no role: `adminProcedure` reads the `admin_allowlist` table on each call (3.3; [admin-access](../admin/requirements.md)).
+- `sessionFromClaims`: `linked = claims.is_anonymous === false`. The session carries no role: `adminProcedure` reads the `admin_allowlist` table on each call (3.3; [admin](../admin/requirements.md)).
 - Players row (1.6, 1.7): the shared procedure base runs `ensurePlayer` after a session resolves, guarded by a bounded in-process `Set` of ids already seen (cleared when it reaches 10 000 ids), so the common request does no write. The statement is `insert ... on conflict (id) do nothing`; the provider update runs only when the session is linked and the row's provider is null. Linked provider is the last entry of `app_metadata.providers` that is not `anonymous` (A1; confirm in S3).
 - Browser: `ensureGuestSession()` calls `auth.getSession()`; if none, `auth.signInAnonymously()`. `linkProvider` calls `auth.linkIdentity({ provider, options: { redirectTo } })`. Both return `{ ok: true } | { ok: false, message }`; neither retries. `supabase/config.toml` already has `enable_anonymous_sign_ins = true` and `enable_manual_linking = true`; the Google blocks stay `enabled = false` until real OAuth apps exist, so linking cannot be exercised end to end locally. Only the claim mapping is unit-tested; linking itself is a manual check for spike S3.
 - Env guard (1.5) goes in the existing server-only block at the bottom of `src/shared/config/env.js`, replacing the `TRUST_IDENTITY_HEADER` guard.
@@ -94,10 +94,10 @@ In `src/server/api/trpc.ts`:
 export const publicProcedure;     // unchanged
 export const protectedProcedure;  // + ensurePlayer; UNAUTHORIZED without session
 export const linkedProcedure;     // protected + FORBIDDEN "Link your account to do this" unless session.linked
-export const adminProcedure;      // NOT_FOUND unless the caller is on admin_allowlist (admin-access)
+export const adminProcedure;      // NOT_FOUND unless the caller is on admin_allowlist (admin)
 ```
 
-`adminProcedure` is built by [admin-access](../admin/requirements.md) on top of `protectedProcedure`. A caller who is not an admin, including a guest, gets `NOT_FOUND`, so the route looks absent.
+`adminProcedure` is built by [admin](../admin/requirements.md) on top of `protectedProcedure`. A caller who is not an admin, including a guest, gets `NOT_FOUND`, so the route looks absent.
 
 ### Rate-limit classes
 
@@ -122,13 +122,13 @@ A route declares `linkedProcedure.use(limits.vote).input(...)`. Order matters: t
 
 ## Router skeleton
 
-Each router file exports its router built with `createTRPCRouter`, at the paths in requirement 4.1: `daily` in `src/features/daily-dig/server/router.ts`, `rooms` in `src/features/ghost-rooms/server/router.ts`, `ads` and `votes` in `src/features/ad-bounties/server/{ads,votes}-router.ts`, `admin` in `src/features/admin/server/router.ts` (admin-console design), `points` in `src/features/points/server/router.ts`. `root.ts` imports and registers all six under the export names `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` and `pointsRouter` (4.1); pillars keep those names and never edit `root.ts`. A skeleton route is:
+Each router file exports its router built with `createTRPCRouter`, at the paths in requirement 4.1: `daily` in `src/features/daily-dig/server/router.ts`, `rooms` in `src/features/ghost-rooms/server/router.ts`, `ads` and `votes` in `src/features/ad-bounties/server/{ads,votes}-router.ts`, `admin` in `src/features/admin/server/router.ts` (admin design), `points` in `src/features/points/server/router.ts`. `root.ts` imports and registers all six under the export names `dailyRouter`, `roomsRouter`, `adsRouter`, `votesRouter`, `adminRouter` and `pointsRouter` (4.1); pillars keep those names and never edit `root.ts`. A skeleton route is:
 
 ```ts
 today: protectedProcedure.use(limits.read).query(() => notImplemented("daily-dig")),
 ```
 
-`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. `routeContract` is the route list (4.2). The stubs of `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` is a stub in `adminRouter` whose body belongs to admin-console. `points.balance` (protected) is real (below). The template's `_example` and `feedback` routers stay registered.
+`notImplemented(owner: string): never` (in `src/server/api/not-implemented.ts`, planned) throws `TRPCError({ code: "NOT_IMPLEMENTED", message: "Owned by the <owner> spec" })`. Pillar specs replace the body and add `.input()`. `routeContract` is the route list (4.2). The stubs of `daily.distribution` and `daily.summary` keep the return types daily-dig fixes (4.6); `admin.themeFailRates` is a stub in `adminRouter` whose body belongs to admin. `points.balance` (protected) is real (below). The template's `_example` and `feedback` routers stay registered.
 
 ## Schema and RLS
 
@@ -213,7 +213,7 @@ export async function spendPoints(
 - `spendPoints` runs `select id from players where id = $1 for update`, then `balanceOf`, then inserts `delta = -cost` only if `balance >= cost`. Callers pass the same `tx` so inventory and ledger commit together (9.8). Throws on a non-positive or non-integer `cost`.
 - `points.balance` (protected, so guests can read it) returns `{ balance }`. Purchase routes (`cosmetics.buy`, `powerups.buy`) call `spendPoints` and write their grant in the same `tx`, reading the price from the server-side catalogue (9.8, 9.9).
 - `LEDGER_REASONS` is a `const` tuple exported from `ledger.ts`: the reasons of 9.11 (`daily`, `daily_streak`, `ad_approved`, `ad_place`, `room_answer`, `room_win`, `shop_purchase`, `powerup_purchase`, `powerup_refund`, `sponsor_bonus`, `sponsor_bonus_revoke`, `admin_adjust`, `ad_vote`, `guest_merge`). Each owning spec's ticket adds its own reasons to the tuple; `cosmetics.buy` uses `shop_purchase`. `earnPoints` and `spendPoints` throw on a reason outside it.
-- `pointsEarnedOn(tx: Tx | Db, playerId, reasons: readonly LedgerReason[], utcDate: string): Promise<number>` is exported beside `earnPoints`: `select coalesce(sum(delta), 0)` from `points_ledger` where `player_id` matches, `reason` is in `reasons` and `created_at >= utcDate 00:00Z and < next day 00:00Z`. Read-only, no lock (9.12). `earnPlayPoints` (sponsor-and-cosmetics) reads it to apply the Cap_Groups and `DAILY_POINTS_CAP`; the room credit cap of 300 comes from that.
+- `pointsEarnedOn(tx: Tx | Db, playerId, reasons: readonly LedgerReason[], utcDate: string): Promise<number>` is exported beside `earnPoints`: `select coalesce(sum(delta), 0)` from `points_ledger` where `player_id` matches, `reason` is in `reasons` and `created_at >= utcDate 00:00Z and < next day 00:00Z`. Read-only, no lock (9.12). `earnPlayPoints` (sponsor) reads it to apply the Cap_Groups and `DAILY_POINTS_CAP`; the room credit cap of 300 comes from that.
 - `src/features/points/index.ts` (planned) is the feature barrel: it re-exports `earnPoints`, `spendPoints`, `balanceOf`, `pointsEarnedOn`, `LEDGER_REASONS`, `type Tx` and `type LedgerReason` from `server/ledger.ts` (9.13). Pillar code under `src/features/**` imports `~/features/points`; `src/server/**` and `scripts/` may import the ledger module directly.
 
 ## Seed-player marker (13)
@@ -275,7 +275,7 @@ Make targets that exist and are used by this spec: `setup`, `dev`, `test`, `test
 | `SUPABASE_JWT_SECRET`                                                                                     | Worker secret                          | local JWT secret from `supabase status`                            | unset (JWKS)                                  | unset (JWKS)                                     |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`     | CI only                                | unset                                                              | GitHub environment `preview`                  | GitHub environment `production`                  |
 
-The template's optional observability variables (`POSTHOG_*`, `SENTRY_DSN`, `RESEND_API_KEY`, `EMAIL_FROM`) keep their current optional status in every environment. The moderation key name follows ad-bounties and the Adyen names follow payments-provider-port Requirement 1.8.
+The template's optional observability variables (`POSTHOG_*`, `SENTRY_DSN`, `RESEND_API_KEY`, `EMAIL_FROM`) keep their current optional status in every environment. The moderation key name follows ad-bounties and the Adyen names follow payments Requirement 1.8.
 
 ## Deploy
 

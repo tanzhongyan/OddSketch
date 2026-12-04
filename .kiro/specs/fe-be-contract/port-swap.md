@@ -77,7 +77,7 @@ Type work in step 1: change `src/features/ad-bounties/types.ts` to re-export the
 | Interface     | `src/features/shop/ports.ts` (`ShopPort`)                                                                                                                 |
 | Fixture       | `createFixturePorts` in `src/features/shop/fixtures.ts`                                                                                                   |
 | Factory call  | `src/features/shop/ports-provider.tsx`: the default `createFixturePorts({ scenario })` becomes `createTrpcPorts(client)`; stories pass `ports` explicitly |
-| Backend needs | sponsor-and-cosmetics S4 (`cosmetics` router), power-ups backend B4                                                                                       |
+| Backend needs | sponsor S4 (`cosmetics` router), power-ups backend B4                                                                                                     |
 
 | Port method  | Target procedure  | Mapping                                                                                                                                  |
 | ------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,12 +87,12 @@ Type work in step 1: change `src/features/ad-bounties/types.ts` to re-export the
 
 ## 5. ProfilePort
 
-| Item          | Value                                                              |
-| ------------- | ------------------------------------------------------------------ |
-| Interface     | `src/features/shop/ports.ts` (`ProfilePort`)                       |
-| Fixture       | `createFixturePorts` in `src/features/shop/fixtures.ts`            |
-| Factory call  | the same `ports-provider.tsx` default as ShopPort                  |
-| Backend needs | sponsor-and-cosmetics S5 (`profile` router), `tasks-backend.md` B4 |
+| Item          | Value                                                   |
+| ------------- | ------------------------------------------------------- |
+| Interface     | `src/features/shop/ports.ts` (`ProfilePort`)            |
+| Fixture       | `createFixturePorts` in `src/features/shop/fixtures.ts` |
+| Factory call  | the same `ports-provider.tsx` default as ShopPort       |
+| Backend needs | sponsor S5 (`profile` router), `tasks-backend.md` B4    |
 
 | Port method      | Target procedure | Mapping                                                                        |
 | ---------------- | ---------------- | ------------------------------------------------------------------------------ |

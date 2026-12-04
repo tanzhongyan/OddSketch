@@ -6,7 +6,7 @@ This spec fixes the order of frontend visual work. The frontend owner (`@tanzhon
 
 Source documents for assets and motion: `DESIGN.md` (cosmetic names, looks, prices and sprite sizes) and `DESIGN.md` (strata, tiers, dig, fail, fuse and sound words). This spec links them and does not copy them.
 
-Related specs: [sponsor-and-cosmetics](../sponsor/requirements.md) (cosmetic catalogue), [fe-be-contract](../fe-be-contract/requirements.md) (ownership), [canvas-engine](../canvas-engine/requirements.md) (palette).
+Related specs: [sponsor](../sponsor/requirements.md) (cosmetic catalogue), [fe-be-contract](../fe-be-contract/requirements.md) (ownership), [canvas-engine](../canvas-engine/requirements.md) (palette).
 
 ## Glossary
 
@@ -53,7 +53,7 @@ Related specs: [sponsor-and-cosmetics](../sponsor/requirements.md) (cosmetic cat
 
 1. WHILE the Design_Doc does not exist, THE team SHALL start no Asset_Work.
 2. WHEN a pull request adds cosmetics, animations or sound effects, THE pull request description SHALL link the Design_Doc section that the asset follows.
-3. THE cosmetic catalogue seed in [sponsor-and-cosmetics](../sponsor/requirements.md) SHALL list items by id and price only until the Design_Doc exists.
+3. THE cosmetic catalogue seed in [sponsor](../sponsor/requirements.md) SHALL list items by id and price only until the Design_Doc exists.
 4. WHILE the Design_Doc does not exist, THE frontend tickets SHALL use the template's shadcn/ui primitives with token colours and no custom art.
 
 ### Requirement 4: Themes

@@ -15,8 +15,8 @@ Owner: Weishen. Order across specs: `.kiro/specs/fe-be-contract/tasks-backend.md
   - _Requirements: 5.4_
 
 - [x] P3. (BE) Admin levels and the gate probe
-  - Files: as admin-access backend task 4, which builds this ticket
-  - Produces: `adminProcedure` answers `NOT_FOUND` with no message hint to every non-admin caller and to any caller below AAL2. `admin.whoami` sits on the separate `gate` middleware, not on `adminProcedure`. It answers a Listed_User below AAL2 with `{ step: "verify" }`, so the TOTP step-up can start. An admin gets `{ step: "ready", role }`, and everyone else gets `NOT_FOUND` (admin-access design "Procedures", fe-be-contract design "Admin gate")
+  - Files: as admin backend task 4, which builds this ticket
+  - Produces: `adminProcedure` answers `NOT_FOUND` with no message hint to every non-admin caller and to any caller below AAL2. `admin.whoami` sits on the separate `gate` middleware, not on `adminProcedure`. It answers a Listed_User below AAL2 with `{ step: "verify" }`, so the TOTP step-up can start. An admin gets `{ step: "ready", role }`, and everyone else gets `NOT_FOUND` (admin design "Procedures", fe-be-contract design "Admin gate")
   - Proof: `bun run test src/server/api/admin-gate.db.test.ts`
   - _Requirements: 3.1, 3.3, 3.6_
 

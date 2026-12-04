@@ -17,7 +17,7 @@
 | Draw request | `/board/[campaign]/draw` | F4     |
 | Vote duel    | `/board/[campaign]/vote` | F5     |
 
-The admin Requests screen and the request form belong to admin-console Requirement 4, and the moderation queue to Requirement 5. The home page notice board belongs to app-shell-and-comfort; F2 only lifts its cork board look into a shared primitive.
+The admin Requests screen and the request form belong to admin Requirement 4, and the moderation queue to Requirement 5. The home page notice board belongs to app-shell-and-comfort; F2 only lifts its cork board look into a shared primitive.
 
 ## Contract used
 

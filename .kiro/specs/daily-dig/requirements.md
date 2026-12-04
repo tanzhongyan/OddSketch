@@ -11,7 +11,7 @@ Each question is answered from the project's own documents. Anything those docum
 | What is this for, and who is it for?    | A short daily ritual and something to brag about for "Daily Dana", and the fastest wow for "Judge Jo" (`GAME_DESIGN.md`, personas). First ship criterion: a new visitor plays a daily run, sees the end-of-day summary and copies a share card, all on a phone (`experience.md`, Ship item 1). |
 | What is a run and what is a round?      | A run is 7 rounds. A round is up to 30 seconds of drawing, one submit of the current top-1 guess (or a timeout that fails the round) and a dig (S5, S49, S57). One ranked run per player per day, then unlimited unranked practice (S5).                                                       |
 | Which day is "today"?                   | 00:00 UTC for everyone (A1).                                                                                                                                                                                                                                                                   |
-| Which themes does a day get?            | 7 distinct themes from a deterministic shuffle of the catalogue, with no repeat until every eligible theme has been used and at most 2 shared classes between themes of one day (S61). An admin can override any date (S61, admin-console).                                                    |
+| Which themes does a day get?            | 7 distinct themes from a deterministic shuffle of the catalogue, with no repeat until every eligible theme has been used and at most 2 shared classes between themes of one day (S61). An admin can override any date (S61, admin).                                                            |
 | How does the guess work?                | `recognizeDoodle(strokes)` and `preloadRecognizer()` from [recognition-and-confirm](../recognition-and-confirm/requirements.md) (TRACKER T1). The screen shows only the overall top-1 guess, with no confidence floor (S60).                                                                   |
 | What counts as a valid answer?          | The submitted label is in the round theme's class list (S60). Anything else, including a timeout with no submit, is a fail round that scores 0 m with no retry (S6, S51, S57).                                                                                                                 |
 | Does the server check the CNN?          | No. The server stores the client-reported label and confidence unchecked (S8). The depth is a lookup of the reported label's fixed tier in the round's theme.                                                                                                                                  |
@@ -22,7 +22,7 @@ Each question is answered from the project's own documents. Anything those docum
 | Who may call it?                        | Guests, as anonymous Supabase users (TRACKER T3, T3c). Spending points needs a linked account (A4).                                                                                                                                                                                            |
 | What are the limits?                    | Daily submit 10/min per user, reads 120/min per user (TRACKER T4).                                                                                                                                                                                                                             |
 | What is kept, and for how long?         | Prompt row (date, 7 theme ids) forever; round rows keep strokes 30 days, label, tier and depth forever (`experience.md`, Data map; TRACKER T6).                                                                                                                                                |
-| Which parts do other specs own?         | Stroke format and canvas: canvas-engine. Schema, auth, base tRPC and the points ledger: platform. The CNN module and the submit button: recognition-and-confirm. Power-up prices, purchase and effects: power-ups. `AdSlot`: app-shell-and-comfort. The override screen: admin-console.        |
+| Which parts do other specs own?         | Stroke format and canvas: canvas-engine. Schema, auth, base tRPC and the points ledger: platform. The CNN module and the submit button: recognition-and-confirm. Power-up prices, purchase and effects: power-ups. `AdSlot`: app-shell-and-comfort. The override screen: admin.                |
 
 ## Requirements
 
@@ -167,7 +167,7 @@ Each question is answered from the project's own documents. Anything those docum
 6. THE SYSTEM SHALL provide a history read: the player's own days, newest first, 30 by default and at most 100, each with date, total metres, layer, rounds played and `assisted`.
 7. THE SYSTEM SHALL set `assisted` from the power-up use records of the player and date as the power-ups spec Requirement 10 defines, and SHALL never set it from a practice use.
 8. WHEN a round's strokes are older than 30 days THE SYSTEM SHALL still return its label, tier and depth, and SHALL return no drawing.
-9. THE SYSTEM SHALL provide a per-theme fail-rate query for the admin console (admin-console Requirement 3): for a date range, per theme and per class, the number of stored rounds, the number with 0 m, the share with a null label (timeouts) and the count of `off_theme` rounds, derived from the label and the theme.
+9. THE SYSTEM SHALL provide a per-theme fail-rate query for the admin console (admin Requirement 3): for a date range, per theme and per class, the number of stored rounds, the number with 0 m, the share with a null label (timeouts) and the count of `off_theme` rounds, derived from the label and the theme.
 
 ### Requirement 9: Streaks
 
@@ -186,7 +186,7 @@ Each question is answered from the project's own documents. Anything those docum
 2. WHEN the first stored round of a date makes the streak a positive multiple of 7 THE SYSTEM SHALL also credit 50 points (reason `daily_streak`) for that date (A5 of this spec).
 3. THE SYSTEM SHALL make each entry unique per player, reason and `refKey`, so a retry cannot award twice.
 4. THE SYSTEM SHALL write entries only through `earnPlayPoints`, which calls the platform's ledger append function, and never edit or delete one.
-5. THE credits SHALL count toward `DAILY_POINTS_CAP` (sponsor-and-cosmetics Requirement 5), and the round result SHALL report the points actually credited.
+5. THE credits SHALL count toward `DAILY_POINTS_CAP` (sponsor Requirement 5), and the round result SHALL report the points actually credited.
 
 ### Requirement 11: Share card
 
@@ -278,13 +278,13 @@ Each question is answered from the project's own documents. Anything those docum
 
 **User story:** As staff, I want to set the themes of a chosen date, so that a demo day or an event day shows the right themes.
 
-1. THE SYSTEM SHALL provide a server function `overridePrompt(db, { date, themeIds, actorId })` that admin-console and the demo seed script call, and no `daily` procedure SHALL expose it.
+1. THE SYSTEM SHALL provide a server function `overridePrompt(db, { date, themeIds, actorId })` that admin and the demo seed script call, and no `daily` procedure SHALL expose it.
 2. THE function SHALL accept exactly 7 distinct theme ids that exist in the data module, from any pool, that pass the valid-day rules of requirement 2.6.
 3. IF any player has a stored round for that date THEN THE function SHALL refuse the override with `CONFLICT` and change nothing.
 4. WHEN the function accepts an override THE SYSTEM SHALL create or replace that date's `daily_prompts` row with the 7 ids in the given order, and SHALL set `challenge` to true exactly when one of them is a `wildcard` theme.
 5. THE override SHALL change no other date's themes.
 6. THE function SHALL accept any valid UTC date with no stored round, today and past dates included (S61). IF the date is not a valid UTC date, THEN THE function SHALL refuse it with `BAD_REQUEST`.
-7. THE admin-console spec SHALL record each override and clear in its audit log; this spec writes no audit row.
+7. THE admin spec SHALL record each override and clear in its audit log; this spec writes no audit row.
 8. THE SYSTEM SHALL provide `clearOverride(db, { date, actorId })`, which rewrites the date's row with the themes of `scheduleForDate(date)` under the checks of 18.3 and 18.6.
 9. THE SYSTEM SHALL provide `scheduleView(db, { from, to })`, which returns per date the 7 theme ids (the stored row, else the rotation), `played` (true when any round of the date is stored) and `source`: `override` when a stored row differs from `scheduleForDate`, otherwise `rotation`.
 
@@ -306,7 +306,7 @@ Each question is answered from the project's own documents. Anything those docum
 - The `players`, `daily_prompts`, `daily_submissions` and ledger table definitions, auth, and base tRPC setup: platform.
 - Power-up prices, purchase, payment order, peek doodles and hint content: power-ups. This spec owns only the round phases and the `assisted` display.
 - `AdSlot` itself, its sizes and its house card: app-shell-and-comfort and adblock-monetisation.
-- The override screen and its audit log: admin-console.
+- The override screen and its audit log: admin.
 - Ghost-room use of the themes beyond the data and the rule in requirement 2.13: ghost-rooms owns room rules.
 - Answering a Doodle Request beyond a link to the Draw tab on the summary: ad-bounties.
 - Live rarity, outcome counters, class pools and admin class overrides (S39, S50).

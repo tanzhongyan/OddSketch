@@ -201,7 +201,7 @@ Spooky and wildcard themes fit S61 because each pool runs its own no-repeat cycl
 
 ### Admin override
 
-- An admin can set the 7 themes of any date through admin-console. The override is stored in that date's `daily_prompts` row and wins over the rotation.
+- An admin can set the 7 themes of any date through admin. The override is stored in that date's `daily_prompts` row and wins over the rotation.
 - An override names 7 known, distinct theme ids from any pool and passes the distinct, shared-class and hard-theme rules of a valid day. The gap rule does not apply. Its `challenge` flag is true when it holds a wildcard theme.
 - An override is refused once any player has a stored round for that date, so a played day never changes.
 - An override changes only its own date. The rotation of every other date stays the same, so an override theme may also appear on a nearby date.

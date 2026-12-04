@@ -94,7 +94,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the Work
 #### Acceptance Criteria
 
 1. THE `.kiro/specs/TRACKER.md` SHALL hold one build-order list naming each spec's backend and frontend tickets with their dependencies.
-2. THE build order SHALL be: repo-cleanup and fe-be-contract; schema and auth changes; room-realtime-do and recognition-and-confirm; payments-provider-port and feature-flags; power-ups, sponsor-and-cosmetics and adblock-monetisation; admin-access then admin-console.
+2. THE build order SHALL be: repo-cleanup and fe-be-contract; schema and auth changes; room-realtime-do and recognition-and-confirm; payments and feature-flags; power-ups, sponsor and adblock-monetisation; admin then admin.
 3. WHEN a ticket reads or writes contract items, THE ticket SHALL name them.
 4. THE frontend ticket of a spec SHALL start after the contract pull request and fixtures for that spec merge, and SHALL not wait for the backend ticket.
 5. A ticket SHALL not edit files its owner does not own in Requirement 4, except contract files reviewed by both.
@@ -146,7 +146,7 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the Work
 #### Acceptance Criteria
 
 1. THE app SHALL register a public `flags.get` procedure that returns the feature-flags reader's values; this spec builds it.
-2. THE `cosmetics`, `sponsor`, `profile`, `powerups` and `admin` routers SHALL come from the tickets of sponsor-and-cosmetics, power-ups, admin-access and admin-console, and this spec SHALL only list them in the Route_Table.
+2. THE `cosmetics`, `sponsor`, `profile`, `powerups` and `admin` routers SHALL come from the tickets of sponsor, power-ups, admin and admin, and this spec SHALL only list them in the Route_Table.
 3. EACH router SHALL filter every user-owned read and write by `ctx.ownerId`, and a database test SHALL prove that a second player cannot read or change the first player's rows.
 4. EACH router SHALL call `.input()` and `.output()` with the Route_Table schema objects.
 
@@ -167,4 +167,4 @@ Related specs: [room-realtime-do](../room-realtime-do/requirements.md) (the Work
 ## Open questions
 
 1. Who owns the admin console UI? Recommended default: Zhong Yan builds the screens and Weishen builds the admin routes.
-2. Should admin console procedures be nested (`admin.users.lookup`) or flat (`admin.lookupUser`)? Recommended default: nested by screen for every new route, as admin-console design picks; the existing flat Request routes (`admin.seedCampaign`, `admin.advanceCampaign`, `admin.approveAd`, `admin.rejectAd`, `admin.hideAd`, `admin.reviewReports`, `admin.themeFailRates`) keep their names.
+2. Should admin console procedures be nested (`admin.users.lookup`) or flat (`admin.lookupUser`)? Recommended default: nested by screen for every new route, as admin design picks; the existing flat Request routes (`admin.seedCampaign`, `admin.advanceCampaign`, `admin.approveAd`, `admin.rejectAd`, `admin.hideAd`, `admin.reviewReports`, `admin.themeFailRates`) keep their names.

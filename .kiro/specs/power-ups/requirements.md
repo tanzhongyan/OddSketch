@@ -9,10 +9,10 @@ Related specs, each owning one side:
 - [daily-dig](../daily-dig/requirements.md): the round reducer events for pause and restart, the power-up button on the round screen and where the "Dug with help" mark shows.
 - [ghost-rooms](../ghost-rooms/requirements.md) and [room-settings-and-rules](../room-settings-and-rules/requirements.md): the Holder's power-up button and the room rules text.
 - [room-realtime-do](../room-realtime-do/requirements.md): proof verification and the fuse reset inside the Room Durable Object.
-- [sponsor-and-cosmetics](../sponsor/requirements.md): cosmetics that grant a free power-up each day.
+- [sponsor](../sponsor/requirements.md): cosmetics that grant a free power-up each day.
 - [shop-and-profile](../shop-and-profile/requirements.md): power-up cards in the shop, held counts on the profile and the shared `RedeemDialog`.
 - [fe-be-contract](../fe-be-contract/requirements.md): adds the `powerups.*` routes of this spec to `routeContract`.
-- [admin-console](../admin/requirements.md): the screen where staff edit power-up prices and switch power-ups off.
+- [admin](../admin/requirements.md): the screen where staff edit power-up prices and switch power-ups off.
 - [platform](../platform/requirements.md): the points ledger and its `LEDGER_REASONS` list, which gains `powerup_purchase` and `powerup_refund`.
 
 Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan builds the power-up button, the effect views and the Durable Object check.
@@ -75,7 +75,7 @@ Owners (A20): Weishen builds the routes, tables and the void route. Zhong Yan bu
 
 #### Acceptance criteria
 
-1. THE cosmetic catalogue SHALL carry a nullable `grantsPowerUp` field holding a Power_Up id (sponsor-and-cosmetics, catalogue).
+1. THE cosmetic catalogue SHALL carry a nullable `grantsPowerUp` field holding a Power_Up id (sponsor, catalogue).
 2. WHILE a player owns a cosmetic with `grantsPowerUp` set, not revoked or suspended, THE server SHALL give one Free_Grant of that Power_Up per UTC day.
 3. THE Free_Grant SHALL need no equip; ownership is enough.
 4. AN unused Free_Grant SHALL lapse at 00:00 UTC and SHALL NOT add to Held_Stock.

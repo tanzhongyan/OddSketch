@@ -1,4 +1,4 @@
-# Design: sponsor-and-cosmetics
+# Design: sponsor
 
 Requirements: [requirements.md](requirements.md). Seed items: [catalogue.md](catalogue.md). Decisions: S17, S27, S28, S29, S32, S67, S68, A4, A17, A21, A33, A34.
 
@@ -70,7 +70,7 @@ New app code `not_for_sale` (`CONFLICT`): `cosmetics.buy` for an ended, retired 
 | `sponsor.tiers`    | query    | public    | `read`  | none                                   | `{ tiers: SponsorTierView[], open: boolean }` |
 | `sponsor.checkout` | mutation | linked    | `shop`  | `{ tier, ageConfirmed: true }`         | `{ url }`                                     |
 
-`SponsorTierView` is `{ tier, priceMinor, currency, cosmetic: Cosmetic, bonusPoints, owned }`; `owned` is false for a caller with no session. `sponsor.checkout` refuses `already_owned` when the caller holds a paid Order for the tier. Its input schema takes `ageConfirmed: z.literal(true)`, so a call without the tick fails `BAD_REQUEST` before any Order exists (S67). The admin routes that call `upsertCosmetic`, `retireCosmetic` and `grantEventItem` are named in admin-console.
+`SponsorTierView` is `{ tier, priceMinor, currency, cosmetic: Cosmetic, bonusPoints, owned }`; `owned` is false for a caller with no session. `sponsor.checkout` refuses `already_owned` when the caller holds a paid Order for the tier. Its input schema takes `ageConfirmed: z.literal(true)`, so a call without the tick fails `BAD_REQUEST` before any Order exists (S67). The admin routes that call `upsertCosmetic`, `retireCosmetic` and `grantEventItem` are named in admin.
 
 ## Tables
 
@@ -171,7 +171,7 @@ export const SPONSOR_TIERS = [
 ] as const;
 ```
 
-Prices live in the payments Product catalogue by `productKey` (payments-provider-port). The entitlement hook acts in the webhook's transaction:
+Prices live in the payments Product catalogue by `productKey` (payments). The entitlement hook acts in the webhook's transaction:
 
 | Event          | Inventory_Row                        | Points                                                                                                     |
 | -------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
@@ -186,7 +186,7 @@ The ledger's unique `(player, reason, ref_key)` makes a repeated event a no-op.
 
 ## Staff edits
 
-`validateCatalogueWrite(before, after, ownerCount)` is pure. It applies the Requirement 1 rules, refuses a kind or Obtain change when `ownerCount > 0`, and checks the id slug `^[a-z0-9-]{1,64}$`. `upsertCosmetic` and `retireCosmetic` run it, write the row and append the audit row in one transaction. Image upload and storage are admin-console's; the catalogue stores the resulting path.
+`validateCatalogueWrite(before, after, ownerCount)` is pure. It applies the Requirement 1 rules, refuses a kind or Obtain change when `ownerCount > 0`, and checks the id slug `^[a-z0-9-]{1,64}$`. `upsertCosmetic` and `retireCosmetic` run it, write the row and append the audit row in one transaction. Image upload and storage are admin's; the catalogue stores the resulting path.
 
 ## Seed
 
@@ -213,4 +213,4 @@ The shop and profile are in shop-and-profile. The sponsor page is in [tasks-fron
 
 ### Clash
 
-- `item-copy.ts` and shop sponsor cards are in the shop-rarity plan, so this runs on that worker after shop-rarity and profile-cosmetics.
+- `item-copy.ts` and shop sponsor cards are in the shop-rarity plan, so this runs on that worker after shop-rarity and shop-and-profile.

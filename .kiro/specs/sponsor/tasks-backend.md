@@ -1,4 +1,4 @@
-# Implementation Plan: sponsor-and-cosmetics (backend)
+# Implementation Plan: sponsor (backend)
 
 **Goal:** Build the catalogue, limited stock, points redeems, the earning caps, the sponsor entitlement with bonus points, and the rules staff edits follow.
 
@@ -55,14 +55,14 @@
   - _Requirements: 5.1 to 5.10_
 
 - [x] S7. (BE) Sponsor tiers and entitlement hook
-  - Files: create `src/features/cosmetics/sponsor-tiers.ts`, `server/entitlement.ts`, `server/entitlement.db.test.ts`; register the hook with the payment port (payments-provider-port)
+  - Files: create `src/features/cosmetics/sponsor-tiers.ts`, `server/entitlement.ts`, `server/entitlement.db.test.ts`; register the hook with the payment port (payments)
   - Produces: `sponsor.tiers`, `sponsor.checkout` that refuses a call without `ageConfirmed: true`, and the grant, refund, dispute and partial-refund table of the design, idempotent per order
   - Proof: `bun run test src/features/cosmetics/server/entitlement.db.test.ts`
   - _Requirements: 6.1 to 6.7, 6.9, 6.13, 7.1 to 7.7, 11.3_
 
 - [x] S8. (BE) Staff catalogue writes
   - Files: `src/features/cosmetics/server/service.ts`, `server/staff.db.test.ts`
-  - Produces: `upsertCosmetic`, `retireCosmetic` and `grantEventItem`, each with `validateCatalogueWrite` and an audit row in the same transaction; admin-console wires them to its routes
+  - Produces: `upsertCosmetic`, `retireCosmetic` and `grantEventItem`, each with `validateCatalogueWrite` and an audit row in the same transaction; admin wires them to its routes
   - Proof: `bun run test src/features/cosmetics/server/staff.db.test.ts`
   - _Requirements: 8.1 to 8.7, 11.4_
 

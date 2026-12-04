@@ -1,6 +1,6 @@
 # Plan: cosmetics in play
 
-Two workers, no shared files. Runs after completion-page, home-billboards (+room-buttons), ghost-room-juice and dig-juice have landed. Each task: tests first (run red), then code, `make test-unit`, lint, typecheck, commit on local main with explicit paths. DB tests are written, not run. Take scratch/oddsketch-gate.lock only for git add/commit and the migration-folder write. Check every screen at 320px, 700px and 1180px.
+Two workers, no shared files. Runs after completion-page, home-hill (+room-buttons), ghost-room-juice and dig-juice have landed. Each task: tests first (run red), then code, `make test-unit`, lint, typecheck, commit on local main with explicit paths. DB tests are written, not run. Take scratch/oddsketch-gate.lock only for git add/commit and the migration-folder write. Check every screen at 320px, 700px and 1180px.
 
 ## Worker B: frames, character, the migration (run first)
 
@@ -29,7 +29,7 @@ Two workers, no shared files. Runs after completion-page, home-billboards (+room
 
 - Found: rooms ignore equipped looks. `packages/shared/contract/match/room-machine.ts` lines 412-413 set every joining player to `character: "ghost"` and `pen: "plain-crayon"`. So R1 and R3.5 need: the app adds the player's equipped `character` and `pen` to the signed room join pass, the Worker checks them like the other claims, and the room machine uses them (fallback to today's defaults when missing). Worker B owns this (contract + workers + join route), with tests in `make test-workers`.
 - In Ghost Rooms the pen is the one equipped at join. The toolbar shows it, and a change made mid-room applies from the next room (so viewers never see a stale pen).
-- Migration order: wait for sponsor-items' migration (0002) to be committed; this one is 0003. Only one worker edits `src/server/db/schema.ts` at a time.
+- Migration order: wait for sponsor' migration (0002) to be committed; this one is 0003. Only one worker edits `src/server/db/schema.ts` at a time.
 - Completion page: the round cards are small (72px) drawings. The frame there is a thin version of the artist's frame around each card.
 
 - Decided (WeiShen): option A. Completion-page 72px round cards get a thin frame. Keep daily-summary.tsx in R4.1 and B5.

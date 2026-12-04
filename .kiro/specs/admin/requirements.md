@@ -4,7 +4,7 @@
 
 Admin rights come from two places only. Super-admins are the Supabase user ids in env `SUPER_ADMIN_USER_IDS`. Staff are users that a super-admin grants in the console, stored in an allowlist table. Every admin signs in with the normal Supabase login on a linked Google account, then passes a TOTP second factor at AAL2. Admin sessions last 8 hours. Everyone else sees a plain 404 page and gets `NOT_FOUND` from every admin procedure (decision S33). There is no Cloudflare Access layer.
 
-This spec covers access only. The screens are in [admin-console](../admin/requirements.md). Design: [design.md](design.md).
+This spec covers access only. The screens are in [admin](../admin/requirements.md). Design: [design.md](design.md).
 
 Related specs: [platform](../platform/requirements.md) (auth states, env matrix), [fe-be-contract](../fe-be-contract/requirements.md) (route contract, ownership).
 
@@ -183,16 +183,16 @@ Related specs: [platform](../platform/requirements.md) (auth states, env matrix)
 
 The admin console is where staff run the game day to day. Staff set the Daily schedule, create and moderate Doodle Requests, watch and close rooms, edit the shop catalogue and power-ups, look up players, read feedback and track the numbers from the brief. Super-admins also manage staff, read the audit log, check payments and see the flags.
 
-Who may enter, the TOTP step, the 404 for everyone else and the audit log are in [admin-access](../admin/requirements.md). Every procedure here uses its `adminProcedure` or `superAdminProcedure`, and every write records an Admin_Audit row as it requires. Design: [design.md](design.md).
+Who may enter, the TOTP step, the 404 for everyone else and the audit log are in [admin](../admin/requirements.md). Every procedure here uses its `adminProcedure` or `superAdminProcedure`, and every write records an Admin_Audit row as it requires. Design: [design.md](design.md).
 
 Related specs, one line each:
 
 - [daily-dig](../daily-dig/requirements.md): the rotation, the date override rule and the fail-rate query.
 - [ad-bounties](../ad-bounties/requirements.md): the Request lifecycle, reference pictures, moderation states and OpenSkill ranking.
 - [room-realtime-do](../room-realtime-do/requirements.md): the Lobby list and the Worker's admin close and kick endpoints.
-- [sponsor-and-cosmetics](../sponsor/requirements.md): catalogue fields, rarity levels, stock and end dates.
+- [sponsor](../sponsor/requirements.md): catalogue fields, rarity levels, stock and end dates.
 - [power-ups](../power-ups/requirements.md): the power-up list, prices and the points ledger reasons.
-- [payments-provider-port](../payments/requirements.md): Orders and the reconcile job.
+- [payments](../payments/requirements.md): Orders and the reconcile job.
 - [feature-flags](../feature-flags/requirements.md): the flag registry and reader.
 - [adblock-monetisation](../adblock-monetisation/requirements.md) and [app-shell-and-comfort](../app-shell-and-comfort/requirements.md): ad slot impressions and house cards.
 - [fe-be-contract](../fe-be-contract/requirements.md): the route contract and ownership (Weishen builds the routes, Zhong Yan the screens).
@@ -200,7 +200,7 @@ Related specs, one line each:
 ### Glossary
 
 - **Console**: The pages under `src/app/admin/` and the feature `src/features/admin/`.
-- **Staff**, **Super_Admin**, **Admin**, **Admin_Audit**: As in admin-access.
+- **Staff**, **Super_Admin**, **Admin**, **Admin_Audit**: As in admin.
 - **Request**: A Doodle Request (decision S58), stored in `campaigns`.
 - **Entry**: A player's drawing for a Request, stored in `ad_entries`.
 - **Item**: A cosmetic in the shop catalogue (S27).
@@ -334,8 +334,8 @@ Related specs, one line each:
 
 1. THE Shop view SHALL list every Item with art, name, kind, rarity, price in points or sponsor tier, stock left, units sold, end date and state (on sale, sold out, ended, retired).
 2. THE Shop view SHALL filter by kind (tool, character, pen, frame), rarity and state, and search by name.
-3. THE item form SHALL hold the catalogue fields of sponsor-and-cosmetics: id (set once), name, kind, rarity, price in points, stock, end date, daily free power-up, description and art.
-4. WHEN staff save an Item, THE server SHALL validate it against the sponsor-and-cosmetics catalogue rules and store it with an Admin_Audit row holding the old and new values.
+3. THE item form SHALL hold the catalogue fields of sponsor: id (set once), name, kind, rarity, price in points, stock, end date, daily free power-up, description and art.
+4. WHEN staff save an Item, THE server SHALL validate it against the sponsor catalogue rules and store it with an Admin_Audit row holding the old and new values.
 5. IF staff set stock below the units sold, THEN THE server SHALL reject the save with that number.
 6. IF a limited Item has sold out or ended, THEN THE server SHALL reject a higher stock or a later end date, because such an Item stays unobtainable (S27).
 7. WHEN staff change a price, THE new price SHALL apply only to later purchases.
@@ -411,7 +411,7 @@ Related specs, one line each:
 ##### Acceptance Criteria
 
 1. THE Staff view SHALL list the Super_Admins from env, marked "Set in env" and read-only, and every Staff with handle, id, granted by and granted at.
-2. THE Staff view SHALL grant staff to a linked player found by handle or id, and revoke staff or reset a Staff's factor after a confirmation, through the admin-access routes.
+2. THE Staff view SHALL grant staff to a linked player found by handle or id, and revoke staff or reset a Staff's factor after a confirmation, through the admin routes.
 3. THE Audit view SHALL list Admin_Audit rows by Date_Range, actor, action, target and result, newest first, with the detail shown as formatted JSON.
 4. THE Payments view SHALL list Orders whose provider status and stored status disagree, and Orders `pending` for more than 1 hour.
 5. WHEN a Super_Admin presses "Check again" on an Order, THE server SHALL run the reconcile step for that Order through the payments port and write an Admin_Audit row with the outcome.
@@ -460,12 +460,12 @@ Owner-only console pages (`/admin/staff`, `/admin/audit`, `/admin/payments`, `/a
 
 Goals: one admin loading screen; a real 404 for Staff on Owner_Routes. Non-goals: gating every `/admin` path in Proxy (the admin layout already 404s non-admins; owner decision 2026-12-02). Anti-goals: a database read in Proxy; any change to console URLs.
 
-Related specs: [admin-access](../admin/requirements.md) (Admin_Cookie, roles, Plain_404), [admin-console](../admin/requirements.md) (screens).
+Related specs: [admin](../admin/requirements.md) (Admin_Cookie, roles, Plain_404), [admin](../admin/requirements.md) (screens).
 
 ### Glossary
 
 - **Owner_Route**: A path equal to `/admin/staff`, `/admin/audit`, `/admin/payments` or `/admin/flags`, or starting with one of them followed by `/`.
-- **Admin_Cookie**, **Plain_404**, **Super_Admin**, **Staff**: as in admin-access.
+- **Admin_Cookie**, **Plain_404**, **Super_Admin**, **Staff**: as in admin.
 - **Proxy**: `src/proxy.ts`, which runs before any page, layout or loading screen.
 
 ### Requirements

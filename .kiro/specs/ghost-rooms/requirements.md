@@ -280,7 +280,7 @@ The `/rooms` page (Requirement 17) and the home village (app-shell-and-comfort, 
 2. THE route SHALL be idempotent on the match id: a repeat creates nothing new and credits nothing twice.
 3. WHEN the route succeeds, THE app SHALL store a `match_results` row kept 30 days and credit each Linked_Player the final in-match points divided by `ROOM_POINTS_RATE` (10), rounded down, with reason `room_answer`, plus `ROOM_WIN_BONUS` (25) to the winner with reason `room_win` (A33).
 4. THE app SHALL credit nothing for a Guest and nothing for a match with fewer than 3 players on distinct user ids.
-5. THE app SHALL credit through `earnPlayPoints`, so that a player gets at most `ROOM_POINTS_DAILY_MAX` (300) room points per UTC day across `room_answer` and `room_win`, within `DAILY_POINTS_CAP` (sponsor-and-cosmetics Requirement 5).
+5. THE app SHALL credit through `earnPlayPoints`, so that a player gets at most `ROOM_POINTS_DAILY_MAX` (300) room points per UTC day across `room_answer` and `room_win`, within `DAILY_POINTS_CAP` (sponsor Requirement 5).
 6. WHEN a credit would pass the cap, THE app SHALL credit only the part up to the cap, still store the `match_results` row and still return success.
 7. WHEN two matches for the same player are recorded at once, THE app SHALL lock the players' rows before reading the day's total, so that the cap holds.
 8. THE route SHALL return `{ recorded, credited }`, where `credited` lists `{ playerId, points }` for each player the ledger credited; a repeat of a stored match id returns `recorded: false` and `credited: []`.
@@ -350,7 +350,7 @@ The `/rooms` page (Requirement 17) and the home village (app-shell-and-comfort, 
 
 - **platform:** a `match_results` table with a unique match id, room code, ended time, a non-null winner user id and standings (player id, handle, points, answers, placement), kept 30 days and cleaned by `src/server/cron.ts`.
 - **platform:** a points ledger credit that is idempotent per match id and player (`match:<matchId>:<playerId>`), written in the same transaction as the match result, and a read helper `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`.
-- **sponsor-and-cosmetics:** `earnPlayPoints` exported from `~/features/points`, with the `room` Cap_Group at `ROOM_POINTS_DAILY_MAX`.
+- **sponsor:** `earnPlayPoints` exported from `~/features/points`, with the `room` Cap_Group at `ROOM_POINTS_DAILY_MAX`.
 - **fe-be-contract:** `ROOM_POINTS_RATE`, `ROOM_WIN_BONUS` and `ROOM_POINTS_DAILY_MAX` in the contract economy module.
 - **platform:** a `TOO_MANY_REQUESTS` error carrying `data.retryAfterSeconds`, and the `rooms` router stub exported as `roomsRouter`.
 - **room-realtime-do:** the server-only result route, authenticated with the Worker_Secret.

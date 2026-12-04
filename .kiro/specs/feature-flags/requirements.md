@@ -4,7 +4,7 @@
 
 This spec defines server-enforced kill switches for features that may be unused or abused. The first two switches cover the cosmetics shop and the sponsor page. The flag store is Vercel Global Config, read on the server. The spec records why it beats the PostHog flag option for this use and how the app can move to PostHog later without changing callers.
 
-Related specs: [sponsor-and-cosmetics](../sponsor/requirements.md) (the gated features), [admin-console](../admin/requirements.md) (read-only flag view), [fe-be-contract](../fe-be-contract/requirements.md) (flag names in the contract).
+Related specs: [sponsor](../sponsor/requirements.md) (the gated features), [admin](../admin/requirements.md) (read-only flag view), [fe-be-contract](../fe-be-contract/requirements.md) (flag names in the contract).
 
 The template has PostHog flag helpers (`getFeatureFlag` in `src/server/analytics.ts`, `useFeatureFlag` in the analytics provider). They stay for experiments and are not used for kill switches.
 

@@ -17,16 +17,16 @@
 
 ## Dependencies
 
-| Task | Needs                                                   |
-| ---- | ------------------------------------------------------- |
-| B1   | fe-be-contract task 1                                   |
-| B2   | B1, sponsor-and-cosmetics S1 (`grants_power_up` column) |
-| B3   | B2                                                      |
-| B4   | B3, fe-be-contract route registration of `powerups.*`   |
-| B5   | B3                                                      |
-| B6   | B3                                                      |
-| B7   | daily-dig prompt data of about 120 themes               |
-| B8   | none                                                    |
+| Task | Needs                                                 |
+| ---- | ----------------------------------------------------- |
+| B1   | fe-be-contract task 1                                 |
+| B2   | B1, sponsor S1 (`grants_power_up` column)             |
+| B3   | B2                                                    |
+| B4   | B3, fe-be-contract route registration of `powerups.*` |
+| B5   | B3                                                    |
+| B6   | B3                                                    |
+| B7   | daily-dig prompt data of about 120 themes             |
+| B8   | none                                                  |
 
 ## Tasks
 
@@ -83,4 +83,4 @@
 
 - The Room Durable Object's proof check, nonce store, fuse reset and void call with retries: room-realtime-do.
 - The round reducer events for pause, resume and restart: daily-dig.
-- The admin screen for prices and the `enabled` switch, which refuses a `peek` or `hint` price at or below `POWER_UP_PRICE_FLOOR`: admin-console.
+- The admin screen for prices and the `enabled` switch, which refuses a `peek` or `hint` price at or below `POWER_UP_PRICE_FLOOR`: admin.

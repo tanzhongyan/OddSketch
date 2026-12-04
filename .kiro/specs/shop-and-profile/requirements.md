@@ -4,7 +4,7 @@
 
 This spec covers two player screens: the shop at `/shop` and the profile at `/profile`. In the shop, players redeem points for cosmetics and power-ups; the profile shows progress and owned items. This spec also builds the shared `RedeemDialog` that every points spend uses (S68). The home page belongs to [app-shell-and-comfort](../app-shell-and-comfort/requirements.md).
 
-Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor-and-cosmetics](../sponsor/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `DESIGN.md`. Item data is in [the catalogue seed](../sponsor/catalogue.md).
+Data comes from `cosmetics.list`, `cosmetics.buy`, `cosmetics.equip`, `profile.me` and `points.balance` ([sponsor](../sponsor/requirements.md)), and from `powerups.list` and `powerups.buy` ([power-ups](../power-ups/requirements.md)). Visuals follow `DESIGN.md`. Item data is in [the catalogue seed](../sponsor/catalogue.md).
 
 Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: Weishen (`@weishenl`).
 
@@ -142,12 +142,12 @@ Owner: Zhong Yan (`@tanzhongyan`); UI built by Claude Opus 5.5. Backend owner: W
 9. WHEN the player presses Cancel or Escape, THE dialog SHALL call `onCancel`, close and return focus to the control that opened it.
 10. WITH the `sheet` placement at widths under 700 px, THE dialog SHALL open as a bottom sheet that leaves the top half of the screen in view.
 11. Player copy SHALL say "Redeem" for every points spend, and a unit test SHALL fail when shop or power-up copy holds the word "Buy".
-12. THE sponsor page SHALL NOT use the RedeemDialog, because sponsoring is a real-money payment (sponsor-and-cosmetics Requirement 6).
+12. THE sponsor page SHALL NOT use the RedeemDialog, because sponsoring is a real-money payment (sponsor Requirement 6).
 13. THE RedeemDialog SHALL pass the axe check at 375 px and 1440 px in Light and Dark, for every Cost and state.
 
 ## Out of scope
 
-- The sponsor page (sponsor-and-cosmetics) and the home page (app-shell-and-comfort).
+- The sponsor page (sponsor) and the home page (app-shell-and-comfort).
 - Using power-ups in a round or turn (power-ups, daily-dig, ghost-rooms).
 - Selling points. Players never buy points (S17).
 - Unlinking an account, deleting a profile, uploaded avatars.

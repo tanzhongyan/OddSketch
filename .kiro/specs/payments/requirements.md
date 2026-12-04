@@ -4,9 +4,9 @@
 
 This spec makes payments provider-neutral. The `PaymentProvider` port in `src/server/payments/` ships with two adapters, Stripe and Adyen, and the environment chooses one. The port covers checkout, webhook verification, order state, refunds, disputes, failed payments, reconciliation and entitlement hooks. The provider issues receipts and invoices and calculates tax where it can. There is no manual invoice, refund ledger or fulfilment step on the OddSketch side.
 
-OddSketch sells only sponsor tiers and supporter cosmetics (see [sponsor-and-cosmetics](../sponsor/requirements.md)). Players never buy points.
+OddSketch sells only sponsor tiers and supporter cosmetics (see [sponsor](../sponsor/requirements.md)). Players never buy points.
 
-The Stripe adapter is specified in [payments-stripe](../payments/requirements.md) and [payments-stripe-sdk](../payments/requirements.md). This spec holds the provider-neutral rules and the Adyen adapter.
+The Stripe adapter is specified in [payments](../payments/requirements.md) and [payments](../payments/requirements.md). This spec holds the provider-neutral rules and the Adyen adapter.
 
 ## Glossary
 
@@ -16,7 +16,7 @@ The Stripe adapter is specified in [payments-stripe](../payments/requirements.md
 - **Product**: A server-side catalogue entry with a key, an amount in integer minor units and a currency.
 - **Order**: A database row for one checkout: provider, provider reference, user id, product key, amount, currency and status.
 - **Order_Status**: One of `pending`, `paid`, `failed`, `expired`, `refunded`, `partially_refunded`, `disputed`.
-- **Entitlement_Hook**: A function the sponsor-and-cosmetics spec registers to grant or revoke what an Order bought.
+- **Entitlement_Hook**: A function the sponsor spec registers to grant or revoke what an Order bought.
 - **Linked_Player**: A player with a linked Google account.
 
 ## Requirements
@@ -102,7 +102,7 @@ Order_Status transition table:
 1. THE `src/server/cron.ts` job `payments.reconcile` SHALL run daily (Vercel Hobby allows only daily crons) and call `getOrderStatus` for every Order `pending` for more than 1 hour.
 2. WHEN the provider reports a final status, THE job SHALL apply it through the same code path as a webhook.
 3. WHEN an Order stays `pending` for more than 48 hours, THE job SHALL set it `expired`.
-4. IF the provider status and the Order status disagree after the job, THEN THE job SHALL log a JSON line at error level and expose the Order in the admin payments view (see [admin-console](../admin/requirements.md)).
+4. IF the provider status and the Order status disagree after the job, THEN THE job SHALL log a JSON line at error level and expose the Order in the admin payments view (see [admin](../admin/requirements.md)).
 5. THE job SHALL be idempotent: a second run on the same data SHALL change nothing.
 
 ### Requirement 6: Receipts, invoices and tax
@@ -153,7 +153,7 @@ Order_Status transition table:
 
 ### Introduction
 
-Today there are two payment code paths. Stripe runs on the old `PaymentProvider` (`src/server/payments/types.ts`, `webhook.ts`, `providers/stripe.ts`, `sponsorPaymentHook`). Adyen exists only as `port/adyen.ts` on the order port (`port/types.ts`). Adyen has no checkout path, no webhook route, no official library and no receipt. This spec moves Stripe onto the order port and finishes Adyen on it, so both providers share one checkout, one webhook path, one entitlement hook and one admin view. It finishes payments-provider-port tasks 5, 6, 8, 9, 10 and 11. There is no Adyen account yet: Adyen is built and tested on fakes, and stays off until keys are set.
+Today there are two payment code paths. Stripe runs on the old `PaymentProvider` (`src/server/payments/types.ts`, `webhook.ts`, `providers/stripe.ts`, `sponsorPaymentHook`). Adyen exists only as `port/adyen.ts` on the order port (`port/types.ts`). Adyen has no checkout path, no webhook route, no official library and no receipt. This spec moves Stripe onto the order port and finishes Adyen on it, so both providers share one checkout, one webhook path, one entitlement hook and one admin view. It finishes payments tasks 5, 6, 8, 9, 10 and 11. There is no Adyen account yet: Adyen is built and tested on fakes, and stays off until keys are set.
 
 ### Glossary
 
@@ -168,7 +168,7 @@ Today there are two payment code paths. Stripe runs on the old `PaymentProvider`
 2. THE old `PaymentProvider` interface, `src/server/payments/webhook.ts`, `src/server/payments/index.ts` and `sponsorPaymentHook` SHALL be removed once nothing uses them.
 3. THE registry SHALL hold every configured provider by name. New checkouts use the Active_Provider. Webhooks and reconciliation use the provider the Order names, so in-flight orders settle after a switch.
 4. THE Stripe signature check SHALL stay as it is: official `stripe` SDK `constructEvent`, 300 s tolerance, future-timestamp refusal.
-5. THE Adyen adapter SHALL use the official `@adyen/api-library` for payment links and for the HMAC check (payments-provider-port R1.7).
+5. THE Adyen adapter SHALL use the official `@adyen/api-library` for payment links and for the HMAC check (payments R1.7).
 
 ### Requirement 2: checkout
 
@@ -224,7 +224,7 @@ Today there are two payment code paths. Stripe runs on the old `PaymentProvider`
 
 ### Intent
 
-The payments layer verifies Stripe webhooks and records each event once (`src/server/payments/webhook.ts`). The two outbound calls, `createCheckout` and `createBillingPortal`, call Stripe through the official client described in [payments-stripe-sdk](../payments/requirements.md). This spec defines what those calls accept and return, so a later product feature (a sponsor tier, S32) only has to choose a price and react to the webhook.
+The payments layer verifies Stripe webhooks and records each event once (`src/server/payments/webhook.ts`). The two outbound calls, `createCheckout` and `createBillingPortal`, call Stripe through the official client described in [payments](../payments/requirements.md). This spec defines what those calls accept and return, so a later product feature (a sponsor tier, S32) only has to choose a price and react to the webhook.
 
 This is generic plumbing. OddSketch sells nothing yet, so no route, table or screen is added.
 
@@ -291,7 +291,7 @@ This is generic plumbing. OddSketch sells nothing yet, so no route, table or scr
 
 ### Open questions
 
-- Q1. Which route starts a sponsor checkout (S32)? Default: none here; the sponsor-and-cosmetics spec adds it.
+- Q1. Which route starts a sponsor checkout (S32)? Default: none here; the sponsor spec adds it.
 
 ## From payments-stripe-sdk
 
@@ -299,7 +299,7 @@ This is generic plumbing. OddSketch sells nothing yet, so no route, table or scr
 
 `src/server/payments/providers/` talks to Stripe through Stripe's official Node library (`stripe` on npm). It provides typed request and response shapes, automatic retries with idempotency keys, typed errors and webhook signature verification, so the repository holds no hand-written HTTP or signature code.
 
-OddSketch sells only sponsor tiers (S32), so the scope stays generic plumbing, as in [payments-stripe](../payments/requirements.md).
+OddSketch sells only sponsor tiers (S32), so the scope stays generic plumbing, as in [payments](../payments/requirements.md).
 
 ### Goals
 

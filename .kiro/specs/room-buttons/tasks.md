@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Same worker as the home-billboards plan (both edit `home-modes.tsx`); do this plan after that one's commit.
+- Same worker as the home-hill plan (both edit `home-modes.tsx`); do this plan after that one's commit.
 - No server change; no new dependency.
 
 ## Review Focus

@@ -1,4 +1,4 @@
-# home-one-hill
+# home-hill
 
 1. Below 1180 px, no paper shows between the three places (Daily Dig, Ghost Rooms, Doodle Requests). Grass fills it all, from the Daily Dig hill line to the bottom of the page.
 2. The title, the Daily Dig sign and everything above the Daily Dig hill line stay exactly as now.

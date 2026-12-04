@@ -1,4 +1,4 @@
-# Implementation Plan: admin-access (backend)
+# Implementation Plan: admin (backend)
 
 **Goal:** Gate every admin page and procedure on a linked account, the env super-admin list or the staff allowlist, and TOTP at AAL2 inside an 8-hour window. Everyone else gets a plain 404 and `NOT_FOUND`.
 
@@ -33,15 +33,15 @@
 }
 ```
 
-| Task | Side | Needs                                   | Blocks                                     |
-| ---- | ---- | --------------------------------------- | ------------------------------------------ |
-| 1    | Both | nothing                                 | 4, 6                                       |
-| 2    | BE   | nothing                                 | 4                                          |
-| 3    | BE   | nothing                                 | 4, 6                                       |
-| 4    | BE   | 1, 2, 3                                 | 5, 6, admin-console tasks                  |
-| 5    | BE   | 4                                       | 7, frontend F1                             |
-| 6    | BE   | 4                                       | 7, admin-console frontend F9               |
-| 7    | BE   | 5, 6, platform local Supabase with TOTP | frontend F1, every admin-console UI ticket |
+| Task | Side | Needs                                   | Blocks                             |
+| ---- | ---- | --------------------------------------- | ---------------------------------- |
+| 1    | Both | nothing                                 | 4, 6                               |
+| 2    | BE   | nothing                                 | 4                                  |
+| 3    | BE   | nothing                                 | 4, 6                               |
+| 4    | BE   | 1, 2, 3                                 | 5, 6, admin tasks                  |
+| 5    | BE   | 4                                       | 7, frontend F1                     |
+| 6    | BE   | 4                                       | 7, admin frontend F9               |
+| 7    | BE   | 5, 6, platform local Supabase with TOTP | frontend F1, every admin UI ticket |
 
 ## Tasks
 
@@ -64,7 +64,7 @@
   - _Requirements: 1.5, 3.8, 9.4, 9.5, 9.6, 9.7_
 
 - [x] 4. (BE) Admin procedures, gate probe and the admin feature
-  - Files: `src/server/auth/admin.ts`, `src/server/auth/admin.test.ts`, `src/server/api/trpc.ts`, `src/server/api/rate-limit.ts`, `src/server/api/trpc.db.test.ts`, `src/server/api/procedures.db.test.ts`, create `src/server/api/admin-gate.db.test.ts`; run `make new-feature name=admin`; create `src/features/admin/server/router.ts` and `src/features/admin/server/requests.ts` from `src/features/ad-bounties/server/admin-router.ts`, then delete that file; `src/server/api/root.ts`; `src/features/feedback/server/router.ts` (delete `listAll`; admin-console backend B8 adds `admin.feedback.list`)
+  - Files: `src/server/auth/admin.ts`, `src/server/auth/admin.test.ts`, `src/server/api/trpc.ts`, `src/server/api/rate-limit.ts`, `src/server/api/trpc.db.test.ts`, `src/server/api/procedures.db.test.ts`, create `src/server/api/admin-gate.db.test.ts`; run `make new-feature name=admin`; create `src/features/admin/server/router.ts` and `src/features/admin/server/requests.ts` from `src/features/ad-bounties/server/admin-router.ts`, then delete that file; `src/server/api/root.ts`; `src/features/feedback/server/router.ts` (delete `listAll`; admin backend B8 adds `admin.feedback.list`)
   - Produces: `listedRole`, `adminStep`, `ADMIN_SESSION_MS`; `adminProcedure` and `superAdminProcedure` on `publicProcedure` with `NOT_FOUND`, a JSON log line and an `access.denied` audit row on refusal; `limits.admin` at 60 per minute; `ctx.adminRole`; `admin.whoami`; the six existing Request admin routes under the new router with unchanged names; no `adminProcedure` left outside the `admin` router; the gate test iterating `routeContract`
   - Proof: `bun run test src/server/api/admin-gate.db.test.ts`
   - _Requirements: 1.1, 1.2, 1.4, 4.6, 4.7, 6.4, 6.5, 6.6, 6.7, 6.8, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 10.1, 10.2, 10.3, 10.4, 10.5, 10.7_
@@ -95,7 +95,7 @@
 
 **Tech Stack:** TypeScript strict, tRPC 11, Drizzle, Postgres, Supabase admin API, Vitest.
 
-**Spec:** [requirements.md](requirements.md) and [design.md](design.md). Gate and audit writer: [admin-access tasks](../admin/tasks-backend.md). Frontend: [tasks-frontend.md](tasks-frontend.md).
+**Spec:** [requirements.md](requirements.md) and [design.md](design.md). Gate and audit writer: [admin tasks](../admin/tasks-backend.md). Frontend: [tasks-frontend.md](tasks-frontend.md).
 
 **Owner:** Weishen (`@weishenl`). Contract tasks are reviewed by both owners.
 
@@ -120,18 +120,18 @@
 }
 ```
 
-| Task | Side | Needs                                                      | Blocks      |
-| ---- | ---- | ---------------------------------------------------------- | ----------- |
-| B1   | Both | admin-access task 1                                        | all         |
-| B2   | BE   | B1, admin-access task 3                                    | B3 to B10   |
-| B3   | BE   | B2, daily-dig override table and rule                      | frontend F3 |
-| B4   | BE   | B2, ad-bounties reference pictures and OpenSkill ranking   | frontend F4 |
-| B5   | BE   | B2, room-realtime-do admin endpoints                       | frontend F5 |
-| B6   | BE   | B2, sponsor-and-cosmetics catalogue table, power-ups table | frontend F6 |
-| B7   | BE   | B2                                                         | frontend F7 |
-| B8   | BE   | B2                                                         | frontend F8 |
-| B9   | BE   | B2, payments-provider-port Orders                          | frontend F2 |
-| B10  | BE   | B2, payments-provider-port reconcile, feature-flags reader | frontend F9 |
+| Task | Side | Needs                                                    | Blocks      |
+| ---- | ---- | -------------------------------------------------------- | ----------- |
+| B1   | Both | admin task 1                                             | all         |
+| B2   | BE   | B1, admin task 3                                         | B3 to B10   |
+| B3   | BE   | B2, daily-dig override table and rule                    | frontend F3 |
+| B4   | BE   | B2, ad-bounties reference pictures and OpenSkill ranking | frontend F4 |
+| B5   | BE   | B2, room-realtime-do admin endpoints                     | frontend F5 |
+| B6   | BE   | B2, sponsor catalogue table, power-ups table             | frontend F6 |
+| B7   | BE   | B2                                                       | frontend F7 |
+| B8   | BE   | B2                                                       | frontend F8 |
+| B9   | BE   | B2, payments Orders                                      | frontend F2 |
+| B10  | BE   | B2, payments reconcile, feature-flags reader             | frontend F9 |
 
 ### Tasks
 

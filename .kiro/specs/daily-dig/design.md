@@ -68,11 +68,11 @@ Pure modules and server code under `src/features/daily-dig/`. Pure modules have 
 
 `themes.ts` moves into the contract data module, and `rarity.ts` (live share-based strata) is deleted with its tests; nothing reads a share to score (S50). `rotation.ts` holds the date shuffle. Delete `promptForDate`, `ROTATION`, `HAUNTED_WEEK` and `WILDCARDS` from `schedule.ts`.
 
-Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16) and `src/app/daily/page.tsx`. `src/server/api/root.ts` already registers `daily: dailyRouter`; this spec never edits `root.ts`. `admin.themeFailRates`, `admin.daily.schedule`, `admin.daily.override` and `admin.daily.clearOverride` belong to admin-console; they call `themeFailRates`, `scheduleForDate` and `overridePrompt` from `~/features/daily-dig/server`.
+Outside the folder: `scripts/seed-daily-demo.ts` (planned, R16) and `src/app/daily/page.tsx`. `src/server/api/root.ts` already registers `daily: dailyRouter`; this spec never edits `root.ts`. `admin.themeFailRates`, `admin.daily.schedule`, `admin.daily.override` and `admin.daily.clearOverride` belong to admin; they call `themeFailRates`, `scheduleForDate` and `overridePrompt` from `~/features/daily-dig/server`.
 
 ### Exports for other specs
 
-The contract package exports the prompt data, `TIER_METRES`, `TIER_ROOM_BONUS`, `tierOf`, `themeById` and `roomEligible`. `unusedClasses` and `pickNextTheme` sit in the same package, are specified by recognition-and-confirm Requirement 5 and are built by ghost-rooms; daily-dig does not call them. The daily-dig barrel exports `scheduleForDate`, `validDay` and the rotation constants for admin-console's form checks.
+The contract package exports the prompt data, `TIER_METRES`, `TIER_ROOM_BONUS`, `tierOf`, `themeById` and `roomEligible`. `unusedClasses` and `pickNextTheme` sit in the same package, are specified by recognition-and-confirm Requirement 5 and are built by ghost-rooms; daily-dig does not call them. The daily-dig barrel exports `scheduleForDate`, `validDay` and the rotation constants for admin's form checks.
 
 ### Imports from other specs
 
@@ -84,9 +84,9 @@ The contract package exports the prompt data, `TIER_METRES`, `TIER_ROOM_BONUS`, 
 | `~/features/power-ups`                                | `PowerUpButton`, `useDailyPowerUp` (`onOpen`, `onCancel`, `onApplied(roundMs)`), which drives the `RedeemDialog` of `~/shared/components/crayon/redeem-dialog` (shop-and-profile) | R17                |
 | `~/shared/components/ad-slot` (app-shell-and-comfort) | `AdSlot`, `AD_SLOTS` with `daily-side` and `daily-bottom`                                                                                                                         | R19                |
 | platform                                              | `players`, `dailyPrompts`, `dailySubmissions` tables, `protectedProcedure`, `limits`                                                                                              | R1 to R10          |
-| sponsor-and-cosmetics                                 | `earnPlayPoints` from `~/features/points`, which applies the caps                                                                                                                 | R10                |
+| sponsor                                               | `earnPlayPoints` from `~/features/points`, which applies the caps                                                                                                                 | R10                |
 | power-ups                                             | `power_up_uses` read for `assisted` and `powerUp` per round                                                                                                                       | R8.5 to R8.7       |
-| sponsor-and-cosmetics                                 | The equipped tool of the player, for the dig sprite and the core-break quirk                                                                                                      | R15.4              |
+| sponsor                                               | The equipped tool of the player, for the dig sprite and the core-break quirk                                                                                                      | R15.4              |
 
 If a name differs when the other spec lands, change the import, not this spec.
 
@@ -160,11 +160,11 @@ Steps 5 to 8 run only for the winner of step 4.
 1. `BAD_REQUEST` for an invalid date or when `validDay(themeIds)` fails; the error message names the reason. Any valid date may be overridden, today included, while it has no stored round.
 2. In one transaction, lock the `daily_prompts` row of the date if it exists, then count `daily_submissions` for the date. Any row gives `CONFLICT`.
 3. Upsert the row with the 7 ids and `challenge = themeIds.some((id) => themeById(id)?.pool === "wildcard")`.
-4. Return the row. `actorId` is passed through for admin-console's audit row and is not stored here.
+4. Return the row. `actorId` is passed through for admin's audit row and is not stored here.
 
 The lock in step 2 and the submit's `ensurePrompt` insert serialise on the row, so a submit and an override of the same date cannot both win.
 
-`clearOverride(db, { date, actorId })` runs the same steps with `scheduleForDate(date)` as the theme ids. `scheduleView(db, { from, to })` reads the stored rows and a per-date count of stored rounds in one query, fills the other dates from `scheduleForDate`, and sets `played` when the count is above 0. A stored row whose ids differ from the rotation has `source: "override"`. Who set it and when come from admin-console's audit rows.
+`clearOverride(db, { date, actorId })` runs the same steps with `scheduleForDate(date)` as the theme ids. `scheduleView(db, { from, to })` reads the stored rows and a per-date count of stored rounds in one query, fills the other dates from `scheduleForDate`, and sets `played` when the count is above 0. A stored row whose ids differ from the rotation has `source: "override"`. Who set it and when come from admin's audit rows.
 
 ### Procedures (R6, R8, R13)
 
@@ -309,7 +309,7 @@ Daily-dig has no retention code. The platform's `runRetention(db, now)` clears `
 | No session                                                 | `UNAUTHORIZED`                               | The app signs in anonymously and retries once |
 | Bad input, date out of range, chart for a date after today | `BAD_REQUEST`                                | Discard pending, show error (R12.5)           |
 | Chart for a round the player has not submitted             | `FORBIDDEN`                                  | Show the start screen of that round           |
-| Override of a played date                                  | `CONFLICT`                                   | admin-console shows the reason                |
+| Override of a played date                                  | `CONFLICT`                                   | admin shows the reason                        |
 | Rate limit                                                 | `TOO_MANY_REQUESTS` with `retryAfterSeconds` | Wait, retry (R12.4)                           |
 | Network failure                                            | none (fetch error)                           | Offline state, retry (R12.1)                  |
 | Database error                                             | `INTERNAL_SERVER_ERROR`                      | Offline state, retry                          |

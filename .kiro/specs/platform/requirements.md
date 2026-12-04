@@ -23,7 +23,7 @@ Source rows: T3, T3b, T3c, T4, T5, T6, T10, T11 in `.kiro/specs/TRACKER.md`. Pro
 - Route bodies, game rules, tier data, vote rating maths, moderation calls.
 - Room message formats and turn rules ([room-realtime-do](../room-realtime-do/requirements.md)).
 - Prompt data, tiers and the outcome rules ([recognition-and-confirm](../recognition-and-confirm/requirements.md) Requirement 5, [daily-dig](../daily-dig/requirements.md)). The platform owns only the tables.
-- Admin allowlist, TOTP and the admin screens ([admin-access](../admin/requirements.md), [admin-console](../admin/requirements.md)).
+- Admin allowlist, TOTP and the admin screens ([admin](../admin/requirements.md), [admin](../admin/requirements.md)).
 - Email and password login (`experience.md`: Out).
 - Any UI. The "Save your bones" modal belongs to the UI work; this spec provides the functions it calls.
 
@@ -73,12 +73,12 @@ _As a first-time visitor, I want to play without pressing anything, and later sa
 
 _As a pillar builder, I want one procedure per access level, so that a route's rule is visible in its declaration._
 
-3.1 THE SYSTEM SHALL provide `publicProcedure` (no identity needed), `protectedProcedure` (guest or better), `linkedProcedure` (linked or admin), `adminProcedure` (Staff or Super_Admin at AAL2) and `superAdminProcedure` (Super_Admin at AAL2), as admin-access Requirement 8 defines the last two.
+3.1 THE SYSTEM SHALL provide `publicProcedure` (no identity needed), `protectedProcedure` (guest or better), `linkedProcedure` (linked or admin), `adminProcedure` (Staff or Super_Admin at AAL2) and `superAdminProcedure` (Super_Admin at AAL2), as admin Requirement 8 defines the last two.
 3.2 A session SHALL be `linked` exactly when the verified token's `is_anonymous` claim is `false`. A token without the claim SHALL count as not linked.
-3.3 THE SYSTEM SHALL NOT take an admin role from token claims. `adminProcedure` resolves the role from `SUPER_ADMIN_USER_IDS` and the `admin_allowlist` table on each request ([admin-access](../admin/requirements.md), Requirement 1).
+3.3 THE SYSTEM SHALL NOT take an admin role from token claims. `adminProcedure` resolves the role from `SUPER_ADMIN_USER_IDS` and the `admin_allowlist` table on each request ([admin](../admin/requirements.md), Requirement 1).
 3.4 IF a caller has no session on a `protectedProcedure` or `linkedProcedure` THEN THE SYSTEM SHALL reject with `UNAUTHORIZED`.
 3.5 IF a guest calls a `linkedProcedure` THEN THE SYSTEM SHALL reject with `FORBIDDEN` and the message `Link your account to do this`.
-3.6 IF a caller who is not an admin calls an `adminProcedure` THEN THE SYSTEM SHALL reject with `NOT_FOUND` ([admin-access](../admin/requirements.md), Requirement 6).
+3.6 IF a caller who is not an admin calls an `adminProcedure` THEN THE SYSTEM SHALL reject with `NOT_FOUND` ([admin](../admin/requirements.md), Requirement 6).
 3.7 THE SYSTEM SHALL NOT define `TRUST_IDENTITY_HEADER` in `src/shared/config/env.js`, `.env.example`, `README.md` or the boot guard, and tests SHALL inject a session into the tRPC context through a helper.
 
 ### 4. tRPC router skeleton (T3c)
@@ -102,7 +102,7 @@ _As a pillar builder, I want every route named and guarded before I write its bo
 
 _As the operator, I want per-player limits on every route, so that one client cannot flood the database._
 
-5.1 THE SYSTEM SHALL export one set of limits as `limits.<class>` middleware from `src/server/api/rate-limit.ts`, limiting per caller id (client IP when there is no session), as follows: dailySubmit 10 per minute; vote 30 per minute; adSubmit 5 per hour; roomCreate 10 per 10 minutes; read 120 per minute; shop 20 per hour; admin 60 per minute (admin-access Requirement 8).
+5.1 THE SYSTEM SHALL export one set of limits as `limits.<class>` middleware from `src/server/api/rate-limit.ts`, limiting per caller id (client IP when there is no session), as follows: dailySubmit 10 per minute; vote 30 per minute; adSubmit 5 per hour; roomCreate 10 per 10 minutes; read 120 per minute; shop 20 per hour; admin 60 per minute (admin Requirement 8).
 5.2 All routes of class `read` SHALL share one bucket per caller, not one bucket per route.
 5.3 Routes of class `write` (unlisted in T4) SHALL be limited to 30 per minute per caller. (Assumption A4.) The full set is: read 120/min, dailySubmit 10/min, vote 30/min, adSubmit 5/hour, roomCreate 10 per 10 min, shop 20/hour, write 30/min, admin 60/min.
 5.7 Pillar specs SHALL use `.use(limits.<class>)` only and SHALL NOT build their own limiter.
@@ -126,15 +126,15 @@ _As a pillar builder, I want the tables to exist with their constraints, so that
 6.10 THE SYSTEM SHALL hold no class-pool table and no per-class counter table; tiers are fixed data in the contract package (decisions S50).
 6.11 THE SYSTEM SHALL add the storage below through the named spec's schema ticket, built by the Backend_Owner with `make db-generate`, and with row-level security on and no policy.
 
-| Storage                                                                                                                       | Spec and source                        |
-| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `admin_allowlist` and the append-only `admin_audit`                                                                           | admin-access design, "Tables"          |
-| `campaigns` with `entry_points`, `campaign_places`, `campaign_images`; `ad_entries.mu`, `sigma`, `place`; `votes.winner_side` | ad-bounties Requirement 15             |
-| `cosmetics`, `player_equipped` and the `inventory` columns `cosmetic_id`, `source`, `order_id`, `revoked_at`, `suspended_at`  | sponsor-and-cosmetics design, "Tables" |
-| `power_ups`, the append-only `power_up_ledger` and `power_up_uses`; a ranked use marks the run (`assisted`)                   | power-ups design, "Tables"             |
-| a date override rewrites that date's `daily_prompts` row; no extra table                                                      | daily-dig Requirement 18               |
-| `player_bans`, `feedback.handled_at` and `handled_by`, `product_events`, `item_art`                                           | admin-console design, "Data"           |
-| Orders for sponsor purchases                                                                                                  | payments-provider-port                 |
+| Storage                                                                                                                       | Spec and source            |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `admin_allowlist` and the append-only `admin_audit`                                                                           | admin design, "Tables"     |
+| `campaigns` with `entry_points`, `campaign_places`, `campaign_images`; `ad_entries.mu`, `sigma`, `place`; `votes.winner_side` | ad-bounties Requirement 15 |
+| `cosmetics`, `player_equipped` and the `inventory` columns `cosmetic_id`, `source`, `order_id`, `revoked_at`, `suspended_at`  | sponsor design, "Tables"   |
+| `power_ups`, the append-only `power_up_ledger` and `power_up_uses`; a ranked use marks the run (`assisted`)                   | power-ups design, "Tables" |
+| a date override rewrites that date's `daily_prompts` row; no extra table                                                      | daily-dig Requirement 18   |
+| `player_bans`, `feedback.handled_at` and `handled_by`, `product_events`, `item_art`                                           | admin design, "Data"       |
+| Orders for sponsor purchases                                                                                                  | payments                   |
 
 | Table               | Key fields                                                                                                                                                                                                                                                                                                                                                                                                           | Constraints                                                                                                                                                             | Retention                                             |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -183,19 +183,19 @@ _As a player, I want my points to be correct, so that I can trust what I can buy
 9.5 THE SYSTEM SHALL provide `spendPoints(tx, { playerId, cost, reason, refKey? })` that, in one transaction, locks the player's `players` row, reads the balance, and inserts a negative-delta row only when balance is at least `cost`.
 9.6 IF the balance is lower than `cost` THEN `spendPoints` SHALL insert nothing and return `{ ok: false, balance }`.
 9.7 For any sequence of earns and spends, including spends running at the same time, THE SYSTEM SHALL keep every player's balance at or above 0 (T10, property P1).
-9.8 WHEN a purchase route succeeds THE SYSTEM SHALL record the ledger row and the item grant in the same transaction, and a repeat with the same idempotency key SHALL charge once. The purchase routes are `cosmetics.buy` ([sponsor-and-cosmetics](../sponsor/requirements.md)), and `powerups.buy` and `powerups.use` ([power-ups](../power-ups/requirements.md)).
+9.8 WHEN a purchase route succeeds THE SYSTEM SHALL record the ledger row and the item grant in the same transaction, and a repeat with the same idempotency key SHALL charge once. The purchase routes are `cosmetics.buy` ([sponsor](../sponsor/requirements.md)), and `powerups.buy` and `powerups.use` ([power-ups](../power-ups/requirements.md)).
 9.9 A purchase route SHALL charge the price stored on the server for the item and SHALL ignore any client-supplied price.
 9.10 Points SHALL NOT be convertible into money or goods anywhere in the platform; they buy power-ups and cosmetics only (S17).
-9.11 THE SYSTEM SHALL export a `LEDGER_REASONS` constant from `src/features/points/server/ledger.ts` that lists these reasons: `daily` and `daily_streak` (daily-dig), `ad_approved` and `ad_place` (ad-bounties), `room_answer` and `room_win` (ghost-rooms), `shop_purchase` (`cosmetics.buy`), `powerup_purchase` and `powerup_refund` (power-ups), `sponsor_bonus` and `sponsor_bonus_revoke` (sponsor-and-cosmetics), `ad_vote` (ad-bounties), `guest_merge` (app-shell-and-comfort), and `admin_adjust` (admin-console). `earnPoints` and `spendPoints` SHALL reject a `reason` not in it.
+9.11 THE SYSTEM SHALL export a `LEDGER_REASONS` constant from `src/features/points/server/ledger.ts` that lists these reasons: `daily` and `daily_streak` (daily-dig), `ad_approved` and `ad_place` (ad-bounties), `room_answer` and `room_win` (ghost-rooms), `shop_purchase` (`cosmetics.buy`), `powerup_purchase` and `powerup_refund` (power-ups), `sponsor_bonus` and `sponsor_bonus_revoke` (sponsor), `ad_vote` (ad-bounties), `guest_merge` (app-shell-and-comfort), and `admin_adjust` (admin). `earnPoints` and `spendPoints` SHALL reject a `reason` not in it.
 9.13 THE SYSTEM SHALL export `earnPoints`, `spendPoints`, `balanceOf`, `pointsEarnedOn`, `LEDGER_REASONS` and the types `Tx` and `LedgerReason` from the feature barrel `src/features/points/index.ts` (planned). Code under `src/features/**` SHALL import them only as `~/features/points` (the `feature-no-deep-imports` rule); `src/server/**` and `scripts/` may import `~/features/points/server/ledger` directly.
-9.12 THE SYSTEM SHALL export `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`. It SHALL return the sum of the player's ledger `delta` values whose `reason` is in `reasons` and whose `created_at` falls on that UTC calendar day (0 when there are none). It is read-only. `earnPlayPoints` of sponsor-and-cosmetics calls it to cap Play_Points per Cap_Group and per day, which caps room points at `ROOM_POINTS_DAILY_MAX` (300) per player per UTC day (ghost-rooms Requirement 15.5 to 15.7).
+9.12 THE SYSTEM SHALL export `pointsEarnedOn(tx, playerId, reasons, utcDate)` next to `earnPoints`. It SHALL return the sum of the player's ledger `delta` values whose `reason` is in `reasons` and whose `created_at` falls on that UTC calendar day (0 when there are none). It is read-only. `earnPlayPoints` of sponsor calls it to cap Play_Points per Cap_Group and per day, which caps room points at `ROOM_POINTS_DAILY_MAX` (300) per player per UTC day (ghost-rooms Requirement 15.5 to 15.7).
 
 ### 10. Environment and documentation
 
 _As a new teammate, I want every variable listed once, so that setup is copy and paste._
 
 10.1 THE SYSTEM SHALL read every variable of the Requirement 14 matrix through `src/shared/config/env.js`, with server-only variables under `server` and only `NEXT_PUBLIC_*` variables under `client`.
-10.2 `CRON_SECRET` guards the cron routes. `SUPER_ADMIN_USER_IDS` is the only variable that lists user ids (S33). `ADMIN_SESSION_SECRET` signs the `__Host-os_admin` cookie set after TOTP (admin-access Requirement 5). No variable named `ADMIN_USER_IDS` SHALL exist.
+10.2 `CRON_SECRET` guards the cron routes. `SUPER_ADMIN_USER_IDS` is the only variable that lists user ids (S33). `ADMIN_SESSION_SECRET` signs the `__Host-os_admin` cookie set after TOTP (admin Requirement 5). No variable named `ADMIN_USER_IDS` SHALL exist.
 10.3 IF any variable whose name starts with `NEXT_PUBLIC_` contains the service role key THEN `make policy` or a unit test SHALL fail. (Test: the env module never lists `SUPABASE_SERVICE_ROLE_KEY` under `client`.)
 10.4 `.env.example` and the `DEVELOPMENT.md` env table SHALL match `env.js` exactly; a change to a variable updates all three in one task.
 10.5 New direct dependencies SHALL have their rationale in the pull request description, as `AGENTS.md` and ADR 0003 require.

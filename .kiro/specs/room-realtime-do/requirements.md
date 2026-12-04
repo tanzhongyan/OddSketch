@@ -14,7 +14,7 @@ Related specs, one line each:
 - [recognition-and-confirm](../recognition-and-confirm/requirements.md): inference rates and the top-1 guess.
 - [daily-dig](../daily-dig/prompt-themes.md): the fixed prompt data module the Room_DO imports.
 - [power-ups](../power-ups/requirements.md): the Purchase_Proof format, the `powerups.use` route that returns it, the reject reasons and the void route that refunds a rejected proof.
-- [admin-console](../admin/requirements.md): the room screens that call the admin endpoints of Requirement 9.
+- [admin](../admin/requirements.md): the room screens that call the admin endpoints of Requirement 9.
 
 ## Glossary
 
@@ -187,7 +187,7 @@ Related specs, one line each:
 2. WHEN a room is closed, THE Room_DO SHALL send every connection `{ type: "error", code: "room_closed" }`, close every socket with `room_closed` (4010), remove its card, record no match result and clear its storage.
 3. WHEN a player is kicked, THE Room_DO SHALL close that player's sockets with `kicked` (4003), mark the player out, and refuse that user id for the rest of the room's life.
 4. WHEN `GET /rooms/<CODE>/view` names a live room, THE Room_DO SHALL answer `adminRoomViewSchema`: host, settings, phase, Room_Name and each player's handle, hearts and linked state; an unknown code SHALL answer 404.
-5. THE app SHALL call these endpoints only from `admin.*` procedures and SHALL write an audit row for each close and kick (admin-access).
+5. THE app SHALL call these endpoints only from `admin.*` procedures and SHALL write an audit row for each close and kick (admin).
 
 ## Design rationale: cost model
 

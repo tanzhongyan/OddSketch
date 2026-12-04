@@ -1,4 +1,4 @@
-# Requirements: sponsor-and-cosmetics
+# Requirements: sponsor
 
 ## Introduction
 
@@ -8,10 +8,10 @@ Related specs:
 
 - [shop-and-profile](../shop-and-profile/requirements.md): the shop and profile screens.
 - [power-ups](../power-ups/requirements.md): power-up prices, use, and the daily free power-up a cosmetic grants.
-- [payments-provider-port](../payments/requirements.md): checkout, refunds, disputes and the entitlement hooks.
+- [payments](../payments/requirements.md): checkout, refunds, disputes and the entitlement hooks.
 - [feature-flags](../feature-flags/requirements.md): the `cosmetics_shop` and `sponsor_page` switches.
-- [admin-console](../admin/requirements.md): the screens where staff edit the catalogue.
-- [admin-access](../admin/requirements.md): the audit log every admin write goes to.
+- [admin](../admin/requirements.md): the screens where staff edit the catalogue.
+- [admin](../admin/requirements.md): the audit log every admin write goes to.
 - [adblock-monetisation](../adblock-monetisation/requirements.md): the house card that links to the sponsor page.
 - [ad-bounties](../ad-bounties/requirements.md): Request prizes (A32).
 - [platform](../platform/requirements.md): the points ledger and its `LEDGER_REASONS`.
@@ -162,7 +162,7 @@ Owners (A20): Weishen builds the tables, routes and entitlement hook. Zhong Yan 
 4. WHILE any Inventory_Row exists for an item, THE server SHALL refuse a change of its kind or Obtain, and SHALL refuse to delete it.
 5. WHEN staff retire an item, THE shop SHALL stop listing it for players who do not own it, and owners SHALL keep it.
 6. WHEN staff grant an `event` item to a player, THE server SHALL create an Inventory_Row with source `event`.
-7. THE server SHALL write every catalogue change and event grant to the admin audit log in the same transaction (admin-access).
+7. THE server SHALL write every catalogue change and event grant to the admin audit log in the same transaction (admin).
 8. An item id SHALL be a lower-case slug of at most 64 characters and SHALL never be reused.
 
 ### Requirement 9: Request prizes

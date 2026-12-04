@@ -65,7 +65,7 @@
 | 19   | Both | 4, 6, the contract ticket of each spec named in its sub-task        | 24, 26, room-realtime-do 1 and 7 |
 | 20   | Both | recognition-and-confirm task 7                                      |                                  |
 | 24   | BE   | 19.3                                                                |                                  |
-| 26   | Room | 19.4                                                                | ghost-rooms 9, admin-console B5  |
+| 26   | Room | 19.4                                                                | ghost-rooms 9, admin B5          |
 | 27   | BE   | 8                                                                   | 31                               |
 | 28   | Room | room-realtime-do task 3                                             | 31                               |
 | 29   | BE   | room-realtime-do task 6 on `main`                                   |                                  |
@@ -116,7 +116,7 @@
   - Produces: the schemas of the design tables for `daily`, `rooms`, `ads`, `votes`, `points`, `admin` and `feedback`, and `routeContract` with one key per browser-facing procedure (the `example.*` procedures are excluded); cosmetics and profile route names follow the K3 answer
   - Proof: `make verify`
   - _Requirements: 1.1, 1.7, 1.8_
-  - Contract half done: `api/{daily,rooms,requests,points,cosmetics,profile,admin,feedback,common,routes}.ts` with `routeContract` (28 routes, each with kind, level and limit class), the error tables, tests in `api/api.test.ts` and `errors.test.ts`. K1 to K3 default answers are applied. The feature `schemas/` moves and the router switch are task 11 (BE) with `tasks-backend.md` B4, B5 and B8; feedback moves with app-shell-and-comfort task 7. The admin level, limit and `whoami` changes are admin-access backend task 1.
+  - Contract half done: `api/{daily,rooms,requests,points,cosmetics,profile,admin,feedback,common,routes}.ts` with `routeContract` (28 routes, each with kind, level and limit class), the error tables, tests in `api/api.test.ts` and `errors.test.ts`. K1 to K3 default answers are applied. The feature `schemas/` moves and the router switch are task 11 (BE) with `tasks-backend.md` B4, B5 and B8; feedback moves with app-shell-and-comfort task 7. The admin level, limit and `whoami` changes are admin backend task 1.
 
 - [x] 7. (Both) Fixtures, scripted match and fake channel
   - Files: create `packages/shared/contract/fixtures/routes.ts`, `fixtures/messages.ts`, `fixtures/scripted-match.ts`, `fixtures/fixtures.test.ts`, `testing/fake-channel.ts`, `testing/fake-channel.test.ts`
@@ -233,12 +233,12 @@
 
 - [x] 17.4 (FE) ShopPort
   - Files: create `src/features/shop/trpc-ports.ts`, `trpc-ports.test.ts`; modify `src/features/shop/ports-provider.tsx`
-  - Needs: sponsor-and-cosmetics S4, power-ups backend B4
+  - Needs: sponsor S4, power-ups backend B4
   - Proof: `bun run test:unit src/features/shop/trpc-ports.test.ts`
 
 - [x] 17.5 (FE) ProfilePort
   - Files: modify `src/features/shop/trpc-ports.ts`, `trpc-ports.test.ts`
-  - Needs: sponsor-and-cosmetics S5
+  - Needs: sponsor S5
   - Produces: `me` from `profile.me`, `history` from `daily.history`, `streak` from `daily.summary` of the latest played date
   - Proof: `bun run test:unit src/features/shop/trpc-ports.test.ts`
 
@@ -261,10 +261,10 @@
 
 - [x] 19.3 (Both) Sponsor and flags
   - Files: create `packages/shared/contract/api/sponsor.ts`, `api/flags.ts`; modify `api/routes.ts`, `errors.ts` (`feature_disabled`), `fixtures/routes.ts`
-  - Needs: sponsor-and-cosmetics S1 (the cosmetics shapes and `not_for_sale`), payments-provider-port and feature-flags designs
+  - Needs: sponsor S1 (the cosmetics shapes and `not_for_sale`), payments and feature-flags designs
   - Produces: `sponsor.checkout` input `{ tier, ageConfirmed: z.literal(true) }`, so a call without the age tick fails the schema (S67)
   - Proof: `bun run test:unit packages/shared/contract`
-  - Done: `SPONSOR_TIER_IDS`, `sponsorTierViewSchema`, the `sponsor.tiers` and `sponsor.checkout` shapes, `FLAG_REGISTRY` (the feature-flags registry, both safe-off) and `flagsSchema`. `SponsorTierView.cosmetic` uses today's `cosmeticSchema`; sponsor-and-cosmetics S1 (rarities, Obtain, `not_for_sale`) is still open and updates it in place.
+  - Done: `SPONSOR_TIER_IDS`, `sponsorTierViewSchema`, the `sponsor.tiers` and `sponsor.checkout` shapes, `FLAG_REGISTRY` (the feature-flags registry, both safe-off) and `flagsSchema`. `SponsorTierView.cosmetic` uses today's `cosmeticSchema`; sponsor S1 (rarities, Obtain, `not_for_sale`) is still open and updates it in place.
 
 - [x] 19.4 (Both) Rooms: cap, admin endpoints, Worker bodies
   - Files: modify `packages/shared/contract/rates.ts` (`PUBLIC_ROOMS_MAX`), `api/rooms.ts` (`roomInitBodySchema`, `roomKickBodySchema`, `lobbyCardsResponseSchema`, `adminRoomViewSchema`), `room-state.ts` (`name` on the lobby card and the snapshot), `errors.ts` (`public_rooms_full`, `room_closed`, close codes `kicked` and `room_closed`), `fixtures/routes.ts`, `fixtures/messages.ts`
@@ -276,7 +276,7 @@
   - Files: modify `packages/shared/contract/api/daily.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`
   - Needs: daily-dig design (summary and history shapes, override rule), power-ups design (`assisted` and `powerUp` per round)
   - Proof: `bun run test:unit packages/shared/contract`
-  - Done: `assisted` on the summary and each history row, `powerUp` per summary round; `admin.daily.schedule`, `admin.daily.override` and `admin.daily.clearOverride` with `scheduleDaySchema` (`source` is `rotation` or `override`) and a 121-day read window (admin-console Requirement 2.1). The override schema checks 7 distinct ids; `validDay` in daily-dig checks the shared-class rule on the server. The admin limit class stays `read`/`write` until admin-access backend task 1 adds `admin`.
+  - Done: `assisted` on the summary and each history row, `powerUp` per summary round; `admin.daily.schedule`, `admin.daily.override` and `admin.daily.clearOverride` with `scheduleDaySchema` (`source` is `rotation` or `override`) and a 121-day read window (admin Requirement 2.1). The override schema checks 7 distinct ids; `validDay` in daily-dig checks the shared-class rule on the server. The admin limit class stays `read`/`write` until admin backend task 1 adds `admin`.
 
 - [x] 19.7 (Both) Requests: prizes, admin list, vote side
   - Files: modify `packages/shared/contract/api/requests.ts`, `api/admin.ts`, `api/routes.ts`, `fixtures/routes.ts`
@@ -312,7 +312,7 @@
 
 - [x] 26. (Room) Worker client
   - Files: create `src/server/worker-client.ts`, `src/server/worker-client.test.ts`; modify `src/shared/config/env.js` (`WORKER_URL`, `WORKER_SECRET`)
-  - Produces: the one Worker client, `workerClient.initRoom` and `lobbyCards` with `WORKER_SECRET_HEADER` and contract bodies, mapping a 409 `public_rooms_full` to a typed result. ghost-rooms task 9 builds `rooms.create` and `rooms.lookup` on it; admin-console B5 adds `roomView`, `closeRoom` and `kickPlayer`
+  - Produces: the one Worker client, `workerClient.initRoom` and `lobbyCards` with `WORKER_SECRET_HEADER` and contract bodies, mapping a 409 `public_rooms_full` to a typed result. ghost-rooms task 9 builds `rooms.create` and `rooms.lookup` on it; admin B5 adds `roomView`, `closeRoom` and `kickPlayer`
   - Proof: `bun run test:unit src/server/worker-client.test.ts`
   - _Requirements: 7.4, 9.4_
 

@@ -89,7 +89,7 @@ Types come from `packages/shared/contract`. fe-be-contract swaps the fixture ada
 | `too-poor`     | for sale, price over balance          | Need N more points (focusable, explains) | none               |
 | `redeemable`   | for sale, price within balance        | Redeem for N pts                         | RedeemDialog       |
 
-`saleState` is imported from `~/features/cosmetics` (sponsor-and-cosmetics) so the card and the server agree. An Offer uses only `guest-redeem`, `held-max`, `too-poor` and `redeemable`; it is never owned, so it can be redeemed again until the player holds `POWERUP_HELD_MAX`.
+`saleState` is imported from `~/features/cosmetics` (sponsor) so the card and the server agree. An Offer uses only `guest-redeem`, `held-max`, `too-poor` and `redeemable`; it is never owned, so it can be redeemed again until the player holds `POWERUP_HELD_MAX`.
 
 ## Card layout
 

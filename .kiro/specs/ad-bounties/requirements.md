@@ -23,8 +23,8 @@ Product sources: `GAME_DESIGN.md` (Pillar 3), `GAME_DESIGN.md` (F3, F4), `GAME_D
 
 - The stroke format, drawing limits, replay and canvas (canvas-engine). This spec imports `drawingSchema` and replay.
 - Table definitions, `linkedProcedure`, the points ledger and `earnPoints` (platform). This spec states needs in requirement 15.
-- Admin auth, the allowlist and the audit log (admin-access). The admin Requests screen and the request form (admin-console Requirement 4) and the moderation queue (admin-console Requirement 5).
-- The cosmetics catalogue and inventory rules (sponsor-and-cosmetics). This spec only creates an inventory row for a winner.
+- Admin auth, the allowlist and the audit log (admin). The admin Requests screen and the request form (admin Requirement 4) and the moderation queue (admin Requirement 5).
+- The cosmetics catalogue and inventory rules (sponsor). This spec only creates an inventory row for a winner.
 - The home page notice board (app-shell-and-comfort). This spec shares the cork board look with it.
 - The house card and impression rules of a billboard slot (adblock-monetisation Requirement 2).
 - The swap from the fixture port to tRPC (fe-be-contract).
@@ -214,7 +214,7 @@ _As the team, I want every drawing screened before voting, so that unsafe drawin
 10.8 `admin.reviewReports` SHALL list every reported drawing and every `pending` drawing, with its `campaignId`, report count, `latestReportAt`, state and strokes, most reported first, then oldest first, one cursor page at a time.
 10.11 `admin.restoreAd` SHALL move a drawing hidden by reports back to `approved`; any other source state SHALL reject with `CONFLICT`.
 10.9 THE SYSTEM SHALL read the OpenAI key only through `~/shared/config/env` and SHALL send the moderation service only one image per call.
-10.10 Every admin route SHALL answer `NOT_FOUND` to a non-admin and SHALL write its audit row as admin-access defines.
+10.10 Every admin route SHALL answer `NOT_FOUND` to a non-admin and SHALL write its audit row as admin defines.
 
 ### 11. Description and reference picture
 

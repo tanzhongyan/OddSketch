@@ -10,7 +10,7 @@
   - Needs a table from Server-A; `db-store.ts` logs a JSON line meanwhile
 - [x] 5. Add `@adyen/api-library` and swap the HMAC check (R1.7)
 - [x] 6. `ADYEN_*` and `PAYMENT_PROVIDER` in `env.js`, `.env.example`, `DEVELOPMENT.md`; register the provider (R1.4, R1.5, R1.8, R7.1)
-- [x] 7. Entitlement hook registered by sponsor-and-cosmetics (R4)
+- [x] 7. Entitlement hook registered by sponsor (R4)
 - [x] 8. Webhook route for the port: verify, record `webhook_events`, apply every event, answer `webhookAck` (R3.3-3.5)
 - [x] 9. Checkout creation with the idempotency key and rate limit (R2)
 - [x] 10. Move the Stripe adapter onto the port and run the contract tests against both (R1.6)
@@ -19,9 +19,9 @@
 
 ## From payments-one-port
 
-Repo /Users/weishen/NonSchool/Github/OddSketch, local main. Copy requirements.md, design.md and tasks.md into `.kiro/specs/payments/`. Test first: write each test, run it red, then write the code. Tick payments-provider-port tasks 5, 6, 8, 9, 10 and 11 when their parts land.
+Repo /Users/weishen/NonSchool/Github/OddSketch, local main. Copy requirements.md, design.md and tasks.md into `.kiro/specs/payments/`. Test first: write each test, run it red, then write the code. Tick payments tasks 5, 6, 8, 9, 10 and 11 when their parts land.
 
-Files you may change: `src/server/payments/**`, `src/app/api/webhooks/**`, `src/app/api/cron/payments-reconcile/route.ts`, `src/features/cosmetics/server/{sponsor.ts,entitlement.ts,index.ts}` and their tests, `src/features/admin/server/owner.ts` and its tests, `src/server/auth/supabase-admin.ts` (email field only), `src/server/db/schema.ts` (`webhook_events.order_id` only), the new drizzle migration and `drizzle/meta/*`, `package.json` and `bun.lock` (`@adyen/api-library` only), `ARCHITECTURE.md`, `DEVELOPMENT.md` and `.env.example` (Adyen webhook URL only), and the `.kiro/specs/payments/*` and `payments-provider-port/tasks.md` checkboxes. Nothing else. Never edit "(FE, Opus 5.5)" text.
+Files you may change: `src/server/payments/**`, `src/app/api/webhooks/**`, `src/app/api/cron/payments-reconcile/route.ts`, `src/features/cosmetics/server/{sponsor.ts,entitlement.ts,index.ts}` and their tests, `src/features/admin/server/owner.ts` and its tests, `src/server/auth/supabase-admin.ts` (email field only), `src/server/db/schema.ts` (`webhook_events.order_id` only), the new drizzle migration and `drizzle/meta/*`, `package.json` and `bun.lock` (`@adyen/api-library` only), `ARCHITECTURE.md`, `DEVELOPMENT.md` and `.env.example` (Adyen webhook URL only), and the `.kiro/specs/payments/*` and `payments/tasks.md` checkboxes. Nothing else. Never edit "(FE, Opus 5.5)" text.
 
 - [x] 1. Port types: `CheckoutRequest` (`cancelUrl`, `metadata`), `PortEvent` (`refundedTotalMinor`, `rawType`, `payload`), optional `resolveOrderId`. Refund property test in `apply.test.ts`, then the `apply.ts` change (R5).
 - [x] 2. Add `@adyen/api-library` ^32.3.0 (`bun add`). Move `port/adyen.ts` to `providers/adyen.ts` with `git mv`, plus its test. Swap the HMAC check to the library's `hmacValidator` and the calls to `PaymentLinksApi` behind the injected `AdyenLinks`. The existing 22 Adyen tests stay green (R1.5).
@@ -42,7 +42,7 @@ After the build: a separate full code review (this touches working Stripe code).
 
 ## From payments-stripe
 
-**Goal:** Make `stripeProvider.createCheckout` and `createBillingPortal` call Stripe through the client of the [payments-stripe-sdk](../payments/tasks.md) plan, add `STRIPE_SECRET_KEY`, and carry `clientReferenceId` on webhook events. No route or table is added.
+**Goal:** Make `stripeProvider.createCheckout` and `createBillingPortal` call Stripe through the client of the [payments](../payments/tasks.md) plan, add `STRIPE_SECRET_KEY`, and carry `clientReferenceId` on webhook events. No route or table is added.
 
 **Architecture:** `stripe-params.ts` validates `CheckoutParams` and maps them to the library's types. The client maps failures to a typed `PaymentProviderError`. The provider reads the key from `env` and calls the client. Tests inject a fake HTTP client; nothing reaches the network.
 
@@ -52,7 +52,7 @@ After the build: a separate full code review (this touches working Stripe code).
 
 ### Global Constraints
 
-- No tRPC or API route. No schema change. The `stripe` dependency belongs to the payments-stripe-sdk plan.
+- No tRPC or API route. No schema change. The `stripe` dependency belongs to the payments plan.
 - The secret key is read only via `{ env }` from `~/shared/config/env`, never logged, never in an error message.
 - Money is integer minor units. Currency is sent lowercased to Stripe.
 - `make knip` clean without ignores (cover new exports in tests); `make anti-slop`, `make lint`, `make typecheck` green.

@@ -34,15 +34,15 @@
 
 ## Task Dependency Graph
 
-| Task | Side | Needs                                                                                           | Blocks                      |
-| ---- | ---- | ----------------------------------------------------------------------------------------------- | --------------------------- |
-| 1    | Both | fe-be-contract tasks 3, 4 and 19                                                                | room-realtime-do tasks 1, 5 |
-| 2    | BE   | fe-be-contract task 3                                                                           | room-realtime-do task 1     |
-| 3    | BE   | daily-dig task 1                                                                                | room-realtime-do task 1     |
-| 4    | BE   | fe-be-contract task 4                                                                           | room-realtime-do task 1     |
-| 5    | BE   | fe-be-contract task 3                                                                           | room-realtime-do task 1     |
-| 9    | BE   | platform router stubs, fe-be-contract task 26, room-realtime-do task 6                          |                             |
-| 10   | BE   | platform `match_results`; sponsor-and-cosmetics S6 (`earnPlayPoints`); fe-be-contract task 19.8 | room-realtime-do task 8     |
+| Task | Side | Needs                                                                             | Blocks                      |
+| ---- | ---- | --------------------------------------------------------------------------------- | --------------------------- |
+| 1    | Both | fe-be-contract tasks 3, 4 and 19                                                  | room-realtime-do tasks 1, 5 |
+| 2    | BE   | fe-be-contract task 3                                                             | room-realtime-do task 1     |
+| 3    | BE   | daily-dig task 1                                                                  | room-realtime-do task 1     |
+| 4    | BE   | fe-be-contract task 4                                                             | room-realtime-do task 1     |
+| 5    | BE   | fe-be-contract task 3                                                             | room-realtime-do task 1     |
+| 9    | BE   | platform router stubs, fe-be-contract task 26, room-realtime-do task 6            |                             |
+| 10   | BE   | platform `match_results`; sponsor S6 (`earnPlayPoints`); fe-be-contract task 19.8 | room-realtime-do task 8     |
 
 The Worker, both Durable Objects and spike S2 are room-realtime-do tasks 3 to 7 and 10.
 

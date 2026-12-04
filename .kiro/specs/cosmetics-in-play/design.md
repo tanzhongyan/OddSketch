@@ -19,7 +19,7 @@
 
 ## Clashes with held plans
 
-- `daily-summary.tsx`: completion-page plan. `billboard-slot.tsx`, `pinned-drawing-slot.tsx`: home-billboards plan. `tool-dock.tsx`, room components: ghost-room-juice plan. This spec runs after those plans land.
+- `daily-summary.tsx`: completion-page plan. `billboard-slot.tsx`, `pinned-drawing-slot.tsx`: home-hill plan. `tool-dock.tsx`, room components: ghost-room-juice plan. This spec runs after those plans land.
 
 ## Checked against the drawing code (2026-12-03)
 

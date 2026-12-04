@@ -16,7 +16,7 @@
 - Auth levels and limit classes exactly as requirement 14.1. This plan adds no route and no limit.
 - Route inputs and outputs use the contract schemas from `packages/shared/contract/api/requests.ts` and `admin.ts`. Errors carry the contract app codes (`request_not_open`, `link_required`, `reference_image_invalid`, `moderation_flagged`, `moderation_unavailable`).
 - Voter, artist and reporter ids come from the session. The winner's side comes from `duelSides` on the server.
-- Points move only through `earnPlayPoints` from `~/features/points` (sponsor-and-cosmetics S6): `ad_approved` (the Request's entry points) and `ad_place` (a place's points), each with ref key = ad id, and `ad_vote` (`VOTE_POINTS` per counted vote) with ref key = campaign id.
+- Points move only through `earnPlayPoints` from `~/features/points` (sponsor S6): `ad_approved` (the Request's entry points) and `ad_place` (a place's points), each with ref key = ad id, and `ad_vote` (`VOTE_POINTS` per counted vote) with ref key = campaign id.
 - `openskill` is imported only by `ABD/lib/ratings.ts`. The barrel never exports it.
 - `*.test.ts` has no database. `*.db.test.ts` runs on compose Postgres: `docker compose up -d postgres` and `make db-migrate` first.
 - Commands. One unit file: `bun run test:unit <file>`. One db file: `bun run test --project=db <file>`.
@@ -122,7 +122,7 @@
 
 - [x] 15. Submit and entry points
   - Files: modify `ABD/server/ads.ts` (`submitAd`), `ABD/server/admin.ts` (`approveAd`), `ABD/server/ads.db.test.ts`
-  - Needs: sponsor-and-cosmetics S6 (`earnPlayPoints`)
+  - Needs: sponsor S6 (`earnPlayPoints`)
   - Produces: `submitAd` rejects outside the draw window with `request_not_open`. The first approval, from `moderateAd` or `approveAd`, pays the Request's `entry_points` with `ad_approved` through `earnPlayPoints`. It pays nothing at 0.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/ads.db.test.ts`
   - _Requirements: 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 8.6, 10.4_
@@ -135,7 +135,7 @@
 
 - [x] 17. Close step with prizes
   - Files: modify `ABD/server/campaigns.ts` (`closeCampaign` replaces `pinCampaign`; `advanceCampaign`, `runCampaignTransitions`), `ABD/server/campaigns.db.test.ts`
-  - Needs: sponsor-and-cosmetics S6 (`earnPlayPoints`), fe-be-contract task 19.8 (`VOTE_POINTS`)
+  - Needs: sponsor S6 (`earnPlayPoints`), fe-be-contract task 19.8 (`VOTE_POINTS`)
   - Produces: the close step of the design: replay, rank, pin, places, inventory rows, `ad_place` points and `ad_vote` points, then `pinned`. Tests: nothing ranked ends `pinned` with no prize; a failure midway leaves `voting`; a rerun adds nothing; a voter with 5 counted votes gets 10 points; a one-sided voter gets nothing; a voter who already earned 36 vote points that day gets 4. Property P13.
   - Proof: `bun run test --project=db src/features/ad-bounties/server/campaigns.db.test.ts`
   - _Requirements: 1.9, 1.11, 1.12, 1.14, 7.3, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.11, 9.12, 9.13, 9.14_

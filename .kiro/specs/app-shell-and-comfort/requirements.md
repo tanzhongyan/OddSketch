@@ -13,7 +13,7 @@ Related specs, by topic:
 - [ad-bounties](../ad-bounties/requirements.md): Requests, reference pictures, prizes and the pinned drawings.
 - [daily-dig](../daily-dig/requirements.md): the Daily slots and the run summary that shows the rating ask.
 - [shop-and-profile](../shop-and-profile/requirements.md): the points balance, `profile.me` and the in-flow link prompt on Redeem.
-- [sponsor-and-cosmetics](../sponsor/requirements.md): the sponsor page at `/sponsor`, its age checkbox, what a refund revokes and the points caps.
+- [sponsor](../sponsor/requirements.md): the sponsor page at `/sponsor`, its age checkbox, what a refund revokes and the points caps.
 - [platform](../platform/requirements.md): token verification, the `players` table and the `guest_merge` ledger reason.
 - [feature-flags](../feature-flags/requirements.md): the `sponsor_page` flag.
 - [fe-be-contract](../fe-be-contract/requirements.md): the feedback route shapes.
@@ -297,7 +297,7 @@ Related specs, by topic:
 10. THE route SHALL return `{ merged, points, items }`, the points and the number of items moved.
 11. WHEN `merged` is true, THE client SHALL refetch every query and show "Signed in as <handle>. Your guest points and items came with you."
 12. WHEN `merged` is false or the call fails, THE client SHALL show "Signed in as <handle>. Your guest points stayed behind."
-13. THE `guest_merge` rows SHALL count toward no points cap (sponsor-and-cosmetics Requirement 5).
+13. THE `guest_merge` rows SHALL count toward no points cap (sponsor Requirement 5).
 14. THE db tests SHALL prove one balance move and one item move per Guest under two racing calls, duplicates skipped, daily rounds moved except on a date both played, and `guest_token_invalid` for a linked, expired or own token.
 
 ## Open questions
