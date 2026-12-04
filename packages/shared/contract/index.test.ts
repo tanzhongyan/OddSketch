@@ -102,6 +102,8 @@ const PUBLIC_NAMES: Record<string, Kind> = {
   electHost: "function",
   filterText: "function",
   cleanRoomHandle: "function",
+  handleTaken: "function",
+  uniqueRoomHandle: "function",
   RENAME_MIN_INTERVAL_MS: "number",
   FUSE_FLOOR_MS: "number",
   ANSWER_POINTS: "number",

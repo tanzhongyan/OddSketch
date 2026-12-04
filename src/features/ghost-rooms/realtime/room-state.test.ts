@@ -184,6 +184,17 @@ describe("roomReducer", () => {
     expect(run([msg({ type: "error", code: "room_closed" })]).phase).toBe("gone");
   });
 
+  it("keeps a refused rename apart from the room errors, with a fresh id each time", () => {
+    const s = run([
+      msg({ type: "error", code: "name_taken" }),
+      msg({ type: "error", code: "rename_too_soon" }),
+    ]);
+    expect(s.error).toBeNull();
+    expect(s.renameRefusal?.code).toBe("rename_too_soon");
+    const first = run([msg({ type: "error", code: "name_taken" })]).renameRefusal?.id ?? 0;
+    expect(s.renameRefusal?.id).toBeGreaterThan(first);
+  });
+
   it("keeps the last 50 chat lines", () => {
     const events = Array.from({ length: 60 }, (_, i) =>
       msg({ type: "chat", from: ids.u1, handle: "Ada", text: `m${i}`, at: i }),

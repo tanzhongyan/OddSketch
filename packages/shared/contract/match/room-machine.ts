@@ -32,7 +32,7 @@ import { fuseMs } from "./fuse";
 import { addPoints, applyTurnResult, SURVIVAL_POINTS_PER_LAP } from "./hearts";
 import { electHost } from "./host";
 import { filterText } from "./profanity";
-import { cleanRoomHandle } from "./room-handle";
+import { cleanRoomHandle, handleTaken, uniqueRoomHandle } from "./room-handle";
 import type { RoomTheme } from "./room-themes";
 import { evaluateEnd, rankStandings } from "./standings";
 import { nextHolder } from "./turn-order";
@@ -70,8 +70,6 @@ interface Connection {
   windowCount: number;
   invalidFrames: number;
   lastSyncAt: number;
-  /** When this connection last changed its name; absent in state saved before renames existed. */
-  lastRenameAt?: number | null;
 }
 
 export interface RoomState {
@@ -84,6 +82,8 @@ export interface RoomState {
   kicked: string[];
   conns: Record<ConnId, Connection>;
   chatAt: Record<string, number>;
+  /** When each player last changed their name, by user id; absent in state saved before renames. */
+  renameAt?: Record<string, number>;
   matchId: string | null;
   order: string[];
   tombstones: string[];
@@ -177,6 +177,7 @@ export function initialRoomState(
     kicked: [],
     conns: {},
     chatAt: {},
+    renameAt: {},
     matchId: null,
     order: [],
     tombstones: [],
@@ -423,7 +424,6 @@ class Run {
           windowCount: 0,
           invalidFrames: 0,
           lastSyncAt: now,
-          lastRenameAt: null,
         },
       },
     };
@@ -435,7 +435,11 @@ class Run {
       const playing = this.s.phase === "playing";
       const player: Player = {
         id: user.id,
-        handle: user.handle,
+        // Two seats never show the same name: a newcomer whose name is taken gets a number.
+        handle: uniqueRoomHandle(
+          user.handle,
+          this.s.players.map((p) => p.handle),
+        ),
         character: user.character ?? DEFAULT_CHARACTER,
         pen: user.pen ?? DEFAULT_PEN,
         hearts: playing ? 0 : this.s.settings.startingLives,
@@ -627,16 +631,23 @@ class Run {
     }
   }
 
-  /** A new display name, in the lobby only, at most once per `RENAME_MIN_INTERVAL_MS` a connection. */
+  /**
+   * A new display name: lobby only, at most once per `RENAME_MIN_INTERVAL_MS` a player, and never
+   * another seat's name. Every refusal answers with its code so the client can say so.
+   */
   rename(conn: ConnId, from: string, raw: string, now: number) {
-    const c = this.s.conns[conn];
-    if (!c || this.s.phase !== "lobby") return;
-    const last = c.lastRenameAt ?? null;
-    if (last !== null && now - last < RENAME_MIN_INTERVAL_MS) return;
     if (!this.s.players.some((p) => p.id === from)) return;
+    if (this.s.phase !== "lobby") return this.error(conn, "rename_locked");
+    const renameAt = this.s.renameAt ?? {};
+    const last = renameAt[from];
+    if (last !== undefined && now - last < RENAME_MIN_INTERVAL_MS) {
+      return this.error(conn, "rename_too_soon");
+    }
     const handle = cleanRoomHandle(raw);
     if (handle === null) return this.error(conn, "invalid_name");
-    this.s = { ...this.s, conns: { ...this.s.conns, [conn]: { ...c, lastRenameAt: now } } };
+    const others = this.s.players.filter((p) => p.id !== from).map((p) => p.handle);
+    if (handleTaken(handle, others)) return this.error(conn, "name_taken");
+    this.s = { ...this.s, renameAt: { ...renameAt, [from]: now } };
     this.updatePlayer(from, (p) => ({ ...p, handle }));
     this.presence();
     if (from === this.s.hostId) this.lobby(now);

@@ -970,16 +970,45 @@ describe("renaming", () => {
     expect(h.last("a", "presence")).toBeUndefined();
   });
 
-  it("takes one rename per connection every 5 s and drops the rest", () => {
+  it("takes one rename per player every 5 s, says so, and a reconnect does not reset it", () => {
     const h = harness();
     h.join("a", A, "Ada");
+    h.join("b", B, "Bo");
     h.send("a", { type: "rename", handle: "Ada One" });
+    h.reset();
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.join("a2", A, "Ada One");
     h.advance(4999);
-    h.send("a", { type: "rename", handle: "Ada Two" });
+    h.send("a2", { type: "rename", handle: "Ada Two" });
     expect(handleOf(h, A)).toBe("Ada One");
+    expect(h.last("a2", "error")).toEqual({ type: "error", code: "rename_too_soon" });
     h.advance(1);
-    h.send("a", { type: "rename", handle: "Ada Three" });
+    h.send("a2", { type: "rename", handle: "Ada Three" });
     expect(handleOf(h, A)).toBe("Ada Three");
+  });
+
+  it("refuses another seat's name in any case, but lets a player recase their own", () => {
+    const h = harness();
+    h.join("a", A, "Ada");
+    h.join("b", B, "Bo");
+    h.reset();
+    h.send("b", { type: "rename", handle: "ADA" });
+    expect(handleOf(h, B)).toBe("Bo");
+    expect(h.last("b", "error")).toEqual({ type: "error", code: "name_taken" });
+    h.send("a", { type: "rename", handle: "ADA" });
+    expect(handleOf(h, A)).toBe("ADA");
+  });
+
+  it("numbers a newcomer whose name a seated player already shows", () => {
+    const h = harness();
+    h.join("a", A, "Moody Teapot 4821");
+    h.join("b", B, "moody teapot 4821");
+    h.join("c", C, "Moody Teapot 4821");
+    expect(h.state.players.map((p) => p.handle)).toEqual([
+      "Moody Teapot 4821",
+      "moody teapot 4821 2",
+      "Moody Teapot 4821 3",
+    ]);
   });
 
   it("updates the public lobby card when the host renames", () => {
@@ -990,7 +1019,7 @@ describe("renaming", () => {
     expect(h.of("lobby").at(-1)?.card).toMatchObject({ hostHandle: "Ada Lovelace" });
   });
 
-  it("ignores a rename mid-match and takes it again once the match has ended", () => {
+  it("refuses a rename mid-match and takes it again once the match has ended", () => {
     const h = harness({ startingLives: 1 });
     h.join("a", A, "Ada");
     h.join("b", B, "Bo");
@@ -998,6 +1027,7 @@ describe("renaming", () => {
     h.reset();
     h.send("a", { type: "rename", handle: "Ada Mid Turn" });
     expect(handleOf(h, A)).toBe("Ada");
+    expect(h.last("a", "error")).toEqual({ type: "error", code: "rename_locked" });
     expect(h.inbox("b")).toEqual([]);
     h.advance(15_000);
     expect(h.last("a", "match_end")).toBeDefined();

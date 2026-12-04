@@ -5,6 +5,7 @@ import { StickerCard } from "~/shared/components/crayon/sticker-card";
 import { cn } from "~/shared/lib/utils";
 import type { RoomCategory } from "../lib/categories";
 import { PUBLIC_CAP_MESSAGE, startBlockerText } from "../lib/lobby-rules";
+import { roomErrorText } from "../lib/room-error-text";
 import type { RoomState, selectRole } from "../realtime/room-state";
 import { ChangeName } from "./change-name";
 import { ChatPanel } from "./chat-panel";
@@ -50,6 +51,10 @@ export function Lobby({
   const seats = settings?.maxPlayers ?? 8;
   const blocker = startBlockerText(players, state.hostId);
   const me = role.me;
+  const otherNames = players.filter((p) => p.id !== state.selfId).map((p) => p.handle);
+  const refusal = state.renameRefusal
+    ? { id: state.renameRefusal.id, text: roomErrorText(state.renameRefusal.code) }
+    : null;
 
   return (
     <div
@@ -99,7 +104,12 @@ export function Lobby({
                   isSelf={isSelf}
                   action={
                     isSelf && onRename ? (
-                      <ChangeName current={player.handle} onSave={onRename} />
+                      <ChangeName
+                        current={player.handle}
+                        taken={otherNames}
+                        refusal={refusal}
+                        onSave={onRename}
+                      />
                     ) : null
                   }
                 />

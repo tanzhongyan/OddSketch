@@ -72,9 +72,17 @@ test("a player joins under their profile name and changes it from the lobby", as
   await expect(host).toHaveURL(/\/rooms\/[A-Z]{4}$/);
   const code = host.url().split("/").pop() ?? "";
   const players = host.getByRole("region", { name: "Players" });
-  await expect(players.getByText("Moody Teapot 4821", { exact: true })).toBeVisible();
+  /** The seat tagged You: the fixture gives every browser the same profile name. */
+  const ownSeat = (page: typeof host) =>
+    page
+      .getByRole("region", { name: "Players" })
+      .getByRole("listitem")
+      .filter({ has: page.getByText("You", { exact: true }) });
+  await expect(ownSeat(host).getByText("Moody Teapot 4821", { exact: true })).toBeVisible();
   await guest.goto(`/rooms/${code}`);
   await expect(host.getByRole("heading", { name: /Players 3 of 8/ })).toBeVisible();
+  // Two seats never show the same name: the second Moody Teapot gets a number.
+  await expect(ownSeat(guest).getByText("Moody Teapot 4821 2", { exact: true })).toBeVisible();
 
   const change = players.getByRole("button", { name: "Change name" });
   await change.click();
@@ -92,10 +100,17 @@ test("a player joins under their profile name and changes it from the lobby", as
   const guestPlayers = guest.getByRole("region", { name: "Players" });
   await expect(guestPlayers.getByText("Big Spoon", { exact: true })).toBeVisible();
 
+  // The guest cannot take the host's new name.
+  await guestPlayers.getByRole("button", { name: "Change name" }).click();
+  const guestField = guestPlayers.getByLabel("New name");
+  await guestField.fill("big spoon");
+  await guestField.press("Enter");
+  await expect(guestPlayers.getByRole("alert")).toHaveText(
+    "Someone in this room already has that name.",
+  );
+
   await host.reload();
-  await expect(
-    host.getByRole("region", { name: "Players" }).getByText("Big Spoon", { exact: true }),
-  ).toBeVisible();
+  await expect(ownSeat(host).getByText("Big Spoon", { exact: true })).toBeVisible();
 
   await host.context().close();
   await guest.context().close();

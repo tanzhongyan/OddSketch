@@ -5,6 +5,7 @@ import {
   DISPLAY_NAME_CHANGES_PER_DAY,
   DISPLAY_NAME_MAX,
   DISPLAY_NAME_MIN,
+  handleTaken,
 } from "@repo/shared/contract";
 import { Pencil } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
@@ -101,9 +102,32 @@ export function ChangeNamePanel({
   );
 }
 
+/** Shown when the name is already on another seat, before anything is saved. */
+export const NAME_TAKEN_TEXT = "Someone in this room already has that name.";
+
+/**
+ * What Save should do with the typed name: refuse it with a reason, close when it is the current
+ * name, or save the cleaned name.
+ */
+export function nextName(
+  raw: string,
+  current: string,
+  taken: readonly string[],
+): { kind: "refused"; text: string } | { kind: "same" } | { kind: "save"; name: string } {
+  const checked = checkDisplayName(raw);
+  if (!checked.ok) return { kind: "refused", text: nameCheckMessage(checked) };
+  if (checked.name === current) return { kind: "same" };
+  if (handleTaken(checked.name, taken)) return { kind: "refused", text: NAME_TAKEN_TEXT };
+  return { kind: "save", name: checked.name };
+}
+
 export interface ChangeNameProps {
   /** The name the room shows for this player now. */
   current: string;
+  /** The names on the other seats; the form refuses them before saving. */
+  taken: readonly string[];
+  /** The room's last refusal of a rename, as text, with an id so each one shows once. */
+  refusal: { id: number; text: string } | null;
   /** Saves a checked name; resolves to the refusal to show, or null once it is saved. */
   onSave: (name: string) => Promise<string | null>;
   className?: string;
@@ -113,13 +137,16 @@ export interface ChangeNameProps {
  * Change name on the player's own seat: a button that opens the inline form in place. The name is
  * checked here first, then by the server; focus returns to the button when the form closes.
  */
-export function ChangeName({ current, onSave, className }: ChangeNameProps) {
+export function ChangeName({ current, taken, refusal, onSave, className }: ChangeNameProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(current);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  /** The refusal the player has moved on from by opening the form again. */
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const shownRefusal = refusal && refusal.id !== dismissed ? refusal.text : null;
   const inputRef = useRef<HTMLInputElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   const focusOpener = useRef(false);
@@ -140,26 +167,26 @@ export function ChangeName({ current, onSave, className }: ChangeNameProps) {
   };
 
   const save = async () => {
-    const checked = checkDisplayName(value);
-    if (!checked.ok) {
-      setError(nameCheckMessage(checked));
-      inputRef.current?.focus();
+    const next = nextName(value, current, taken);
+    if (next.kind === "same") {
+      close();
       return;
     }
-    if (checked.name === current) {
-      close();
+    if (next.kind === "refused") {
+      setError(next.text);
+      inputRef.current?.focus();
       return;
     }
     setPending(true);
     setError(null);
-    const refusal = await onSave(checked.name);
+    const refusal = await onSave(next.name);
     setPending(false);
     if (refusal) {
       setError(refusal);
       inputRef.current?.focus();
       return;
     }
-    setSaved(checked.name);
+    setSaved(next.name);
     close();
   };
 
@@ -187,6 +214,7 @@ export function ChangeName({ current, onSave, className }: ChangeNameProps) {
             setValue(current);
             setError(null);
             setSaved(null);
+            setDismissed(refusal?.id ?? null);
             setOpen(true);
           }}
           className="min-h-11 w-fit gap-1.5 px-3 text-lg"
@@ -195,8 +223,13 @@ export function ChangeName({ current, onSave, className }: ChangeNameProps) {
           Change name
         </CrayonButton>
       )}
+      {!open && shownRefusal ? (
+        <p role="alert" className="m-0 text-sm font-bold text-error">
+          {shownRefusal}
+        </p>
+      ) : null}
       <p role="status" className="sr-only">
-        {saved ? `Your name is now ${saved}.` : ""}
+        {saved ? `Name saved as ${saved}.` : ""}
       </p>
     </div>
   );

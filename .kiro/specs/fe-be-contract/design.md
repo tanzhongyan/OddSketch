@@ -358,13 +358,13 @@ The lines for `frontend-design-direction/tasks.md`, `ghost-rooms/` and `room-rea
 
 ## Error Handling
 
-| Constant                  | Values                                                                                                                                         | Source                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `ROOM_ERROR_CODES`        | `room_full`, `not_host`, `settings_locked`, `public_rooms_full`, `room_closed`, `invalid_name`                                                 | ghost-rooms design; room-realtime-do 3.5, 9.2           |
-| `SUBMIT_REJECT_REASONS`   | `off_theme`                                                                                                                                    | room-realtime-do 1.14                                   |
-| `POWER_UP_REJECT_REASONS` | `malformed`, `bad_signature`, `expired`, `wrong_player`, `wrong_room`, `wrong_turn`, `not_holder`, `not_allowed`, `power_up_limit`, `replayed` | power-ups design "Purchase_Proof"; room-realtime-do 8.9 |
-| `APP_ERROR_CODES`         | every `appCode` of "Error codes" below                                                                                                         | the specs named in that table                           |
-| `CLOSE_CODES`             | `kicked` 4003, `message_too_large` 4008, `replaced` 4009, `room_closed` 4010, `too_many_messages` 4029, `unauthorized` 4401                    | room-realtime-do 2.8, 2.11, 2.12, 9.2, 9.3              |
+| Constant                  | Values                                                                                                                                           | Source                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `ROOM_ERROR_CODES`        | `room_full`, `not_host`, `settings_locked`, `public_rooms_full`, `room_closed`, `invalid_name`, `name_taken`, `rename_too_soon`, `rename_locked` | ghost-rooms design; room-realtime-do 3.5, 9.2           |
+| `SUBMIT_REJECT_REASONS`   | `off_theme`                                                                                                                                      | room-realtime-do 1.14                                   |
+| `POWER_UP_REJECT_REASONS` | `malformed`, `bad_signature`, `expired`, `wrong_player`, `wrong_room`, `wrong_turn`, `not_holder`, `not_allowed`, `power_up_limit`, `replayed`   | power-ups design "Purchase_Proof"; room-realtime-do 8.9 |
+| `APP_ERROR_CODES`         | every `appCode` of "Error codes" below                                                                                                           | the specs named in that table                           |
+| `CLOSE_CODES`             | `kicked` 4003, `message_too_large` 4008, `replaced` 4009, `room_closed` 4010, `too_many_messages` 4029, `unauthorized` 4401                      | room-realtime-do 2.8, 2.11, 2.12, 9.2, 9.3              |
 
 tRPC errors keep the tRPC code and put an app code in `data.appCode` next to the platform's `data.retryAfterSeconds`.
 

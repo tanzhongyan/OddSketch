@@ -38,6 +38,9 @@ export const ROOM_ERROR_CODES = [
   "public_rooms_full",
   "room_closed",
   "invalid_name",
+  "name_taken",
+  "rename_too_soon",
+  "rename_locked",
 ] as const;
 export type RoomErrorCode = (typeof ROOM_ERROR_CODES)[number];
 

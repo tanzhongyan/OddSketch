@@ -48,7 +48,8 @@ function open<S, R extends { type: string }>(
 
 /**
  * The room socket for a code, or null when no Worker address is configured. `getHandle` gives the
- * player's profile name at each connect, so a reconnect after a rename keeps the new name.
+ * player's profile name at each connect. The room uses it only to seat a new player; a player it
+ * still holds, such as one in reconnect grace mid-match, keeps the name the room already shows.
  */
 export const openRoomChannel = (
   code: string,

@@ -28,7 +28,27 @@ export const SelfWithChangeName: Story = {
     action: (
       <ChangeName
         current={fixturePlayers[0]?.handle ?? ""}
-        onSave={async (name) => (name.toLowerCase() === "taken" ? "Try another name." : null)}
+        taken={fixturePlayers.slice(1).map((p) => p.handle)}
+        refusal={null}
+        onSave={async () => null}
+      />
+    ),
+  },
+};
+/** The room refused the last rename: the reason shows under Change name. */
+export const SelfRenameRefused: Story = {
+  args: {
+    player: fixturePlayers[0],
+    isSelf: true,
+    action: (
+      <ChangeName
+        current={fixturePlayers[0]?.handle ?? ""}
+        taken={[]}
+        refusal={{
+          id: 1,
+          text: "Names cannot change during a match, so the room still shows your old one.",
+        }}
+        onSave={async () => null}
       />
     ),
   },

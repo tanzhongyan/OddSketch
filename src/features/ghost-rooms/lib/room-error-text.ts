@@ -8,7 +8,10 @@ const TEXT: Record<string, string> = {
   invalid_settings: "Those settings are not allowed.",
   pool_too_small: GENERIC,
   public_rooms_full: "All public rooms are in use, so this room stays private.",
-  invalid_name: "The room could not use that name. Try another one.",
+  invalid_name: "The room could not use that name, so it still shows your old one.",
+  name_taken: "Someone in this room already has that name, so it still shows your old one.",
+  rename_too_soon: "Names can change once every few seconds, so the room still shows your old one.",
+  rename_locked: "Names cannot change during a match, so the room still shows your old one.",
 };
 
 /** Plain text for a room error code; unknown codes get the generic start message. */

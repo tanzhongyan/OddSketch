@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { roomCategories } from "../lib/categories";
 import { selectRole } from "../realtime/room-state";
 import { ids, makeRoomState, makeSettings } from "../testing/room-fixtures";
-import { ChangeName, ChangeNamePanel, type ChangeNamePanelProps } from "./change-name";
+import {
+  ChangeName,
+  ChangeNamePanel,
+  type ChangeNamePanelProps,
+  NAME_TAKEN_TEXT,
+  nextName,
+} from "./change-name";
 import { Lobby } from "./lobby";
 
 const panel = (over: Partial<ChangeNamePanelProps> = {}) =>
@@ -73,12 +79,42 @@ describe("ChangeNamePanel", () => {
   });
 });
 
+describe("nextName", () => {
+  it("refuses a name another seat shows, in any case, before anything is saved", () => {
+    expect(nextName("  big   SPOON ", "Ada", ["Big Spoon"])).toEqual({
+      kind: "refused",
+      text: NAME_TAKEN_TEXT,
+    });
+  });
+
+  it("refuses a name the profile rules refuse, closes on the same name, else saves it clean", () => {
+    expect(nextName("ab", "Ada", [])).toEqual({
+      kind: "refused",
+      text: "Use 3 to 20 characters.",
+    });
+    expect(nextName(" Ada Lovelace ", "Ada Lovelace", [])).toEqual({ kind: "same" });
+    expect(nextName("Big   Spoon", "Ada", ["Bo"])).toEqual({ kind: "save", name: "Big Spoon" });
+  });
+});
+
 describe("ChangeName", () => {
+  const render = (refusal: { id: number; text: string } | null) =>
+    renderToStaticMarkup(
+      <ChangeName current="Ada" taken={[]} refusal={refusal} onSave={async () => null} />,
+    );
+
   it("starts as one Change name button with a quiet status region", () => {
-    const out = renderToStaticMarkup(<ChangeName current="Ada" onSave={async () => null} />);
+    const out = render(null);
     expect(out).toMatch(/<button[^>]*>.*Change name<\/button>/);
     expect(out).toContain('role="status"');
     expect(out).not.toContain("<form");
+    expect(out).not.toContain('role="alert"');
+  });
+
+  it("says under the button when the room kept the old name", () => {
+    expect(render({ id: 7, text: "Names cannot change during a match." })).toMatch(
+      /role="alert"[^>]*>Names cannot change during a match\.</,
+    );
   });
 });
 

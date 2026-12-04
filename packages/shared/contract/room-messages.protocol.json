@@ -1808,7 +1808,10 @@
               "pool_too_small",
               "public_rooms_full",
               "room_closed",
-              "invalid_name"
+              "invalid_name",
+              "name_taken",
+              "rename_too_soon",
+              "rename_locked"
             ]
           }
         },

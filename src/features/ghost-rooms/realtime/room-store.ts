@@ -153,6 +153,20 @@ export function createRoomStore(channel: RoomChannel, clock: Clock): RoomStore {
       cancelSyncRetry?.();
       cancelSyncRetry = null;
     }
+    if (pendingRename !== null && (state.phase === "playing" || state.status !== "open")) {
+      // A queued rename can no longer land. After a socket drop the rejoin carries the profile
+      // name anyway; once a match starts, the player is told the room kept the old name.
+      cancelRename?.();
+      cancelRename = null;
+      pendingRename = null;
+      if (state.phase === "playing") {
+        state = {
+          ...state,
+          renameRefusal: { id: state.nextId, code: "rename_locked" },
+          nextId: state.nextId + 1,
+        };
+      }
+    }
     for (const listener of [...listeners]) listener();
   };
 

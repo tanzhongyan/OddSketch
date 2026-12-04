@@ -50,18 +50,18 @@ Read `requirements.md` first. Requirement numbers (R1.2) refer to it. Rate const
 
 The Contract_Package defines two Zod unions keyed on `type`. Every message passes `parseMessage` on the receiving side. The sender identity comes from the verified token, never from the body.
 
-| Client to server | Sender | Rate                       | Notes                                                                                                   |
-| ---------------- | ------ | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `ready`          | player | on change                  | Lobby only.                                                                                             |
-| `settings`       | host   | on change                  | Lobby only.                                                                                             |
-| `start`          | host   | once                       | Needs 2 players and all non-hosts ready.                                                                |
-| `stroke`         | Holder | every `STROKE_BATCH_MS`    | canvas-engine payload untouched.                                                                        |
-| `guess`          | Holder | every `GUESS_BROADCAST_MS` | `{ turnId, label, confidence }` or `{ turnId, cleared: true }`. Top-1 only.                             |
-| `submit`         | Holder | on tap, until accepted     | `{ turnId, label, confidence }`. The label is never null. A rejected submit may be followed by another. |
-| `power_up`       | Holder | at most once per turn      | `{ turnId, proof }`. The Purchase_Proof that `powerups.use` returns for a room context.                 |
-| `chat`           | anyone | `CHAT_MIN_INTERVAL_MS`     | Not stored.                                                                                             |
-| `sync_request`   | anyone | on gap, once per 2 s       |                                                                                                         |
-| `rename`         | player | `RENAME_MIN_INTERVAL_MS`   | `{ handle }`. Lobby only. Cleaned by `cleanRoomHandle`; a refused name answers `invalid_name`.          |
+| Client to server | Sender | Rate                       | Notes                                                                                                                     |
+| ---------------- | ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `ready`          | player | on change                  | Lobby only.                                                                                                               |
+| `settings`       | host   | on change                  | Lobby only.                                                                                                               |
+| `start`          | host   | once                       | Needs 2 players and all non-hosts ready.                                                                                  |
+| `stroke`         | Holder | every `STROKE_BATCH_MS`    | canvas-engine payload untouched.                                                                                          |
+| `guess`          | Holder | every `GUESS_BROADCAST_MS` | `{ turnId, label, confidence }` or `{ turnId, cleared: true }`. Top-1 only.                                               |
+| `submit`         | Holder | on tap, until accepted     | `{ turnId, label, confidence }`. The label is never null. A rejected submit may be followed by another.                   |
+| `power_up`       | Holder | at most once per turn      | `{ turnId, proof }`. The Purchase_Proof that `powerups.use` returns for a room context.                                   |
+| `chat`           | anyone | `CHAT_MIN_INTERVAL_MS`     | Not stored.                                                                                                               |
+| `sync_request`   | anyone | on gap, once per 2 s       |                                                                                                                           |
+| `rename`         | player | `RENAME_MIN_INTERVAL_MS`   | `{ handle }`. Lobby only, per player. Refusals answer `invalid_name`, `name_taken`, `rename_too_soon` or `rename_locked`. |
 
 | Server to client          | Notes                                                                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------- |

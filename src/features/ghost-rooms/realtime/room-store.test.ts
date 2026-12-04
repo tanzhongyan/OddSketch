@@ -118,6 +118,36 @@ describe("createRoomStore", () => {
     ]);
   });
 
+  it("drops a queued rename once a match starts and says the room kept the old name", () => {
+    const clock = createFakeClock(1000);
+    const ch = fakeChannel(clock.now);
+    const store = createRoomStore(ch.channel, clock);
+    ch.status("open");
+    ch.push(helloFor(ids.u1));
+    ch.push({ type: "snapshot", ...makeSnapshot({ phase: "lobby", turn: null }) });
+    store.rename("Moody Teapot");
+    store.rename("Moody Kettle");
+    ch.push({ type: "turn_start", ...makeTurn() });
+    clock.advance(RENAME_MIN_INTERVAL_MS);
+    expect(ch.sent.filter((m) => m.type === "rename")).toHaveLength(1);
+    expect(store.getSnapshot().renameRefusal).toMatchObject({ code: "rename_locked" });
+  });
+
+  it("drops a queued rename when the socket stops being open, with no refusal", () => {
+    const clock = createFakeClock(1000);
+    const ch = fakeChannel(clock.now);
+    const store = createRoomStore(ch.channel, clock);
+    ch.status("open");
+    ch.push(helloFor(ids.u1));
+    ch.push({ type: "snapshot", ...makeSnapshot({ phase: "lobby", turn: null }) });
+    store.rename("Moody Teapot");
+    store.rename("Moody Kettle");
+    ch.status("reconnecting");
+    clock.advance(RENAME_MIN_INTERVAL_MS);
+    expect(ch.sent.filter((m) => m.type === "rename")).toHaveLength(1);
+    expect(store.getSnapshot().renameRefusal).toBeNull();
+  });
+
   it("asks for a sync once on a stroke gap", () => {
     const { ch } = playing();
     const gap: ServerMessage = { type: "stroke", turnId: "t1", seq: 3, ops: [op(3)] };

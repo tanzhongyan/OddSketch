@@ -8,6 +8,8 @@ import { acquireRoomStore, createRoomStore, type RoomStore } from "../realtime/r
 import { openRoomChannel, roomExists } from "./browser-channels";
 
 const idle = initialRoomState();
+/** How long the first connect waits for the profile name. */
+const PROFILE_WAIT_MS = 3000;
 const noopSubscribe = () => () => {};
 
 export type GhostRoom = {
@@ -23,12 +25,14 @@ export type GhostRoom = {
 /**
  * The live room for `code`. One store (and one socket) per code per tab: a second mount shares
  * it, and the socket closes when the last component using it unmounts. `handle` is the player's
- * profile name, sent at each connect; the socket waits while it is `undefined` (still loading).
+ * profile name, sent at each connect. While it is `undefined` (still loading) the socket waits,
+ * at most `PROFILE_WAIT_MS`; then it connects without one and the room picks a Ghost name.
  */
 export function useGhostRoom(code: string, handle: string | null | undefined): GhostRoom {
   const [store, setStore] = useState<RoomStore | null>(null);
   const handleRef = useRef<string | null>(handle ?? null);
-  const handleKnown = handle !== undefined;
+  const [waited, setWaited] = useState(false);
+  const handleKnown = handle !== undefined || waited;
   const [available, setAvailable] = useState(true);
   const [missing, setMissing] = useState(false);
   const client = useTRPCClient();
@@ -46,6 +50,11 @@ export function useGhostRoom(code: string, handle: string | null | undefined): G
   useEffect(() => {
     handleRef.current = handle ?? null;
   }, [handle]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), PROFILE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!handleKnown) return;

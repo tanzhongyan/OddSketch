@@ -95,8 +95,22 @@ export interface RoomState {
   powerUpRejected: PowerUpRejection | null;
   categoryPrompt: string | null;
   error: RoomErrorCode | null;
+  /** The room's last refusal of a rename; the profile keeps the new name either way. */
+  renameRefusal: { id: number; code: RenameRefusalCode } | null;
   nextId: number;
 }
+
+/** Room error codes that answer a `rename`. They never go in `error`, so no banner shows them. */
+export const RENAME_REFUSAL_CODES = [
+  "invalid_name",
+  "name_taken",
+  "rename_too_soon",
+  "rename_locked",
+] as const satisfies readonly RoomErrorCode[];
+export type RenameRefusalCode = (typeof RENAME_REFUSAL_CODES)[number];
+
+const isRenameRefusal = (code: RoomErrorCode): code is RenameRefusalCode =>
+  (RENAME_REFUSAL_CODES as readonly RoomErrorCode[]).includes(code);
 
 export type RoomEvent =
   | { kind: "status"; status: ChannelStatus }
@@ -125,6 +139,7 @@ export function initialRoomState(): RoomState {
     powerUpRejected: null,
     categoryPrompt: null,
     error: null,
+    renameRefusal: null,
     nextId: 1,
   };
 }
@@ -343,6 +358,13 @@ export function roomReducer(state: RoomState, event: RoomEvent): RoomState {
       };
     }
     case "error":
+      if (isRenameRefusal(message.code)) {
+        return {
+          ...state,
+          renameRefusal: { id: state.nextId, code: message.code },
+          nextId: state.nextId + 1,
+        };
+      }
       return {
         ...state,
         error: message.code,
