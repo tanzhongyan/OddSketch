@@ -151,3 +151,145 @@ describe("passwordProblem", () => {
     expect(passwordProblem("secret1", "secret2")).toBe("The two passwords do not match.");
   });
 });
+
+describe("error mapping across the email calls", () => {
+  it("maps a weak password from Supabase to weak_password on sign-up", async () => {
+    auth.updateUser.mockResolvedValueOnce({ error: { code: "weak_password" } });
+    await expect(startEmailSignUp("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "weak_password",
+    });
+  });
+
+  it("maps an unknown error code to failed, and an error without a code to failed too", async () => {
+    auth.updateUser.mockResolvedValueOnce({ error: { code: "something_new" } });
+    await expect(startEmailSignUp("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+    auth.updateUser.mockResolvedValueOnce({ error: { message: "no code" } });
+    await expect(startEmailSignUp("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+  });
+
+  it("turns a thrown client error into failed instead of letting it reach the page", async () => {
+    auth.updateUser.mockRejectedValueOnce(new Error("network down"));
+    await expect(startEmailSignUp("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+  });
+
+  it("maps a log-in that Supabase rate-limits to rate_limited", async () => {
+    auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
+    auth.signInWithPassword.mockResolvedValueOnce({
+      error: { code: "over_request_rate_limit" },
+    });
+    await expect(logInWithPassword("kim@example.com", "secret1")).resolves.toEqual({
+      ok: false,
+      code: "rate_limited",
+    });
+  });
+
+  it("maps an unknown log-in error to failed", async () => {
+    auth.signInWithPassword.mockResolvedValueOnce({ error: { code: "user_banned" } });
+    await expect(logInWithPassword("kim@example.com", "secret1")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+  });
+
+  it("reports a null guest when the visitor is already a linked player", async () => {
+    auth.getSession.mockResolvedValueOnce({
+      data: {
+        session: {
+          access_token: "t",
+          refresh_token: "r",
+          user: { id: "p1", is_anonymous: false },
+        },
+      },
+      error: null,
+    });
+    auth.signInWithPassword.mockResolvedValueOnce({ error: null });
+    await expect(logInWithPassword("kim@example.com", "secret1")).resolves.toEqual({
+      ok: true,
+      guest: null,
+    });
+  });
+
+  it("reports a null guest when there is no session at all", async () => {
+    auth.getSession.mockResolvedValueOnce({ data: { session: null }, error: null });
+    auth.signInWithPassword.mockResolvedValueOnce({ error: null });
+    await expect(logInWithPassword("kim@example.com", "secret1")).resolves.toEqual({
+      ok: true,
+      guest: null,
+    });
+  });
+
+  it("turns a thrown log-in into failed", async () => {
+    auth.signInWithPassword.mockRejectedValueOnce(new Error("offline"));
+    await expect(logInWithPassword("kim@example.com", "secret1")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+  });
+
+  it("maps a reset email that is rate-limited to rate_limited and other errors to failed", async () => {
+    auth.resetPasswordForEmail.mockResolvedValueOnce({
+      error: { code: "over_email_send_rate_limit" },
+    });
+    await expect(sendPasswordReset("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "rate_limited",
+    });
+    auth.resetPasswordForEmail.mockResolvedValueOnce({ error: { code: "smtp_down" } });
+    await expect(sendPasswordReset("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+    auth.resetPasswordForEmail.mockRejectedValueOnce(new Error("offline"));
+    await expect(sendPasswordReset("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+  });
+
+  it("maps a password update error: weak to weak_password, others to failed", async () => {
+    auth.updateUser.mockResolvedValueOnce({ error: { code: "weak_password" } });
+    await expect(setPassword("secret1")).resolves.toEqual({ ok: false, code: "weak_password" });
+    auth.updateUser.mockResolvedValueOnce({ error: { code: "same_password" } });
+    await expect(setPassword("secret1")).resolves.toEqual({ ok: false, code: "failed" });
+    expect(auth.refreshSession).not.toHaveBeenCalled();
+  });
+
+  it("fails when the session refresh after a password change fails", async () => {
+    auth.updateUser.mockResolvedValueOnce({ error: null });
+    auth.refreshSession.mockResolvedValueOnce({ error: { message: "refresh down" } });
+    await expect(setPassword("secret1")).resolves.toEqual({ ok: false, code: "failed" });
+  });
+
+  it("turns a thrown password change into failed", async () => {
+    auth.updateUser.mockRejectedValueOnce(new Error("offline"));
+    await expect(setPassword("secret1")).resolves.toEqual({ ok: false, code: "failed" });
+  });
+
+  it("maps a confirm resend that is rate-limited to rate_limited, and other errors to failed", async () => {
+    auth.resend.mockResolvedValueOnce({ error: { code: "over_email_send_rate_limit" } });
+    await expect(resendConfirm("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "rate_limited",
+    });
+    auth.resend.mockResolvedValueOnce({ error: { code: "smtp_down" } });
+    await expect(resendConfirm("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+    auth.resend.mockRejectedValueOnce(new Error("offline"));
+    await expect(resendConfirm("kim@example.com")).resolves.toEqual({
+      ok: false,
+      code: "failed",
+    });
+  });
+});

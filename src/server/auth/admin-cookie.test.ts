@@ -1,12 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/server/db", () => ({ db: {} }));
+const roleOfUser = vi.hoisted(() => vi.fn());
+vi.mock("./admin", () => ({ roleOfUser }));
+vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+}));
 
 import {
   ADMIN_COOKIE,
   adminCookieHeader,
   clearAdminCookieHeader,
   readAdminCookie,
+  requireAdmin,
+  requireSuperAdmin,
   signAdminCookie,
 } from "./admin-cookie";
 
@@ -84,5 +93,61 @@ describe("admin cookie", () => {
       expect(header).toContain(part);
     }
     expect(clearAdminCookieHeader).toContain("Max-Age=0");
+  });
+});
+
+describe("requireAdmin and requireSuperAdmin", () => {
+  const cookieAt = (role: "staff" | "super_admin", expiresInMs = 3_600_000) =>
+    signAdminCookie({ userId, totpAtMs: now - 1000, expiresAtMs: now + expiresInMs, role });
+  const cookieStore = (value?: string) => ({
+    get: (name: string) => (name === ADMIN_COOKIE && value !== undefined ? { value } : undefined),
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    roleOfUser.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("refuses with a 404 when there is no admin cookie and does not look the role up", async () => {
+    await expect(requireAdmin(cookieStore())).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(roleOfUser).not.toHaveBeenCalled();
+  });
+
+  it("refuses with a 404 when the cookie is valid but the user has no admin role", async () => {
+    roleOfUser.mockResolvedValue(null);
+    await expect(requireAdmin(cookieStore(cookieAt("staff")))).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(roleOfUser).toHaveBeenCalledWith({}, userId, now - 1000);
+  });
+
+  it("refuses with a 404 for an expired cookie", async () => {
+    roleOfUser.mockResolvedValue("staff");
+    await expect(requireAdmin(cookieStore(cookieAt("staff", 0)))).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("returns the user id and the role of a Staff admin", async () => {
+    roleOfUser.mockResolvedValue("staff");
+    await expect(requireAdmin(cookieStore(cookieAt("staff")))).resolves.toEqual({
+      userId,
+      role: "staff",
+    });
+  });
+
+  it("refuses Staff on a super-admin page with a 404", async () => {
+    roleOfUser.mockResolvedValue("staff");
+    await expect(requireSuperAdmin(cookieStore(cookieAt("staff")))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+
+  it("returns the user id for a super admin", async () => {
+    roleOfUser.mockResolvedValue("super_admin");
+    await expect(requireSuperAdmin(cookieStore(cookieAt("super_admin")))).resolves.toEqual({
+      userId,
+    });
   });
 });
