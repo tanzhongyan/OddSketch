@@ -68,6 +68,9 @@ template-debt:
 tokens:
 	bun scripts/generate-tokens.ts
 
+icons:
+	bun scripts/brand-icons.ts
+
 contrast:
 	bun scripts/check-contrast.ts
 

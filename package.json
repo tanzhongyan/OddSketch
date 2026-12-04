@@ -126,6 +126,7 @@
           "src/app/**/route.ts",
           "src/app/**/sitemap.ts",
           "src/app/**/robots.ts",
+          "src/app/manifest.ts",
           "src/instrumentation.ts",
           "src/proxy.ts",
           "src/server/cron.ts",

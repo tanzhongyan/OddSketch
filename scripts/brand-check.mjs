@@ -63,8 +63,10 @@ const exists = (rel) => {
   }
 };
 for (const rel of [
-  "src/app/icon.tsx",
-  "src/app/apple-icon.tsx",
+  "src/app/icon.svg",
+  "src/app/favicon.ico",
+  "src/app/apple-icon.png",
+  "src/app/manifest.ts",
   "src/app/opengraph-image.tsx",
   "src/app/privacy/page.tsx",
   "src/app/terms/page.tsx",
@@ -81,10 +83,15 @@ const layout = readFileSync(join(root, "src/app/layout.tsx"), "utf8");
 if (!layout.includes("site.") || !layout.includes("shared/config/site")) {
   failures.push("brand-check: src/app/layout.tsx does not read the site config");
 }
-for (const rel of ["src/app/icon.tsx", "src/app/opengraph-image.tsx"]) {
+for (const rel of ["src/app/manifest.ts", "src/app/opengraph-image.tsx"]) {
   const text = readFileSync(join(root, rel), "utf8");
   if (!text.includes("site.") && !text.includes("~/shared/seo/og-template"))
     failures.push(`brand-check: ${rel} does not read the site config`);
+}
+
+const favicon = readFileSync(join(root, "src/app/icon.svg"), "utf8");
+if (!favicon.includes("prefers-color-scheme:dark")) {
+  failures.push("brand-check: src/app/icon.svg does not adapt to dark themes; run make icons");
 }
 
 // 4. TEMPLATE-BRAND slots, informational in the template.
