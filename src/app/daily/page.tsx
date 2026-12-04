@@ -1,9 +1,17 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cache } from "react";
-import { DailyPage, fixtureToday, utcDate } from "~/features/daily-dig";
+import {
+  DailyPage,
+  dailyShareUrl,
+  fixtureToday,
+  parseSharedDepth,
+  SHARED_DEPTH_PARAM,
+  utcDate,
+} from "~/features/daily-dig";
 import { currentFlags } from "~/features/shop/server";
 import { pageMetadata } from "~/shared/seo/metadata";
+import { dailyResultAlt } from "~/shared/seo/og-template";
 import { routeOf } from "~/shared/seo/routes";
 
 const loadToday = cache(async () => {
@@ -14,9 +22,24 @@ const loadToday = cache(async () => {
   return fixtureToday(utcDate(new Date()));
 });
 
-export async function generateMetadata(): Promise<Metadata> {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** A shared result link (`/daily?depth=187`) previews the depth; the canonical stays `/daily`. */
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<Metadata> {
   const today = await loadToday();
-  return pageMetadata({ ...routeOf("/daily"), title: `Daily Dig #${today.dayNumber}` });
+  const page = { ...routeOf("/daily"), title: `Daily Dig #${today.dayNumber}` };
+  const result = parseSharedDepth((await searchParams)[SHARED_DEPTH_PARAM]);
+  if (!result) return pageMetadata(page);
+  return pageMetadata({
+    ...page,
+    image: `/daily/card?${SHARED_DEPTH_PARAM}=${result.metres}`,
+    imageAlt: dailyResultAlt(result),
+    sharePath: dailyShareUrl(result.metres),
+  });
 }
 
 export default async function Daily() {

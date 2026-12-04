@@ -7,7 +7,8 @@ import { type SharePayload, useShareSheet } from "~/shared/components/share";
 import { paintToPng } from "~/shared/lib/canvas-card";
 import { cn } from "~/shared/lib/utils";
 import type { RunSummary } from "../run/model";
-import { buildRunShareText, toShareRounds } from "../run/view";
+import { buildRunShareText, cumulativeDepths, toShareRounds } from "../run/view";
+import { dailyShareUrl } from "../share-link";
 import { buildCard, paintShareCard } from "./share-card";
 
 export interface ShareButtonProps {
@@ -18,18 +19,19 @@ export interface ShareButtonProps {
 
 const FILE_NAME = "oddsketch-daily-dig.png";
 
-/** The day's one-line result and its 1080 by 1350 card. No server call, no label (R11.3, R11.8). */
+/**
+ * The day's one-line result, its 1080 by 1350 card, and a link whose preview shows the depth.
+ * No server call, no label (R11.3, R11.8).
+ */
 export function dailySharePayload(
   summary: ShareButtonProps["summary"],
   options: { variant: "light" | "dark"; accountName?: string },
 ): SharePayload {
+  const rounds = toShareRounds(summary.rounds);
   return {
     title: "Share your dig",
-    text: buildRunShareText({
-      dayNumber: summary.dayNumber,
-      rounds: toShareRounds(summary.rounds),
-    }),
-    url: "/daily",
+    text: buildRunShareText({ dayNumber: summary.dayNumber, rounds }),
+    url: dailyShareUrl(cumulativeDepths(rounds).at(-1) ?? 0),
     image: () =>
       paintToPng((canvas) => paintShareCard(buildCard(summary, options), canvas), FILE_NAME),
     utm: { campaign: "daily_result" },

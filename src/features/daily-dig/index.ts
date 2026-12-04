@@ -104,6 +104,12 @@ export {
   TIER_SQUARE,
 } from "./share";
 export {
+  dailyShareUrl,
+  parseSharedDepth,
+  SHARED_DEPTH_PARAM,
+  type SharedDailyResult,
+} from "./share-link";
+export {
   currentStreak,
   STREAK_BONUS,
   streakBonusFor,

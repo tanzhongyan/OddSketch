@@ -10,8 +10,8 @@ describe("dailySharePayload", () => {
     expect(payload.text).toBe(`Daily Dig #${summary.dayNumber} · 67 m · 🟫⬜⬛🟦🟨🟫⬜`);
   });
 
-  it("links to the Daily page under the daily_result campaign, with the card as its picture", () => {
-    expect(payload.url).toBe("/daily");
+  it("links to the Daily page with the depth for its preview, under the daily_result campaign", () => {
+    expect(payload.url).toBe("/daily?depth=67");
     expect(payload.utm).toEqual({ campaign: "daily_result" });
     expect(typeof payload.image).toBe("function");
   });

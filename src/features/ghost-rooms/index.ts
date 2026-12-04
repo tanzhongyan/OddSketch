@@ -8,5 +8,6 @@ export { RoomScreen } from "./components/room-screen";
 export { RoomsHome } from "./components/rooms-home";
 /** @public */
 export { useRoomList } from "./hooks/use-room-list";
+export { parseRoomCode } from "./lib/room-code";
 /** @public */
 export { type RoomState, roomCardState, sortRoomCards } from "./lib/room-list";
