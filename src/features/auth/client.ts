@@ -5,7 +5,6 @@ export type LinkProvider = "google";
 export type LinkResult = { ok: true } | { ok: false; message: string };
 
 const LINK_ATTEMPT_KEY = "oddsketch-link-attempt";
-const GUEST_MERGE_KEY = "oddsketch-guest-merge";
 const RETURN_PARAMS = ["error", "error_code", "error_description"] as const;
 
 function sessionStore(): Storage | null {
@@ -121,48 +120,6 @@ export async function linkProvider(
   }
 }
 
-/**
- * Sign in to the player that already owns this identity, after an identity conflict.
- * Keeps the guest's access token first, so the guest's points can move after the return.
- */
-export async function signInWithProvider(
-  provider: LinkProvider,
-  options?: { redirectTo?: string },
-): Promise<LinkResult> {
-  const store = sessionStore();
-  const forget = () => {
-    store?.removeItem(GUEST_MERGE_KEY);
-    store?.removeItem(LINK_ATTEMPT_KEY);
-  };
-  try {
-    const client = getSupabaseBrowserClient();
-    const token = await getAccessToken();
-    if (token) store?.setItem(GUEST_MERGE_KEY, token);
-    store?.setItem(LINK_ATTEMPT_KEY, provider);
-    const redirectTo = safeReturnUrl(options?.redirectTo);
-    const { error } = await client.auth.signInWithOAuth({
-      provider,
-      ...(redirectTo ? { options: { redirectTo } } : {}),
-    });
-    if (error) {
-      forget();
-      return { ok: false, message: error.message };
-    }
-    return { ok: true };
-  } catch (err) {
-    forget();
-    return { ok: false, message: errorMessage(err) };
-  }
-}
-
-/** Returns the kept guest token and removes it, or null when none is kept. */
-export function takeGuestMergeToken(): string | null {
-  const store = sessionStore();
-  const token = store?.getItem(GUEST_MERGE_KEY) ?? null;
-  store?.removeItem(GUEST_MERGE_KEY);
-  return token;
-}
-
 /** The provider of the sign-in attempt in flight, or null. */
 export function readLinkAttempt(): LinkProvider | null {
   const value = sessionStore()?.getItem(LINK_ATTEMPT_KEY);
@@ -231,31 +188,17 @@ export interface MergeResult {
 
 export type MergeGuest = (guestToken: string) => Promise<MergeResult>;
 
+/** Every sign-in outcome a toast reports: a link return, or a switch that merged the guest. */
 export type SignInOutcome =
-  | { kind: "linked"; provider: LinkProvider }
-  | { kind: "merged"; provider: LinkProvider; result: MergeResult }
-  | { kind: "merge_failed"; provider: LinkProvider }
-  | { kind: "conflict"; provider: LinkProvider }
-  | { kind: "failed" }
-  | null;
+  | AuthReturn
+  | { kind: "merged"; provider: LinkProvider | "email"; result: MergeResult }
+  | { kind: "merge_failed"; provider: LinkProvider | "email" };
 
-/**
- * Settles one sign-in return: forgets the attempt, takes the kept guest token whatever the
- * outcome, and on a linked return with a kept token calls `mergeGuest` once.
- */
-export async function settleAuthReturn(url: URL, mergeGuest: MergeGuest): Promise<SignInOutcome> {
+/** Settles one link return: reads its outcome and forgets the attempt whatever it was. */
+export function settleAuthReturn(url: URL): AuthReturn {
   const result = readAuthReturn(url, readLinkAttempt());
   clearLinkAttempt();
-  const token = takeGuestMergeToken();
-  if (result?.kind !== "linked" || !token) return result;
-  try {
-    const merge = await mergeGuest(token);
-    return merge.merged
-      ? { kind: "merged", provider: result.provider, result: merge }
-      : { kind: "merge_failed", provider: result.provider };
-  } catch {
-    return { kind: "merge_failed", provider: result.provider };
-  }
+  return result;
 }
 
 /**

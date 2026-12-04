@@ -5,10 +5,7 @@ import { LinkCtaView, type LinkCtaViewProps } from "./link-cta";
 const base: LinkCtaViewProps = {
   pending: null,
   error: null,
-  conflict: null,
   onLink: () => {},
-  onSwitch: () => {},
-  onStay: () => {},
 };
 const render = (props: Partial<LinkCtaViewProps> = {}) =>
   renderToStaticMarkup(<LinkCtaView {...base} {...props} />);
@@ -36,17 +33,6 @@ describe("LinkCtaView", () => {
     expect(text(html)).toContain("Could not open Google. Try again.");
   });
 
-  it("shows the conflict step with its two choices and no provider buttons", () => {
-    const t = text(render({ conflict: "google" }));
-    expect(t).toContain("That Google account already has a player.");
-    expect(t).toContain(
-      "Your guest points, items and digs move to that player. Days that player already dug keep their own dig.",
-    );
-    expect(t).toContain("Switch to that player");
-    expect(t).toContain("Stay a guest");
-    expect(t).not.toContain("Sign in with Google");
-  });
-
   it("keeps the caller's note", () => {
     expect(text(render({ note: "Buying needs a linked account." }))).toContain(
       "Buying needs a linked account.",
@@ -66,12 +52,5 @@ describe("LinkCtaView belowProviders", () => {
     const html = renderToStaticMarkup(<LinkCtaView {...base} belowProviders={<p>EMAIL SLOT</p>} />);
     expect(text(html)).toContain("Sign in with Google");
     expect(text(html).indexOf("EMAIL SLOT")).toBeGreaterThan(text(html).indexOf("Google"));
-  });
-
-  it("drops the email slot in the conflict step, which has no Google button", () => {
-    const html = renderToStaticMarkup(
-      <LinkCtaView {...base} conflict="google" belowProviders={<p>EMAIL SLOT</p>} />,
-    );
-    expect(text(html)).not.toContain("EMAIL SLOT");
   });
 });

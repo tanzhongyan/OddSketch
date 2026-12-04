@@ -11,6 +11,7 @@ export { ShopClosed } from "./components/shop-closed";
 export { ShopScreen } from "./components/shop-screen";
 export { useStatusRegion } from "./components/status-region";
 export {
+  createFixturePorts,
   FIXTURE_CATALOGUE,
   parseScenario,
   type Scenario,

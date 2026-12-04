@@ -6,7 +6,6 @@ const supabase = vi.hoisted(() => ({
   getSession: vi.fn(),
   signInAnonymously: vi.fn(),
   linkIdentity: vi.fn(),
-  signInWithOAuth: vi.fn(),
   signOut: vi.fn(),
 }));
 
@@ -15,15 +14,7 @@ vi.mock("~/shared/config/env", () => ({
   env: { NEXT_PUBLIC_SUPABASE_URL: "https://p.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "k" },
 }));
 
-import {
-  clearAuthReturn,
-  linkProvider,
-  readAuthReturn,
-  settleAuthReturn,
-  signInWithProvider,
-  signOut,
-  takeGuestMergeToken,
-} from "./client";
+import { clearAuthReturn, linkProvider, readAuthReturn, settleAuthReturn, signOut } from "./client";
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -138,39 +129,6 @@ describe("sign-in attempts", () => {
     expect(store.getItem("oddsketch-link-attempt")).toBeNull();
   });
 
-  it("signInWithProvider keeps the guest token, then signs in with OAuth", async () => {
-    supabase.getSession.mockResolvedValue({
-      data: { session: { access_token: "guest-token" } },
-      error: null,
-    });
-    supabase.signInWithOAuth.mockImplementation(async () => {
-      expect(store.getItem("oddsketch-guest-merge")).toBe("guest-token");
-      return { data: {}, error: null };
-    });
-    expect(await signInWithProvider("google")).toEqual({ ok: true });
-    expect(supabase.signInWithOAuth).toHaveBeenCalledWith({
-      provider: "google",
-      options: { redirectTo: "https://a.example/shop" },
-    });
-    expect(store.getItem("oddsketch-link-attempt")).toBe("google");
-  });
-
-  it("signInWithProvider drops the kept token when the redirect cannot start", async () => {
-    supabase.getSession.mockResolvedValue({
-      data: { session: { access_token: "guest-token" } },
-      error: null,
-    });
-    supabase.signInWithOAuth.mockResolvedValue({ data: null, error: { message: "down" } });
-    expect(await signInWithProvider("google")).toEqual({ ok: false, message: "down" });
-    expect(takeGuestMergeToken()).toBeNull();
-  });
-
-  it("takeGuestMergeToken returns the token once", () => {
-    store.setItem("oddsketch-guest-merge", "t");
-    expect(takeGuestMergeToken()).toBe("t");
-    expect(takeGuestMergeToken()).toBeNull();
-  });
-
   it("signOut signs out locally and starts a new guest session", async () => {
     supabase.signOut.mockResolvedValue({ error: null });
     supabase.getSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -188,64 +146,17 @@ describe("sign-in attempts", () => {
 });
 
 describe("settleAuthReturn", () => {
-  const merged = { merged: true, points: 120, items: 2 };
-
-  function attempt(provider: "google", token: string | null) {
-    store.setItem("oddsketch-link-attempt", provider);
-    if (token) store.setItem("oddsketch-guest-merge", token);
-  }
-
-  it("merges once on a linked return with a kept token", async () => {
-    attempt("google", "guest-token");
-    const mergeGuest = vi.fn().mockResolvedValue(merged);
-    expect(await settleAuthReturn(at("/shop"), mergeGuest)).toEqual({
-      kind: "merged",
-      provider: "google",
-      result: merged,
-    });
-    expect(mergeGuest).toHaveBeenCalledTimes(1);
-    expect(mergeGuest).toHaveBeenCalledWith("guest-token");
-  });
-
-  it("reports a merge that moved nothing or failed", async () => {
-    attempt("google", "t1");
-    const none = vi.fn().mockResolvedValue({ merged: false, points: 0, items: 0 });
-    expect(await settleAuthReturn(at("/"), none)).toEqual({
-      kind: "merge_failed",
-      provider: "google",
-    });
-    attempt("google", "t2");
-    const broken = vi.fn().mockRejectedValue(new Error("guest_token_invalid"));
-    expect(await settleAuthReturn(at("/"), broken)).toEqual({
-      kind: "merge_failed",
-      provider: "google",
-    });
-  });
-
-  it("is a plain link with no kept token, and never calls the merge", async () => {
-    attempt("google", null);
-    const mergeGuest = vi.fn();
-    expect(await settleAuthReturn(at("/"), mergeGuest)).toEqual({
-      kind: "linked",
-      provider: "google",
-    });
-    expect(mergeGuest).not.toHaveBeenCalled();
-  });
-
   it.each([
-    ["linked", "/"],
-    ["conflict", "/?error_code=identity_already_exists"],
-    ["failed", "/?error=access_denied"],
-  ])("removes the kept token and the attempt on a %s return", async (_kind, path) => {
-    attempt("google", "guest-token");
-    await settleAuthReturn(at(path), vi.fn().mockResolvedValue(merged));
-    expect(store.getItem("oddsketch-guest-merge")).toBeNull();
+    ["linked", "/", { kind: "linked", provider: "google" }],
+    ["conflict", "/?error_code=identity_already_exists", { kind: "conflict", provider: "google" }],
+    ["failed", "/?error=access_denied", { kind: "failed" }],
+  ])("reads a %s return and forgets the attempt", (_kind, path, expected) => {
+    store.setItem("oddsketch-link-attempt", "google");
+    expect(settleAuthReturn(at(path))).toEqual(expected);
     expect(store.getItem("oddsketch-link-attempt")).toBeNull();
   });
 
-  it("does nothing when no sign-in was started", async () => {
-    const mergeGuest = vi.fn();
-    expect(await settleAuthReturn(at("/?error=x"), mergeGuest)).toBeNull();
-    expect(mergeGuest).not.toHaveBeenCalled();
+  it("does nothing when no sign-in was started", () => {
+    expect(settleAuthReturn(at("/?error=x"))).toBeNull();
   });
 });

@@ -9,7 +9,6 @@ import { TabBar } from "~/shared/components/nav-links";
 import { SiteHeader } from "~/shared/components/site-header";
 import { ThemeProvider } from "~/shared/components/theme-provider";
 import { Toaster } from "~/shared/components/ui/sonner";
-import { env } from "~/shared/config/env";
 import { site } from "~/shared/config/site";
 import { fontVariables } from "~/styles/fonts";
 import { TRPCReactProvider } from "~/trpc/react";
@@ -35,11 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider>
           <TRPCReactProvider>
             <AnalyticsProvider>
-              {/* The balance reads the real shop port; only the account menu keeps local fixtures. */}
-              <SiteHeader
-                points={<PointsPill />}
-                account={<AccountMenu fixtures={env.NODE_ENV !== "production"} />}
-              />
+              <SiteHeader points={<PointsPill />} account={<AccountMenu />} />
               <div className="flex flex-1 flex-col">{children}</div>
               <TabBar items={site.nav.primary} />
               <FeedbackDock />

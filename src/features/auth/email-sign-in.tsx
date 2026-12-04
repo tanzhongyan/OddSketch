@@ -21,12 +21,12 @@ const CONFIRM_SENT = "Check your email to confirm.";
 const RESET_SENT = "If that email has a player, a reset link is on its way.";
 
 export interface EmailSignInProps {
-  /** Called after a log-in with the guest's token from before it, or null when there was none. */
-  onSignedIn?: (guestToken: string | null) => void;
+  /** Logs in; the default signs in with no guest merge. The account menu passes the switch-aware log-in. */
+  logIn?: (email: string, password: string) => Promise<EmailResult>;
 }
 
 /** "or use email": a small form in place with Sign up and Log in tabs. */
-export function EmailSignIn({ onSignedIn }: EmailSignInProps) {
+export function EmailSignIn({ logIn = logInWithPassword }: EmailSignInProps) {
   const ids = useId();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("signup");
@@ -58,10 +58,9 @@ export function EmailSignIn({ onSignedIn }: EmailSignInProps) {
       finish(result, () => setNotice(CONFIRM_SENT));
       return;
     }
-    const result = await logInWithPassword(email, password);
+    const result = await logIn(email, password);
     setBusy(false);
-    if (result.ok) onSignedIn?.(result.guestToken);
-    else setError(result.code);
+    if (!result.ok) setError(result.code);
   };
 
   const forgot = async () => {

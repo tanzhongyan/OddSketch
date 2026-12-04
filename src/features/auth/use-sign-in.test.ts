@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/shared/config/env", () => ({ env: {} }));
 
@@ -10,42 +10,122 @@ vi.mock("~/trpc/react", () => ({
   useTRPC: () => ({ flags: { get: { queryOptions: () => ({}) } } }),
 }));
 
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterEmailSignIn, type SignInSettle, signInToast, useSignIn } from "./use-sign-in";
-
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
-function AccountMenu({ settle }: { settle: SignInSettle }) {
-  useSignIn({ settle });
+const email = vi.hoisted(() => ({ logInWithPassword: vi.fn() }));
+vi.mock("./email", async (original) => ({
+  ...(await original<typeof import("./email")>()),
+  logInWithPassword: email.logInWithPassword,
+}));
+
+const session = vi.hoisted(() => ({
+  keepGuest: vi.fn(),
+  restoreGuest: vi.fn(),
+  saveIntent: vi.fn(),
+}));
+vi.mock("./switch", async (original) => ({
+  ...(await original<typeof import("./switch")>()),
+  keepGuest: session.keepGuest,
+  restoreGuest: session.restoreGuest,
+  saveIntent: session.saveIntent,
+}));
+
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  chooseStay,
+  chooseSwitch,
+  logInAndSwitch,
+  registerSettle,
+  type SignInSettle,
+  signInToast,
+  useSwitchDialog,
+} from "./switch-store";
+import { useSignIn } from "./use-sign-in";
+
+const guest = { id: "guest-1", accessToken: "guest-access", refreshToken: "guest-refresh" };
+let dialog: ReturnType<typeof useSwitchDialog> = { open: false };
+function Probe() {
+  dialog = useSwitchDialog();
   return null;
 }
-function ShopDialog() {
-  useSignIn();
-  return null;
+/** Reads the dialog state through the hook, as the mounted dialog would. */
+const readDialog = () => {
+  renderToStaticMarkup(createElement(Probe));
+  return dialog;
+};
+
+function settleWith(progress: { points: number; digs: number }) {
+  const settle: SignInSettle = {
+    mergeGuest: vi.fn(async () => ({ merged: true, points: progress.points, items: 0 })),
+    refresh: vi.fn(async () => "Kim"),
+    readProgress: vi.fn(async () => progress),
+    readPlayer: vi.fn(async () => ({ handle: "Kim", points: 100_000 })),
+  };
+  registerSettle(settle);
+  return settle;
 }
 
-describe("guest merge after an email log-in", () => {
-  it("merges the kept guest from a surface other than the account menu", async () => {
-    const mergeGuest = vi.fn(async () => ({ merged: true, points: 5, items: 0 }));
-    const refresh = vi.fn(async () => "Kim");
-    renderToStaticMarkup(createElement(AccountMenu, { settle: { mergeGuest, refresh } }));
-    renderToStaticMarkup(createElement(ShopDialog));
-    await afterEmailSignIn("guest-token");
-    expect(mergeGuest).toHaveBeenCalledWith("guest-token");
+beforeEach(() => {
+  vi.clearAllMocks();
+  session.keepGuest.mockResolvedValue(guest);
+  session.restoreGuest.mockResolvedValue({ ok: true });
+  email.logInWithPassword.mockResolvedValue({ ok: true, guest });
+});
+
+describe("email log-in from a guest with progress", () => {
+  it("asks before merging, then Switch merges the guest once", async () => {
+    const settle = settleWith({ points: 40, digs: 1 });
+    expect(await logInAndSwitch("player@example.com", "secret1")).toEqual({ ok: true });
+    expect(settle.mergeGuest).not.toHaveBeenCalled();
+    expect(session.saveIntent).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "email", stage: "choosing", guest }),
+    );
+    await vi.waitFor(() =>
+      expect(readDialog()).toMatchObject({
+        open: true,
+        stage: "choosing",
+        player: { handle: "Kim", points: 100_000 },
+        progress: { points: 40, digs: 1 },
+      }),
+    );
+
+    await Promise.all([chooseSwitch(), chooseSwitch()]);
+    expect(settle.mergeGuest).toHaveBeenCalledTimes(1);
+    expect(settle.mergeGuest).toHaveBeenCalledWith("guest-access");
+    expect(readDialog()).toEqual({ open: false });
     expect(toast.success).toHaveBeenCalledWith(
       "Signed in as Kim. Your guest points and items came with you.",
     );
   });
 
-  it("does not merge when no guest token was kept", async () => {
-    const mergeGuest = vi.fn(async () => ({ merged: true, points: 5, items: 0 }));
-    renderToStaticMarkup(
-      createElement(AccountMenu, { settle: { mergeGuest, refresh: async () => "Kim" } }),
-    );
-    await afterEmailSignIn(null);
-    expect(mergeGuest).not.toHaveBeenCalled();
+  it("Stay a guest goes back to the guest and merges nothing", async () => {
+    const settle = settleWith({ points: 40, digs: 1 });
+    await logInAndSwitch("player@example.com", "secret1");
+    await chooseStay();
+    expect(session.restoreGuest).toHaveBeenCalledWith(guest);
+    expect(settle.mergeGuest).not.toHaveBeenCalled();
+    expect(readDialog()).toEqual({ open: false });
+  });
+});
+
+describe("email log-in with nothing to bring along", () => {
+  it("merges at once with no question", async () => {
+    const settle = settleWith({ points: 0, digs: 0 });
+    await logInAndSwitch("player@example.com", "secret1");
+    expect(settle.mergeGuest).toHaveBeenCalledTimes(1);
+    expect(readDialog()).toEqual({ open: false });
+  });
+
+  it("passes a failed log-in back to the form", async () => {
+    settleWith({ points: 40, digs: 1 });
+    email.logInWithPassword.mockResolvedValue({ ok: false, code: "bad_login" });
+    expect(await logInAndSwitch("player@example.com", "nope123")).toEqual({
+      ok: false,
+      code: "bad_login",
+    });
+    expect(readDialog()).toEqual({ open: false });
   });
 });
 
@@ -86,7 +166,16 @@ describe("signInToast", () => {
     ).toBe("Signed in as Kim. Your guest points and items came with you.");
   });
 
-  it("says the guest points stayed behind when the merge moved nothing", () => {
+  it("only names the player when a repeated merge moved nothing", () => {
+    expect(
+      signInToast(
+        { kind: "merged", provider: "email", result: { merged: false, points: 0, items: 0 } },
+        "Kim",
+      ),
+    ).toBe("Signed in as Kim.");
+  });
+
+  it("says the guest points stayed behind when the merge failed", () => {
     expect(signInToast({ kind: "merge_failed", provider: "google" }, "Kim")).toBe(
       "Signed in as Kim. Your guest points stayed behind.",
     );

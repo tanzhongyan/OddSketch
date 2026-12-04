@@ -1,4 +1,5 @@
-import { getAccessToken, getSupabaseBrowserClient } from "./client";
+import { getSupabaseBrowserClient } from "./client";
+import { type KeptGuest, keepGuest } from "./switch";
 
 /** The shortest password Supabase accepts for this project (`minimum_password_length`). */
 const MIN_PASSWORD_LENGTH = 6;
@@ -13,9 +14,9 @@ export type EmailErrorCode =
 
 export type EmailResult = { ok: true } | { ok: false; code: EmailErrorCode };
 
-/** `guestToken` is the guest's access token from before the log-in, or null when there was none. */
+/** `guest` is the guest session from before the log-in, or null when there was none. */
 export type LogInResult =
-  | { ok: true; guestToken: string | null }
+  | { ok: true; guest: KeptGuest | null }
   | { ok: false; code: EmailErrorCode };
 
 const RATE_LIMIT_CODES = new Set([
@@ -84,9 +85,9 @@ export async function startEmailSignUp(email: string): Promise<EmailResult> {
 export async function logInWithPassword(email: string, password: string): Promise<LogInResult> {
   if (tooShort(password)) return { ok: false, code: "weak_password" };
   try {
-    const guestToken = await getAccessToken();
+    const guest = await keepGuest();
     const { error } = await getSupabaseBrowserClient().auth.signInWithPassword({ email, password });
-    return error ? failure(error, LOG_IN_CODES) : { ok: true, guestToken };
+    return error ? failure(error, LOG_IN_CODES) : { ok: true, guest };
   } catch {
     return { ok: false, code: "failed" };
   }

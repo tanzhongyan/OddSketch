@@ -7,10 +7,7 @@ const meta: Meta<typeof LinkCtaView> = {
   args: {
     pending: null,
     error: null,
-    conflict: null,
     onLink: () => {},
-    onSwitch: () => {},
-    onStay: () => {},
   },
   decorators: [
     (Story) => (
@@ -31,5 +28,4 @@ export const Pending: Story = { args: { pending: "google" } };
 export const Failed: Story = {
   args: { error: "Could not open Google. Try again." },
 };
-export const Conflict: Story = { args: { conflict: "google" } };
 export const Compact: Story = { args: { density: "compact" } };

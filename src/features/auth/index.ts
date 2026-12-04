@@ -11,8 +11,15 @@ export {
   type MergeResult,
   readAuthReturn,
   type SignInOutcome,
-  signInWithProvider,
   signOut,
-  takeGuestMergeToken,
 } from "./client";
-export { type SignInSettle, type SignInState, signInToast, useSignIn } from "./use-sign-in";
+export type { GuestProgress, SwitchProvider } from "./switch";
+export {
+  chooseStay,
+  chooseSwitch,
+  type SignInSettle,
+  type SwitchPlayer,
+  signInToast,
+  useSwitchDialog,
+} from "./switch-store";
+export { type SignInState, useSignIn } from "./use-sign-in";

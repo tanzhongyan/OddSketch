@@ -8,10 +8,7 @@ vi.mock("~/features/auth", () => ({}));
 const signIn: SignInState = {
   pending: null,
   error: null,
-  conflict: null,
   onLink: () => {},
-  onSwitch: () => {},
-  onStay: () => {},
 };
 const linked: AccountPanelViewProps["view"] = {
   status: "linked",
@@ -63,12 +60,6 @@ describe("AccountPanelView", () => {
 
   it("shows the handle's first letter when no character art is equipped", () => {
     expect(markup({ view: linked })).toMatch(/aria-hidden="true"[^>]*>M<\/span>/);
-  });
-
-  it("shows the conflict step for a guest", () => {
-    const text = render({ signIn: { ...signIn, conflict: "google" } });
-    expect(text).toContain("That Google account already has a player.");
-    expect(text).toContain("Switch to that player");
   });
 
   it("reads Signing out... while the sign-out runs", () => {

@@ -10,24 +10,21 @@ import {
   type SignInSettle,
   signOut,
   useSignIn,
+  useSwitchDialog,
 } from "~/features/auth";
-import { PortsProvider, PROFILE_KEY, type Profile, parseScenario } from "~/features/shop";
+import { type Ports, PortsProvider, PROFILE_KEY, type Profile } from "~/features/shop";
 import { crayonButtonClassName } from "~/shared/components/crayon/crayon-button";
 import { focusOutline } from "~/shared/components/crayon/focus";
 import { Popover, PopoverContent, PopoverTrigger } from "~/shared/components/ui/popover";
 import { Skeleton } from "~/shared/components/ui/skeleton";
 import { cn } from "~/shared/lib/utils";
 import { useTRPCClient } from "~/trpc/react";
-import { type AccountView, useAccount, useSessionAccount } from "../use-account";
+import { type AccountView, useAccount } from "../use-account";
 import { AccountPanelView, Avatar } from "./account-panel";
+import { SwitchDialog } from "./switch-dialog";
 
-/** The fixture merge for local runs: `?merge=failed` makes the guest's points stay behind. */
-const fixtureMerge: MergeGuest = async () => {
-  if (new URLSearchParams(window.location.search).get("merge") === "failed") {
-    throw new Error("guest_token_invalid");
-  }
-  return { merged: true, points: 120, items: 1 };
-};
+/** The most Daily rounds one read returns; a guest's digs fit well inside it. */
+const HISTORY_LIMIT = 100;
 
 /** The live merge: account.mergeGuest with the kept guest token. A rejection keeps the points behind. */
 export function liveMerge(
@@ -71,7 +68,7 @@ function AccountButton({ view }: { view: Exclude<AccountView, { status: "loading
   );
 }
 
-function Menu({ fixtures, view }: { fixtures: boolean; view: AccountView }) {
+function Menu({ view }: { view: AccountView }) {
   const client = useQueryClient();
   const trpc = useTRPCClient();
   const [open, setOpen] = useState(false);
@@ -80,18 +77,35 @@ function Menu({ fixtures, view }: { fixtures: boolean; view: AccountView }) {
 
   const settle = useMemo<SignInSettle>(
     () => ({
-      mergeGuest: fixtures
-        ? fixtureMerge
-        : liveMerge((input) => trpc.account.mergeGuest.mutate(input)),
+      mergeGuest: liveMerge((input) => trpc.account.mergeGuest.mutate(input)),
       refresh: async () => {
         await client.invalidateQueries();
         return client.getQueryData<Profile>(PROFILE_KEY)?.handle ?? null;
       },
-      onConflict: () => setOpen(true),
+      readProgress: async () => {
+        const [balance, history] = await Promise.all([
+          trpc.points.balance.query(),
+          trpc.daily.history.query({ limit: HISTORY_LIMIT }),
+        ]);
+        return { points: balance.balance, digs: history.length };
+      },
+      readPlayer: async () => {
+        const [profile, balance] = await Promise.all([
+          trpc.profile.me.query(),
+          trpc.points.balance.query(),
+        ]);
+        return { handle: profile.handle, points: balance.balance };
+      },
     }),
-    [client, fixtures, trpc],
+    [client, trpc],
   );
   const signIn = useSignIn({ settle });
+  const switching = useSwitchDialog().open;
+
+  // The switch dialog takes over from the panel, so the two never stack.
+  useEffect(() => {
+    if (switching) setOpen(false);
+  }, [switching]);
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
@@ -169,32 +183,18 @@ function Menu({ fixtures, view }: { fixtures: boolean; view: AccountView }) {
 }
 
 /**
- * The Account_Button at the top right and its Account_Panel. Local runs read the shop fixtures,
- * with `?scenario=` picking one, and a fixture merge after a player switch. Other builds read the
- * Supabase session only.
+ * The Account_Button at the top right, its Account_Panel and the shared switch dialog. Every build
+ * reads the real profile and balance; stories and tests pass their own `ports`.
  */
-export function AccountMenu({ fixtures }: { fixtures: boolean }) {
-  return fixtures ? <FixtureMenu /> : <SessionMenu />;
-}
-
-function FixtureMenu() {
-  const [scenario] = useState(() =>
-    typeof window !== "undefined"
-      ? parseScenario(new URLSearchParams(window.location.search).get("scenario"))
-      : undefined,
-  );
+export function AccountMenu({ ports }: { ports?: Ports }) {
   return (
-    <PortsProvider scenario={scenario}>
-      <FixtureView />
+    <PortsProvider ports={ports}>
+      <LiveMenu />
+      <SwitchDialog />
     </PortsProvider>
   );
 }
 
-function FixtureView() {
-  return <Menu fixtures view={useAccount()} />;
-}
-
-/** Builds without fixtures read only the real Supabase session, never fixture profiles. */
-function SessionMenu() {
-  return <Menu fixtures={false} view={useSessionAccount()} />;
+function LiveMenu() {
+  return <Menu view={useAccount()} />;
 }

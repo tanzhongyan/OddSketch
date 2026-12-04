@@ -29,7 +29,13 @@ beforeEach(() => {
     location: { origin: "https://a.example", href: "https://a.example/" },
   });
   auth.getSession.mockResolvedValue({
-    data: { session: { access_token: "guest-token" } },
+    data: {
+      session: {
+        access_token: "guest-token",
+        refresh_token: "guest-refresh",
+        user: { id: "guest-1", is_anonymous: true },
+      },
+    },
     error: null,
   });
 });
@@ -62,11 +68,11 @@ describe("startEmailSignUp", () => {
 });
 
 describe("logInWithPassword", () => {
-  it("keeps the guest token before signing in, so the guest merge can run", async () => {
+  it("keeps the guest session before signing in, so the guest merge can run", async () => {
     auth.signInWithPassword.mockResolvedValue({ error: null });
     await expect(logInWithPassword("kim@example.com", "secret1")).resolves.toEqual({
       ok: true,
-      guestToken: "guest-token",
+      guest: { id: "guest-1", accessToken: "guest-token", refreshToken: "guest-refresh" },
     });
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
       email: "kim@example.com",

@@ -6,10 +6,7 @@ const noop = () => {};
 const signIn: SignInState = {
   pending: null,
   error: null,
-  conflict: null,
   onLink: noop,
-  onSwitch: noop,
-  onStay: noop,
 };
 
 const meta: Meta<typeof AccountPanelView> = {
@@ -37,7 +34,6 @@ export const GuestOpening: Story = { args: { signIn: { ...signIn, pending: "goog
 export const GuestError: Story = {
   args: { signIn: { ...signIn, error: "Could not open Google. Try again." } },
 };
-export const Conflict: Story = { args: { signIn: { ...signIn, conflict: "google" } } };
 export const Linked: Story = {
   args: {
     view: {
