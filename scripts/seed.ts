@@ -10,7 +10,9 @@ import { seedPowerUps } from "../src/features/power-ups/server";
 import { db } from "../src/server/db";
 import { examples, feedback } from "../src/server/db/schema";
 import { assertLocalDev } from "../src/shared/config/dev-guard";
-import { assertSeedTarget } from "./seed-guard";
+import { env } from "../src/shared/config/env";
+import { seedDevAccounts } from "./dev-accounts";
+import { assertDevAccountTarget, assertSeedTarget } from "./seed-guard";
 
 assertLocalDev();
 assertSeedTarget(process.env, process.argv.slice(2));
@@ -56,7 +58,14 @@ for (const ownerId of tenants) {
 const catalogue = await seedCatalogue(db);
 const powerUpRows = await seedPowerUps(db);
 
+const remote = process.argv.slice(2).includes("--allow-remote");
+let devAccounts = "dev accounts skipped for a remote target";
+if (!remote) {
+  assertDevAccountTarget(process.env);
+  devAccounts = await seedDevAccounts(db, env);
+}
+
 console.log(
-  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items and ${powerUpRows.inserted} power-ups added`,
+  `seed: 2 tenants, sample examples and feedback seeded; ${catalogue.inserted} catalogue items and ${powerUpRows.inserted} power-ups added; ${devAccounts}`,
 );
 process.exit(0);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertSeedTarget, positionalArgs } from "./seed-guard";
+import { assertDevAccountTarget, assertSeedTarget, positionalArgs } from "./seed-guard";
 
 const url = (host: string) => `postgresql://postgres:password@${host}:5432/OddSketch`;
 
@@ -86,5 +86,43 @@ describe("assertSeedTarget", () => {
 describe("positionalArgs", () => {
   it("drops flags", () => {
     expect(positionalArgs(["2026-01-01", "--allow-remote", "a"])).toEqual(["2026-01-01", "a"]);
+  });
+});
+
+describe("assertDevAccountTarget", () => {
+  const local = {
+    DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+  };
+
+  it("allows a local database and a local Supabase URL", () => {
+    expect(() => assertDevAccountTarget(local)).not.toThrow();
+    expect(() =>
+      assertDevAccountTarget({ ...local, NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321" }),
+    ).not.toThrow();
+  });
+
+  it.each([
+    "https://abc.supabase.co",
+    "http://localhost.evil.com:54321",
+    "http://localhost@evil.com",
+    "",
+    "not a url",
+  ])("refuses the Supabase URL %j", (supabaseUrl) => {
+    expect(() =>
+      assertDevAccountTarget({ ...local, NEXT_PUBLIC_SUPABASE_URL: supabaseUrl }),
+    ).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+  });
+
+  it("refuses a missing Supabase URL", () => {
+    expect(() => assertDevAccountTarget({ DATABASE_URL: local.DATABASE_URL })).toThrow(
+      /NEXT_PUBLIC_SUPABASE_URL/,
+    );
+  });
+
+  it("refuses a remote database", () => {
+    expect(() =>
+      assertDevAccountTarget({ ...local, DATABASE_URL: "postgresql://u:p@db.abc.supabase.co/d" }),
+    ).toThrow(/DATABASE_URL/);
   });
 });

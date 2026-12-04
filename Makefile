@@ -1,6 +1,6 @@
 .PHONY: setup dev dev-all test test-unit lint fix typecheck verify check build audit policy template-debt fmt \
 	anti-slop knip dupes db-generate db-push db-migrate db-check tokens contrast brand-check \
-	licenses security seed doctor \
+	licenses security seed dev-totp doctor \
 	e2e crawl a11y lighthouse static-routes stories stories-build mock-rooms \
 	workers-dev typecheck-workers test-workers \
 	smoke-rls
@@ -86,7 +86,10 @@ doctor:
 	node scripts/doctor.mjs
 
 seed:
-	bun scripts/seed.ts
+	DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres bun scripts/seed.ts
+
+dev-totp:
+	bun scripts/dev-totp.ts
 
 stories:
 	bun run storybook

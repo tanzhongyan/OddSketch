@@ -104,6 +104,19 @@ One `Ctrl-C` stops the app, the Worker, and local Supabase together.
 2. Copy `workers/.dev.vars.example` to `workers/.dev.vars`. Set `WORKER_SECRET` and `POWERUP_PROOF_SECRET` to the same 32+ character strings in both `.env` and `workers/.dev.vars`. Leave `SUPABASE_JWT_SECRET` set from `supabase status` when running local Supabase.
 3. Run `make dev-all`. Note that `make mock-rooms` listens on `8788`, so it can run beside `make workers-dev` (`8787`); point `NEXT_PUBLIC_ROOMS_URL` at the one you want.
 
+### Dev accounts
+
+`make seed` targets local Supabase Postgres (`127.0.0.1:54322`) and creates two confirmed accounts in local Supabase Auth, both with password `oddsketch-dev` and 100000 points:
+
+- `player@oddsketch.test` owns one cosmetic per kind and rarity, some equipped.
+- `admin@oddsketch.test` is staff on the admin allowlist with a verified TOTP factor.
+
+It refuses unless `DATABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` both name a local host, and a second run changes nothing.
+
+1. Turn on password sign-in: set `FEATURE_FLAGS_OVERRIDE='{"password_login":true}'` in `.env` (add `"cosmetics_shop":true,"sponsor_page":true` to use those pages) and restart the app.
+2. Sign in with the email form under the provider buttons.
+3. For `/admin`, run `make dev-totp` and enter the printed 6-digit code; it is the current code for the fixed dev secret.
+
 ### OAuth provider secrets
 
 `supabase/config.toml` enables anonymous sign-ins, manual linking, and the Google provider with its secrets read via `env()`:
@@ -384,7 +397,8 @@ No runtime procedure, query, or leaderboard reads `is_seed`.
 | `make brand-check`   | Verify brand wiring and list `TEMPLATE-BRAND` slots                                         |
 | `make licenses`      | License gate; generates `NOTICE`                                                            |
 | `make security`      | Audit, pin hygiene, and 14-day new-dependency age check                                     |
-| `make seed`          | Seed deterministic demo data for two tenants                                                |
+| `make seed`          | Seed deterministic demo data for two tenants and the local dev accounts                     |
+| `make dev-totp`      | Print the current admin TOTP code for the seeded dev admin                                  |
 | `make stories`       | Start Storybook                                                                             |
 | `make stories-build` | Build static Storybook bundle                                                               |
 | `make e2e`           | Every Playwright spec: `PREVIEW_URL`, or `next dev` on 3100 with fakes + mock rooms on 8788 |

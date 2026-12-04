@@ -45,3 +45,28 @@ export function assertSeedTarget(
     throw new Error("Refusing to run against a remote database in production.");
   }
 }
+
+function hostOf(value: string | undefined): string | null {
+  try {
+    return new URL(value ?? "").hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Dev accounts carry a published password, so both the database and Supabase Auth must be local;
+ * `--allow-remote` never lifts this.
+ */
+export function assertDevAccountTarget(env: Record<string, string | undefined>): void {
+  const db = hostOf(env.DATABASE_URL);
+  if (db === null || !LOCAL_HOSTS.has(db)) {
+    throw new Error("Refusing to create dev accounts: DATABASE_URL must point at a local host.");
+  }
+  const supabase = hostOf(env.NEXT_PUBLIC_SUPABASE_URL);
+  if (supabase === null || !LOCAL_HOSTS.has(supabase)) {
+    throw new Error(
+      "Refusing to create dev accounts: NEXT_PUBLIC_SUPABASE_URL must point at a local host.",
+    );
+  }
+}
