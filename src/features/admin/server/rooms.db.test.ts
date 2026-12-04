@@ -131,3 +131,85 @@ describe("admin room routes", () => {
     expect(audits[0]).toMatchObject({ targetId: "WXYZ", result: "error" });
   });
 });
+
+describe("admin room routes failure paths", () => {
+  const hangFetch = () =>
+    vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+
+  it("maps a Worker timeout on list and get to INTERNAL_SERVER_ERROR", async () => {
+    const staffId = randomUUID();
+    await grantStaffForTest(staffId);
+    await expect(makeCaller(staffId, hangFetch(), 25).rooms.list()).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+    await expect(
+      makeCaller(staffId, hangFetch(), 25).rooms.get({ code: "ABCD" }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+  });
+
+  it("a Worker 500 on close audits the error with the status and returns INTERNAL_SERVER_ERROR", async () => {
+    const staffId = randomUUID();
+    await grantStaffForTest(staffId);
+    const fail = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ error: "boom" }), { status: 500 }),
+    );
+    await expect(
+      makeCaller(staffId, fail).rooms.close({ code: "FAIL", reason: "Worker failing for test" }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.action, "room.close")));
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      targetId: "FAIL",
+      result: "error",
+      detail: { workerStatus: 500 },
+    });
+  });
+
+  it("a Worker 404 on kick audits the error and returns NOT_FOUND", async () => {
+    const staffId = randomUUID();
+    await grantStaffForTest(staffId);
+    const gone = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ error: "not_found" }), { status: 404 }),
+    );
+    await expect(
+      makeCaller(staffId, gone).rooms.kick({
+        code: "GONE",
+        userId: randomUUID(),
+        reason: "Room already closed by someone",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.action, "room.kick")));
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ targetId: "GONE", result: "error" });
+  });
+
+  it("refuses a caller who is not staff before any Worker call or audit write", async () => {
+    const outsider = randomUUID();
+    const fetchSpy = vi.fn<typeof fetch>(
+      async () => new Response(JSON.stringify({ closed: true }), { status: 200 }),
+    );
+    await expect(
+      makeCaller(outsider, fetchSpy).rooms.close({ code: "NOPE", reason: "Not staff at all" }),
+    ).rejects.toThrow();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, outsider), eq(adminAudit.targetId, "NOPE")));
+    expect(audits).toHaveLength(0);
+  });
+});

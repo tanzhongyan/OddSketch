@@ -164,3 +164,25 @@ describe("admin.staff", () => {
     expect(authAdmin.deleteTotpFactors).not.toHaveBeenCalled();
   });
 });
+
+describe("admin.staff edge cases", () => {
+  it("revoking a user who is not staff returns ok and writes no audit row", async () => {
+    const stranger = linkedUser();
+    await expect(superAdmin().admin.staff.revoke({ userId: stranger })).resolves.toEqual({
+      ok: true,
+    });
+    expect(await auditOf(stranger, "staff.revoke")).toHaveLength(0);
+    expect(await allowlistRow(stranger)).toHaveLength(0);
+  });
+
+  it("two grants submitted at the same time give one row and one audit row", async () => {
+    const target = linkedUser();
+    const [a, b] = await Promise.all([
+      superAdmin().admin.staff.grant({ userId: target }),
+      superAdmin().admin.staff.grant({ userId: target }),
+    ]);
+    expect(a).toEqual(b);
+    expect(await allowlistRow(target)).toHaveLength(1);
+    expect(await auditOf(target, "staff.grant")).toHaveLength(1);
+  });
+});

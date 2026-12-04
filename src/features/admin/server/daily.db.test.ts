@@ -272,3 +272,97 @@ describe("admin daily schedule and fail-rate routes", () => {
     ).toHaveLength(0);
   });
 });
+
+describe("admin daily override edge cases", () => {
+  it("refuses an unknown theme id and writes no override", async () => {
+    const { caller } = await staffCaller();
+    const date = "2028-04-20";
+    cleanupDates.push(date);
+    const [day] = await caller.admin.daily.schedule({ from: date, to: date });
+    const themeIds = [...(day?.themeIds ?? [])];
+    themeIds[0] = "no-such-theme";
+
+    await expect(caller.admin.daily.override({ date, themeIds })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(await db.select().from(dailyPrompts).where(eq(dailyPrompts.date, date))).toHaveLength(0);
+  });
+
+  it("refuses a theme listed twice before any write (input schema rejects duplicates)", async () => {
+    const { staffId, caller } = await staffCaller();
+    const date = "2028-04-21";
+    cleanupDates.push(date);
+    const [day] = await caller.admin.daily.schedule({ from: date, to: date });
+    const [first, ...rest] = day?.themeIds ?? [];
+    if (!first) throw new Error("Missing theme");
+    const themeIds = [first, first, ...rest.slice(0, 5)];
+
+    await expect(caller.admin.daily.override({ date, themeIds })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.targetId, date)));
+    expect(audits).toHaveLength(0);
+  });
+
+  it("shows the most recent override when the same date is overridden twice", async () => {
+    const { staffId, caller } = await staffCaller();
+    const date = "2028-04-22";
+    cleanupDates.push(date);
+    const [day] = await caller.admin.daily.schedule({ from: date, to: date });
+    const rotated = [...(day?.themeIds ?? [])].reverse();
+
+    await caller.admin.daily.override({ date, themeIds: rotated });
+    await caller.admin.daily.override({ date, themeIds: rotated });
+
+    const [view] = await caller.admin.daily.schedule({ from: date, to: date });
+    expect(view).toMatchObject({ source: "override", override: { by: staffId } });
+    expect(typeof view?.override?.at).toBe("string");
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.targetId, date)));
+    expect(audits).toHaveLength(2);
+  });
+});
+
+describe("admin daily hard-theme limit", () => {
+  it("refuses a day with more than three hard themes and names them", async () => {
+    const { staffId, caller } = await staffCaller();
+    const date = "2028-04-23";
+    cleanupDates.push(date);
+
+    // Greedy pick of 7 themes with no pair sharing more than 2 classes, hard themes first.
+    const ordered = [...THEMES].sort(
+      (x, y) => (x.difficulty === "hard" ? 0 : 1) - (y.difficulty === "hard" ? 0 : 1),
+    );
+    const picked: (typeof THEMES)[number][] = [];
+    for (const theme of ordered) {
+      const labels = new Set(themeLabels(theme));
+      const fits = picked.every(
+        (other) => themeLabels(other).filter((label) => labels.has(label)).length <= 2,
+      );
+      if (fits) picked.push(theme);
+      if (picked.length === 7) break;
+    }
+    const hardCount = picked.filter((t) => t.difficulty === "hard").length;
+    expect(hardCount).toBeGreaterThan(3);
+
+    const err = await caller.admin.daily.override({ date, themeIds: picked.map((t) => t.id) }).then(
+      () => undefined,
+      (e: unknown) => e as { code?: string; message?: string },
+    );
+    expect(err?.code).toBe("BAD_REQUEST");
+    expect(err?.message).toContain("At most 3 hard themes");
+
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.targetId, date)));
+    expect(audits).toHaveLength(0);
+  });
+});

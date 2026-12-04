@@ -18,7 +18,11 @@ vi.mock("~/server/payments/port/registry", async (importOriginal) => ({
     webhookAck: "",
     createCheckout: async () => ({ checkoutUrl: "https://example.test", providerRef: "unused" }),
     verifyWebhook: () => ({ ok: false, status: 400, reason: "unused" }),
-    getOrderStatus: async (providerRef: string) => provider.statuses.get(providerRef) ?? null,
+    getOrderStatus: async (providerRef: string) => {
+      const status = provider.statuses.get(providerRef) ?? null;
+      if (status === "__throw__") throw new Error("provider down");
+      return status;
+    },
   }),
 }));
 
@@ -260,5 +264,122 @@ describe("super-admin owner routes (audit, payments, flags)", () => {
       ]),
     );
     await db.delete(flagSettings).where(eq(flagSettings.name, "partner_form"));
+  });
+});
+
+describe("owner routes refusals and failure paths", () => {
+  it("refuses an owner action without a session before any write", async () => {
+    const orderId = await seedOrder({ providerStatus: "paid" });
+    await expect(callerAs(null).admin.payments.reconcile({ orderId })).rejects.toThrow();
+    await expect(
+      callerAs(null).admin.flags.set({ name: "partner_form", value: false }),
+    ).rejects.toThrow();
+    const audits = await db
+      .select()
+      .from(orderStatusAudit)
+      .where(and(eq(orderStatusAudit.orderId, orderId), eq(orderStatusAudit.toStatus, "paid")));
+    expect(audits).toHaveLength(0);
+    const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
+    expect(order?.status).toBe("pending");
+  });
+
+  it("reconcile of an unknown order returns NOT_FOUND and writes no audit row", async () => {
+    const missing = randomUUID();
+    await expect(
+      superCaller().admin.payments.reconcile({ orderId: missing }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.action, "payment.reconcile"), eq(adminAudit.targetId, missing)));
+    expect(audits).toHaveLength(0);
+  });
+
+  it("a provider failure during reconcile is audited as error, logged, and leaves the order pending", async () => {
+    const orderId = await seedOrder({ providerStatus: "__throw__" });
+    await expect(superCaller().admin.payments.reconcile({ orderId })).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Payment provider reconcile check failed",
+    });
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.action, "payment.reconcile"), eq(adminAudit.targetId, orderId)));
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({
+      result: "error",
+      detail: { before: "pending", error: "provider down" },
+    });
+    const [order] = await db.select().from(orders).where(eq(orders.id, orderId));
+    expect(order?.status).toBe("pending");
+  });
+
+  it("pages the payment issues list with a cursor, with no overlap between pages", async () => {
+    const orderIds: string[] = [];
+    for (let i = 0; i < 51; i += 1) {
+      orderIds.push(await seedOrder({ stuck: true, providerStatus: "paid" }));
+    }
+    const first = await superCaller().admin.payments.issues();
+    expect(first.items).toHaveLength(50);
+    expect(first.nextCursor).not.toBeNull();
+
+    const second = await superCaller().admin.payments.issues({
+      cursor: first.nextCursor ?? undefined,
+    });
+    const firstIds = new Set(first.items.map((i) => i.orderId));
+    expect(second.items.some((i) => firstIds.has(i.orderId))).toBe(false);
+    const seen = new Set([...first.items, ...second.items].map((i) => i.orderId));
+    for (const id of orderIds) expect(seen.has(id)).toBe(true);
+  });
+});
+
+describe("owner audit paging and status mismatch", () => {
+  it("flags an order whose latest audited status differs from the stored status", async () => {
+    const orderId = await seedOrder({ providerStatus: null });
+    await db.insert(orderStatusAudit).values({
+      orderId,
+      eventId: `evt_${randomUUID()}`,
+      fromStatus: "pending",
+      toStatus: "paid",
+    });
+    const issues = await superCaller().admin.payments.issues();
+    expect(issues.items.find((i) => i.orderId === orderId)).toMatchObject({
+      issue: "status_mismatch",
+      storedStatus: "pending",
+      providerStatus: "paid",
+    });
+  });
+
+  it("pages the audit log with a cursor and returns every row once", async () => {
+    const targetId = `cursor-${randomUUID()}`;
+    for (let i = 0; i < 51; i += 1) {
+      await recordAudit(db, {
+        actorId: SUPER_ADMIN_ID,
+        actorRole: "super_admin",
+        action: "item.retire",
+        targetType: "cosmetic",
+        targetId,
+        detail: { n: i },
+        result: "ok",
+        requestId: "req-audit-cursor",
+      });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const first = await superCaller().admin.audit.list({ from: today, to: today, targetId });
+    expect(first.items).toHaveLength(50);
+    expect(first.nextCursor).not.toBeNull();
+
+    const second = await superCaller().admin.audit.list({
+      from: today,
+      to: today,
+      targetId,
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(second.items).toHaveLength(1);
+    expect(second.nextCursor).toBeNull();
+    const firstIds = new Set(first.items.map((i) => i.id));
+    expect(firstIds.has(second.items[0]?.id ?? -1)).toBe(false);
   });
 });

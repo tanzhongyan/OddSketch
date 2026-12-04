@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ADMIN_PAGE_SIZE } from "@repo/shared/contract";
 import { and, eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { aal2Session, callerAs, grantStaffForTest } from "~/server/api/test-session";
@@ -116,5 +117,122 @@ describe("admin feedback routes", () => {
         ),
       );
     expect(audits).toHaveLength(2);
+  });
+});
+
+describe("admin feedback edge cases", () => {
+  it("returns empty counts for a range with no feedback", async () => {
+    const { caller } = await staffCaller();
+    await expect(
+      caller.admin.feedback.counts({ from: "2028-07-01", to: "2028-07-01" }),
+    ).resolves.toEqual({ byDay: [], byPage: [] });
+  });
+
+  it("treats q as literal text: % and _ do not act as wildcards", async () => {
+    const { caller } = await staffCaller();
+    const page = `/esc-${randomUUID().slice(0, 8)}`;
+    const day = "2028-06-03";
+    const ownerId = randomUUID();
+    const rows = await db
+      .insert(feedback)
+      .values([
+        {
+          ownerId,
+          kind: "idea",
+          score: null,
+          body: "100% sure about this",
+          page,
+          createdAt: new Date(`${day}T10:00:00.000Z`),
+        },
+        {
+          ownerId,
+          kind: "idea",
+          score: null,
+          body: "100 sure about this",
+          page,
+          createdAt: new Date(`${day}T10:01:00.000Z`),
+        },
+      ])
+      .returning({ id: feedback.id });
+    createdFeedback.push(...rows.map((r) => r.id));
+
+    const literal = await caller.admin.feedback.list({ from: day, to: day, page, q: "100%" });
+    expect(literal.items.map((i) => i.body)).toEqual(["100% sure about this"]);
+
+    const underscore = await caller.admin.feedback.list({ from: day, to: day, page, q: "1_0" });
+    expect(underscore.items).toHaveLength(0);
+  });
+
+  it("reports an unlinked sender with null handle, and pages 50 items then the rest", async () => {
+    const { caller } = await staffCaller();
+    const page = `/paging-${randomUUID().slice(0, 8)}`;
+    const day = "2028-06-04";
+    const ownerId = randomUUID(); // not a player: the sender join finds nothing
+    const rows = await db
+      .insert(feedback)
+      .values(
+        Array.from({ length: ADMIN_PAGE_SIZE + 1 }, (_, i) => ({
+          ownerId,
+          kind: "bug",
+          score: null,
+          body: `page fill ${i}`,
+          page,
+          createdAt: new Date(`${day}T09:00:00.000Z`),
+        })),
+      )
+      .returning({ id: feedback.id });
+    createdFeedback.push(...rows.map((r) => r.id));
+
+    const first = await caller.admin.feedback.list({ from: day, to: day, page });
+    expect(first.items).toHaveLength(ADMIN_PAGE_SIZE);
+    expect(first.items[0]).toMatchObject({ senderHandle: null, senderLinked: false });
+    expect(first.nextCursor).not.toBeNull();
+
+    const second = await caller.admin.feedback.list({
+      from: day,
+      to: day,
+      page,
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(second.items).toHaveLength(1);
+    expect(second.nextCursor).toBeNull();
+    const firstIds = new Set(first.items.map((i) => i.id));
+    expect(firstIds.has(second.items[0]?.id ?? -1)).toBe(false);
+  });
+
+  it("filters by handled=true and refuses to mark a missing item without writing audit", async () => {
+    const { staffId, caller } = await staffCaller();
+    const page = `/handled-${randomUUID().slice(0, 8)}`;
+    const day = "2028-06-05";
+    const [row] = await db
+      .insert(feedback)
+      .values({
+        ownerId: randomUUID(),
+        kind: "bug",
+        score: null,
+        body: "done one",
+        page,
+        createdAt: new Date(`${day}T08:00:00.000Z`),
+      })
+      .returning({ id: feedback.id });
+    if (!row) throw new Error("Missing feedback");
+    createdFeedback.push(row.id);
+
+    expect(
+      (await caller.admin.feedback.list({ from: day, to: day, page, handled: true })).items,
+    ).toHaveLength(0);
+    await caller.admin.feedback.mark({ id: row.id, handled: true });
+    const handled = await caller.admin.feedback.list({ from: day, to: day, page, handled: true });
+    expect(handled.items.map((i) => i.id)).toEqual([row.id]);
+
+    const missing = 2147483000;
+    await expect(caller.admin.feedback.mark({ id: missing, handled: true })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    const audits = await db
+      .select()
+      .from(adminAudit)
+      .where(and(eq(adminAudit.actorId, staffId), eq(adminAudit.targetId, String(missing))));
+    expect(audits).toHaveLength(0);
   });
 });

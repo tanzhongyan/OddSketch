@@ -373,3 +373,86 @@ describe("admin analytics and revenue routes", () => {
     });
   });
 });
+
+describe("admin revenue disputes and ordering", () => {
+  it("counts a dispute at its disputed amount and orders tiers within a month", async () => {
+    const caller = await staffCaller();
+    const day = "2028-10-05";
+    const evA = `evt_${randomUUID()}`;
+    const evB = `evt_${randomUUID()}`;
+    const evD = `evt_${randomUUID()}`;
+    cleanup.webhooks.push(evA, evB, evD);
+    const paid = (tier: string, amount: number) => ({
+      payment_status: "paid",
+      amount_total: amount,
+      currency: "sgd",
+      metadata: { tier },
+    });
+
+    await db.insert(webhookEvents).values([
+      {
+        provider: "stripe",
+        eventId: evA,
+        type: "checkout.session.completed",
+        status: "processed",
+        createdAt: new Date(`${day}T10:00:00.000Z`),
+        payload: { data: { object: paid("usd-4", 1000) } },
+      },
+      {
+        provider: "stripe",
+        eventId: evB,
+        type: "checkout.session.completed",
+        status: "processed",
+        createdAt: new Date(`${day}T11:00:00.000Z`),
+        payload: { data: { object: paid("usd-10", 5000) } },
+      },
+      {
+        provider: "stripe",
+        eventId: evD,
+        type: "charge.dispute.created",
+        status: "processed",
+        createdAt: new Date(`${day}T12:00:00.000Z`),
+        payload: {
+          data: {
+            object: {
+              id: `dp_${randomUUID().slice(0, 8)}`,
+              amount: 1000,
+              currency: "sgd",
+              metadata: { tier: "usd-4" },
+            },
+          },
+        },
+      },
+    ]);
+
+    const rows = (await caller.admin.analytics.revenue({ from: day, to: day })).filter(
+      (r) => r.month === "2028-10",
+    );
+    expect(rows).toEqual([
+      {
+        month: "2028-10",
+        tier: "usd-10",
+        currency: "SGD",
+        paidCount: 1,
+        paidMinor: 5000,
+        refundedCount: 0,
+        refundedMinor: 0,
+        disputedCount: 0,
+        disputedMinor: 0,
+        netMinor: 5000,
+      },
+      {
+        month: "2028-10",
+        tier: "usd-4",
+        currency: "SGD",
+        paidCount: 1,
+        paidMinor: 1000,
+        refundedCount: 0,
+        refundedMinor: 0,
+        disputedCount: 1,
+        disputedMinor: 1000,
+        netMinor: 1000,
+      },
+    ]);
+  });
+});
