@@ -160,3 +160,14 @@ describe("wobble shapes", () => {
     expect(wobble(d, ART)).not.toBe(wobble(d, LAND));
   });
 });
+
+describe("wobble implicit commands", () => {
+  it("treats extra pairs after a relative moveto as relative linetos", () => {
+    expect(wobble("m5 5 10 10", ART)).toBe(wobble("M5 5L15 15", ART));
+  });
+
+  it("starts a new subpath when a drawing command follows a closepath", () => {
+    // The closepath ends subpath one; the L after it opens subpath two, so two moveto letters.
+    expect(wobble("M0 0L10 0Z L20 20", ART).match(/M/g)).toHaveLength(2);
+  });
+});
