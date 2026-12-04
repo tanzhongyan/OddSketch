@@ -27,6 +27,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: "unit",
+          setupFiles: ["scripts/test-next-cache.ts"],
           testTimeout: 15_000,
           include: ["**/*.test.ts", "**/*.test.tsx"],
           exclude: [
@@ -48,7 +49,7 @@ export default defineConfig({
           include: ["**/*.db.test.ts", "**/*.db.test.tsx"],
           // Every file gets its own database cloned from a migrated template, so files run in parallel.
           globalSetup: ["scripts/test-db-global.ts"],
-          setupFiles: ["scripts/test-db-setup.ts"],
+          setupFiles: ["scripts/test-next-cache.ts", "scripts/test-db-setup.ts"],
           exclude: [
             "e2e/**",
             "node_modules/**",

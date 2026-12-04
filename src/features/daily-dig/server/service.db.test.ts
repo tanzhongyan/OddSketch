@@ -189,6 +189,22 @@ describe("admin override of a date", { timeout: 30_000 }, () => {
     expect(await ensurePrompt(db, date)).toEqual(row);
   });
 
+  it("getToday serves the cached prompt, and an override shows on the very next read", async () => {
+    const date = trackPrompt(freshDate());
+    const now = new Date(`${date}T12:00:00Z`);
+    const playerId = await newPlayer();
+    const defaultIds = scheduleForDate(date).slots.map((s) => s.themeId);
+    const overrideIds = alternateValidDay(defaultIds[0] ?? "");
+
+    const first = await getToday(db, now, playerId);
+    await db.update(dailyPrompts).set({ themeIds: overrideIds }).where(eq(dailyPrompts.date, date));
+    expect((await getToday(db, now, playerId)).themes).toEqual(first.themes);
+
+    await overridePrompt(db, { date, themeIds: overrideIds, actorId: randomUUID() });
+    const after = await getToday(db, now, playerId);
+    expect(after.themes.map((t) => t.themeId)).toEqual(overrideIds);
+  });
+
   it("an override of today and of yesterday with no stored round is accepted", async () => {
     const today = trackPrompt(freshDate());
     const yesterday = trackPrompt(addDays(today, -1));

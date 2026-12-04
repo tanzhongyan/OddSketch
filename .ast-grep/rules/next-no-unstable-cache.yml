@@ -1,21 +1,41 @@
 id: no-unstable-cache
-message: "Use cacheComponents with 'use cache' + cacheTag, not unstable_cache or segment revalidate."
+message: "Cache shared reads through readShared in src/server/shared-cache.ts (tagged, 60 s); do not call unstable_cache directly."
 severity: error
 language: TypeScript
 files:
   - "src/**"
+ignores:
+  - "src/server/shared-cache.ts"
 rule:
-  any:
-    - pattern: "unstable_cache"
-    - pattern: "export const revalidate = $VALUE"
+  pattern: "unstable_cache"
 ---
 id: no-unstable-cache-tsx
-message: "Use cacheComponents with 'use cache' + cacheTag, not unstable_cache or segment revalidate."
+message: "Cache shared reads through readShared in src/server/shared-cache.ts (tagged, 60 s); do not call unstable_cache directly."
 severity: error
 language: Tsx
 files:
   - "src/**"
 rule:
-  any:
-    - pattern: "unstable_cache"
-    - pattern: "export const revalidate = $VALUE"
+  pattern: "unstable_cache"
+---
+id: no-segment-revalidate
+message: "Segment revalidate belongs on a public page.tsx that renders the same for everyone; shared data uses readShared with tags."
+severity: error
+language: TypeScript
+files:
+  - "src/**"
+ignores:
+  - "src/app/**/page.tsx"
+rule:
+  pattern: "export const revalidate = $VALUE"
+---
+id: no-segment-revalidate-tsx
+message: "Segment revalidate belongs on a public page.tsx that renders the same for everyone; shared data uses readShared with tags."
+severity: error
+language: Tsx
+files:
+  - "src/**"
+ignores:
+  - "src/app/**/page.tsx"
+rule:
+  pattern: "export const revalidate = $VALUE"

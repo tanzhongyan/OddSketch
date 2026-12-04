@@ -7,6 +7,7 @@ import { earnPlayPoints, type Tx } from "~/features/points";
 import { assistedDates, powerUpsByRound } from "~/features/power-ups/server";
 import type { Db } from "~/server/db";
 import { dailyPrompts, dailySubmissions, pointsLedger } from "~/server/db/schema";
+import { invalidateShared, readShared } from "~/server/shared-cache";
 import { layerOf, roundDepth, totalDepth } from "../layers";
 import { scheduleForDate, validDay } from "../rotation";
 import {
@@ -35,6 +36,16 @@ export type PromptRow = {
   themeIds: string[];
   challenge: boolean;
 };
+
+const DAILY_PROMPT_TAG = "daily-prompt";
+
+/** A date's prompt from the shared cache. Every player sees the same prompt, so it holds no user data. */
+function readPrompt(db: Db, date: string): Promise<PromptRow> {
+  return readShared(() => ensurePrompt(db, date), {
+    key: ["daily.prompt", date],
+    tags: [DAILY_PROMPT_TAG],
+  });
+}
 
 export type ScheduleViewDay = {
   date: string;
@@ -123,7 +134,7 @@ export async function overridePrompt(
   const themeIds = [...input.themeIds];
   const challenge = themeIds.some((id) => themeById(id)?.pool === "wildcard");
 
-  return await db.transaction(async (tx) => {
+  const stored = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`daily_prompt:${input.date}`}))`);
     await tx
       .select({ date: dailyPrompts.date })
@@ -163,6 +174,8 @@ export async function overridePrompt(
     }
     return row;
   });
+  invalidateShared(DAILY_PROMPT_TAG);
+  return stored;
 }
 
 /**
@@ -547,7 +560,7 @@ export async function submitDaily(
  */
 export async function getToday(db: Db, now: Date, playerId: string): Promise<Today> {
   const date = utcDate(now);
-  const prompt = await ensurePrompt(db, date);
+  const prompt = await readPrompt(db, date);
 
   const themes = prompt.themeIds.map((themeId, i) => {
     const theme = themeById(themeId);
@@ -671,7 +684,7 @@ export async function getDistribution(
     });
   }
 
-  const prompt = await ensurePrompt(db, date);
+  const prompt = await readPrompt(db, date);
   const themeId = prompt.themeIds[round - 1] ?? "";
 
   const rows = await db

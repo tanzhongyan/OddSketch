@@ -4,6 +4,7 @@ import {
   approveAd,
   getAdminRequest,
   hideAd,
+  invalidateBoard,
   listAdminRequests,
   rejectAd,
   restoreAd,
@@ -34,6 +35,7 @@ export const requestRoutes = {
     .output(routeContract["admin.hideAd"].output)
     .mutation(async ({ ctx, input }) => {
       await hideAd(ctx.db, input.adId, actorOf(ctx));
+      invalidateBoard();
       return { ok: true as const };
     }),
 
@@ -42,6 +44,7 @@ export const requestRoutes = {
     .output(routeContract["admin.restoreAd"].output)
     .mutation(async ({ ctx, input }) => {
       await restoreAd(ctx.db, input.adId, actorOf(ctx));
+      invalidateBoard();
       return { ok: true as const };
     }),
 
@@ -53,7 +56,11 @@ export const requestRoutes = {
   seedCampaign: consoleRoute
     .input(routeContract["admin.seedCampaign"].input)
     .output(routeContract["admin.seedCampaign"].output)
-    .mutation(({ ctx, input }) => seedCampaign(ctx.db, input, { actor: actorOf(ctx) })),
+    .mutation(async ({ ctx, input }) => {
+      const seeded = await seedCampaign(ctx.db, input, { actor: actorOf(ctx) });
+      invalidateBoard();
+      return seeded;
+    }),
 
   advanceCampaign: consoleRoute
     .input(routeContract["admin.advanceCampaign"].input)
@@ -66,6 +73,7 @@ export const requestRoutes = {
         actorOf(ctx),
         { conflictOnMismatch: true },
       );
+      invalidateBoard();
       return { campaignId: input.campaignId, status };
     }),
 
@@ -74,6 +82,7 @@ export const requestRoutes = {
     .output(routeContract["admin.approveAd"].output)
     .mutation(async ({ ctx, input }) => {
       await approveAd(ctx.db, input.adId, actorOf(ctx));
+      invalidateBoard();
       return { ok: true as const };
     }),
 
@@ -82,6 +91,7 @@ export const requestRoutes = {
     .output(routeContract["admin.rejectAd"].output)
     .mutation(async ({ ctx, input }) => {
       await rejectAd(ctx.db, input.adId, actorOf(ctx));
+      invalidateBoard();
       return { ok: true as const };
     }),
 };
@@ -101,5 +111,9 @@ export const requestsGroupRoutes = {
   updateDraft: consoleRoute
     .input(routeContract["admin.requests.updateDraft"].input)
     .output(routeContract["admin.requests.updateDraft"].output)
-    .mutation(({ ctx, input }) => updateDraft(ctx.db, input, { actor: actorOf(ctx) })),
+    .mutation(async ({ ctx, input }) => {
+      const draft = await updateDraft(ctx.db, input, { actor: actorOf(ctx) });
+      invalidateBoard();
+      return draft;
+    }),
 };

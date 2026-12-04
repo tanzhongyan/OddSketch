@@ -1,7 +1,8 @@
 import { routeContract } from "@repo/shared/contract";
 import { clientIpFrom, limits } from "~/server/api/rate-limit";
 import { createTRPCRouter, linkedProcedure, publicProcedure } from "~/server/api/trpc";
-import { listBillboard, reportAd, submitAd } from "./ads";
+import { reportAd, submitAd } from "./ads";
+import { invalidateBoard, readBillboard } from "./board-cache";
 import { recordAdView } from "./views";
 
 export const adsRouter = createTRPCRouter({
@@ -9,13 +10,17 @@ export const adsRouter = createTRPCRouter({
     .use(limits.read)
     .input(routeContract["ads.list"].input)
     .output(routeContract["ads.list"].output)
-    .query(({ ctx, input }) => listBillboard(ctx.db, input?.campaignId)),
+    .query(({ ctx, input }) => readBillboard(ctx.db, input?.campaignId)),
 
   submit: linkedProcedure
     .use(limits.adSubmit)
     .input(routeContract["ads.submit"].input)
     .output(routeContract["ads.submit"].output)
-    .mutation(({ ctx, input }) => submitAd(ctx.db, ctx.session.id, input, new Date())),
+    .mutation(async ({ ctx, input }) => {
+      const result = await submitAd(ctx.db, ctx.session.id, input, new Date());
+      invalidateBoard();
+      return result;
+    }),
 
   report: linkedProcedure
     .use(limits.write)
@@ -23,6 +28,7 @@ export const adsRouter = createTRPCRouter({
     .output(routeContract["ads.report"].output)
     .mutation(async ({ ctx, input }) => {
       await reportAd(ctx.db, ctx.session.id, input.adId);
+      invalidateBoard();
       return { ok: true as const };
     }),
 
