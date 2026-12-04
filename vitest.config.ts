@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     css: false,
-    exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**", "workers/**"],
+    exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**", ".claude/**", "workers/**"],
     coverage: {
       provider: "v8",
       include: ["src/**", "packages/**/*.ts"],
@@ -34,6 +34,7 @@ export default defineConfig({
             "node_modules/**",
             ".next/**",
             ".worktrees/**",
+            ".claude/**",
             "workers/**",
           ],
         },
@@ -47,7 +48,14 @@ export default defineConfig({
           // Every file gets its own database cloned from a migrated template, so files run in parallel.
           globalSetup: ["scripts/test-db-global.ts"],
           setupFiles: ["scripts/test-db-setup.ts"],
-          exclude: ["e2e/**", "node_modules/**", ".next/**", ".worktrees/**", "workers/**"],
+          exclude: [
+            "e2e/**",
+            "node_modules/**",
+            ".next/**",
+            ".worktrees/**",
+            ".claude/**",
+            "workers/**",
+          ],
         },
       },
     ],
