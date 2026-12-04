@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { RoomNotice, RoomScreen, roomCodeSchema } from "~/features/ghost-rooms";
 import { ModeHeader } from "~/shared/components/crayon/mode-header";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
 type Params = Promise<{ code: string }>;
 
@@ -12,11 +14,12 @@ function parseCode(raw: string): string | null {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const code = parseCode((await params).code);
-  return {
-    title: `Room ${code ?? "not found"}`,
-    // A room link is for invited players, not for search.
-    robots: { index: false, follow: false },
-  };
+  return pageMetadata({
+    ...routeOf("/rooms/[code]"),
+    path: code ? `/rooms/${code}` : "/rooms",
+    title: code ? `Ghost Room ${code}` : "Room not found",
+    image: "/rooms/opengraph-image",
+  });
 }
 
 export default async function RoomPage({ params }: { params: Params }) {

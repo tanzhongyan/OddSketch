@@ -1,13 +1,12 @@
-import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { AdminShell } from "~/features/admin";
 import { getAdminHandle } from "~/features/admin/server";
 import { requireAdmin } from "~/server/auth/admin-cookie";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  robots: { index: false, follow: false },
-};
+export const metadata = pageMetadata(routeOf("/admin"));
 
 /**
  * Server gate for every `/admin` page: checks `__Host-os_admin` and resolves the role fresh.

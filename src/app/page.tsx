@@ -1,13 +1,15 @@
-import type { Metadata } from "next";
 import { LiveHomeModes } from "~/features/home-hill";
-import { site } from "~/shared/config/site";
+import { JsonLd, organizationLd, videoGameLd } from "~/shared/seo/json-ld";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: site.name,
-  description: site.description,
-  alternates: { canonical: "/" },
-};
+export const metadata = pageMetadata(routeOf("/"));
 
 export default function Home() {
-  return <LiveHomeModes />;
+  return (
+    <>
+      <JsonLd data={[videoGameLd(), organizationLd()]} />
+      <LiveHomeModes />
+    </>
+  );
 }

@@ -1,14 +1,11 @@
-import type { Metadata } from "next";
 import { connection } from "next/server";
 import { parseScenario, ShopClosed, ShopScreen, shopFlagFromQuery } from "~/features/shop";
 import { isShopOpen } from "~/features/shop/server";
 import { env } from "~/shared/config/env";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: "Shop",
-  description: "Spend your points on tools, characters, pens and frames.",
-  alternates: { canonical: "/shop" },
-};
+export const metadata = pageMetadata(routeOf("/shop"));
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 

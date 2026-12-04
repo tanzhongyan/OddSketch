@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import { BOARD_COPY, CampaignView, RequestScreen } from "~/features/ad-bounties";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
 type Props = { params: Promise<{ campaign: string }> };
 
-export const metadata: Metadata = {
-  title: "Doodle Request",
-  description: "Read the Request, then draw it or vote on the drawings.",
-  robots: { index: false },
-};
+export const metadata = pageMetadata(routeOf("/board/[campaign]"));
 
 export default async function Campaign({ params }: Props) {
   const { campaign } = await params;

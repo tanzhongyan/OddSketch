@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import { LegalPage } from "~/shared/components/legal-page";
 import { SiteFooter } from "~/shared/components/site-footer";
 import { site } from "~/shared/config/site";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: `Terms · ${site.name}`,
-  description: `The terms for using ${site.name}.`,
-  alternates: { canonical: "/terms" },
-};
+export const metadata = pageMetadata(routeOf("/terms"));
 
 export default function TermsPage() {
   return (

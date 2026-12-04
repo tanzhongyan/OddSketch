@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import { connection } from "next/server";
 import { BillboardView, BOARD_COPY, RequestScreen } from "~/features/ad-bounties";
 import { currentFlags } from "~/features/shop/server";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: "Draw",
-  description: "Pick a Doodle Request, draw it in 30 seconds and vote on what others drew.",
-  alternates: { canonical: "/board" },
-};
+export const metadata = pageMetadata(routeOf("/board"));
 
 export default async function Board() {
   await connection();

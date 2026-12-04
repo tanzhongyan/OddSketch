@@ -83,7 +83,8 @@ if (!layout.includes("site.") || !layout.includes("shared/config/site")) {
 }
 for (const rel of ["src/app/icon.tsx", "src/app/opengraph-image.tsx"]) {
   const text = readFileSync(join(root, rel), "utf8");
-  if (!text.includes("site.")) failures.push(`brand-check: ${rel} does not read the site config`);
+  if (!text.includes("site.") && !text.includes("~/shared/seo/og-template"))
+    failures.push(`brand-check: ${rel} does not read the site config`);
 }
 
 // 4. TEMPLATE-BRAND slots, informational in the template.

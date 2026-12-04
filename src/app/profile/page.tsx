@@ -1,16 +1,13 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ProfileScreen } from "~/features/profile";
 import { parseScenario } from "~/features/shop";
 import { isShopOpen } from "~/features/shop/server";
 import { env } from "~/shared/config/env";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: "Profile",
-  description: "Your points, streak, daily history and cosmetics.",
-  alternates: { canonical: "/profile" },
-};
+export const metadata = pageMetadata(routeOf("/profile"));
 
 export default async function Profile({
   searchParams,

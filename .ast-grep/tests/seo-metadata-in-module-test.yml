@@ -1,0 +1,13 @@
+id: seo-open-graph-in-module
+valid:
+  - 'export const metadata = pageMetadata(routeOf("/shop"));'
+  - "const graph = { open: true };"
+invalid:
+  - 'export const metadata = { openGraph: { title: "Shop" } };'
+  - "return { title, openGraph: { images } };"
+---
+id: seo-open-graph-in-module-tsx
+valid:
+  - 'export const metadata = pageMetadata(routeOf("/"));'
+invalid:
+  - 'export const metadata = { title: site.name, openGraph: { url: "/" } };'

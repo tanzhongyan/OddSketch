@@ -1,6 +1,5 @@
 import "~/styles/globals.css";
 
-import type { Metadata } from "next";
 import { AccountMenu } from "~/features/account";
 import { FeedbackDock } from "~/features/feedback";
 import { PointsPill } from "~/features/shop";
@@ -10,22 +9,11 @@ import { SiteHeader } from "~/shared/components/site-header";
 import { ThemeProvider } from "~/shared/components/theme-provider";
 import { Toaster } from "~/shared/components/ui/sonner";
 import { site } from "~/shared/config/site";
+import { rootMetadata } from "~/shared/seo/metadata";
 import { fontVariables } from "~/styles/fonts";
 import { TRPCReactProvider } from "~/trpc/react";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: { default: site.name, template: site.titleTemplate },
-  description: site.description,
-  openGraph: {
-    title: site.name,
-    description: site.description,
-    url: site.url,
-    siteName: site.name,
-    locale: site.locale,
-    type: "website",
-  },
-};
+export const metadata = rootMetadata();
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

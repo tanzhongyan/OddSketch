@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { cache } from "react";
-import { DailyPage, fixtureToday, ROUND_MS, utcDate } from "~/features/daily-dig";
+import { DailyPage, fixtureToday, utcDate } from "~/features/daily-dig";
 import { currentFlags } from "~/features/shop/server";
-import { site } from "~/shared/config/site";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
 const loadToday = cache(async () => {
   // Today depends on the request time, so this page renders per request.
@@ -15,11 +16,7 @@ const loadToday = cache(async () => {
 
 export async function generateMetadata(): Promise<Metadata> {
   const today = await loadToday();
-  return {
-    title: `Daily Dig #${today.dayNumber}`,
-    description: `Seven ${ROUND_MS / 1000}-second doodles. See how deep you dig on ${site.name}.`,
-    alternates: { canonical: "/daily" },
-  };
+  return pageMetadata({ ...routeOf("/daily"), title: `Daily Dig #${today.dayNumber}` });
 }
 
 export default async function Daily() {

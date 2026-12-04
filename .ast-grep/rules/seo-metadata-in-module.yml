@@ -1,0 +1,27 @@
+id: seo-open-graph-in-module
+message: "Open Graph metadata comes from pageMetadata in src/shared/seo/; pass a route input instead."
+severity: error
+language: TypeScript
+files:
+  - "src/**"
+ignores:
+  - "src/shared/seo/**"
+rule:
+  kind: pair
+  has:
+    field: key
+    regex: "^openGraph$"
+---
+id: seo-open-graph-in-module-tsx
+message: "Open Graph metadata comes from pageMetadata in src/shared/seo/; pass a route input instead."
+severity: error
+language: Tsx
+files:
+  - "src/**"
+ignores:
+  - "src/shared/seo/**"
+rule:
+  kind: pair
+  has:
+    field: key
+    regex: "^openGraph$"

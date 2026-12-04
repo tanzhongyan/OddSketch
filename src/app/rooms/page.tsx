@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
 import { RoomsHome } from "~/features/ghost-rooms";
-import { site } from "~/shared/config/site";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: "Ghost Rooms",
-  description: `Draw with friends before the fuse burns out. Join a room on ${site.name}.`,
-  alternates: { canonical: "/rooms" },
-};
+export const metadata = pageMetadata(routeOf("/rooms"));
 
 export default function Rooms() {
   return <RoomsHome />;

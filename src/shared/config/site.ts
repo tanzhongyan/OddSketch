@@ -73,6 +73,7 @@ export const site = {
       { key: "profile", label: "Profile", short: "Profile", href: "/profile" },
     ] satisfies PrimaryNavLink[],
     footer: [
+      { label: "How to play", href: "/how-to-play" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
       { label: "Refunds", href: "/refund" },

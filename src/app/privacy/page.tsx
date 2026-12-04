@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import { LegalPage } from "~/shared/components/legal-page";
 import { SiteFooter } from "~/shared/components/site-footer";
 import { site } from "~/shared/config/site";
+import { pageMetadata } from "~/shared/seo/metadata";
+import { routeOf } from "~/shared/seo/routes";
 
-export const metadata: Metadata = {
-  title: `Privacy · ${site.name}`,
-  description: `How ${site.name} collects, uses, and deletes your data.`,
-  alternates: { canonical: "/privacy" },
-};
+export const metadata = pageMetadata(routeOf("/privacy"));
 
 export default function PrivacyPage() {
   return (
