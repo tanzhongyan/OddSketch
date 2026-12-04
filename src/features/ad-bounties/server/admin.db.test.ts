@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { DAILY_POINTS_CAP } from "@repo/shared/contract";
+import { ADMIN_PAGE_SIZE, DAILY_POINTS_CAP } from "@repo/shared/contract";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeFakeDrawing } from "~/features/canvas-engine";
 import { balanceOf, earnPlayPoints, earnPoints } from "~/features/points";
 import { db } from "~/server/db";
-import { adEntries, adReports, pointsLedger } from "~/server/db/schema";
+import { adEntries, adminAudit, adReports, pointsLedger } from "~/server/db/schema";
 import { requestRows } from "../testing/db-fixtures";
-import { approveAd, hideAd, rejectAd, restoreAd, reviewReports } from "./admin";
+import { approveAd, hideAd, rejectAd, restoreAd, reviewReports, type StaffActor } from "./admin";
 import { listBillboard } from "./ads";
 
 const rows = requestRows();
@@ -365,5 +365,152 @@ describe("reviewReports", () => {
     expect(ids).not.toContain(approvedAd.id);
     expect(ids).not.toContain(rejectedAd.id);
     expect(ids).not.toContain(hiddenAd.id);
+  });
+});
+
+const auditFor = (targetId: string) =>
+  db
+    .select({
+      action: adminAudit.action,
+      actorId: adminAudit.actorId,
+      actorRole: adminAudit.actorRole,
+      result: adminAudit.result,
+      requestId: adminAudit.requestId,
+    })
+    .from(adminAudit)
+    .where(eq(adminAudit.targetId, targetId));
+
+describe("reviewReports cursors and order", () => {
+  it("refuses a cursor that is not JSON or has the wrong shape with BAD_REQUEST", async () => {
+    const wrongShape = Buffer.from(JSON.stringify({ reports: "many" }), "utf8").toString(
+      "base64url",
+    );
+    await expect(reviewReports(db, "%%%not-a-cursor")).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Invalid cursor",
+    });
+    await expect(reviewReports(db, wrongShape)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("pages a queue longer than one page with every drawing once and a null cursor at the end", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const ids: string[] = [];
+    for (let i = 0; i < ADMIN_PAGE_SIZE + 1; i += 1) {
+      const ad = await rows.ad(campaign.id, await rows.player(), { moderationState: "pending" });
+      ids.push(ad.id);
+    }
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const page = await reviewReports(db, cursor);
+      seen.push(...page.items.map((item) => item.adId));
+      cursor = page.nextCursor ?? undefined;
+      pages += 1;
+      expect(pages).toBeLessThanOrEqual(10);
+    } while (cursor);
+
+    expect(new Set(seen).size).toBe(seen.length);
+    for (const id of ids) expect(seen.filter((seenId) => seenId === id)).toHaveLength(1);
+  });
+
+  it("lists the most reported drawing before one with no reports", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const quiet = await rows.ad(campaign.id, await rows.player(), { moderationState: "pending" });
+    const reported = await rows.ad(campaign.id, await rows.player(), {
+      moderationState: "pending",
+    });
+    await createReport(reported.id, await rows.player());
+    await createReport(reported.id, await rows.player());
+
+    const queue = await reviewReports(db);
+    const order = queue.items.map((item) => item.adId);
+    expect(order.indexOf(reported.id)).toBeLessThan(order.indexOf(quiet.id));
+    expect(queue.items.find((item) => item.adId === reported.id)?.reports).toBe(2);
+  });
+});
+
+describe("restoreAd audit and points", () => {
+  it("restores a hidden drawing to approved and pays its entry points once", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const author = await rows.player();
+    const ad = await rows.ad(campaign.id, author, { moderationState: "hidden" });
+
+    await restoreAd(db, ad.id);
+
+    const [updated] = await db
+      .select({ moderationState: adEntries.moderationState })
+      .from(adEntries)
+      .where(eq(adEntries.id, ad.id));
+    expect(updated?.moderationState).toBe("approved");
+    expect(await balanceOf(db, author)).toBe(campaign.entryPoints);
+
+    await expect(restoreAd(db, ad.id)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await balanceOf(db, author)).toBe(campaign.entryPoints);
+  });
+
+  it("refuses a drawing that is not hidden, and an unknown one, without paying", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const author = await rows.player();
+    const pending = await rows.ad(campaign.id, author, { moderationState: "pending" });
+
+    await expect(restoreAd(db, pending.id)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(restoreAd(db, randomUUID())).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await balanceOf(db, author)).toBe(0);
+  });
+
+  it("writes an entry.restore audit row with the actor when one is given", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const ad = await rows.ad(campaign.id, undefined, { moderationState: "hidden" });
+    const actor: StaffActor = { id: randomUUID(), role: "super_admin", requestId: "req-restore" };
+
+    await restoreAd(db, ad.id, actor);
+
+    expect(await auditFor(ad.id)).toEqual([
+      {
+        action: "entry.restore",
+        actorId: actor.id,
+        actorRole: "super_admin",
+        result: "ok",
+        requestId: "req-restore",
+      },
+    ]);
+  });
+});
+
+describe("moderation audit rows", () => {
+  it("writes one audit row per approve, reject and hide that has an actor, and none without one", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const approved = await rows.ad(campaign.id, undefined, { moderationState: "pending" });
+    const rejected = await rows.ad(campaign.id, undefined, { moderationState: "pending" });
+    const hidden = await rows.ad(campaign.id, undefined, { moderationState: "approved" });
+    const silent = await rows.ad(campaign.id, undefined, { moderationState: "pending" });
+    const actor: StaffActor = { id: randomUUID(), role: "staff", requestId: "req-mod" };
+
+    await approveAd(db, approved.id, actor);
+    await rejectAd(db, rejected.id, actor);
+    await hideAd(db, hidden.id, actor);
+    await approveAd(db, silent.id);
+
+    expect((await auditFor(approved.id)).map((row) => row.action)).toEqual(["entry.approve"]);
+    expect((await auditFor(rejected.id)).map((row) => row.action)).toEqual(["entry.reject"]);
+    expect((await auditFor(hidden.id)).map((row) => row.action)).toEqual(["entry.hide"]);
+    expect(await auditFor(silent.id)).toEqual([]);
+    expect((await auditFor(approved.id))[0]).toMatchObject({
+      actorId: actor.id,
+      actorRole: "staff",
+      result: "ok",
+      requestId: "req-mod",
+    });
+  });
+
+  it("does not record an audit row for a refused approve", async () => {
+    const campaign = await rows.campaign({ status: "voting" });
+    const ad = await rows.ad(campaign.id, undefined, { moderationState: "rejected" });
+    const actor: StaffActor = { id: randomUUID(), role: "staff", requestId: "req-refused" };
+
+    await expect(approveAd(db, ad.id, actor)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await auditFor(ad.id)).toEqual([]);
   });
 });
