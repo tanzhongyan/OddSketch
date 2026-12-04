@@ -26,11 +26,17 @@ export interface SharePreview {
   fileName: string | null;
 }
 
+export interface ShareNotice {
+  text: string;
+  visible: boolean;
+}
+
 export interface ShareSheetBodyProps {
   payload: SharePayload;
   preview: SharePreview;
   canNativeShare: boolean;
-  notice: string | null;
+  /** Read out in the sheet's status region; `visible` also shows it on screen. */
+  notice: ShareNotice | null;
   fallbackText: string | null;
   onPick: (target: ShareTarget) => void;
   fallbackRef?: Ref<HTMLTextAreaElement>;
@@ -133,8 +139,8 @@ export function ShareSheetBody({
           <Textarea id="share-fallback" ref={fallbackRef} readOnly rows={3} value={fallbackText} />
         </div>
       ) : null}
-      <p role="status" className="m-0 min-h-5 text-sm">
-        {notice}
+      <p role="status" className={cn("m-0 text-sm", notice?.visible ? null : "sr-only")}>
+        {notice?.text}
       </p>
     </>
   );
@@ -157,53 +163,59 @@ function browserEnv(): ShareEnv {
   };
 }
 
-/** Renders the payload's picture once, the first time the sheet opens. */
+type RenderImage = NonNullable<SharePayload["image"]>;
+
+/** Renders the payload's picture once per image function, starting the first time the sheet opens. */
 function useShareImage(render: SharePayload["image"], open: boolean) {
-  const [preview, setPreview] = useState<SharePreview>({
-    status: render ? "loading" : "none",
-    url: null,
-    fileName: null,
-  });
-  const [file, setFile] = useState<File | null>(null);
-  const pending = useRef<Promise<File | null> | null>(null);
+  const pending = useRef<{ render: RenderImage; promise: Promise<File | null> } | null>(null);
+  const [result, setResult] = useState<{
+    render: RenderImage;
+    file: File | null;
+    url: string | null;
+  } | null>(null);
 
   const load = useCallback(() => {
     if (!render) return Promise.resolve(null);
-    pending.current ??= render().catch(() => null);
-    return pending.current;
+    if (pending.current?.render !== render) {
+      pending.current = { render, promise: render().catch(() => null) };
+    }
+    return pending.current.promise;
   }, [render]);
 
   useEffect(() => {
-    if (!open || !render) return;
+    if (!open || !render || result?.render === render) return;
     let live = true;
-    void load().then((f) => {
-      if (!live) return;
-      setFile(f);
-      setPreview((p) =>
-        p.url
-          ? p
-          : f
-            ? { status: "ready", url: URL.createObjectURL(f), fileName: f.name }
-            : { status: "failed", url: null, fileName: null },
-      );
+    void load().then((file) => {
+      if (live) setResult({ render, file, url: file ? URL.createObjectURL(file) : null });
     });
     return () => {
       live = false;
     };
-  }, [open, render, load]);
+  }, [open, render, load, result]);
 
   useEffect(
-    () => () => (preview.url ? URL.revokeObjectURL(preview.url) : undefined),
-    [preview.url],
+    () => () => {
+      if (result?.url) URL.revokeObjectURL(result.url);
+    },
+    [result],
   );
 
-  return { preview, file, load };
+  const current = render && result?.render === render ? result : null;
+  const preview: SharePreview = !render
+    ? { status: "none", url: null, fileName: null }
+    : !current
+      ? { status: "loading", url: null, fileName: null }
+      : current.file && current.url
+        ? { status: "ready", url: current.url, fileName: current.file.name }
+        : { status: "failed", url: null, fileName: null };
+  return { preview, file: current?.file ?? null, load };
 }
 
-function noticeFor(outcome: ShareOutcome): string | null {
-  if (outcome.kind === "copied") return "Link copied.";
+/** Copy link confirms in a toast, so its status stays off screen; the Instagram steps stay in view. */
+function noticeFor(outcome: ShareOutcome): ShareNotice | null {
+  if (outcome.kind === "copied") return { text: "Link copied.", visible: false };
   if (outcome.kind === "instagram" && outcome.copied) {
-    return "Copied. Paste it in your story or post.";
+    return { text: "Copied. Paste it in your story or post.", visible: true };
   }
   return null;
 }
@@ -217,7 +229,7 @@ export interface ShareSheetProps {
 /** One share sheet for every share point: app targets, Copy link, the device menu and the picture. */
 export function ShareSheet({ payload, open, onOpenChange }: ShareSheetProps) {
   const { preview, file, load } = useShareImage(payload.image, open);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ShareNotice | null>(null);
   const [fallbackText, setFallbackText] = useState<string | null>(null);
   const [canNativeShare, setCanNativeShare] = useState(false);
   const fallbackRef = useRef<HTMLTextAreaElement>(null);
@@ -238,9 +250,9 @@ export function ShareSheet({ payload, open, onOpenChange }: ShareSheetProps) {
     void track({ event: "share_target", properties: { campaign, target: target.id } });
     if (target.kind === "link") return;
     const outcome = await runShareAction(target.id, payload, browserEnv(), { file, load });
-    const message = noticeFor(outcome);
-    setNotice(message);
-    if (message) toast.success(message);
+    const next = noticeFor(outcome);
+    setNotice(next);
+    if (next && !next.visible) toast.success(next.text);
     setFallbackText(
       outcome.kind === "copy_failed" || (outcome.kind === "instagram" && !outcome.copied)
         ? outcome.text

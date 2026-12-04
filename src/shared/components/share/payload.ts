@@ -46,7 +46,7 @@ export const shareTargets: readonly ShareTarget[] = [
     id: "whatsapp",
     label: "WhatsApp",
     kind: "link",
-    href: (p) => `https://wa.me/?text=${enc(shareMessage(p, "whatsapp"))}`,
+    href: (p) => `https://api.whatsapp.com/send?text=${enc(shareMessage(p, "whatsapp"))}`,
   },
   {
     id: "telegram",

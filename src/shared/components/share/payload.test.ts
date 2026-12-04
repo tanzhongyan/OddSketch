@@ -64,7 +64,7 @@ describe("shareTargets", () => {
 
   it("builds the WhatsApp link with the text and tagged URL in one parameter", () => {
     const href = new URL(linkTarget("whatsapp").href(payload));
-    expect(href.origin + href.pathname).toBe("https://wa.me/");
+    expect(href.origin + href.pathname).toBe("https://api.whatsapp.com/send");
     expect(href.searchParams.get("text")).toBe(shareMessage(payload, "whatsapp"));
   });
 

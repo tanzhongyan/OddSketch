@@ -10,7 +10,7 @@
 
 Web share URLs:
 
-- WhatsApp: `https://wa.me/?text=<text url>`
+- WhatsApp: `https://api.whatsapp.com/send?text=<text url>` (the `wa.me` redirect turns 4-byte emoji such as the tier squares into U+FFFD)
 - Telegram: `https://t.me/share/url?url=<url>&text=<text>`
 - Facebook: `https://www.facebook.com/sharer/sharer.php?u=<url>`
 - X: `https://x.com/intent/post?text=<text>&url=<url>`

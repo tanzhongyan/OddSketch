@@ -82,8 +82,11 @@ describe("ShareSheetBody", () => {
     expect(html).toContain("Copy this text and paste it where you like.");
   });
 
-  it("announces a notice in a status region", () => {
-    expect(body({ notice: "Link copied." })).toMatch(/role="status"[^>]*>Link copied\.</);
+  it("announces a notice in a status region, on screen only when asked", () => {
+    const quiet = body({ notice: { text: "Link copied.", visible: false } });
+    expect(quiet).toMatch(/role="status" class="[^"]*sr-only[^"]*">Link copied\.</);
+    const shown = body({ notice: { text: "Paste it.", visible: true } });
+    expect(shown).toMatch(/role="status" class="(?![^"]*sr-only)[^"]*">Paste it\.</);
   });
 });
 
