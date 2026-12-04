@@ -24,29 +24,24 @@ export async function recordMatchResult(
     const ensureIds = [
       ...new Set([body.winnerId, ...body.standings.filter((s) => s.linked).map((s) => s.playerId)]),
     ].sort();
-    if (ensureIds.length > 0) {
-      await tx
-        .insert(players)
-        .values(
-          ensureIds.map((id) => ({
-            id,
-            handle: generateHandle(Math.random),
-            linkedProvider: null,
-          })),
-        )
-        .onConflictDoNothing({ target: players.id });
-    }
+    await tx
+      .insert(players)
+      .values(
+        ensureIds.map((id) => ({
+          id,
+          handle: generateHandle(Math.random),
+          linkedProvider: null,
+        })),
+      )
+      .onConflictDoNothing({ target: players.id });
 
     const lockIds = [...new Set([...body.standings.map((s) => s.playerId), body.winnerId])].sort();
-    const playerRows =
-      lockIds.length === 0
-        ? []
-        : await tx
-            .select({ id: players.id, handle: players.handle })
-            .from(players)
-            .where(inArray(players.id, lockIds))
-            .orderBy(asc(players.id))
-            .for("update");
+    const playerRows = await tx
+      .select({ id: players.id, handle: players.handle })
+      .from(players)
+      .where(inArray(players.id, lockIds))
+      .orderBy(asc(players.id))
+      .for("update");
 
     const handleById = new Map(playerRows.map((row) => [row.id, row.handle]));
     // Guests are dropped here, whatever the Room_DO sent (room-results-guests 1.1).
