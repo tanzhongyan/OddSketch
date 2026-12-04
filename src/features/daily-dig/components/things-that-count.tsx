@@ -14,6 +14,8 @@ export interface ThingsThatCountProps {
   used?: readonly string[];
   /** Behind one toggle, for phones. */
   collapsible: boolean;
+  /** Whether the toggle starts open. */
+  defaultOpen?: boolean;
   className?: string;
 }
 
@@ -22,27 +24,41 @@ function HintList({
   guessLabel,
   used,
   id,
-}: Omit<ThingsThatCountProps, "collapsible" | "className"> & { id?: string }) {
+  chips = false,
+}: Omit<ThingsThatCountProps, "collapsible" | "className"> & { id?: string; chips?: boolean }) {
   return (
     <ul
       id={id}
-      className="m-0 grid list-none grid-cols-2 gap-x-3 gap-y-1 p-0 text-sm min-[700px]:grid-cols-4 min-[1180px]:grid-cols-2"
+      className={cn(
+        "m-0 list-none p-0 text-sm",
+        chips
+          ? "flex flex-wrap gap-1"
+          : "grid grid-cols-2 gap-x-3 gap-y-1 min-[700px]:grid-cols-4 min-[1180px]:grid-cols-2",
+      )}
     >
       {thingsThatCount(classes, guessLabel, used).map((row) => (
         <li
           key={row.label}
           aria-current={row.current ? "true" : undefined}
           className={cn(
-            "flex min-h-7 items-center gap-1.5 rounded-md px-1.5",
-            row.current && "bg-mode-daily font-bold text-mode-daily-ink",
+            "flex items-center",
+            chips
+              ? "min-h-6 rounded-[6px_10px_6px_10px] border-2 border-border bg-card px-2 leading-tight"
+              : "min-h-7 gap-1.5 rounded-md px-1.5",
+            row.current &&
+              (chips
+                ? "bg-mode-daily text-mode-daily-ink underline decoration-2 underline-offset-2"
+                : "bg-mode-daily font-bold text-mode-daily-ink"),
             row.used && "line-through opacity-50",
           )}
         >
-          <Check
-            aria-hidden="true"
-            strokeWidth={3}
-            className={cn("size-4 flex-none", row.current ? "opacity-100" : "opacity-0")}
-          />
+          {chips ? null : (
+            <Check
+              aria-hidden="true"
+              strokeWidth={3}
+              className={cn("size-4 flex-none", row.current ? "opacity-100" : "opacity-0")}
+            />
+          )}
           <span className="min-w-0">{row.text}</span>
         </li>
       ))}
@@ -56,15 +72,16 @@ export function ThingsThatCount({
   guessLabel,
   used,
   collapsible,
+  defaultOpen = false,
   className,
 }: ThingsThatCountProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const listId = useId();
   const title = "Things that count";
 
   if (collapsible) {
     return (
-      <div className={cn("flex flex-col gap-2", className)}>
+      <div className={cn("flex flex-col gap-1.5", className)}>
         <Button
           variant="outline"
           aria-expanded={open}
@@ -82,9 +99,7 @@ export function ThingsThatCount({
           />
         </Button>
         {open ? (
-          <StickerCard className="gap-0 px-3 py-2.5">
-            <HintList id={listId} classes={classes} guessLabel={guessLabel} used={used} />
-          </StickerCard>
+          <HintList id={listId} classes={classes} guessLabel={guessLabel} used={used} chips />
         ) : null}
       </div>
     );

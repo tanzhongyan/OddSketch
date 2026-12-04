@@ -1,6 +1,8 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import SuperJSON from "superjson";
 import { POWER_UP_DEFS, POWER_UP_SEED_PRICES, themeById } from "../packages/shared/contract";
+import { PALETTE } from "../src/features/canvas-engine/constants";
+import { SHOWN_COLORS } from "../src/features/canvas-engine/shortcuts";
 import { scheduleForDate } from "../src/features/daily-dig/rotation";
 import { ROUND_MS } from "../src/features/daily-dig/round";
 import { utcDate } from "../src/features/daily-dig/schedule";
@@ -177,8 +179,6 @@ for (const size of SIZES) {
         await page.goto("/daily", { waitUntil: "networkidle" });
         if (size.width < 700) {
           const toggle = page.getByRole("button", { name: /^Things that count \(\d+\)$/ });
-          await expect(toggle).toHaveAttribute("aria-expanded", "false");
-          await toggle.click();
           await expect(toggle).toHaveAttribute("aria-expanded", "true");
           const items = page.locator(`#${await toggle.getAttribute("aria-controls")} li`);
           await expect(items.first()).toBeVisible();
@@ -186,7 +186,10 @@ for (const size of SIZES) {
           expect(texts).toEqual([...texts].sort((a, b) => a.localeCompare(b, "en")));
           await expectNoAxeViolations(page);
           await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
           await expect(items).toHaveCount(0);
+          await toggle.click();
+          await expect(items.first()).toBeVisible();
         } else {
           const list = page.getByRole("region", { name: "Things that count" });
           await expect(list).toBeVisible();
@@ -317,6 +320,70 @@ for (const size of SIZES) {
       });
     });
   }
+}
+
+/** True when the element sits wholly inside the viewport, above the tab bar, with nothing on top of it. */
+async function unobstructed(target: Locator) {
+  return target.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const nav = [...document.querySelectorAll("nav")].at(-1)?.getBoundingClientRect();
+    const floor =
+      nav && nav.height > 0 && nav.top > window.innerHeight / 2 ? nav.top : window.innerHeight;
+    const inside =
+      box.width > 0 &&
+      box.left >= 0 &&
+      box.top >= 0 &&
+      box.right <= window.innerWidth &&
+      box.bottom <= floor;
+    // Inset from the edges, clear of the hand-cut rounded corners.
+    const xs = [0.2, 0.5, 0.8].map((f) => box.left + box.width * f);
+    const ys = [0.25, 0.5, 0.75].map((f) => box.top + box.height * f);
+    const points = xs.flatMap((x) => ys.map((y) => [x, y] as const));
+    // A disabled control takes no pointer events, so the hit lands on its own container instead.
+    const own = (hit: Element | null) => hit !== null && (el.contains(hit) || hit.contains(el));
+    return inside && points.every(([x, y]) => own(document.elementFromPoint(x, y)));
+  });
+}
+
+const PHONES = [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 412, height: 915 },
+  { width: 430, height: 932 },
+] as const;
+
+for (const phone of PHONES) {
+  test(`a round at ${phone.width}x${phone.height} fits above the tab bar with the list open`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(phone);
+    await page.goto("/daily", { waitUntil: "networkidle" });
+    const toggle = page.getByRole("button", { name: /^Things that count \(\d+\)$/ });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await startRound(page);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    const controls = [
+      toggle,
+      page.getByRole("button", { name: "Draw something" }),
+      ...SHOWN_COLORS.map((index) =>
+        page.getByRole("button", { name: PALETTE[index]?.name ?? "", exact: true }),
+      ),
+      ...["Thin", "Thick", "Eraser", "Undo", "Clear"].map((name) =>
+        page.getByRole("button", { name, exact: true }),
+      ),
+    ];
+    for (const control of controls) {
+      await expect.poll(() => unobstructed(control)).toBe(true);
+      const box = await control.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(24);
+    }
+    const canvas = page.locator("canvas").first();
+    await expect(canvas).toBeInViewport({ ratio: 1 });
+    expect((await canvas.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(120);
+  });
 }
 
 test("a tall view at 0 m shows ground down to its bottom", async ({ page }) => {

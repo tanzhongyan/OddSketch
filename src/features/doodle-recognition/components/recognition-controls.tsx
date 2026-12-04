@@ -14,6 +14,8 @@ export interface RecognitionControlsProps {
   offPrompt?: boolean;
   /** Keep the guess bubble's space while empty, so the controls row never changes height. */
   reserveGuess?: boolean;
+  /** Under 700 px: no guess bubble, since the button names the guess, and a 48 px button. */
+  compactOnPhone?: boolean;
   onSubmit: (guess: Guess) => void;
   className?: string;
 }
@@ -31,6 +33,7 @@ export function RecognitionControls({
   verb,
   offPrompt,
   reserveGuess,
+  compactOnPhone = false,
   onSubmit,
   className,
 }: RecognitionControlsProps) {
@@ -44,7 +47,11 @@ export function RecognitionControls({
           {notice}
         </p>
       ) : (
-        <GuessBubble guess={canvasEmpty ? null : guess} reserve={reserveGuess} />
+        <GuessBubble
+          guess={canvasEmpty ? null : guess}
+          reserve={reserveGuess}
+          className={compactOnPhone ? "max-[699px]:hidden" : undefined}
+        />
       )}
       <SubmitButton
         guess={canvasEmpty ? null : guess}
@@ -52,6 +59,11 @@ export function RecognitionControls({
         verb={verb}
         offPrompt={offPrompt}
         onSubmit={onSubmit}
+        className={
+          compactOnPhone
+            ? "max-[699px]:min-h-12 max-[699px]:px-[22px] max-[699px]:text-2xl"
+            : undefined
+        }
       />
     </div>
   );

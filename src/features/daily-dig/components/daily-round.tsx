@@ -35,6 +35,27 @@ function useTopOnNewRound(round: number) {
   }, [round]);
 }
 
+const PHONE_QUERY = "(max-width: 699px)";
+
+/** On a phone, the round column scrolls to the top of the screen when the round starts. */
+function useRoundInView(fit: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (fit && window.matchMedia(PHONE_QUERY).matches)
+      ref.current?.scrollIntoView({ block: "start" });
+  }, [fit]);
+  return ref;
+}
+
+/**
+ * While a round runs on a phone, the column fills the screen above the 68 px tab bar and the
+ * canvas takes the height left over, up to its 4:3 size at full width.
+ */
+const PHONE_FIT_COLUMN =
+  "max-[699px]:min-h-[calc(100dvh-68px-1rem-env(safe-area-inset-top))] max-[699px]:scroll-mt-[calc(0.5rem+env(safe-area-inset-top))] max-[699px]:gap-1.5 max-[699px]:[container-type:inline-size]";
+const PHONE_FIT_CANVAS =
+  "max-[699px]:aspect-auto max-[699px]:min-h-[131px] max-[699px]:max-h-[calc((100cqw-11px)*0.75+11px)] max-[699px]:flex-[1_1_0px] max-[699px]:[contain:size]";
+
 export type DailyRoundScreenView = Omit<
   DailyRoundView,
   "engine" | "recognizerNeeded" | "recognizerAttempt"
@@ -67,7 +88,7 @@ export const ROUND_GRID_COLUMNS =
  * lines. The power-up button sits in the colour row of the ToolDock, not here.
  */
 export const CONTROLS_ROW_CLASS =
-  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 min-[700px]:min-h-[118px]";
+  "flex min-h-15 flex-wrap items-center justify-center gap-x-3.5 gap-y-2.5 max-[699px]:min-h-12 min-[700px]:min-h-[118px]";
 
 /** What a screen reader hears: each countdown step, 10 and 5 seconds left, and the end. */
 export function liveMessage(
@@ -141,7 +162,12 @@ function RoundBar({
   compact: boolean;
 }) {
   return (
-    <StickerCard className="flex-row flex-wrap items-center gap-x-3.5 gap-y-2 px-3 py-2 min-[700px]:px-4 min-[700px]:py-2.5">
+    <StickerCard
+      className={cn(
+        "flex-row flex-wrap items-center gap-x-3.5 gap-y-2 px-3 py-2 min-[700px]:px-4 min-[700px]:py-2.5",
+        compact && "max-[699px]:gap-y-1 max-[699px]:py-1.5",
+      )}
+    >
       <h2 className="m-0 font-heading text-[26px] leading-none min-[700px]:text-3xl">{label}</h2>
       {results ? (
         <div className={cn(compact && "max-[699px]:hidden")}>
@@ -262,6 +288,8 @@ export function DailyRound({
   const guessLabel = phase === "drawing" ? (view.guess?.label ?? null) : null;
   useDockHidden(playing);
   useTopOnNewRound(round);
+  const fit = playing || phase === "countdown";
+  const columnRef = useRoundInView(fit);
   const digging = phase === "dig" && last !== null;
   const shownRound = digging || phase === "others" ? (last?.round ?? round) : round;
   const shownLabel = practice ? roundLabel : `Round ${shownRound} of ${ROUNDS_PER_RUN}`;
@@ -322,7 +350,10 @@ export function DailyRound({
         {liveMessage(view)}
       </span>
       {shaft}
-      <div className="flex min-h-0 min-w-0 flex-col gap-3.5">
+      <div
+        ref={columnRef}
+        className={cn("flex min-h-0 min-w-0 flex-col gap-3.5", fit && PHONE_FIT_COLUMN)}
+      >
         {digging || playing ? null : <DepthStrip metres={total} className="min-[700px]:hidden" />}
         {roundBar}
         {hintsShown ? (
@@ -331,6 +362,7 @@ export function DailyRound({
               classes={classes}
               guessLabel={guessLabel}
               collapsible
+              defaultOpen
               className="min-[700px]:hidden"
             />
             <ThingsThatCount
@@ -393,7 +425,7 @@ export function DailyRound({
     staticShaft,
     <>
       {phase === "loading" || phase === "ready" || phase === "countdown" ? (
-        <StickerCard className="min-h-[360px] flex-1 items-center justify-center gap-4 py-6 text-center">
+        <StickerCard className="flex-1 items-center justify-center gap-4 py-6 text-center min-[700px]:min-h-[360px]">
           {phase === "countdown" ? (
             <p
               aria-hidden="true"
@@ -430,7 +462,7 @@ export function DailyRound({
 
       {playing ? (
         <>
-          <div className="flex min-h-0 flex-col gap-3 min-[700px]:flex-1 min-[700px]:flex-row min-[700px]:items-stretch">
+          <div className="flex min-h-0 flex-col gap-3 max-[699px]:contents min-[700px]:flex-1 min-[700px]:flex-row min-[700px]:items-stretch">
             {powerUpPanel ? (
               <div className="shrink-0 min-[700px]:order-2 min-[700px]:w-72 min-[700px]:overflow-y-auto min-[700px]:pb-1.5">
                 {powerUpPanel}
@@ -438,7 +470,10 @@ export function DailyRound({
             ) : null}
             <DrawingCanvas
               controller={view.controller}
-              className="min-w-0 min-[700px]:order-1 min-[700px]:aspect-auto min-[700px]:min-h-[191px] min-[700px]:min-w-[251px] min-[700px]:flex-1"
+              className={cn(
+                "min-w-0 min-[700px]:order-1 min-[700px]:aspect-auto min-[700px]:min-h-[191px] min-[700px]:min-w-[251px] min-[700px]:flex-1",
+                PHONE_FIT_CANVAS,
+              )}
             />
           </div>
           {phase === "submitting" ? (
@@ -460,6 +495,7 @@ export function DailyRound({
                   verb="Bury it"
                   offPrompt={view.guess !== null && !classes.includes(view.guess.label)}
                   reserveGuess
+                  compactOnPhone
                   onSubmit={() => view.submit()}
                 />
                 {powerUpStatus ? (

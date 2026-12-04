@@ -22,3 +22,4 @@ export const Default: Story = {};
 export const GuessListed: Story = { args: { guessLabel: "tractor" } };
 export const GuessOffPrompt: Story = { args: { guessLabel: "cat" } };
 export const PhoneToggle: Story = { args: { collapsible: true } };
+export const PhoneToggleOpen: Story = { args: { collapsible: true, defaultOpen: true } };

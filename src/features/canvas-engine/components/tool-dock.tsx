@@ -52,7 +52,7 @@ const toolClassName = cn(
 );
 
 /**
- * The drawing toolbar sticker: one row of square swatches, then Thin, Thick, Eraser, Undo and
+ * The drawing toolbar sticker: one row of swatches (44 px tall, sharing the width on phones), then Thin, Thick, Eraser, Undo and
  * Clear. Thin and Thick change only the size, so the current tool stays; a swatch shows the
  * palette colour in both themes and the selected one gets an outline.
  */
@@ -95,30 +95,32 @@ export function ToolDock({
         <legend className="sr-only">Drawing tools</legend>
         <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0">
           <legend className="sr-only">Colour</legend>
-          {PEN_SWATCHES.map(({ index, name, hex }) => (
-            <Button
-              key={index}
-              type="button"
-              variant="ghost"
-              aria-label={name}
-              aria-pressed={pen && controller.color === index}
-              disabled={disabled}
-              onClick={() => controller.setColor(index)}
-              className={cn(
-                "group size-11 min-w-0 rounded-md p-0 hover:bg-transparent",
-                focusOutline,
-              )}
-            >
-              <span
-                aria-hidden="true"
-                style={{ backgroundColor: hex }}
+          <div className="flex w-full gap-1 min-[700px]:contents">
+            {PEN_SWATCHES.map(({ index, name, hex }) => (
+              <Button
+                key={index}
+                type="button"
+                variant="ghost"
+                aria-label={name}
+                aria-pressed={pen && controller.color === index}
+                disabled={disabled}
+                onClick={() => controller.setColor(index)}
                 className={cn(
-                  "block aspect-square w-4/5 max-w-8 rounded-[6px_3px_7px_3px] border-[2.5px] border-border",
-                  "group-aria-pressed:scale-110 group-aria-pressed:outline-3 group-aria-pressed:outline-offset-1 group-aria-pressed:outline-brand-purple-ink group-aria-pressed:outline-solid",
+                  "group size-11 min-w-0 rounded-md p-0 hover:bg-transparent max-[699px]:w-auto max-[699px]:min-w-6 max-[699px]:flex-1",
+                  focusOutline,
                 )}
-              />
-            </Button>
-          ))}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: hex }}
+                  className={cn(
+                    "block aspect-square w-4/5 max-w-8 rounded-[6px_3px_7px_3px] border-[2.5px] border-border",
+                    "group-aria-pressed:scale-110 group-aria-pressed:outline-3 group-aria-pressed:outline-offset-1 group-aria-pressed:outline-brand-purple-ink group-aria-pressed:outline-solid",
+                  )}
+                />
+              </Button>
+            ))}
+          </div>
           {powerUps}
         </fieldset>
         {pens.length > 0 ? (
