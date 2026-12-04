@@ -16,6 +16,9 @@ const LOCAL_ONLY_SPECS = [
   "shop-profile.spec.ts",
   "sponsor.spec.ts",
 ];
+/** A running server on the real ports and local Supabase, such as `make dev`; Playwright starts none. */
+const liveURL = process.env.LIVE_E2E_URL;
+const LIVE_SPECS = ["auth-switch.spec.ts"];
 const bypass = process.env.PREVIEW_BYPASS;
 const bypassHeader = process.env.BYPASS_HEADER_NAME ?? "x-vercel-protection-bypass";
 
@@ -34,35 +37,38 @@ export default defineConfig({
   // The local dev server compiles each route on first hit; parallel workers time out on it.
   workers: previewURL ? undefined : 1,
   reporter: [["list"], ["html", { outputFolder: "preview-checks/playwright", open: "never" }]],
-  webServer: previewURL
-    ? undefined
-    : [
-        {
-          command: `bun x next dev -p ${LOCAL_PORT}`,
-          url: `http://localhost:${LOCAL_PORT}/api/health`,
-          reuseExistingServer: true,
-          timeout: 180_000,
-          env: {
-            // "true", not "1": isEnvTrue reads the raw string when SKIP_ENV_VALIDATION is set.
-            NEXT_PUBLIC_FIXTURE_PORTS: "true",
-            FEATURE_FLAGS_OVERRIDE: '{"cosmetics_shop":true,"sponsor_page":true}',
-            NEXT_PUBLIC_ROOMS_URL: "ws://localhost:8788",
+  webServer:
+    previewURL || liveURL
+      ? undefined
+      : [
+          {
+            command: `bun x next dev -p ${LOCAL_PORT}`,
+            url: `http://localhost:${LOCAL_PORT}/api/health`,
+            reuseExistingServer: true,
+            timeout: 180_000,
+            env: {
+              // "true", not "1": isEnvTrue reads the raw string when SKIP_ENV_VALIDATION is set.
+              NEXT_PUBLIC_FIXTURE_PORTS: "true",
+              FEATURE_FLAGS_OVERRIDE: '{"cosmetics_shop":true,"sponsor_page":true}',
+              NEXT_PUBLIC_ROOMS_URL: "ws://localhost:8788",
+            },
           },
-        },
-        {
-          command: "bun scripts/mock-room-server.ts",
-          url: "http://localhost:8788/health",
-          reuseExistingServer: true,
-          timeout: 30_000,
-        },
-      ],
+          {
+            command: "bun scripts/mock-room-server.ts",
+            url: "http://localhost:8788/health",
+            reuseExistingServer: true,
+            timeout: 30_000,
+          },
+        ],
   projects: [
     {
       // These specs run on fakes. With local Supabase keys exported the browser would sign in as a
       // real anonymous user, and the mock rooms server treats that token as a guest (not linked),
       // which disables every power-up button. Keep the browser away from Supabase for them.
       name: "fakes",
-      testIgnore: previewURL ? [...ADMIN_SPECS, ...LOCAL_ONLY_SPECS] : ADMIN_SPECS,
+      testIgnore: previewURL
+        ? [...ADMIN_SPECS, ...LOCAL_ONLY_SPECS, ...LIVE_SPECS]
+        : [...ADMIN_SPECS, ...LIVE_SPECS],
       // Against a preview there is no local Supabase to avoid, and the proxy would cut the browser off.
       use: previewURL
         ? {}
@@ -83,6 +89,10 @@ export default defineConfig({
       testMatch: previewURL ? ["admin-gate.spec.ts"] : ADMIN_SPECS,
       timeout: 90_000,
     },
+    // The player switch needs the real ports and local Supabase, which the run on fakes turns off.
+    ...(liveURL
+      ? [{ name: "live", testMatch: LIVE_SPECS, timeout: 240_000, use: { baseURL: liveURL } }]
+      : []),
   ],
   use: {
     baseURL,
