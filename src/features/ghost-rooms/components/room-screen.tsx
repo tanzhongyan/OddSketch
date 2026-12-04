@@ -168,10 +168,10 @@ export function RoomScreen({ code }: { code: string }) {
     <main
       className="mx-auto flex w-full max-w-[1600px] flex-col gap-2.5 pb-10"
       onClickCapture={(event) => {
-        // "Leave room" is a link to /rooms. Tell the room first, so the seat frees at once and
-        // the link still works without JavaScript.
+        // "Leave room" and "All rooms" link to /rooms. Tell the room first, so the seat frees at
+        // once and the link still works without JavaScript.
         const target = event.target instanceof Element ? event.target : null;
-        if (playing && target?.closest('a[href="/rooms"]')) store?.leave();
+        if (target?.closest('a[href="/rooms"]')) store?.leave();
       }}
     >
       <ModeHeader

@@ -727,3 +727,115 @@ describe("leave room", () => {
     expect(h.state.players.find((p) => p.id === B)).toMatchObject({ out: false, connected: false });
   });
 });
+
+describe("empty rooms", () => {
+  it("lists no card for a room nobody is in, so a card never shows a stand-in host", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    expect(lobbyCardOf(h.state)).toBeNull();
+    h.join("a", A, "Ada");
+    expect(lobbyCardOf(h.state)).toMatchObject({ hostHandle: "Ada", playerCount: 1 });
+  });
+
+  it("closes the card at once when the last player leaves", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A, "Ada");
+    h.reset();
+    h.send("a", { type: "leave" });
+    expect(h.of("lobby")).toEqual([{ kind: "lobby", card: null }]);
+    expect(h.state.name).toBeNull();
+  });
+
+  it("closes the card at once when the last player leaves mid-match", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A);
+    h.join("b", B);
+    h.startMatch("b");
+    h.send("b", { type: "leave" });
+    h.reset();
+    h.send("a", { type: "leave" });
+    expect(h.of("lobby").at(-1)).toEqual({ kind: "lobby", card: null });
+  });
+
+  it("closes the card after 30 s with no connected player, not before", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A);
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.reset();
+    h.advance(29_999);
+    expect(h.of("lobby")).toEqual([]);
+    h.advance(1);
+    expect(h.of("lobby")).toEqual([{ kind: "lobby", card: null }]);
+    expect(h.state.name).toBeNull();
+  });
+
+  it("keeps the card while someone is still connected", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A);
+    h.join("b", B);
+    h.send("b", { type: "leave" });
+    h.advance(60_000);
+    expect(h.state.name).toBe("Creaky Attic");
+  });
+});
+
+describe("a mid-match leave", () => {
+  it("updates the lobby card and every roster at once, inside the card throttle", () => {
+    const h = harness({ visibility: "public" }, "Creaky Attic");
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    h.startMatch("b", "c");
+    h.advance(500);
+    h.reset();
+    h.send("c", { type: "leave" });
+    expect(h.of("lobby").at(-1)?.card).toMatchObject({ playerCount: 2, phase: "playing" });
+    const presence = h.last("a", "presence");
+    expect(presence?.players.find((p) => p.id === C)).toMatchObject({ out: true });
+  });
+
+  it("passes the turn at once when the Holder leaves, with no heart change for anyone", () => {
+    const h = harness({ fuseSeconds: 60 });
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    const turn = h.startMatch("b", "c");
+    expect(turn?.holderId).toBe(A);
+    h.reset();
+    h.send("a", { type: "leave" });
+    expect(h.last("b", "turn_result")).toMatchObject({
+      turnId: turn?.turnId,
+      outcome: "timed_out",
+      hearts: { [B]: 2, [C]: 2 },
+    });
+    h.advance(3000);
+    expect(h.last("b", "turn_start")?.holderId).toBe(B);
+  });
+
+  it("passes the turn when the Holder's grace runs out, before the fuse would burn", () => {
+    const h = harness({ fuseSeconds: 60 });
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    const turn = h.startMatch("b", "c");
+    h.step({ kind: "leave", conn: "a", now: h.now });
+    h.reset();
+    h.advance(20_000);
+    expect(h.last("b", "turn_result")).toMatchObject({
+      turnId: turn?.turnId,
+      outcome: "timed_out",
+    });
+    h.advance(3000);
+    expect(h.last("b", "turn_start")?.holderId).toBe(B);
+  });
+
+  it("leaves the turn running when a watcher leaves", () => {
+    const h = harness({ fuseSeconds: 60 });
+    h.join("a", A);
+    h.join("b", B);
+    h.join("c", C);
+    h.startMatch("b", "c");
+    h.reset();
+    h.send("c", { type: "leave" });
+    expect(h.last("a", "turn_result")).toBeUndefined();
+  });
+});

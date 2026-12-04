@@ -34,7 +34,7 @@ export type ConnId = string;
 export type TimerKind = "fuse" | "pause" | "empty" | "expire" | "lobby" | `grace:${string}`;
 
 /** A room with no connection loses its public card after this long. */
-export const EMPTY_ROOM_CARD_MS = 5 * 60_000;
+export const EMPTY_ROOM_CARD_MS = 30_000;
 /** A room with no connection deletes its state after this long. */
 export const EMPTY_ROOM_EXPIRE_MS = 24 * 60 * 60_000;
 /** One snapshot answer per connection per this interval. */
@@ -213,13 +213,15 @@ export function snapshotOf(state: RoomState, now: number): RoomSnapshot {
   };
 }
 
-/** The lobby card of a listed room, or null for a private or unnamed one. */
+/** The lobby card of a listed room, or null for a private, unnamed or empty one. */
 export function lobbyCardOf(state: RoomState): LobbyCard | null {
   if (state.settings.visibility !== "public" || state.name === null) return null;
+  const host = state.players.find((p) => p.id === state.hostId) ?? present(state)[0];
+  if (!host || present(state).length === 0) return null;
   return {
     code: state.code,
     name: state.name,
-    hostHandle: state.players.find((p) => p.id === state.hostId)?.handle ?? "Host",
+    hostHandle: host.handle,
     playerCount: present(state).length,
     maxPlayers: state.settings.maxPlayers,
     poolSize: state.settings.categoryPool.length,
@@ -464,8 +466,21 @@ class Run {
       this.timer("expire", now + EMPTY_ROOM_EXPIRE_MS);
     }
     this.presence();
+    this.s = { ...this.s, lobbyAt: Number.NEGATIVE_INFINITY };
     this.lobby(now);
-    if (!this.checkEnd(now, false)) this.persist();
+    if (!this.passTurnOf(userId, now)) this.checkEnd(now, false);
+    if (present(this.s).length === 0 && this.s.name !== null) this.unlist();
+    this.persist();
+  }
+
+  /** Ends the turn as burnt when `userId` holds it, so play moves on. True when it did. */
+  passTurnOf(userId: string, now: number): boolean {
+    const turn = this.s.turn;
+    if (this.s.phase !== "playing" || !turn || turn.decided || turn.holderId !== userId) {
+      return false;
+    }
+    this.decide({ outcome: "timed_out" }, null, now);
+    return true;
   }
 
   /** The user's last socket is gone: drop them from the lobby, or start their grace mid-match. */
@@ -868,7 +883,7 @@ class Run {
       this.updatePlayer(userId, (p) => ({ ...p, out: true }));
       if (userId === this.s.hostId) this.handOverHost();
       this.presence();
-      if (!this.checkEnd(now, false)) this.persist();
+      if (!this.passTurnOf(userId, now) && !this.checkEnd(now, false)) this.persist();
     }
   }
 

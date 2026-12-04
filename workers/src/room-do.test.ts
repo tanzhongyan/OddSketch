@@ -58,14 +58,30 @@ describe("POST /rooms/<CODE>/init", () => {
       initRoom("RACE", USERS.b, settings),
     ]);
     expect(answers.map((r) => r.status).sort()).toEqual([201, 409]);
+    await connect("RACE", USERS.a, "Ada");
     const cards = await env.LOBBY.getByName("lobby").cards();
     expect(cards.filter((c) => c.code === "RACE")).toHaveLength(1);
   });
 
-  it("lists a public room on the Lobby with its Room_Name", async () => {
+  it("lists a public room on the Lobby with its Room_Name once its host is in", async () => {
     await initRoom("PUBL", USERS.a, roomSettings({ visibility: "public" }));
-    const cards = await env.LOBBY.getByName("lobby").cards();
-    expect(cards.find((c) => c.code === "PUBL")).toMatchObject({ playerCount: 0, phase: "lobby" });
+    const lobby = env.LOBBY.getByName("lobby");
+    expect((await lobby.cards()).find((c) => c.code === "PUBL")).toBeUndefined();
+    await connect("PUBL", USERS.a, "Ada");
+    const card = (await lobby.cards()).find((c) => c.code === "PUBL");
+    expect(card).toMatchObject({ playerCount: 1, hostHandle: "Ada", phase: "lobby" });
+    expect(typeof card?.name).toBe("string");
+  });
+
+  it("frees the public slot at once when the last player leaves", async () => {
+    await initRoom("LAST", USERS.a, roomSettings({ visibility: "public" }));
+    const a = await connect("LAST", USERS.a, "Ada");
+    await a.waitFor("hello");
+    const lobby = env.LOBBY.getByName("lobby");
+    expect((await lobby.cards()).some((c) => c.code === "LAST")).toBe(true);
+    a.send({ type: "leave" });
+    await tick();
+    expect((await lobby.cards()).some((c) => c.code === "LAST")).toBe(false);
   });
 });
 
