@@ -3,8 +3,8 @@ import { site } from "~/shared/config/site";
 import { readToken } from "~/shared/lib/canvas-card";
 import { clampHandle } from "../lib/handle";
 
-export const RESULT_CARD_WIDTH = 1080;
-export const RESULT_CARD_HEIGHT = 1350;
+const RESULT_CARD_WIDTH = 1080;
+const RESULT_CARD_HEIGHT = 1350;
 
 export interface ResultCardRow {
   place: number;
