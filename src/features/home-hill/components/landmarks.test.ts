@@ -32,8 +32,8 @@ const hasFilter = (el: El) => /\sfilter="/.test(el.attrs);
 describe("Kite wobble and animation", () => {
   const els = elements(renderToStaticMarkup(createElement(Kite)));
 
-  it("keeps the wobble filter on the art", () => {
-    expect(els.some(hasFilter)).toBe(true);
+  it("has no filter attribute anywhere", () => {
+    expect(els.some(hasFilter)).toBe(false);
   });
 
   it("never puts a wobble filter on an animated element or above one", () => {

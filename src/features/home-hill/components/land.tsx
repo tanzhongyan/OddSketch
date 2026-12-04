@@ -1,4 +1,6 @@
+import { useMemo } from "react";
 import { cn } from "~/shared/lib/utils";
+import { LAND, wobble } from "../wobble";
 
 type Point = readonly [number, number];
 
@@ -37,26 +39,26 @@ function Band({
   dots: string;
 }) {
   const crest = smoothPath(points);
+  const crestWobbled = useMemo(() => wobble(crest, LAND), [crest]);
   return (
     <>
       <path d={fillTo(crest, w, h)} className={fill} />
       <path d={fillTo(crest, w, h)} fill={`url(#${dots})`} />
       <path
-        d={crest}
+        d={crestWobbled}
         fill="none"
         className="stroke-shadow"
         strokeWidth="5.5"
         strokeLinejoin="round"
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
-        filter="url(#home-wob-land)"
       />
     </>
   );
 }
 
 function River({ points }: { points: readonly Point[] }) {
-  const d = smoothPath(points);
+  const d = useMemo(() => wobble(smoothPath(points), LAND), [points]);
   const common = {
     d,
     fill: "none",
@@ -65,7 +67,7 @@ function River({ points }: { points: readonly Point[] }) {
     vectorEffect: "non-scaling-stroke",
   } as const;
   return (
-    <g filter="url(#home-wob-land)">
+    <g>
       <path {...common} className="stroke-shadow" strokeWidth="32" />
       <path {...common} className="stroke-river" strokeWidth="23" />
       <path
@@ -162,6 +164,8 @@ export function DesktopLand({ className, extend = 0 }: { className?: string; ext
   const roadLeft = 450 - (70 * dy) / 120;
   const roadRight = 570 - (30 * dy) / 100;
   const rutX = 520 - (40 * (h - 620)) / 80;
+  const roadD = `M580 406C560 470 520 520 ${roadLeft} ${h}H${roadRight}C600 540 620 470 612 406z`;
+  const road = useMemo(() => wobble(roadD, LAND), [roadD]);
   return (
     <svg
       viewBox={`0 0 ${W} ${h}`}
@@ -177,12 +181,11 @@ export function DesktopLand({ className, extend = 0 }: { className?: string; ext
       <River points={RIVER} />
       <Band points={FRONT} w={W} h={h} fill="fill-hill-front" dots="dl-front" />
       <path
-        d={`M580 406C560 470 520 520 ${roadLeft} ${h}H${roadRight}C600 540 620 470 612 406z`}
+        d={road}
         className="fill-road stroke-shadow"
         strokeWidth="3"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
-        filter="url(#home-wob-land)"
       />
       <path
         d={`M596 416C584 480 560 540 ${rutX} ${h}`}

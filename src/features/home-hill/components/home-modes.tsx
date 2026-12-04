@@ -23,7 +23,7 @@ import {
   useWide,
 } from "./hill-billboards";
 import { DesktopLand, GrassLayer, RiverBand, StackedGround } from "./land";
-import { Cloud, DigSite, Kite, SunMoon, WobbleFilter } from "./landmarks";
+import { Cloud, DigSite, Kite, SunMoon } from "./landmarks";
 import { NoticeBoard } from "./notice-board";
 import { RoomActions } from "./room-actions";
 import { ScribbleLayer } from "./scribble-layer";
@@ -272,7 +272,6 @@ export function HomeModes({
       className="relative isolate flex flex-1 flex-col overflow-x-clip max-[1180px]:overflow-clip"
     >
       <ScribbleLayer />
-      <WobbleFilter />
       <DesktopLand
         extend={HILL_ROW_HEIGHT - HILL_ROW_OVERLAP + LEGAL_BLOCK_HEIGHT - LAND_SHIFT}
         className={cn("absolute inset-x-0 bottom-0 -z-10 hidden", "min-[1180px]:block")}

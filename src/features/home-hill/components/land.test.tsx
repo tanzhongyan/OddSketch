@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { GrassLayer, RiverBand } from "./land";
+import { DesktopLand, GrassLayer, RiverBand } from "./land";
 
 describe("GrassLayer", () => {
   it("fills its box with the front hill colour and speckles", () => {
@@ -20,5 +20,13 @@ describe("RiverBand", () => {
     expect(html).toContain("stroke-river");
     expect(html).toContain("stroke-shadow");
     expect(html).toContain('preserveAspectRatio="none"');
+  });
+});
+
+describe("DesktopLand", () => {
+  it("has no SVG filter on the crests, the river or the road", () => {
+    const html = renderToStaticMarkup(createElement(DesktopLand, {}));
+    expect(html).toContain("<path");
+    expect(html).not.toContain("filter=");
   });
 });
