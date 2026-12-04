@@ -422,3 +422,48 @@ describe("rooms router db tests", () => {
     expect(await db.select().from(rooms).where(eq(rooms.code, "CCCC"))).toEqual([]);
   });
 });
+
+describe("rooms router: Worker errors other than unavailable", () => {
+  const brokenWorker = (overrides: Partial<WorkerClient>): WorkerClient => ({
+    initRoom: async () => {
+      throw new Error("bad gateway");
+    },
+    roomView: async () => null,
+    lobbyCards: async () => [],
+    closeRoom: async () => ({ ok: true, status: 200, body: {} }),
+    kickPlayer: async () => ({ ok: true, status: 200, body: {} }),
+    ...overrides,
+  });
+
+  it("create passes an unexpected Worker error through and leaves no room row behind", async () => {
+    const caller = callerAs(
+      guest(randomUUID()),
+      createRoomsRouter({ worker: brokenWorker({}), random: sequenceRandom(["GONE"]) }),
+    );
+
+    await expect(caller.create({ settings: defaultSettings(FIXTURE_THEME_POOL) })).rejects.toThrow(
+      "bad gateway",
+    );
+    expect(await db.select().from(rooms).where(eq(rooms.code, "GONE"))).toEqual([]);
+  });
+
+  it("lookup passes an unexpected Worker error through and does not extend the room's life", async () => {
+    const { worker } = fakeWorker();
+    const created = await callerAs(guest(randomUUID()), createRoomsRouter({ worker })).create({
+      settings: defaultSettings(FIXTURE_THEME_POOL),
+    });
+    trackedRooms.push(created.code);
+    const [before] = await db.select().from(rooms).where(eq(rooms.code, created.code));
+
+    const broken = brokenWorker({
+      roomView: async () => {
+        throw new Error("bad gateway");
+      },
+    });
+    const lookup = callerAs(guest(randomUUID()), createRoomsRouter({ worker: broken }));
+
+    await expect(lookup.lookup({ code: created.code })).rejects.toThrow("bad gateway");
+    const [after] = await db.select().from(rooms).where(eq(rooms.code, created.code));
+    expect(after?.lastActivityAt.getTime()).toBe(before?.lastActivityAt.getTime());
+  });
+});
