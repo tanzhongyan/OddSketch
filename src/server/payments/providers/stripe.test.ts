@@ -349,3 +349,239 @@ describe("stripe order provider", () => {
     }
   });
 });
+
+describe("stripe order provider: checkout, status and order lookup", () => {
+  afterEach(() => {
+    vi.doUnmock("./stripe-client");
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const jsonResponse = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    });
+
+  /** Loads the provider with STRIPE_SECRET_KEY set and every Stripe call answered by `handle`. */
+  const configuredWith = async (key: string, handle: (url: string, body: string) => Response) => {
+    vi.resetModules();
+    vi.stubEnv("STRIPE_SECRET_KEY", key);
+    const fakeFetch = vi.fn<typeof fetch>(async (input, init) =>
+      handle(String(input), String(init?.body ?? "")),
+    );
+    vi.doMock("./stripe-client", async () => {
+      const actual = await vi.importActual<typeof import("./stripe-client")>("./stripe-client");
+      return {
+        ...actual,
+        getStripe: () => actual.createStripeClient(key, Stripe.createFetchHttpClient(fakeFetch)),
+      };
+    });
+    const { stripeProvider: provider } = await import("./stripe");
+    return { provider, fakeFetch };
+  };
+
+  const checkoutRequest = (
+    overrides: Partial<Parameters<typeof stripeProvider.createCheckout>[0]>,
+  ) => ({
+    orderId: ORDER_ID,
+    productName: "p",
+    amountMinor: 500,
+    currency: "SGD",
+    returnUrl: "https://app.test/s?checkout=done",
+    idempotencyKey: ORDER_ID,
+    metadata: {},
+    ...overrides,
+  });
+
+  it("uses the return url as cancel url when no cancel url is given", async () => {
+    const { provider, fakeFetch } = await configuredWith("sk_test_cancel", () =>
+      jsonResponse({ id: "cs_1", url: "https://checkout.stripe.com/c/1" }),
+    );
+    await provider.createCheckout(checkoutRequest({ cancelUrl: undefined }));
+    const sent = new URLSearchParams(String(fakeFetch.mock.calls[0]?.[1]?.body));
+    expect(sent.get("cancel_url")).toBe("https://app.test/s?checkout=done");
+  });
+
+  it("throws provider_error when Stripe returns a session without an id or url", async () => {
+    const { provider } = await configuredWith("sk_test_nourl", () =>
+      jsonResponse({ id: "cs_1", url: null }),
+    );
+    await expect(provider.createCheckout(checkoutRequest({}))).rejects.toMatchObject({
+      name: "PaymentProviderError",
+      code: "provider_error",
+      message: "Stripe checkout response missing id or url",
+    });
+  });
+
+  it("maps a Stripe API error on checkout to provider_error with the HTTP status", async () => {
+    const { provider } = await configuredWith("sk_test_apierr", () =>
+      jsonResponse({ error: { type: "invalid_request_error", message: "Amount too small" } }, 400),
+    );
+    await expect(provider.createCheckout(checkoutRequest({}))).rejects.toMatchObject({
+      name: "PaymentProviderError",
+      code: "provider_error",
+      message: "Amount too small",
+      details: { status: 400, providerType: "invalid_request_error" },
+    });
+  });
+
+  it("maps an unknown session status to null instead of guessing", async () => {
+    const { provider } = await configuredWith("sk_test_unknown", () =>
+      jsonResponse({ object: "checkout.session", id: "cs_x", status: "weird" }),
+    );
+    await expect(provider.getOrderStatus("cs_x")).resolves.toBeNull();
+  });
+
+  it("rethrows a non-missing Stripe error from getOrderStatus as provider_error", async () => {
+    const { provider } = await configuredWith("sk_test_lookup", () =>
+      jsonResponse(
+        { error: { type: "invalid_request_error", code: "rate_limit_other", message: "nope" } },
+        400,
+      ),
+    );
+    await expect(provider.getOrderStatus("cs_y")).rejects.toMatchObject({
+      name: "PaymentProviderError",
+      code: "provider_error",
+    });
+  });
+
+  describe("resolveOrderId", () => {
+    const refundEvent = (object: Record<string, unknown>) => {
+      const result = verify(
+        eventBody("evt_res", "charge.refunded", {
+          amount_refunded: 100,
+          currency: "sgd",
+          ...object,
+        }),
+      );
+      const event = firstEvent(result);
+      if (!event) throw new Error("expected a normalised event");
+      return event;
+    };
+
+    it("returns null without calling Stripe when no secret key is set", async () => {
+      vi.resetModules();
+      vi.stubEnv("STRIPE_SECRET_KEY", "");
+      const fakeFetch = vi.fn<typeof fetch>();
+      vi.stubGlobal("fetch", fakeFetch);
+      const { stripeProvider: unconfigured } = await import("./stripe");
+      const event = refundEvent({ payment_intent: "pi_1" });
+      await expect(unconfigured.resolveOrderId?.(event)).resolves.toBeNull();
+      expect(fakeFetch).not.toHaveBeenCalled();
+    });
+
+    it("finds the order through the payment intent metadata", async () => {
+      const { provider, fakeFetch } = await configuredWith("sk_test_pi", (url) =>
+        url.includes("/v1/payment_intents/pi_1")
+          ? jsonResponse({ id: "pi_1", object: "payment_intent", metadata: { orderId: ORDER_ID } })
+          : jsonResponse({ error: { message: "unexpected" } }, 500),
+      );
+      await expect(
+        provider.resolveOrderId?.(refundEvent({ payment_intent: "pi_1" })),
+      ).resolves.toBe(ORDER_ID);
+      expect(fakeFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("falls back to the charge when the payment intent has no valid order id", async () => {
+      const { provider } = await configuredWith("sk_test_ch", (url) =>
+        url.includes("/v1/payment_intents/")
+          ? jsonResponse({
+              id: "pi_2",
+              object: "payment_intent",
+              metadata: { orderId: "not-a-uuid" },
+            })
+          : jsonResponse({ id: "ch_2", object: "charge", metadata: { orderId: ORDER_ID } }),
+      );
+      await expect(
+        provider.resolveOrderId?.(refundEvent({ payment_intent: "pi_2", charge: "ch_2" })),
+      ).resolves.toBe(ORDER_ID);
+    });
+
+    it("looks up only the charge when the event has no payment intent", async () => {
+      const { provider, fakeFetch } = await configuredWith("sk_test_only_ch", () =>
+        jsonResponse({ id: "ch_3", object: "charge", metadata: { orderId: ORDER_ID } }),
+      );
+      await expect(provider.resolveOrderId?.(refundEvent({ charge: "ch_3" }))).resolves.toBe(
+        ORDER_ID,
+      );
+      expect(String(fakeFetch.mock.calls[0]?.[0])).toContain("/v1/charges/ch_3");
+    });
+
+    it("returns null with no Stripe call when the event names neither a payment intent nor a charge", async () => {
+      const { provider, fakeFetch } = await configuredWith("sk_test_none", () =>
+        jsonResponse({}, 500),
+      );
+      await expect(provider.resolveOrderId?.(refundEvent({}))).resolves.toBeNull();
+      expect(fakeFetch).not.toHaveBeenCalled();
+    });
+
+    it("returns null when the payment intent and charge carry no order id", async () => {
+      const { provider } = await configuredWith("sk_test_nometa", (url) =>
+        url.includes("/v1/payment_intents/")
+          ? jsonResponse({ id: "pi_4", object: "payment_intent", metadata: {} })
+          : jsonResponse({ id: "ch_4", object: "charge", metadata: {} }),
+      );
+      await expect(
+        provider.resolveOrderId?.(refundEvent({ payment_intent: "pi_4", charge: "ch_4" })),
+      ).resolves.toBeNull();
+    });
+
+    it("maps a Stripe error during lookup to provider_error", async () => {
+      const { provider } = await configuredWith("sk_test_lookerr", () =>
+        jsonResponse(
+          { error: { type: "invalid_request_error", message: "No such payment_intent" } },
+          404,
+        ),
+      );
+      await expect(
+        provider.resolveOrderId?.(refundEvent({ payment_intent: "pi_9" })),
+      ).rejects.toMatchObject({
+        name: "PaymentProviderError",
+        code: "provider_error",
+        details: { status: 404 },
+      });
+    });
+  });
+
+  it("reads the order id from charge metadata when the refund object has empty metadata", () => {
+    expect(
+      firstEvent(
+        verify(
+          eventBody("evt_cm", "charge.refunded", {
+            amount_refunded: 300,
+            currency: "sgd",
+            metadata: {},
+            charge: { metadata: { orderId: ORDER_ID } },
+          }),
+        ),
+      ),
+    ).toMatchObject({ orderId: ORDER_ID, refundedTotalMinor: 300 });
+  });
+
+  it("treats a dispute closed as warning_closed as won and other statuses as not closed", () => {
+    expect(
+      firstEvent(
+        verify(
+          eventBody("evt_wc", "charge.dispute.closed", {
+            status: "warning_closed",
+            amount: 1500,
+            currency: "sgd",
+          }),
+        ),
+      ),
+    ).toMatchObject({ type: "dispute.closed", outcome: "won" });
+    expect(
+      firstEvent(
+        verify(
+          eventBody("evt_ur", "charge.dispute.closed", {
+            status: "under_review",
+            amount: 1500,
+            currency: "sgd",
+          }),
+        ),
+      ),
+    ).toMatchObject({ type: "unhandled" });
+  });
+});
